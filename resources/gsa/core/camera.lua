@@ -1,0 +1,89 @@
+-- MMS camera geometry. No engine API, scene depth, or reference targets.
+GSA=GSA or {}
+local C={}
+GSA.camera=C
+local function finite(x) return type(x)=='number' and x==x and math.abs(x)<math.huge end
+local function vector(v,n)
+    if type(v)~='table' or #v~=n then return false end
+    for i=1,n do if not finite(v[i]) then return false end end
+    return true
+end
+local function dot(a,b) local v=0; for i=1,#a do v=v+a[i]*b[i] end;return v end
+local function norm(a) return math.sqrt(dot(a,a)) end
+local function unit(a) local n=norm(a);if not finite(n) or n<=1e-12 then return nil end;return {a[1]/n,a[2]/n,a[3]/n} end
+local function intrinsics(k)
+    return type(k)=='table' and finite(k.fx) and k.fx>0 and finite(k.fy) and k.fy>0 and finite(k.cx) and finite(k.cy)
+        and finite(k.width) and k.width>0 and finite(k.height) and k.height>0 and finite(k.k1 or 0) and finite(k.k2 or 0)
+end
+local function radial(k,r2) return 1+(k.k1 or 0)*r2+(k.k2 or 0)*r2*r2 end
+function C.project(k,p)
+    if not intrinsics(k) or not vector(p,3) then return nil,'invalid_input' end
+    if p[3]<=0 then return nil,'behind_camera' end
+    local x,y=p[1]/p[3],p[2]/p[3];local s=radial(k,x*x+y*y)
+    local u,v=k.fx*x*s+k.cx,k.fy*y*s+k.cy
+    if not finite(u) or not finite(v) or s<=0 then return nil,'invalid_projection' end
+    if u<0 or u>=k.width or v<0 or v>=k.height then return nil,'outside_image' end
+    return {u,v}
+end
+-- Invert radial distortion on a locally monotonic branch by Newton iteration.
+function C.ray(k,pixel)
+    if not intrinsics(k) or not vector(pixel,2) then return nil,'invalid_input' end
+    if pixel[1]<0 or pixel[1]>=k.width or pixel[2]<0 or pixel[2]>=k.height then return nil,'outside_image' end
+    local x,y=(pixel[1]-k.cx)/k.fx,(pixel[2]-k.cy)/k.fy
+    local rd=math.sqrt(x*x+y*y)
+    if rd==0 then return {0,0,1} end
+    local ru=rd
+    for i=1,40 do
+        local r2=ru*ru
+        local derivative=1+3*(k.k1 or 0)*r2+5*(k.k2 or 0)*r2*r2
+        if not finite(derivative) or derivative<=1e-12 then return nil,'radial_inverse_invalid' end
+        local residual=ru*radial(k,r2)-rd
+        if math.abs(residual)<=1e-12 then return unit({x*ru/rd,y*ru/rd,1}) end
+        ru=ru-residual/derivative
+        if not finite(ru) or ru<0 then return nil,'radial_inverse_invalid' end
+    end
+    return nil,'radial_inverse_nonconvergent'
+end
+-- Convert camera ray to map frame using the existing estimated-pose service.
+function C.map_ray(k,pixel,pose,sensor_time)
+    local d,reason=C.ray(k,pixel);if not d then return nil,reason end
+    local function transform(point)
+        return GSA.science.transform({
+            trajectory=pose.trajectory,estimated_time_offset_s=pose.estimated_time_offset_s,
+            lever_arm_body_m=pose.lever_arm_body_m,sensor_to_body_xyzw=pose.sensor_to_body_xyzw,
+            sensor_point_m=point
+        },sensor_time)
+    end
+    local o,err=transform({0,0,0});if not o then return nil,err end
+    -- Avoid subtracting two large absolute ENU positions for ray rotation:
+    -- the existing transform can run on an origin-relative trajectory.
+    local localPose={}
+    for i,p in ipairs(pose.trajectory) do
+        localPose[i]={time_s=p.time_s,position_enu_m={0,0,0},body_to_map_xyzw=p.body_to_map_xyzw}
+    end
+    local function rotated(point)
+        return GSA.science.transform({trajectory=localPose,estimated_time_offset_s=pose.estimated_time_offset_s,
+            lever_arm_body_m={0,0,0},sensor_to_body_xyzw=pose.sensor_to_body_xyzw,sensor_point_m=point},sensor_time)
+    end
+    return {origin=o,direction=unit(rotated(d))}
+end
+-- Closest approach of two measured rays. Return midpoint and ray separation.
+-- Origins may be large absolute ENU; solve using their relative baseline.
+function C.triangulate(a,b)
+    if type(a)~='table' or type(b)~='table' or not vector(a.origin,3) or not vector(b.origin,3)
+        or not vector(a.direction,3) or not vector(b.direction,3) then return nil,'invalid_input' end
+    local u,v=unit(a.direction),unit(b.direction)
+    if not u or not v then return nil,'invalid_direction' end
+    local w=GSA.science.sub(b.origin,a.origin)
+    if norm(w)<=1e-9 then return nil,'coincident_views' end
+    local c=math.max(-1,math.min(1,dot(u,v)))
+    local angle=math.acos(math.abs(c))
+    if angle<5*math.pi/180 then return nil,'insufficient_parallax' end
+    local d,e=dot(u,w),dot(v,w);local den=1-c*c
+    local s,t=(d-c*e)/den,(c*d-e)/den
+    if s<=0 or t<=0 then return nil,'behind_ray' end
+    local pa,pb=GSA.science.scale(u,s),GSA.science.add(w,GSA.science.scale(v,t))
+    local gap=norm(GSA.science.sub(pa,pb))
+    return {enu_m=GSA.science.add(a.origin,GSA.science.scale(GSA.science.add(pa,pb),0.5)),
+        ray_separation_m=gap,convergence_rad=angle}
+end

@@ -13,7 +13,8 @@ local bindings={
     {'c',function() if state.active then request('capture') end end},
     {'F6',function() request('status') end},
     {'F7',function() if state.active then request('deliver') end end},
-    {'F8',function() show=not show end}
+    {'F8',function() show=not show end},
+    {'F9',function() if state.active then request('auto') end end}
 }
 addEventHandler('onClientResourceStart',resourceRoot,function()
     for _,b in ipairs(bindings) do bindKey(b[1],'down',b[2]) end
@@ -46,7 +47,7 @@ addEventHandler('onClientRender',root,function()
     dxDrawRectangle(x,y,w,302*scale,bg)
     dxDrawRectangle(x,y,w,3*scale,cyan)
     text('MMS / FACADE TRAINING',x+12*scale,y+10*scale,cyan,true)
-    text('Synthetic targets | ideal north-facing camera',x+12*scale,y+30*scale)
+    text('Synthetic targets | ideal platform pose',x+12*scale,y+30*scale)
     local reconstructed=state.reconstructed or 0
     dxDrawRectangle(x+12*scale,y+55*scale,w-24*scale,8*scale,rgba(50,67,76))
     dxDrawRectangle(x+12*scale,y+55*scale,(w-24*scale)*reconstructed/3,8*scale,green)
@@ -81,8 +82,9 @@ addEventHandler('onClientRender',root,function()
         local ax,ay=state.anchor[1],state.anchor[2]
         text(string.format('Offset: E %+.1f m  N %+.1f m',px-ax,py-ay),x+12*scale,y+219*scale)
     end
-    text('C Capture | F6 QC | F7 Deliver | F8 Hide',x+12*scale,y+246*scale)
+    text(string.format('%s | AUTO %s (F9)',state.platform or 'handheld',state.auto and 'ON' or 'OFF'),x+12*scale,y+239*scale,cyan,true)
+    text('C Capture | F6 QC | F7 Deliver',x+12*scale,y+257*scale)
     if state.message and state.message~='' then
-        dxDrawText(state.message,x+12*scale,y+265*scale,x+w-12*scale,y+298*scale,white,0.8*scale,'default','left','top',true,true)
+        dxDrawText(state.message,x+12*scale,y+277*scale,x+w-12*scale,y+301*scale,white,0.8*scale,'default','left','top',true,true)
     end
 end)

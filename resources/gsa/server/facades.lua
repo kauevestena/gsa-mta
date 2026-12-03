@@ -1,9 +1,10 @@
 -- Server-owned synthetic MMS training. No remotely triggered coordinates or rewards.
 -- Existing world geometry is not queried: this increment uses virtual targets.
-local F,S,J=GSA.facades,GSA.science,GSA.codec
+local F,S,J,P=GSA.facades,GSA.science,GSA.codec,GSA.platform
 local sessions={}
 local actionTimes={}
 local feedback={}
+local auto={}
 local function tell(p,msg) feedback[p]=msg;outputChatBox('[GSA MMS] '..msg,p,180,230,255) end
 local function valid(p) return isElement(p) and getElementType(p)=='player' end
 local function accountKey(p)
@@ -22,6 +23,21 @@ end
 local function playerFrame(p)
     local x,y,z=getElementPosition(p)
     return {x,y,z+1}
+end
+local function platformFrame(p)
+    local vehicle=getPedOccupiedVehicle(p)
+    if vehicle then
+        if getVehicleOccupant(vehicle,0)~=p then return nil,'driver_required' end
+        local kind=getVehicleType(vehicle)
+        local profile=kind=='BMX' and 'bicycle' or (kind=='Automobile' and 'car' or nil)
+        if not profile then return nil,'unsupported_vehicle' end
+        local x,y,z=getElementPosition(vehicle)
+        local _,_,rz=getElementRotation(vehicle)
+        -- GTA yaw is counterclockwise from +Y; convert to clockwise ENU heading.
+        return {position=S.from_engine({x,y,z}),heading=-math.rad(rz),profile=profile,key=vehicle}
+    end
+    local x,y,z=getElementPosition(p)
+    return {position=S.from_engine({x,y,z}),heading=0,profile='handheld',key=p}
 end
 local function eligible(p,s)
     return getElementDimension(p)==s.dimension and getElementInterior(p)==s.interior
@@ -56,29 +72,32 @@ local function persist(p,s)
     if not a then return false end
     return setAccountData(a,key,J.encode(s))
 end
-local function capture(p)
+local function capture(p,quiet)
     if not valid(p) then return end
     local s=sessions[p]
     if not s or not eligible(p,s) then tell(p,'Start training in the same interior/dimension.');return end
     if s.data.settled then tell(p,'Already delivered.');return end
-    local pos=playerFrame(p)
+    local frame,err=platformFrame(p)
+    if not frame then if not quiet then tell(p,err) end;return end
+    local pos=S.to_engine(frame.position)
     if math.abs(pos[1]-s.anchor[1])>30 or math.abs(pos[2]-s.anchor[2])>30 then
-        tell(p,'Return to the training area.');return
+        if not quiet then tell(p,'Return to the training area.') end;return
     end
-    local origin=S.from_engine(pos)
+    local pose=P.pose(frame.position,frame.heading,P.profiles[frame.profile])
+    local origin=pose.origin
     local targets=refs(s);local count=0
     -- Synthetic acquisition projects truth only here. Ideal estimated pose is explicitly labelled.
     for _,id in ipairs(F.ids) do
-        local d=S.sub(targets[id],origin)
-        local pixel=GSA.camera.project(F.intrinsics,{d[1],-d[3],d[2]})
+        local pixel=P.project(F.intrinsics,pose,targets[id])
         if pixel then
             local o={id='capture-'..(#s.data.observations+1),feature_id=id,pixel=pixel,
-                origin=origin,tick=math.floor(getTickCount()%2147483648*0.06),qualified=true}
+                origin=origin,heading=pose.heading,tick=math.floor(getTickCount()%2147483648*0.06),qualified=true}
             local ok=F.acquire(s.data,o);if ok then count=count+1 end
         end
     end
-    persist(p,s)
-    tell(p,string.format('Captured %d synthetic features (%d total observations). Ideal pose, fixed north-facing camera.',count,#s.data.observations))
+    if count>0 then persist(p,s) end
+    local message=string.format('%s: %d synthetic features (%d total). Ideal pose.',frame.profile,count,#s.data.observations)
+    if quiet then feedback[p]=message else tell(p,message) end
 end
 local function status(p)
     if not valid(p) then return end
@@ -117,6 +136,8 @@ local function snapshot(p)
         view.total=#session.data.observations;view.reconstructed=#product.points
         view.status=q.status;view.rmse=q.rmse_m;view.reason=q.reason
         view.settled=session.data.settled;view.payment=session.data.payment
+        view.auto=auto[p]~=nil
+        local frame=platformFrame(p);view.platform=frame and frame.profile or 'unavailable'
         view.targets={}
         for i,id in ipairs(F.ids) do
             view.targets[i]={id=id,x=session.anchor[1]+(i-2)*3,y=session.anchor[2]+12,
@@ -125,7 +146,15 @@ local function snapshot(p)
     end
     triggerClientEvent(p,'gsa:surveySnapshot',resourceRoot,view)
 end
-local actions={start=start,capture=capture,status=status,deliver=deliver}
+local function toggleAuto(p)
+    local session=sessions[p]
+    if auto[p] then auto[p]=nil;tell(p,'Automatic acquisition stopped.');return end
+    if not session or session.data.settled then tell(p,'Start an unsettled contract first.');return end
+    local frame,err=platformFrame(p)
+    if not frame then tell(p,err);return end
+    auto[p]={};tell(p,'Automatic distance-triggered acquisition enabled.')
+end
+local actions={start=start,capture=capture,status=status,deliver=deliver,auto=toggleAuto}
 local function dispatch(p,action)
     if not valid(p) or type(action)~='string' then return end
     if action~='sync' and not actions[action] then return end
@@ -138,7 +167,7 @@ local function dispatch(p,action)
     if actions[action] then actions[action](p) end
     snapshot(p)
 end
-for _,action in ipairs({'start','capture','status','deliver'}) do
+for _,action in ipairs({'start','capture','status','deliver','auto'}) do
     local name=action
     addCommandHandler('gsa'..name,function(p) dispatch(p,name) end)
 end
@@ -149,9 +178,29 @@ addEventHandler('gsa:surveyAction',resourceRoot,function(action)
     dispatch(client,action)
 end,false)
 local function reset(p,notify)
-    sessions[p]=nil;actionTimes[p]=nil;feedback[p]=nil
+    sessions[p]=nil;actionTimes[p]=nil;feedback[p]=nil;auto[p]=nil
     if notify and valid(p) then snapshot(p) end
 end
 addEventHandler('onPlayerQuit',root,function() reset(source,false) end)
 addEventHandler('onPlayerLogout',root,function() reset(source,true) end)
 addEventHandler('onPlayerLogin',root,function() reset(source,true) end)
+
+-- Sample current platform at 5 Hz; never recreate a missed image at an old pose.
+setTimer(function()
+    for p,track in pairs(auto) do
+        local session=sessions[p]
+        if not valid(p) or not session or session.data.settled or #session.data.observations>=120 then
+            auto[p]=nil
+            if valid(p) then snapshot(p) end
+        else
+            local frame=eligible(p,session) and platformFrame(p) or nil
+            local pos=frame and S.to_engine(frame.position)
+            if not frame or math.abs(pos[1]-session.anchor[1])>30 or math.abs(pos[2]-session.anchor[2])>30 then
+                track.previous=nil;track.distance=0
+            else
+                local trigger=P.step(track,{position=frame.position,time_ms=getTickCount(),key=frame.key},P.profiles[frame.profile].spacing)
+                if trigger then capture(p,true);snapshot(p) end
+            end
+        end
+    end
+end,200,0)

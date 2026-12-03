@@ -19,16 +19,18 @@ function F.new()
     return {schema_version=1,contract_id=F.id,observations={},settled=false,payment=0}
 end
 -- Records contain measured pixels and estimated pose only, never target coordinates.
--- Fixed teaching camera faces north: right=east, down=-up, forward=north.
+-- Legacy observations without heading retain their original north-facing pose.
 function F.acquire(s,o)
     if s.settled then return false,'already_settled' end
     if type(o)~='table' or type(o.id)~='string' or #o.id==0 or #o.id>80
         or not known[o.feature_id] or not vec(o.pixel,2) or not vec(o.origin,3)
         or not finite(o.tick) or o.tick<0 or o.tick%1~=0
+        or (o.heading~=nil and not finite(o.heading))
         or type(o.qualified)~='boolean' then return false,'invalid_observation' end
     if not C.ray(F.intrinsics,o.pixel) then return false,'invalid_pixel' end
     local record={id=o.id,feature_id=o.feature_id,pixel={o.pixel[1],o.pixel[2]},
         origin={o.origin[1],o.origin[2],o.origin[3]},tick=o.tick,qualified=o.qualified}
+    if o.heading~=nil then record.heading=o.heading end
     for _,old in ipairs(s.observations) do
         if old.id==record.id then
             if J.encode(old)==J.encode(record) then return true,'duplicate' end
@@ -41,7 +43,8 @@ function F.acquire(s,o)
 end
 local function map_ray(o)
     local d=C.ray(F.intrinsics,o.pixel)
-    return {origin=o.origin,direction={d[1],d[3],-d[2]}}
+    local a=o.heading or 0;local sh,ch=math.sin(a),math.cos(a)
+    return {origin=o.origin,direction={ch*d[1]+sh*d[3],-sh*d[1]+ch*d[3],-d[2]}}
 end
 function F.process(s)
     local by={}

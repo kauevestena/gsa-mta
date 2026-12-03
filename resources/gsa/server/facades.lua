@@ -97,12 +97,16 @@ local function capture(p,quiet)
     end
     local velocity={vx*50,vy*50,vz*50}
     local boxes=occluders(s);local rejected={}
+    local sampleMs=getTickCount()%4294967296
+    local lens=F.lenses[s.data.lens]
+    local camera={calibration_id=s.data.lens,sample_ms=sampleMs,exposure_s=Q.exposure_s,
+        platform=frame.profile,pose_source='ideal'}
     -- Synthetic acquisition projects truth only here. Ideal estimated pose is explicitly labelled.
     for _,id in ipairs(F.ids) do
-        local image,reason=Q.capture(F.intrinsics,pose,targets[id],velocity,boxes)
+        local image,reason=Q.capture(lens.intrinsics,pose,targets[id],velocity,boxes)
         if image then
             local o={id='capture-'..(#s.data.observations+1),feature_id=id,pixel=image.pixel,
-                origin=origin,heading=pose.heading,tick=math.floor(getTickCount()%2147483648*0.06),
+                origin=origin,heading=pose.heading,tick=math.floor(sampleMs%2147483648*0.06),camera=camera,
                 qualified=true,cells=image.cells,blur_px=image.blur_px}
             local ok,why=F.acquire(s.data,o);if ok then count=count+1 else rejected[why]=true end
         else rejected[reason or 'invalid_exposure']=true end
@@ -152,6 +156,7 @@ local function snapshot(p)
         view.coverage=product.area_coverage;view.coverage_required=product.coverage_required
         view.area_m2=product.covered_area_m2;view.required_area_m2=product.required_area_m2
         view.settled=session.data.settled;view.payment=session.data.payment
+        view.lens=F.lenses[session.data.lens].name
         view.auto=auto[p]~=nil
         local frame=platformFrame(p);view.platform=frame and frame.profile or 'unavailable'
         view.targets={}
@@ -171,7 +176,20 @@ local function toggleAuto(p)
     if not frame then tell(p,err);return end
     auto[p]={};tell(p,'Automatic distance-triggered acquisition enabled.')
 end
-local actions={start=start,capture=capture,status=status,deliver=deliver,auto=toggleAuto}
+local function switchLens(p)
+    local session=sessions[p]
+    if not session or session.data.settled then tell(p,'Start an unsettled contract first.');return end
+    local previous=session.data.lens
+    local nextLens=previous==F.standard and F.wide or F.standard
+    session.data.lens=nextLens
+    if accountKey(p) and not persist(p,session) then
+        session.data.lens=previous
+        tell(p,'Could not save lens selection.')
+        return
+    end
+    tell(p,F.lenses[nextLens].name..' lens equipped for subsequent exposures.')
+end
+local actions={lens=switchLens,start=start,capture=capture,status=status,deliver=deliver,auto=toggleAuto}
 local function dispatch(p,action)
     if not valid(p) or type(action)~='string' then return end
     if action~='sync' and not actions[action] then return end
@@ -184,7 +202,7 @@ local function dispatch(p,action)
     if actions[action] then actions[action](p) end
     snapshot(p)
 end
-for _,action in ipairs({'start','capture','status','deliver','auto'}) do
+for _,action in ipairs({'start','capture','status','deliver','auto','lens'}) do
     local name=action
     addCommandHandler('gsa'..name,function(p) dispatch(p,name) end)
 end

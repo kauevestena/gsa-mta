@@ -43,8 +43,21 @@ Each target has a 2 × 2 panel diagram. Facing the panels from the south, west i
 
 To exercise the field sequence in a client, start a **new** training contract while logged in, on flat open ground with room to drive east. Use the anchor offsets in the HUD. The target centers are 12 m north of the anchor.
 
-1. Drive an automobile east about 10 m north of the anchor, with its left-mounted camera facing the panels. Make a slow pass from 9 m west to 9 m east, taking manual captures about every 1.5 m. In the flat synthetic test, this reconstructs all three centers while leaving both upper cells on each panel hollow. F6 shows 6/12 m² and F7 refuses delivery.
+1. Drive an automobile east about 10 m north of the anchor, with its left-mounted camera facing the panels. Use the standard lens and make a slow pass from 9 m west to 9 m east, taking manual captures about every 1.5 m. In the flat synthetic test, this reconstructs all three centers while leaving both upper cells on each panel hollow. F6 shows 6/12 m² and F7 refuses delivery.
 2. Reconnect and press F5 to restore. Check that the same gaps remain. Make a wider eastbound pass near the anchor's northing. Enable distance capture with F9 shortly before crossing the anchor. Inspect the panel diagrams and QC again.
 3. After approval, press F7, reconnect, restore, and try delivery again. The training ledger should still contain 400 Coords.
 
 The automated resource test drives the server handlers with simulated positions, a clock and an in-memory MTA account. It also checks client drawing calls for the missing upper cells. The route and expected results above still need confirmation in an MTA client, where vehicle attitude, road height, input timing and account storage can affect the experience.
+
+### Choosing a lens on a facade pass
+
+Press **L** or use `/gsalens` during an active contract to switch between two synthetic pinhole calibrations. Manual and automatic exposures use the selected lens. You can change lenses between viewpoints and process both sets of observations together.
+
+| Lens (revision) | Image | Focal length in pixels | Horizontal field of view |
+| --- | --- | --- | --- |
+| Standard (`standard-v1`) | 320 × 240 | 160 | 90° |
+| Wide (`wide-v1`) | 320 × 240 | 120 | about 106° |
+
+Both calibrations have principal point (160, 120), zero radial distortion and a 1/125 s exposure. The wide lens fits more of a nearby panel into the image. Features of the same angular size span fewer pixels near the center. To compare them, repeat the close pass above at the same road offset with the wide lens. The automated vehicle trace covers 6/12 m² with standard alone and 12/12 m² after adding the wide pass.
+
+Each new observation references its versioned intrinsics and records the platform, ideal pose source, exposure duration, and server sample time in milliseconds. All features from one exposure share that sample time. The clock is server uptime modulo 2³² ms and has no absolute epoch across restarts. The saved lens selection governs future shots. Reconstruction reads each observation's own calibration, including after reconnecting. Earlier saves retain their original standard-camera geometry and any missing historical metadata stays unknown.

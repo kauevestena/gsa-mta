@@ -1,6 +1,6 @@
 -- MTA API doubles: exercise event ownership, throttle, private snapshots and lifecycle.
 local resource=assert(arg[1])
-for _,p in ipairs({'codec','science','camera','platform','facades'}) do dofile(resource..'/core/'..p..'.lua') end
+for _,p in ipairs({'codec','science','camera','platform','quality','facades'}) do dofile(resource..'/core/'..p..'.lua') end
 local handlers,commands,snapshots={}, {}, {}
 root={};resourceRoot={}
 local a,b={player=true,x=0,y=0,z=0},{player=true,x=50,y=50,z=0}
@@ -15,6 +15,7 @@ function isGuestAccount() return false end
 function getAccountData() return false end
 function setAccountData() return true end
 function getPedOccupiedVehicle() return false end
+function getElementVelocity() return 0,0,0 end
 function setTimer(fn) timer=fn end
 function getElementPosition(p) return p.x,p.y,p.z end
 function getElementDimension() return 0 end
@@ -42,6 +43,7 @@ clock=clock+500;commands.gsacapture(a)
 assert(snapshots[#snapshots].view.total==3)
 a.x=4;clock=clock+500;event(a,resourceRoot,'capture')
 assert(snapshots[#snapshots].view.reconstructed==3)
+assert(snapshots[#snapshots].view.coverage_required and snapshots[#snapshots].view.coverage==1)
 event(b,resourceRoot,'sync')
 assert(snapshots[#snapshots].p==b and not snapshots[#snapshots].view.active)
 clock=clock+500;event(a,resourceRoot,'deliver')

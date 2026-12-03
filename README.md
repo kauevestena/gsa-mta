@@ -16,12 +16,12 @@ Initial scientific foundation for [GSA specification 0.1.0](https://github.com/k
 
 ```sh
 git clone https://github.com/kauevestena/gsa-spec.git ../gsa-spec
-git -C ../gsa-spec checkout 5a3f646dd489666b2a5487926e3a649dde3ef373
+git -C ../gsa-spec checkout "$(cat SPEC_REVISION)"
 python3 -m pip install -r ../gsa-spec/requirements.txt
 python3 tools/conformance.py --spec ../gsa-spec --lua lua5.1 --output results.json
 ```
 
-The driver checks the spec commit, invokes the original spec checker, runs the actual Lua services and checks their output using the same checker. Expected results never enter the Lua runner. Runtime identifies the headless Lua interpreter, not an MTA build. CI runs on Lua 5.1 and 5.4.
+The driver checks the spec commit and runs the actual Lua services against the 13 control-survey fixtures (0.1.0) and the 17 shared camera cases (MMS Gate A, 0.2.0). The respective spec checkers verify results.json and camera-results.json. Use --output and --camera-output to select distinct destinations. CI archives both files per interpreter. Expected results never enter the Lua runner. Runtime identifies the headless Lua interpreter, not an MTA build. CI runs on Lua 5.1 and 5.4.
 
 ## MTA smoke test (manual; not yet executed)
 
@@ -35,4 +35,4 @@ Start in an open flat area with a logged-in MTA account. Press F5 to start or re
 
 This is an interactive HUD teaching increment using three virtual features north of the starting position, an explicitly ideal pose, north-facing handheld or side-looking vehicle-mounted synthetic camera and separate feature completeness and sampled synthetic surface coverage. Bicycle (BMX) and automobile driver platforms use fixed teaching lever arms, heading-derived side-looking mounts and a 5 Hz sampled distance trigger (F9 or /gsaauto). Capture spacing is 2 m handheld/bicycle and 3 m car. Manual capture remains available. Drive east past virtual targets to the north; reverse direction to see how mounting changes coverage. The camera mount uses planar yaw only, not roll/pitch or a calibrated physical sensor. No screenshots, authoritative GTA raycast occlusion, actual facade geometry, privacy processing or hazard simulation are implemented. World-projected markers represent virtual targets and can appear through geometry; they are not evidence of visibility. New training sessions require at least 90% of the 12 m2 synthetic support area (three 2 x 2 m panels, four 1 m2 cells each). Each counted cell requires its center and all four corners to pass frustum, incidence, translational blur and server-defined virtual obstruction checks. Repeated observations do not inflate area. Older saved sessions retain feature-only QC; no migration invents coverage. Rejected exposures produce diagnostics rather than unusable submitted observations. A client-only view ray from the gameplay camera indicates possible GTA world obstruction; it never influences settlement. True GTA facade geometry, authoritative world visibility, full image qualification and playable evidence remain future work. Automatic capture is at the current sampled pose only; missed threshold crossings are not backfilled. Platform switches, teleports and sampling gaps reset distance. Account storage must be tested in MTA; no actual MTA runtime test has been performed.
 
-Run lua5.1 tests/camera.lua resources/gsa and lua5.1 tests/facades.lua resources/gsa (also Lua 5.4). The HUD boundary test runs with mocked MTA APIs and checks per-player snapshots, rejected spoofed requests, command/event throttling and lifecycle reset. CI retains the original pinned 13 shared fixtures. These camera and contract tests are local analytical tests, not yet versioned shared MMS conformance.
+Run lua5.1 tests/camera.lua resources/gsa and lua5.1 tests/facades.lua resources/gsa (also Lua 5.4). The HUD boundary test runs with mocked MTA APIs and checks per-player snapshots, rejected spoofed requests, command/event throttling and lifecycle reset. CI retains the original pinned 13 shared fixtures. Local facade and HUD tests supplement shared camera conformance. The interactive Gate B facade contract still requires runtime playtesting.

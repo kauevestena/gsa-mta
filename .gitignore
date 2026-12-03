@@ -1,4 +1,5 @@
 results*.json
+camera-results.json
 __pycache__/
 *.save.json
 *.tmp

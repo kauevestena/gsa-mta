@@ -28,12 +28,13 @@ local bindings={
     {'F6',function() request('status') end},
     {'F7',function() if state.active then request('deliver') end end},
     {'F8',function() show=not show end},
+    {'l',function() if state.active then request('lens') end end},
     {'F9',function() if state.active then request('auto') end end}
 }
 addEventHandler('onClientResourceStart',resourceRoot,function()
     for _,b in ipairs(bindings) do bindKey(b[1],'down',b[2]) end
     request('sync')
-    outputChatBox('GSA MMS: F5 start | C capture | F6 QC | F7 deliver | F8 toggle survey HUD')
+    outputChatBox('GSA MMS: F5 start | C capture | L lens | F6 QC | F7 deliver | F8 toggle survey HUD')
 end)
 addEventHandler('onClientResourceStop',resourceRoot,function()
     for _,b in ipairs(bindings) do unbindKey(b[1],'down',b[2]) end
@@ -113,7 +114,8 @@ addEventHandler('onClientRender',root,function()
     local guide
     if not same then guide='Return to original interior / dimension.'
     elseif state.settled then guide='Training ledger: '..tostring(state.payment or 0)..' Coords'
-    elseif state.reason=='coverage_limit' then guide='Make a wider pass facing the hollow cells.'
+    elseif state.reason=='coverage_limit' then
+        guide=state.lens=='Standard' and 'Make a wider pass or try the wide lens (L).' or 'Make a wider pass facing the hollow cells.'
     elseif state.reason=='rmse_limit' then guide='Position error too high. Recheck viewpoints.'
     elseif state.reason=='image_quality' then guide='Image quality too low. Recollect clear views.'
     elseif state.status=='approved' then guide=state.can_save and 'F7  Deliver product' or 'Log in to deliver durably.'
@@ -124,7 +126,7 @@ addEventHandler('onClientRender',root,function()
         local ax,ay=state.anchor[1],state.anchor[2]
         text(string.format('Offset: E %+.1f m  N %+.1f m',px-ax,py-ay),x+12*scale,y+238*scale)
     end
-    text(string.format('%s | AUTO %s (F9)',state.platform or 'handheld',state.auto and 'ON' or 'OFF'),x+12*scale,y+258*scale,cyan,true)
+    text(string.format('%s | %s (L) | AUTO %s (F9)',state.platform or 'handheld',state.lens or 'Standard',state.auto and 'ON' or 'OFF'),x+12*scale,y+258*scale,cyan,true)
     text('C Capture | F6 QC | F7 Deliver',x+12*scale,y+278*scale)
     if state.message and state.message~='' then
         dxDrawText(state.message,x+12*scale,y+298*scale,x+w-12*scale,y+339*scale,white,0.8*scale,'default','left','top',true,true)

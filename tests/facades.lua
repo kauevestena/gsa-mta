@@ -1,5 +1,5 @@
 local root=assert(arg[1])
-for _,p in ipairs({'codec','science','camera','facades'}) do dofile(root..'/core/'..p..'.lua') end
+for _,p in ipairs({'codec','science','camera','platform','facades'}) do dofile(root..'/core/'..p..'.lua') end
 local F,J,S=GSA.facades,GSA.codec,GSA.science
 local refs={['facade-a']={500000,7400012,102},['facade-b']={500003,7400012,102},['facade-c']={500006,7400012,102}}
 local s=F.new()
@@ -29,3 +29,43 @@ s=F.new();capture({500000,7400000,101},true);capture({500004,7400000,101},true)
 capture({500002,7400000,101},false)
 assert(F.deliver(s,refs).reason=='image_quality')
 print('PASS facade contract: acquisition, duplicate, recollection, QC, settlement, reload, quality rejection')
+
+
+-- Restore a real v1-shaped session. The first view predates camera metadata.
+s=F.new()
+capture({500000,7400000,101},true)
+local legacy=J.decode(J.encode(s))
+legacy.schema_version,legacy.lens=1,nil
+s=F.restore(J.encode(legacy))
+assert(s.lens==F.standard and s.observations[1].camera==nil)
+local wide=F.lenses[F.wide].intrinsics
+local origin={500004,7400000,101}
+local meta={calibration_id=F.wide,sample_ms=1234,platform='handheld',pose_source='ideal',exposure_s=1/125}
+for _,id in ipairs(F.ids) do
+    local delta=S.sub(refs[id],origin)
+    local pixel=assert(GSA.camera.project(wide,{delta[1],-delta[3],delta[2]}))
+    assert(F.acquire(s,{id='wide-'..id,feature_id=id,pixel=pixel,origin=origin,
+        heading=0,tick=74,qualified=true,camera=meta}))
+end
+meta.sample_ms=555 -- acquisition has custody of the recorded values
+local mixed=F.restore(J.encode(s))
+assert(mixed.observations[4].camera.sample_ms==1234)
+assert(mixed.observations[1].camera==nil)
+for _,selection in ipairs({F.standard,F.wide}) do
+    mixed.lens=selection
+    local qc=F.evaluate(F.process(mixed),refs)
+    assert(qc.status=='approved' and qc.rmse_m<1e-6)
+end
+local recorded=mixed.observations[4]
+ok,reason=F.acquire(mixed,recorded)
+assert(ok and reason=='duplicate')
+local altered=J.decode(J.encode(recorded))
+altered.camera.calibration_id=F.standard
+ok,reason=F.acquire(mixed,altered)
+assert(not ok and reason=='conflicting_id')
+altered.camera.calibration_id='unknown-v5'
+ok,reason=F.acquire(mixed,altered)
+assert(not ok and reason=='invalid_camera_record')
+mixed.lens='unknown-v5'
+assert(not pcall(F.restore,J.encode(mixed)))
+print('PASS calibration custody: mixed legacy/wide triangulation, immutable metadata, duplicate IDs and invalid revision')

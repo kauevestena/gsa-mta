@@ -122,6 +122,38 @@ assert(repeated.payment==400 and repeated.total==full.total)
 assert(account['gsa.facade.training.v1']==saved)
 print('PASS simulated vehicle contract: 6/12 cells, rejected delivery, reload, 12/12 after automatic recollection, payment retry and reconnect')
 
+-- Repeat the close pass using two calibrations at the same road offset.
+-- Compare the product before/after equipping a different lens with no new shots.
+a.account={}
+source=a;handlers.onPlayerLogin();source=nil
+assert(act('start').lens=='Standard')
+car.y=10
+local function closePass()
+    for x=-9,9,1.5 do car.x=x;act('capture') end
+    return act('status')
+end
+local standard=closePass()
+assert(standard.area_m2==6)
+failSave=true
+assert(act('lens').lens=='Standard')
+failSave=false
+local switched=act('lens')
+assert(switched.lens=='Wide' and switched.total==standard.total and switched.area_m2==6)
+assert(reconnect().lens=='Wide')
+local widePass=closePass()
+assert(widePass.area_m2==12 and widePass.status=='approved' and widePass.rmse<1e-6)
+local data=GSA.codec.decode(a.account['gsa.facade.training.v1']).data
+assert(data.schema_version==2)
+for i,o in ipairs(data.observations) do
+    assert(o.camera.calibration_id==(i<=standard.total and 'standard-v1' or 'wide-v1'))
+    assert(o.camera.sample_ms>0 and o.camera.exposure_s==1/125)
+    assert(o.camera.platform=='car' and o.camera.pose_source=='ideal')
+end
+assert(reconnect().total==widePass.total)
+assert(act('deliver').payment==400)
+assert(act('lens').lens=='Wide') -- settled contract is read-only
+print('PASS simulated close pass: standard 6/12 m2, wide 12/12 m2, restored mixed-lens survey')
+
 -- Exercise the actual client draw handler with the server snapshots above.
 -- A hollow cell has a 4x4 inset. Its position encodes west/east and lower/upper.
 localPlayer=a
@@ -157,6 +189,7 @@ for index,cell in ipairs(cells) do
     assert(inset==((index-1)%4<2),'only the upper row of each panel should be hollow')
 end
 assert(render(full):find('Deliver product',1,true) and #cells==12 and #holes==0)
+assert(render(widePass):find('Wide (L)',1,true))
 local oldView={}
 for k,v in pairs(full) do oldView[k]=v end
 oldView.coverage_required=false

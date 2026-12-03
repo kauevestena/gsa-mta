@@ -5,7 +5,14 @@ local F={}
 GSA.facades=F
 F.id='facade-training-01'
 F.ids={'facade-a','facade-b','facade-c'}
-F.intrinsics={fx=160,fy=160,cx=160,cy=120,width=320,height=240,k1=0,k2=0}
+-- These revision IDs are persisted. Assign a new ID when changing intrinsics.
+F.standard='standard-v1'
+F.wide='wide-v1'
+F.lenses={
+    [F.standard]={name='Standard',intrinsics={fx=160,fy=160,cx=160,cy=120,width=320,height=240,k1=0,k2=0}},
+    [F.wide]={name='Wide',intrinsics={fx=120,fy=120,cx=160,cy=120,width=320,height=240,k1=0,k2=0}}
+}
+F.intrinsics=F.lenses[F.standard].intrinsics -- original fixed-camera API
 local known={}
 for _,id in ipairs(F.ids) do known[id]=true end
 local function finite(x) return type(x)=='number' and x==x and math.abs(x)<math.huge end
@@ -16,7 +23,7 @@ local function vec(v,n)
 end
 local function norm(v) return math.sqrt(v[1]^2+v[2]^2+v[3]^2) end
 function F.new(coverage_required)
-    return {schema_version=1,contract_id=F.id,observations={},settled=false,payment=0,coverage_required=coverage_required==true}
+    return {schema_version=2,lens=F.standard,contract_id=F.id,observations={},settled=false,payment=0,coverage_required=coverage_required==true}
 end
 -- Records contain measured pixels and estimated pose only, never target coordinates.
 -- Legacy observations without heading retain their original north-facing pose.
@@ -27,9 +34,22 @@ function F.acquire(s,o)
         or not finite(o.tick) or o.tick<0 or o.tick%1~=0
         or (o.heading~=nil and not finite(o.heading))
         or type(o.qualified)~='boolean' then return false,'invalid_observation' end
-    if not C.ray(F.intrinsics,o.pixel) then return false,'invalid_pixel' end
     local record={id=o.id,feature_id=o.feature_id,pixel={o.pixel[1],o.pixel[2]},
         origin={o.origin[1],o.origin[2],o.origin[3]},tick=o.tick,qualified=o.qualified}
+    local lens=F.lenses[F.standard]
+    if o.camera~=nil then
+        local c=o.camera
+        if type(c)~='table' or not F.lenses[c.calibration_id]
+            or not finite(c.sample_ms) or c.sample_ms<0 or c.sample_ms>=4294967296 or c.sample_ms%1~=0
+            or not finite(c.exposure_s) or c.exposure_s<=0 or c.pose_source~='ideal'
+            or not GSA.platform.profiles[c.platform] or o.heading==nil then
+            return false,'invalid_camera_record'
+        end
+        lens=F.lenses[c.calibration_id]
+        record.camera={calibration_id=c.calibration_id,sample_ms=c.sample_ms,exposure_s=c.exposure_s,
+            platform=c.platform,pose_source=c.pose_source}
+    end
+    if not C.ray(lens.intrinsics,o.pixel) then return false,'invalid_pixel' end
     if o.heading~=nil then record.heading=o.heading end
     if o.cells~=nil then
         if type(o.cells)~='table' or #o.cells>4 then return false,'invalid_cells' end
@@ -59,7 +79,8 @@ function F.acquire(s,o)
     return true
 end
 local function map_ray(o)
-    local d=C.ray(F.intrinsics,o.pixel)
+    local lens=F.lenses[o.camera and o.camera.calibration_id or F.standard]
+    local d=C.ray(lens.intrinsics,o.pixel)
     local a=o.heading or 0;local sh,ch=math.sin(a),math.cos(a)
     return {origin=o.origin,direction={ch*d[1]+sh*d[3],-sh*d[1]+ch*d[3],-d[2]}}
 end
@@ -132,10 +153,14 @@ function F.deliver(s,refs)
 end
 function F.restore(raw)
     local data=J.decode(raw)
-    assert(data.schema_version==1 and data.contract_id==F.id and type(data.observations)=='table','invalid facade save')
+    assert((data.schema_version==1 or data.schema_version==2) and data.contract_id==F.id and type(data.observations)=='table','invalid facade save')
     assert(type(data.settled)=='boolean' and data.payment==(data.settled and 400 or 0),'invalid settlement')
     assert(data.coverage_required==nil or type(data.coverage_required)=='boolean','invalid coverage mode')
     local s=F.new(data.coverage_required)
+    if data.schema_version==2 then
+        assert(F.lenses[data.lens],'unknown saved lens')
+        s.lens=data.lens
+    end
     for _,o in ipairs(data.observations) do
         local ok,reason=F.acquire(s,o);assert(ok and reason~='duplicate','invalid saved observation')
     end

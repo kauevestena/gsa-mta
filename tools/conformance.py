@@ -38,6 +38,7 @@ def main():
     run(sys.executable, checker, "--results", str(args.output.resolve()))
     run(args.lua, str(ROOT / "tests/camera.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/facades.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/hud_boundary.lua"), str(resource))
 
 
 if __name__ == "__main__":

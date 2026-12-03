@@ -1,5 +1,5 @@
 local root=assert(arg[1])
-for _,p in ipairs({'codec','science','camera','platform','facades'}) do dofile(root..'/core/'..p..'.lua') end
+for _,p in ipairs({'codec','science','camera','platform','quality','facades'}) do dofile(root..'/core/'..p..'.lua') end
 local P,F,J=GSA.platform,GSA.facades,GSA.codec
 local function near(a,b) assert(math.abs(a-b)<1e-6,tostring(a)..' != '..tostring(b)) end
 local pose=P.pose({500000,7400000,100},math.pi/2,P.profiles.car)
@@ -27,3 +27,26 @@ assert(not step(42,2300,'b')) -- gap
 assert(not step(43,2500,'b'))
 assert(step(44,2700,'b'))
 print('PASS platform mount, changing orientation reconstruction, legacy save compatibility via existing tests, sampled distance trigger and discontinuities')
+
+-- Analytical Z(-90) X(30) Y(30) case. Vehicle axes in ENU are
+-- right=(1/4,-c,-c/2), forward=(c,0,1/2), up=(-c/2,-1/2,3/4).
+local c=math.sqrt(3)/2
+local base={500000,7400000,100}
+for _,name in ipairs({'car','bicycle'}) do
+    local profile=P.profiles[name]
+    local tilted=assert(P.vehicle_pose(base,30,30,270,profile))
+    local l=profile.lever
+    near(tilted.origin[1],base[1]+l[1]*c-l[3]*c/2)
+    near(tilted.origin[2],base[2]-l[3]/2)
+    near(tilted.origin[3],base[3]+l[1]/2+3*l[3]/4)
+    -- A target at camera XYZ (2,1,10), using those independently derived axes.
+    local delta={2*c+c/2-2.5,0.5+10*c,1-0.75+5*c}
+    local target=GSA.science.add(tilted.origin,delta)
+    local pixel=assert(P.project(F.intrinsics,tilted,target))
+    near(pixel[1],192);near(pixel[2],136)
+    local ray=assert(P.ray(F.intrinsics,tilted,pixel))
+    for axis=1,3 do near(ray.direction[axis],delta[axis]/math.sqrt(105)) end
+    near(GSA.quality.blur(F.intrinsics,tilted,target,{10*c,0,5}),1.28)
+end
+assert(not P.vehicle_pose(base,false,0,270,P.profiles.car))
+print('PASS inclined/banked car and bicycle: analytical lever, projected pixel, inverse ray and image motion')

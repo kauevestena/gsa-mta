@@ -69,3 +69,17 @@ assert(not ok and reason=='invalid_camera_record')
 mixed.lens='unknown-v5'
 assert(not pcall(F.restore,J.encode(mixed)))
 print('PASS calibration custody: mixed legacy/wide triangulation, immutable metadata, duplicate IDs and invalid revision')
+
+-- Schema 2 already held per-exposure calibration with a planar heading.
+local oldLensSave=J.decode(J.encode(s))
+oldLensSave.schema_version=2
+local oldLens=F.restore(J.encode(oldLensSave))
+assert(oldLens.observations[4].camera.calibration_id==F.wide)
+assert(F.evaluate(F.process(oldLens),refs).rmse_m<1e-6)
+local bad=J.decode(J.encode(oldLens.observations[4]))
+bad.camera_to_enu_xyzw={0,0,0,1}
+assert(select(2,F.acquire(oldLens,bad))=='invalid_camera_attitude') -- conflicting heading
+bad.heading=nil
+bad.camera_to_enu_xyzw={0,0,0,0}
+assert(select(2,F.acquire(oldLens,bad))=='invalid_camera_attitude')
+print('PASS v2 heading and lens replay; invalid or ambiguous attitude rejected')

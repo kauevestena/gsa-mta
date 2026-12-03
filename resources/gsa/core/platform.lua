@@ -22,15 +22,41 @@ function P.pose(position,heading,profile)
     local a=heading-profile.yaw
     return {origin=origin,heading=a}
 end
+-- MTA reports degrees in the requested intrinsic Z-X-Y order. At zero
+-- attitude, vehicle XYZ is right/forward/up and the camera is right/down/forward.
+function P.vehicle_pose(position,rx,ry,rz,profile)
+    if not finite(rx) or not finite(ry) or not finite(rz) then return nil,'attitude_unavailable' end
+    local x,y,z=math.rad(rx)/2,math.rad(ry)/2,math.rad(rz)/2
+    local qx={math.sin(x),0,0,math.cos(x)}
+    local qy={0,math.sin(y),0,math.cos(y)}
+    local qz={0,0,math.sin(z),math.cos(z)}
+    local body=S.compose_rotation(qz,S.compose_rotation(qx,qy))
+    local yaw=profile.yaw/2
+    local mountYaw={0,0,math.sin(yaw),math.cos(yaw)}
+    local cameraToBody=S.compose_rotation(mountYaw,{-math.sqrt(0.5),0,0,math.sqrt(0.5)})
+    local lever=profile.lever
+    return {origin=S.add(position,S.rotate(body,{-lever[2],lever[1],lever[3]})),
+        camera_to_enu_xyzw=S.compose_rotation(body,cameraToBody)}
+end
+
+function P.to_camera(pose,v)
+    local q=pose.camera_to_enu_xyzw
+    if q then return S.rotate({-q[1],-q[2],-q[3],q[4]},v) end
+    local a=pose.heading or 0
+    local sh,ch=math.sin(a),math.cos(a)
+    return {ch*v[1]-sh*v[2],-v[3],sh*v[1]+ch*v[2]}
+end
 function P.project(k,pose,target)
-    local d=S.sub(target,pose.origin)
-    local sh,ch=math.sin(pose.heading),math.cos(pose.heading)
-    return GSA.camera.project(k,{ch*d[1]-sh*d[2],-d[3],sh*d[1]+ch*d[2]})
+    return GSA.camera.project(k,P.to_camera(pose,S.sub(target,pose.origin)))
 end
 function P.ray(k,pose,pixel)
     local d,reason=GSA.camera.ray(k,pixel)
     if not d then return nil,reason end
-    local sh,ch=math.sin(pose.heading),math.cos(pose.heading)
+    if pose.camera_to_enu_xyzw then
+        return {origin=pose.origin,direction=S.rotate(pose.camera_to_enu_xyzw,d)}
+    end
+    local a=pose.heading or 0
+    local sh,ch=math.sin(a),math.cos(a)
     return {origin=pose.origin,direction={ch*d[1]+sh*d[3],-sh*d[1]+ch*d[3],-d[2]}}
 end
 -- A sampled-distance trigger, not a synthetic interpolation of past camera poses.

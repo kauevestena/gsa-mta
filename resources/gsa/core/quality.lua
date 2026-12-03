@@ -28,14 +28,10 @@ function Q.blocked(origin,target,boxes)
     end
     return false
 end
-local function axes(v,a)
-    local sh,ch=math.sin(a),math.cos(a)
-    return {ch*v[1]-sh*v[2],-v[3],sh*v[1]+ch*v[2]}
-end
 -- Pinhole translational image-motion derivative; no rotational blur.
 function Q.blur(k,pose,target,velocity)
-    local c=axes(S.sub(target,pose.origin),pose.heading)
-    local v=axes(velocity,pose.heading)
+    local c=P.to_camera(pose,S.sub(target,pose.origin))
+    local v=P.to_camera(pose,velocity)
     local z=c[3]
     if z<=0 then return math.huge end
     local u=k.fx*(-v[1]*z+c[1]*v[3])/(z*z)

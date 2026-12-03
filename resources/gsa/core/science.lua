@@ -27,6 +27,13 @@ local function rotate(q,v)
     local t=scale(cross(u,v),2)
     return add(v,add(scale(t,q[4]),cross(u,t)))
 end
+S.rotate=rotate
+-- Hamilton product, xyzw. Applying b first and then a gives a*b.
+function S.compose_rotation(a,b)
+    local x,y,z,w=a[1],a[2],a[3],a[4]
+    local i,j,k,r=b[1],b[2],b[3],b[4]
+    return {w*i+x*r+y*k-z*j,w*j-x*k+y*r+z*i,w*k+x*j-y*i+z*r,w*r-x*i-y*j-z*k}
+end
 local function slerp(a,b,t)
     a,b=unit(a),unit(b)
     local d=dot(a,b)

@@ -37,12 +37,15 @@ local function platformFrame(p)
         local profile=kind=='BMX' and 'bicycle' or (kind=='Automobile' and 'car' or nil)
         if not profile then return nil,'unsupported_vehicle' end
         local x,y,z=getElementPosition(vehicle)
-        local _,_,rz=getElementRotation(vehicle)
-        -- GTA yaw is counterclockwise from +Y; convert to clockwise ENU heading.
-        return {position=S.from_engine({x,y,z}),heading=-math.rad(rz),profile=profile,key=vehicle}
+        local rx,ry,rz=getElementRotation(vehicle,'ZXY')
+        local position=S.from_engine({x,y,z})
+        local pose,err=P.vehicle_pose(position,rx,ry,rz,P.profiles[profile])
+        if not pose then return nil,err end
+        return {position=position,pose=pose,profile=profile,key=vehicle}
     end
     local x,y,z=getElementPosition(p)
-    return {position=S.from_engine({x,y,z}),heading=0,profile='handheld',key=p}
+    local position=S.from_engine({x,y,z})
+    return {position=position,pose=P.pose(position,0,P.profiles.handheld),profile='handheld',key=p}
 end
 local function eligible(p,s)
     return getElementDimension(p)==s.dimension and getElementInterior(p)==s.interior
@@ -77,18 +80,21 @@ local function persist(p,s)
     if not a then return false end
     return setAccountData(a,key,J.encode(s))
 end
-local function capture(p,quiet)
+local function capture(p,quiet,frame)
     if not valid(p) then return end
     local s=sessions[p]
     if not s or not eligible(p,s) then tell(p,'Start training in the same interior/dimension.');return end
     if s.data.settled then tell(p,'Already delivered.');return end
-    local frame,err=platformFrame(p)
-    if not frame then if not quiet then tell(p,err) end;return end
+    if not frame then
+        local err
+        frame,err=platformFrame(p)
+        if not frame then if not quiet then tell(p,err) end;return end
+    end
     local pos=S.to_engine(frame.position)
     if math.abs(pos[1]-s.anchor[1])>30 or math.abs(pos[2]-s.anchor[2])>30 then
         if not quiet then tell(p,'Return to the training area.') end;return
     end
-    local pose=P.pose(frame.position,frame.heading,P.profiles[frame.profile])
+    local pose=frame.pose
     local origin=pose.origin
     local targets=refs(s);local count=0
     local vx,vy,vz=getElementVelocity(frame.key)
@@ -106,7 +112,8 @@ local function capture(p,quiet)
         local image,reason=Q.capture(lens.intrinsics,pose,targets[id],velocity,boxes)
         if image then
             local o={id='capture-'..(#s.data.observations+1),feature_id=id,pixel=image.pixel,
-                origin=origin,heading=pose.heading,tick=math.floor(sampleMs%2147483648*0.06),camera=camera,
+                origin=origin,heading=pose.heading,camera_to_enu_xyzw=pose.camera_to_enu_xyzw,
+                tick=math.floor(sampleMs%2147483648*0.06),camera=camera,
                 qualified=true,cells=image.cells,blur_px=image.blur_px}
             local ok,why=F.acquire(s.data,o);if ok then count=count+1 else rejected[why]=true end
         else rejected[reason or 'invalid_exposure']=true end
@@ -234,7 +241,7 @@ setTimer(function()
                 track.previous=nil;track.distance=0
             else
                 local trigger=P.step(track,{position=frame.position,time_ms=getTickCount(),key=frame.key},P.profiles[frame.profile].spacing)
-                if trigger then capture(p,true);snapshot(p) end
+                if trigger then capture(p,true,frame);snapshot(p) end
             end
         end
     end

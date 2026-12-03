@@ -1,6 +1,6 @@
 -- Server-owned synthetic MMS training. No remotely triggered coordinates or rewards.
 -- Existing world geometry is not queried: this increment uses virtual targets.
-local F,S,J,P=GSA.facades,GSA.science,GSA.codec,GSA.platform
+local F,S,J,P,Q=GSA.facades,GSA.science,GSA.codec,GSA.platform,GSA.quality
 local sessions={}
 local actionTimes={}
 local feedback={}
@@ -19,6 +19,11 @@ local function refs(s)
         out[id]=S.from_engine({s.anchor[1]+(i-2)*3,s.anchor[2]+12,s.anchor[3]+2})
     end
     return out
+end
+-- Virtual obstruction, separate from GTA collision data.
+local function occluders(session)
+    local a=S.from_engine(session.anchor)
+    return {{min=S.add(a,{5.5,5,0}),max=S.add(a,{6.5,6,4})}}
 end
 local function playerFrame(p)
     local x,y,z=getElementPosition(p)
@@ -61,7 +66,7 @@ local function start(p)
     end
     local pos=playerFrame(p)
     local s={anchor={pos[1],pos[2],pos[3]-1},dimension=getElementDimension(p),
-        interior=getElementInterior(p),data=F.new()}
+        interior=getElementInterior(p),data=F.new(true)}
     sessions[p]=s
     tell(p,'Synthetic camera training: three virtual targets 12 m north. Move east/west at least 2 m between captures. /gsacapture, /gsastatus, /gsadeliver.')
     if not a then tell(p,'Guest session: no durable save or payment. Log in before starting for persistence.') end
@@ -86,17 +91,25 @@ local function capture(p,quiet)
     local pose=P.pose(frame.position,frame.heading,P.profiles[frame.profile])
     local origin=pose.origin
     local targets=refs(s);local count=0
+    local vx,vy,vz=getElementVelocity(frame.key)
+    if type(vx)~='number' or type(vy)~='number' or type(vz)~='number' then
+        if not quiet then tell(p,'Velocity unavailable; no exposure.') end;return
+    end
+    local velocity={vx*50,vy*50,vz*50}
+    local boxes=occluders(s);local rejected={}
     -- Synthetic acquisition projects truth only here. Ideal estimated pose is explicitly labelled.
     for _,id in ipairs(F.ids) do
-        local pixel=P.project(F.intrinsics,pose,targets[id])
-        if pixel then
-            local o={id='capture-'..(#s.data.observations+1),feature_id=id,pixel=pixel,
-                origin=origin,heading=pose.heading,tick=math.floor(getTickCount()%2147483648*0.06),qualified=true}
-            local ok=F.acquire(s.data,o);if ok then count=count+1 end
-        end
+        local image,reason=Q.capture(F.intrinsics,pose,targets[id],velocity,boxes)
+        if image then
+            local o={id='capture-'..(#s.data.observations+1),feature_id=id,pixel=image.pixel,
+                origin=origin,heading=pose.heading,tick=math.floor(getTickCount()%2147483648*0.06),
+                qualified=true,cells=image.cells,blur_px=image.blur_px}
+            local ok,why=F.acquire(s.data,o);if ok then count=count+1 else rejected[why]=true end
+        else rejected[reason or 'invalid_exposure']=true end
     end
     if count>0 then persist(p,s) end
-    local message=string.format('%s: %d synthetic features (%d total). Ideal pose.',frame.profile,count,#s.data.observations)
+    local reasons={};for reason in pairs(rejected) do reasons[#reasons+1]=reason end;table.sort(reasons)
+    local message=string.format('%s: %d accepted. %s',frame.profile,count,table.concat(reasons,', '))
     if quiet then feedback[p]=message else tell(p,message) end
 end
 local function status(p)
@@ -105,6 +118,7 @@ local function status(p)
     local product=F.process(s.data);local q=F.evaluate(product,refs(s))
     tell(p,string.format('Reconstructed %d/3 features; QC %s; missing: %s',#product.points,q.status,table.concat(product.missing,', ')))
     if q.rmse_m then tell(p,string.format('Independent synthetic RMSE %.3f m',q.rmse_m)) end
+    if product.coverage_required then tell(p,string.format('Sampled area: %d/%d m2 (%.0f%%)',product.covered_area_m2,product.required_area_m2,100*product.area_coverage)) end
     tell(p,string.format('Training anchor: %.1f %.1f %.1f; ledger: %d Coords',s.anchor[1],s.anchor[2],s.anchor[3],s.data.payment))
 end
 local function deliver(p)
@@ -135,13 +149,16 @@ local function snapshot(p)
         view.anchor=session.anchor;view.dimension=session.dimension;view.interior=session.interior
         view.total=#session.data.observations;view.reconstructed=#product.points
         view.status=q.status;view.rmse=q.rmse_m;view.reason=q.reason
+        view.coverage=product.area_coverage;view.coverage_required=product.coverage_required
+        view.area_m2=product.covered_area_m2;view.required_area_m2=product.required_area_m2
         view.settled=session.data.settled;view.payment=session.data.payment
         view.auto=auto[p]~=nil
         local frame=platformFrame(p);view.platform=frame and frame.profile or 'unavailable'
         view.targets={}
         for i,id in ipairs(F.ids) do
             view.targets[i]={id=id,x=session.anchor[1]+(i-2)*3,y=session.anchor[2]+12,
-                z=session.anchor[3]+2,count=counts[id] or 0,complete=complete[id]==true}
+                z=session.anchor[3]+2,count=counts[id] or 0,complete=complete[id]==true,
+                cells=product.covered_cells[id]}
         end
     end
     triggerClientEvent(p,'gsa:surveySnapshot',resourceRoot,view)

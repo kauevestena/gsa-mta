@@ -40,6 +40,7 @@ def main():
     run(args.lua, str(ROOT / "tests/facades.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/hud_boundary.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/platform.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/quality.lua"), str(resource))
 
 
 if __name__ == "__main__":

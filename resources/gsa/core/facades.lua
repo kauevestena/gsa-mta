@@ -1,5 +1,5 @@
 -- First MMS contract: observation custody, two-view reconstruction and settlement.
--- Synthetic feature completeness is a training proxy, NOT physical area coverage.
+-- Feature completeness and sampled synthetic support-area coverage are separate.
 local S,C,J=GSA.science,GSA.camera,GSA.codec
 local F={}
 GSA.facades=F
@@ -15,8 +15,8 @@ local function vec(v,n)
     return true
 end
 local function norm(v) return math.sqrt(v[1]^2+v[2]^2+v[3]^2) end
-function F.new()
-    return {schema_version=1,contract_id=F.id,observations={},settled=false,payment=0}
+function F.new(coverage_required)
+    return {schema_version=1,contract_id=F.id,observations={},settled=false,payment=0,coverage_required=coverage_required==true}
 end
 -- Records contain measured pixels and estimated pose only, never target coordinates.
 -- Legacy observations without heading retain their original north-facing pose.
@@ -31,6 +31,23 @@ function F.acquire(s,o)
     local record={id=o.id,feature_id=o.feature_id,pixel={o.pixel[1],o.pixel[2]},
         origin={o.origin[1],o.origin[2],o.origin[3]},tick=o.tick,qualified=o.qualified}
     if o.heading~=nil then record.heading=o.heading end
+    if o.cells~=nil then
+        if type(o.cells)~='table' or #o.cells>4 then return false,'invalid_cells' end
+        local seen={}
+        for key,id in pairs(o.cells) do
+            if type(key)~='number' or key%1~=0 or key<1 or key>#o.cells or type(id)~='number'
+                or id%1~=0 or id<1 or id>4 or seen[id] then return false,'invalid_cells' end
+            seen[id]=true
+        end
+        record.cells={}
+        for id=1,4 do if seen[id] then record.cells[#record.cells+1]=id end end
+    end
+    if o.blur_px~=nil then
+        if not finite(o.blur_px) or o.blur_px<0 then return false,'invalid_blur' end
+        record.blur_px=o.blur_px
+    end
+    if s.coverage_required and (record.cells==nil or record.blur_px==nil) then return false,'missing_quality' end
+    if record.qualified and record.blur_px and record.blur_px>2 then return false,'invalid_quality' end
     for _,old in ipairs(s.observations) do
         if old.id==record.id then
             if J.encode(old)==J.encode(record) then return true,'duplicate' end
@@ -49,9 +66,12 @@ end
 function F.process(s)
     local by={}
     local valid=0
+    local covered={}
     for _,o in ipairs(s.observations) do
         if o.qualified then
             valid=valid+1
+            covered[o.feature_id]=covered[o.feature_id] or {}
+            for _,id in ipairs(o.cells or {}) do covered[o.feature_id][id]=true end
             by[o.feature_id]=by[o.feature_id] or {}
             by[o.feature_id][#by[o.feature_id]+1]=o
         end
@@ -73,8 +93,18 @@ function F.process(s)
             ray_separation_m=best.ray_separation_m}
         else missing[#missing+1]=id end
     end
+    local count,by_panel=0,{}
+    for _,id in ipairs(F.ids) do
+        local cells={}
+        for cell=1,4 do
+            if covered[id] and covered[id][cell] then cells[#cells+1]=cell;count=count+1 end
+        end
+        by_panel[id]=cells
+    end
     return {points=points,missing=missing,feature_completeness=#points/#F.ids,
-        valid_fraction=#s.observations>0 and valid/#s.observations or 0}
+        valid_fraction=#s.observations>0 and valid/#s.observations or 0,
+        coverage_required=s.coverage_required,area_coverage=count/(4*#F.ids),
+        covered_area_m2=count,required_area_m2=4*#F.ids,covered_cells=by_panel}
 end
 -- Evaluator receives separate independent synthetic references, never used by process.
 function F.evaluate(product,refs)
@@ -87,6 +117,7 @@ function F.evaluate(product,refs)
     if n<#F.ids then return {status='insufficient',reason='missing_features',missing=product.missing} end
     local rmse=math.sqrt(sum/n)
     if rmse>0.10 then return {status='rejected',reason='rmse_limit',rmse_m=rmse} end
+    if product.coverage_required and product.area_coverage<0.90 then return {status='rejected',reason='coverage_limit',rmse_m=rmse} end
     if product.valid_fraction<0.80 then return {status='rejected',reason='image_quality',rmse_m=rmse} end
     return {status='approved',rmse_m=rmse}
 end
@@ -103,7 +134,8 @@ function F.restore(raw)
     local data=J.decode(raw)
     assert(data.schema_version==1 and data.contract_id==F.id and type(data.observations)=='table','invalid facade save')
     assert(type(data.settled)=='boolean' and data.payment==(data.settled and 400 or 0),'invalid settlement')
-    local s=F.new()
+    assert(data.coverage_required==nil or type(data.coverage_required)=='boolean','invalid coverage mode')
+    local s=F.new(data.coverage_required)
     for _,o in ipairs(data.observations) do
         local ok,reason=F.acquire(s,o);assert(ok and reason~='duplicate','invalid saved observation')
     end

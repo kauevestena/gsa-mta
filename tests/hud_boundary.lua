@@ -61,7 +61,8 @@ a.account=account
 function getPedOccupiedVehicle(p) return p==a and car or false end
 function getVehicleOccupant(v,seat) assert(v==car and seat==0);return a end
 function getVehicleType(v) assert(v==car);return 'Automobile' end
-function getElementRotation(v) assert(v==car);return 0,0,270 end
+local pitch,roll=0,0
+function getElementRotation(v,order) assert(v==car and order=='ZXY');return pitch,roll,270 end
 function getElementVelocity(v) assert(v==car);return 3/50,0,0 end
 function getAccountData(ac,key) return ac[key] end
 local failSave=false
@@ -143,7 +144,7 @@ assert(reconnect().lens=='Wide')
 local widePass=closePass()
 assert(widePass.area_m2==12 and widePass.status=='approved' and widePass.rmse<1e-6)
 local data=GSA.codec.decode(a.account['gsa.facade.training.v1']).data
-assert(data.schema_version==2)
+assert(data.schema_version==3)
 for i,o in ipairs(data.observations) do
     assert(o.camera.calibration_id==(i<=standard.total and 'standard-v1' or 'wide-v1'))
     assert(o.camera.sample_ms>0 and o.camera.exposure_s==1/125)
@@ -153,6 +154,27 @@ assert(reconnect().total==widePass.total)
 assert(act('deliver').payment==400)
 assert(act('lens').lens=='Wide') -- settled contract is read-only
 print('PASS simulated close pass: standard 6/12 m2, wide 12/12 m2, restored mixed-lens survey')
+
+-- Banked and pitched vehicle samples through the normal resource handlers.
+a.account={}
+source=a;handlers.onPlayerLogin();source=nil
+act('start')
+car.x,car.y=0,0
+pitch,roll=false,false
+assert(act('capture').total==0)
+pitch,roll=12,8
+assert(act('capture').total==3)
+car.x,pitch,roll=4,-7,-10
+local inclined=act('capture')
+assert(inclined.reconstructed==3 and inclined.rmse<1e-6 and inclined.status=='approved')
+local inclinedSave=GSA.codec.decode(a.account['gsa.facade.training.v1'])
+for _,o in ipairs(inclinedSave.data.observations) do
+    assert(#o.camera_to_enu_xyzw==4 and o.heading==nil)
+end
+local restoredInclined=reconnect()
+assert(restoredInclined.reconstructed==3 and restoredInclined.rmse<1e-6)
+assert(act('deliver').payment==400)
+print('PASS two differently tilted vehicle captures, unavailable attitude, reload and delivery')
 
 -- Exercise the actual client draw handler with the server snapshots above.
 -- A hollow cell has a 4x4 inset. Its position encodes west/east and lower/upper.

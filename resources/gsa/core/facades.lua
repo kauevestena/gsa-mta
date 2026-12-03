@@ -23,7 +23,7 @@ local function vec(v,n)
 end
 local function norm(v) return math.sqrt(v[1]^2+v[2]^2+v[3]^2) end
 function F.new(coverage_required)
-    return {schema_version=2,lens=F.standard,contract_id=F.id,observations={},settled=false,payment=0,coverage_required=coverage_required==true}
+    return {schema_version=3,lens=F.standard,contract_id=F.id,observations={},settled=false,payment=0,coverage_required=coverage_required==true}
 end
 -- Records contain measured pixels and estimated pose only, never target coordinates.
 -- Legacy observations without heading retain their original north-facing pose.
@@ -36,13 +36,20 @@ function F.acquire(s,o)
         or type(o.qualified)~='boolean' then return false,'invalid_observation' end
     local record={id=o.id,feature_id=o.feature_id,pixel={o.pixel[1],o.pixel[2]},
         origin={o.origin[1],o.origin[2],o.origin[3]},tick=o.tick,qualified=o.qualified}
+    local q=o.camera_to_enu_xyzw
+    if q~=nil then
+        if o.heading~=nil or not vec(q,4) or math.abs(q[1]^2+q[2]^2+q[3]^2+q[4]^2-1)>1e-6 then
+            return false,'invalid_camera_attitude'
+        end
+        record.camera_to_enu_xyzw={q[1],q[2],q[3],q[4]}
+    end
     local lens=F.lenses[F.standard]
     if o.camera~=nil then
         local c=o.camera
         if type(c)~='table' or not F.lenses[c.calibration_id]
             or not finite(c.sample_ms) or c.sample_ms<0 or c.sample_ms>=4294967296 or c.sample_ms%1~=0
             or not finite(c.exposure_s) or c.exposure_s<=0 or c.pose_source~='ideal'
-            or not GSA.platform.profiles[c.platform] or o.heading==nil then
+            or not GSA.platform.profiles[c.platform] or (o.heading==nil and q==nil) then
             return false,'invalid_camera_record'
         end
         lens=F.lenses[c.calibration_id]
@@ -80,9 +87,7 @@ function F.acquire(s,o)
 end
 local function map_ray(o)
     local lens=F.lenses[o.camera and o.camera.calibration_id or F.standard]
-    local d=C.ray(lens.intrinsics,o.pixel)
-    local a=o.heading or 0;local sh,ch=math.sin(a),math.cos(a)
-    return {origin=o.origin,direction={ch*d[1]+sh*d[3],-sh*d[1]+ch*d[3],-d[2]}}
+    return GSA.platform.ray(lens.intrinsics,o,o.pixel)
 end
 function F.process(s)
     local by={}
@@ -94,7 +99,7 @@ function F.process(s)
             covered[o.feature_id]=covered[o.feature_id] or {}
             for _,id in ipairs(o.cells or {}) do covered[o.feature_id][id]=true end
             by[o.feature_id]=by[o.feature_id] or {}
-            by[o.feature_id][#by[o.feature_id]+1]=o
+            by[o.feature_id][#by[o.feature_id]+1]=map_ray(o)
         end
     end
     local points,missing={},{}
@@ -105,7 +110,7 @@ function F.process(s)
             local a,b=observations[i],observations[j]
             -- Distinct viewpoints, minimum baseline, and bounded ray misclosure.
             if norm(S.sub(a.origin,b.origin))>=1 then
-                local p=C.triangulate(map_ray(a),map_ray(b))
+                local p=C.triangulate(a,b)
                 if p and p.ray_separation_m<=0.10 and
                     (not best or p.convergence_rad>best.convergence_rad) then best=p end
             end
@@ -153,11 +158,11 @@ function F.deliver(s,refs)
 end
 function F.restore(raw)
     local data=J.decode(raw)
-    assert((data.schema_version==1 or data.schema_version==2) and data.contract_id==F.id and type(data.observations)=='table','invalid facade save')
+    assert((data.schema_version==1 or data.schema_version==2 or data.schema_version==3) and data.contract_id==F.id and type(data.observations)=='table','invalid facade save')
     assert(type(data.settled)=='boolean' and data.payment==(data.settled and 400 or 0),'invalid settlement')
     assert(data.coverage_required==nil or type(data.coverage_required)=='boolean','invalid coverage mode')
     local s=F.new(data.coverage_required)
-    if data.schema_version==2 then
+    if data.schema_version>=2 then
         assert(F.lenses[data.lens],'unknown saved lens')
         s.lens=data.lens
     end

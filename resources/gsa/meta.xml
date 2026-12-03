@@ -1,0 +1,8 @@
+<meta>
+    <info name="GSA Survey Core" author="GSA contributors" version="0.1.0" type="script" />
+    <script src="core/codec.lua" type="server" />
+    <script src="core/science.lua" type="server" />
+    <script src="core/mission.lua" type="server" />
+    <script src="server/main.lua" type="server" />
+    <script src="client/main.lua" type="client" />
+</meta>

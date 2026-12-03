@@ -1,0 +1,10 @@
+results*.json
+__pycache__/
+*.save.json
+*.tmp
+*.dff
+*.txd
+*.col
+*.img
+*.exe
+*.dll

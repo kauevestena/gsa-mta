@@ -8,3 +8,6 @@ __pycache__/
 *.img
 *.exe
 *.dll
+
+# Local editor workspace settings
+/.vscode/

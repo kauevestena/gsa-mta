@@ -1,0 +1,109 @@
+-- First MMS contract: observation custody, two-view reconstruction and settlement.
+-- Synthetic feature completeness is a training proxy, NOT physical area coverage.
+local S,C,J=GSA.science,GSA.camera,GSA.codec
+local F={}
+GSA.facades=F
+F.id='facade-training-01'
+F.ids={'facade-a','facade-b','facade-c'}
+F.intrinsics={fx=160,fy=160,cx=160,cy=120,width=320,height=240,k1=0,k2=0}
+local known={}
+for _,id in ipairs(F.ids) do known[id]=true end
+local function finite(x) return type(x)=='number' and x==x and math.abs(x)<math.huge end
+local function vec(v,n)
+    if type(v)~='table' or #v~=n then return false end
+    for i=1,n do if not finite(v[i]) then return false end end
+    return true
+end
+local function norm(v) return math.sqrt(v[1]^2+v[2]^2+v[3]^2) end
+function F.new()
+    return {schema_version=1,contract_id=F.id,observations={},settled=false,payment=0}
+end
+-- Records contain measured pixels and estimated pose only, never target coordinates.
+-- Fixed teaching camera faces north: right=east, down=-up, forward=north.
+function F.acquire(s,o)
+    if s.settled then return false,'already_settled' end
+    if type(o)~='table' or type(o.id)~='string' or #o.id==0 or #o.id>80
+        or not known[o.feature_id] or not vec(o.pixel,2) or not vec(o.origin,3)
+        or not finite(o.tick) or o.tick<0 or o.tick%1~=0
+        or type(o.qualified)~='boolean' then return false,'invalid_observation' end
+    if not C.ray(F.intrinsics,o.pixel) then return false,'invalid_pixel' end
+    local record={id=o.id,feature_id=o.feature_id,pixel={o.pixel[1],o.pixel[2]},
+        origin={o.origin[1],o.origin[2],o.origin[3]},tick=o.tick,qualified=o.qualified}
+    for _,old in ipairs(s.observations) do
+        if old.id==record.id then
+            if J.encode(old)==J.encode(record) then return true,'duplicate' end
+            return false,'conflicting_id'
+        end
+    end
+    if #s.observations>=120 then return false,'observation_limit' end
+    s.observations[#s.observations+1]=record
+    return true
+end
+local function map_ray(o)
+    local d=C.ray(F.intrinsics,o.pixel)
+    return {origin=o.origin,direction={d[1],d[3],-d[2]}}
+end
+function F.process(s)
+    local by={}
+    local valid=0
+    for _,o in ipairs(s.observations) do
+        if o.qualified then
+            valid=valid+1
+            by[o.feature_id]=by[o.feature_id] or {}
+            by[o.feature_id][#by[o.feature_id]+1]=o
+        end
+    end
+    local points,missing={},{}
+    for _,id in ipairs(F.ids) do
+        local observations=by[id] or {}
+        local best
+        for i=1,#observations do for j=i+1,#observations do
+            local a,b=observations[i],observations[j]
+            -- Distinct viewpoints, minimum baseline, and bounded ray misclosure.
+            if norm(S.sub(a.origin,b.origin))>=1 then
+                local p=C.triangulate(map_ray(a),map_ray(b))
+                if p and p.ray_separation_m<=0.10 and
+                    (not best or p.convergence_rad>best.convergence_rad) then best=p end
+            end
+        end end
+        if best then points[#points+1]={feature_id=id,enu_m=best.enu_m,
+            ray_separation_m=best.ray_separation_m}
+        else missing[#missing+1]=id end
+    end
+    return {points=points,missing=missing,feature_completeness=#points/#F.ids,
+        valid_fraction=#s.observations>0 and valid/#s.observations or 0}
+end
+-- Evaluator receives separate independent synthetic references, never used by process.
+function F.evaluate(product,refs)
+    local sum,n=0,0
+    for _,p in ipairs(product.points) do
+        local ref=refs[p.feature_id]
+        if not vec(ref,3) then return {status='invalid',reason='missing_reference'} end
+        local d=norm(S.sub(p.enu_m,ref));sum=sum+d*d;n=n+1
+    end
+    if n<#F.ids then return {status='insufficient',reason='missing_features',missing=product.missing} end
+    local rmse=math.sqrt(sum/n)
+    if rmse>0.10 then return {status='rejected',reason='rmse_limit',rmse_m=rmse} end
+    if product.valid_fraction<0.80 then return {status='rejected',reason='image_quality',rmse_m=rmse} end
+    return {status='approved',rmse_m=rmse}
+end
+function F.deliver(s,refs)
+    if s.settled then return {status='already_settled',payment=s.payment} end
+    local q=F.evaluate(F.process(s),refs)
+    if q.status=='approved' then
+        s.settled=true;s.payment=400
+        q.payment=s.payment
+    end
+    return q
+end
+function F.restore(raw)
+    local data=J.decode(raw)
+    assert(data.schema_version==1 and data.contract_id==F.id and type(data.observations)=='table','invalid facade save')
+    assert(type(data.settled)=='boolean' and data.payment==(data.settled and 400 or 0),'invalid settlement')
+    local s=F.new()
+    for _,o in ipairs(data.observations) do
+        local ok,reason=F.acquire(s,o);assert(ok and reason~='duplicate','invalid saved observation')
+    end
+    s.settled=data.settled;s.payment=data.payment
+    return s
+end

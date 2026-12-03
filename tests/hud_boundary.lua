@@ -1,6 +1,6 @@
 -- MTA API doubles: exercise event ownership, throttle, private snapshots and lifecycle.
 local resource=assert(arg[1])
-for _,p in ipairs({'codec','science','camera','facades'}) do dofile(resource..'/core/'..p..'.lua') end
+for _,p in ipairs({'codec','science','camera','platform','facades'}) do dofile(resource..'/core/'..p..'.lua') end
 local handlers,commands,snapshots={}, {}, {}
 root={};resourceRoot={}
 local a,b={player=true,x=0,y=0,z=0},{player=true,x=50,y=50,z=0}
@@ -14,6 +14,8 @@ function getPlayerAccount(p) return p.account end
 function isGuestAccount() return false end
 function getAccountData() return false end
 function setAccountData() return true end
+function getPedOccupiedVehicle() return false end
+function setTimer(fn) timer=fn end
 function getElementPosition(p) return p.x,p.y,p.z end
 function getElementDimension() return 0 end
 function getElementInterior() return 0 end

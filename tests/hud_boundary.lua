@@ -51,3 +51,115 @@ assert(not snapshots[#snapshots].view.settled)
 source=a;handlers.onPlayerLogin();source=nil
 assert(snapshots[#snapshots].p==a and not snapshots[#snapshots].view.active)
 print('PASS HUD boundary: private state, spoof rejection, action whitelist, shared throttle, progress, guest settlement and reset')
+
+-- Drive a close pass past the three virtual panels. Real acquisition decides
+-- which cells are visible. Only MTA movement, clock and account I/O are doubles.
+local car={x=0,y=0,z=0}
+local account={}
+a.x,a.y,a.z=0,0,0
+a.account=account
+function getPedOccupiedVehicle(p) return p==a and car or false end
+function getVehicleOccupant(v,seat) assert(v==car and seat==0);return a end
+function getVehicleType(v) assert(v==car);return 'Automobile' end
+function getElementRotation(v) assert(v==car);return 0,0,270 end
+function getElementVelocity(v) assert(v==car);return 3/50,0,0 end
+function getAccountData(ac,key) return ac[key] end
+local failSave=false
+function setAccountData(ac,key,value)
+    if failSave then return false end
+    ac[key]=value
+    return true
+end
+local function act(action)
+    clock=clock+500
+    event(a,resourceRoot,action)
+    return snapshots[#snapshots].view
+end
+local function reconnect()
+    source=a;handlers.onPlayerQuit();source=nil
+    assert(not act('sync').active)
+    return act('start')
+end
+act('start')
+car.y=10
+for x=-9,9,1.5 do
+    car.x=x
+    act('capture')
+end
+local gap=act('deliver')
+assert(gap.platform=='car' and gap.reconstructed==3)
+assert(gap.reason=='coverage_limit' and gap.area_m2==6 and not gap.settled and gap.payment==0)
+for _,target in ipairs(gap.targets) do
+    assert(table.concat(target.cells,',')=='1,2','both upper cells should be missing')
+end
+local restored=reconnect()
+assert(restored.total==gap.total and restored.reason=='coverage_limit' and restored.area_m2==6)
+
+-- A second, wider pass triggers a new observation at a 3 m sampling interval.
+car.x,car.y=-3,0
+assert(act('auto').auto)
+timer()
+for i=1,5 do
+    clock=clock+200
+    car.x=-3+0.6*i
+    timer()
+end
+local full=act('status')
+assert(full.auto and full.total==gap.total+3 and full.area_m2==12 and full.status=='approved')
+for _,target in ipairs(full.targets) do assert(table.concat(target.cells,',')=='1,2,3,4') end
+
+failSave=true
+local failed=act('deliver')
+assert(not failed.settled and failed.payment==0)
+failSave=false
+assert(not reconnect().settled)
+local delivered=act('deliver')
+assert(delivered.settled and delivered.payment==400)
+local saved=account['gsa.facade.training.v1']
+assert(reconnect().settled)
+local repeated=act('deliver')
+assert(repeated.payment==400 and repeated.total==full.total)
+assert(account['gsa.facade.training.v1']==saved)
+print('PASS simulated vehicle contract: 6/12 cells, rejected delivery, reload, 12/12 after automatic recollection, payment retry and reconnect')
+
+-- Exercise the actual client draw handler with the server snapshots above.
+-- A hollow cell has a 4x4 inset. Its position encodes west/east and lower/upper.
+localPlayer=a
+function guiGetScreenSize() return 1280,720 end
+function getScreenFromWorldPosition() return nil end
+function tocolor(r,g,b,alpha) return {r,g,b,alpha} end
+local holes,cells,labels
+function dxDrawRectangle(x,y,w,h)
+    if w==8 and h==8 then cells[#cells+1]={x=x,y=y} end
+    if w==4 and h==4 then holes[#holes+1]={x=x,y=y} end
+end
+function dxDrawText(label) labels[#labels+1]=label end
+dofile(resource..'/client/main.lua')
+local function render(view)
+    source=resourceRoot
+    handlers['gsa:surveySnapshot'](view)
+    source=nil
+    holes,cells,labels={},{},{}
+    handlers.onClientRender()
+    return table.concat(labels,'\n')
+end
+assert(render(gap):find('Make a wider pass',1,true))
+assert(#cells==12 and #holes==6)
+table.sort(cells,function(a,b)
+    if a.y==b.y then return a.x<b.x end
+    return a.y<b.y
+end)
+for index,cell in ipairs(cells) do
+    local inset=false
+    for _,hole in ipairs(holes) do
+        if hole.x>cell.x and hole.x<cell.x+8 and hole.y>cell.y and hole.y<cell.y+8 then inset=true end
+    end
+    assert(inset==((index-1)%4<2),'only the upper row of each panel should be hollow')
+end
+assert(render(full):find('Deliver product',1,true) and #cells==12 and #holes==0)
+local oldView={}
+for k,v in pairs(full) do oldView[k]=v end
+oldView.coverage_required=false
+local legacyText=render(oldView)
+assert(legacyText:find('Legacy training',1,true) and not legacyText:find('/4 cells',1,true))
+print('PASS client draw calls: upper gaps hollow, completed coverage, legacy display')

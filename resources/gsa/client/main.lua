@@ -71,10 +71,31 @@ addEventHandler('onClientRender',root,function()
     else text('Legacy training: feature-only QC',x+12*scale,y+90*scale) end
     local same=getElementDimension(localPlayer)==state.dimension and getElementInterior(localPlayer)==state.interior
     local px,py,pz=getElementPosition(localPlayer)
+    if state.coverage_required then
+        text('Hollow = gap  |  west left, upper cells on top',x+12*scale,y+108*scale)
+    end
     for i,t in ipairs(state.targets or {}) do
         local color=t.complete and green or (t.count>0 and amber or white)
-        local status=t.complete and 'Mapped' or (t.count>0 and 'More parallax' or 'Not captured')
-        text(string.format('%s  %s | %d/4 cells',string.upper(t.id),status,#(t.cells or {})),x+12*scale,y+(108+i*20)*scale,color)
+        local status=t.complete and '3D ready' or (t.count>0 and 'More parallax' or 'Not captured')
+        local rowY=y+(108+i*20)*scale
+        local label=string.upper(t.id)..'  '..status
+        if state.coverage_required then
+            local covered={}
+            for _,id in ipairs(t.cells) do covered[id]=true end
+            -- IDs 1/2 are lower west/east; IDs 3/4 are upper west/east.
+            for id=1,4 do
+                local cellX=x+(12+(id-1)%2*9)*scale
+                local cellY=rowY+(1-math.floor((id-1)/2))*9*scale
+                dxDrawRectangle(cellX,cellY,8*scale,8*scale,covered[id] and green or amber)
+                if not covered[id] then
+                    dxDrawRectangle(cellX+2*scale,cellY+2*scale,4*scale,4*scale,bg)
+                end
+            end
+            label=label..string.format(' | %d/4 cells',#t.cells)
+            text(label,x+38*scale,rowY,color)
+        else
+            text(label,x+12*scale,rowY,color)
+        end
         if same and distance(px,py,pz,t.x,t.y,t.z)<=60 then
             -- Screen projection is a virtual navigation overlay, not a visibility test.
             local sx,sy=getScreenFromWorldPosition(t.x,t.y,t.z)
@@ -92,8 +113,10 @@ addEventHandler('onClientRender',root,function()
     local guide
     if not same then guide='Return to original interior / dimension.'
     elseif state.settled then guide='Training ledger: '..tostring(state.payment or 0)..' Coords'
-    elseif state.coverage_required and (state.coverage or 0)<0.90 and reconstructed==3 then guide='Recollect missing surface cells.'
-    elseif reconstructed==3 then guide=state.can_save and 'F7  Deliver product' or 'Log in to deliver durably.'
+    elseif state.reason=='coverage_limit' then guide='Make a wider pass facing the hollow cells.'
+    elseif state.reason=='rmse_limit' then guide='Position error too high. Recheck viewpoints.'
+    elseif state.reason=='image_quality' then guide='Image quality too low. Recollect clear views.'
+    elseif state.status=='approved' then guide=state.can_save and 'F7  Deliver product' or 'Log in to deliver durably.'
     elseif (state.total or 0)==0 then guide='C  Capture from the starting area'
     else guide='Move east/west 2+ m and capture again.' end
     text(guide,x+12*scale,y+216*scale,cyan,true)

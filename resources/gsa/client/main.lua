@@ -202,7 +202,16 @@ addEventHandler('onClientRender',root,function()
     dxDrawRectangle(x,y,w,(340+extra)*scale,bg)
     dxDrawRectangle(x,y,w,3*scale,cyan)
     text(contract.training and 'MMS / FACADE TRAINING' or 'MMS / '..string.upper(contract.title),x+12*scale,y+10*scale,cyan,true)
-    text('Synthetic targets | ideal platform pose',x+12*scale,y+30*scale)
+    local nav=state.nav
+    if nav then
+        local navText={gnss='GNSS + IMU/DMI',dead_reckoning='GNSS OUTAGE: dead reckoning',
+            initializing='waiting for GNSS fix',no_unit='no navigation unit'}
+        local sigma=nav.sigma_m and string.format(' %.2f m',nav.sigma_m) or ''
+        local good=nav.mode=='gnss' and nav.sigma_m and nav.sigma_m<=nav.limit_m
+        text('Pose: '..(navText[nav.mode] or nav.mode)..sigma,x+12*scale,y+30*scale,good and green or amber)
+    else
+        text('Synthetic targets | ideal platform pose',x+12*scale,y+30*scale)
+    end
     local reconstructed=state.reconstructed or 0
     local features=state.features or #targets
     if features<1 then features=3 end
@@ -252,6 +261,17 @@ addEventHandler('onClientRender',root,function()
             end
         end
     end
+    for _,o in ipairs(state.outages or {}) do
+        local cx,cy=(o.x1+o.x2)/2,(o.y1+o.y2)/2
+        if same and distance(px,py,pz,cx,cy,o.z)<=80 then
+            -- Virtual GNSS outage zone (an overpass in the teaching scenario).
+            local sx,sy=getScreenFromWorldPosition(cx,cy,o.z+4)
+            if sx and sy then
+                dxDrawText(string.format('GNSS OUTAGE (virtual overpass) | %.0f m',distance(px,py,pz,cx,cy,o.z)),
+                    sx-150*scale,sy,sx+150*scale,sy+20*scale,amber,scale,'default-bold','center')
+            end
+        end
+    end
     local qc=state.settled and 'Delivered' or (state.status or 'pending')
     local metric=state.rmse and string.format(' | RMSE %.3f m',state.rmse) or ''
     text('QC: '..qc..metric,x+12*scale,at(194),(state.status=='approved' or state.settled) and green or amber,true)
@@ -261,6 +281,9 @@ addEventHandler('onClientRender',root,function()
         guide=contract.training and 'Training ledger: '..tostring(state.payment or 0)..' Coords'
             or string.format('Paid %d Coords. %s  Next contract',state.payment or 0,key('gsa_board'))
     elseif state.wasted then guide='Respawn to resume acquisition.'
+    elseif nav and nav.mode=='no_unit' then guide='Buy the navigation unit ('..key('gsa_board')..') to georeference images.'
+    elseif nav and nav.mode=='initializing' then guide='Hold still in open sky for a GNSS fix.'
+    elseif nav and nav.sigma_m and nav.sigma_m>nav.limit_m then guide='Pose too uncertain: drive back into GNSS coverage.'
     elseif unseenNorth and state.platform=='handheld' then
         guide='Handheld camera faces north. Mount it on a vehicle for north-facing panels.'
     elseif state.reason=='coverage_limit' then

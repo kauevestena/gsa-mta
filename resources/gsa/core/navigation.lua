@@ -12,9 +12,9 @@ GSA.navigation=N
 -- Teaching unit profile (approximate MEMS grade, documented, not calibrated):
 -- RTK-grade GNSS fixes at 1 Hz, accelerometer bias of a few mg, wheel speed
 -- and non-holonomic pseudo-measurements at the 5 Hz navigation rate.
-N.unit={gnss_h_m=0.02,gnss_v_m=0.03,gnss_period_s=1,accel_noise=0.05,accel_bias_max=0.03,
+N.unit={gnss_h_m=0.02,gnss_v_m=0.03,gnss_period_s=1,accel_noise=0.05,accel_bias_max=0.015,
     process_accel=0.08,dmi_mps=0.05,nhc_mps=0.05,zupt_mps=0.01,
-    stationary_samples=5,stationary_speed=0.05,stationary_accel=0.1}
+    stationary_samples=5,stationary_speed=0.05,stationary_accel=0.25}
 local function finite(x) return type(x)=='number' and x==x and math.abs(x)<math.huge end
 local function zeros(r,c)
     local m={}

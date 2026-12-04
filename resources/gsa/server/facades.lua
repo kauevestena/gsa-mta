@@ -1,11 +1,12 @@
 -- Server-owned synthetic MMS contracts. No remotely triggered coordinates or rewards.
 -- Existing world geometry is not queried: contracts use virtual targets.
-local F,S,J,P,Q,K,C=GSA.facades,GSA.science,GSA.codec,GSA.platform,GSA.quality,GSA.contracts,GSA.career
+local F,S,J,P,Q,K,C,N=GSA.facades,GSA.science,GSA.codec,GSA.platform,GSA.quality,GSA.contracts,GSA.career,GSA.navigation
 local sessions={}
 local careers={}
 local actionTimes={}
 local feedback={}
 local auto={}
+local navs={}
 local function tell(p,msg) feedback[p]=msg;outputChatBox('[GSA MMS] '..msg,p,180,230,255) end
 local function valid(p) return isElement(p) and getElementType(p)=='player' end
 local function accountKey(p)
@@ -53,7 +54,8 @@ local function platformFrame(p)
         local position=S.from_engine({x,y,z})
         local pose,err=P.vehicle_pose(position,rx,ry,rz,P.profiles[profile])
         if not pose then return nil,err end
-        return {position=position,pose=pose,profile=profile,key=vehicle}
+        return {position=position,pose=pose,profile=profile,key=vehicle,rotation={rx,ry,rz},
+            axes=P.vehicle_axes(rx,ry,rz)}
     end
     local x,y,z=getElementPosition(p)
     local position=S.from_engine({x,y,z})
@@ -61,6 +63,86 @@ local function platformFrame(p)
 end
 local function eligible(p,s)
     return getElementDimension(p)==s.dimension and getElementInterior(p)==s.interior
+end
+
+-- Integrated navigation (contracts with navigation='integrated').
+-- Synthetic sensors read engine truth here only; the filter sees measurements.
+local function integrated(s) return s~=nil and contractOf(s).navigation=='integrated' end
+local function inOutage(s,position)
+    local pos=S.to_engine(position)
+    local e,n=pos[1]-s.anchor[1],pos[2]-s.anchor[2]
+    for _,o in ipairs(contractOf(s).gnss_outages or {}) do
+        if e>=o.min[1] and e<=o.max[1] and n>=o.min[2] and n<=o.max[2] then return true end
+    end
+    return false
+end
+local function dot(a,b) return a[1]*b[1]+a[2]*b[2]+a[3]*b[3] end
+local function navStep(p,s,frame,nowMs)
+    local u=N.unit
+    local nav=navs[p]
+    if not nav or nav.key~=frame.key then
+        local g=N.rng(nowMs+7919)
+        local b=u.accel_bias_max
+        nav={key=frame.key,rng=g,samples={},bias={(2*g.uniform()-1)*b,(2*g.uniform()-1)*b,(2*g.uniform()-1)*b}}
+        navs[p]=nav
+    end
+    local g=nav.rng
+    local t=nowMs/1000
+    local vx,vy,vz=getElementVelocity(frame.key)
+    if type(vx)~='number' or type(vy)~='number' or type(vz)~='number' then navs[p]=nil;return end
+    local v={vx*50,vy*50,vz*50}
+    local accel={0,0,0}
+    if nav.last and t>nav.last.t and t-nav.last.t<=0.5 then
+        for i=1,3 do accel[i]=(v[i]-nav.last.v[i])/(t-nav.last.t) end
+    end
+    nav.last={t=t,v=v}
+    local measured={}
+    for i=1,3 do measured[i]=accel[i]+nav.bias[i]+g.normal()*u.accel_noise end
+    local f=nav.filter
+    -- A sampling gap (server stall, clock wrap) invalidates the motion model:
+    -- reinitialise from the next GNSS fix rather than trust the extrapolation.
+    if f and (t<=f.time_s or t-f.time_s>0.5) then nav.filter=nil;nav.accel=nil;f=nil end
+    -- Abrupt manoeuvres (crashes, hard braking) break the constant-acceleration
+    -- assumption: inflate process noise with the change in measured acceleration.
+    local jerk=0
+    if nav.accel then for i=1,3 do jerk=jerk+(measured[i]-nav.accel[i])^2 end end
+    nav.accel=measured
+    if f then N.predict(f,t,measured,u.process_accel+0.5*math.sqrt(jerk)) end
+    local speed
+    if f and frame.axes then
+        local forward,right=frame.axes.forward,frame.axes.right
+        local along,side=dot(v,forward),dot(v,right)
+        local slip=math.min(1,math.abs(side)/math.max(math.abs(along),1))
+        speed=along+g.normal()*u.dmi_mps
+        N.dmi(f,speed,forward,u.dmi_mps,slip)
+        N.nhc(f,right,frame.axes.up,u.nhc_mps)
+    end
+    nav.samples[#nav.samples+1]={speed=speed,accel=measured}
+    if #nav.samples>10 then table.remove(nav.samples,1) end
+    if f and N.stationary(nav.samples,u.stationary_samples,u.stationary_speed,u.stationary_accel) then
+        N.zupt(f,u.zupt_mps)
+    end
+    nav.outage=inOutage(s,frame.position)
+    if not nav.outage and (not nav.fixTime or t-nav.fixTime>=u.gnss_period_s or t<nav.fixTime) then
+        local q=frame.position
+        local fix={q[1]+g.normal()*u.gnss_h_m,q[2]+g.normal()*u.gnss_h_m,q[3]+g.normal()*u.gnss_v_m}
+        if f then N.gnss(f,fix,u.gnss_h_m,u.gnss_v_m)
+        else nav.filter=N.new(t,fix,{u.gnss_h_m,u.gnss_h_m,u.gnss_v_m},1) end
+        nav.fixTime=t
+    end
+end
+-- Camera pose from the estimated position with the (ideal) platform attitude.
+local function estimatedPose(p,frame,nowMs)
+    local nav=navs[p]
+    if not nav or nav.key~=frame.key or not nav.filter then return nil,'navigation_initializing' end
+    local estimate=N.at(nav.filter,nowMs/1000)
+    local position=N.position(estimate)
+    local pose
+    if frame.rotation then
+        local r=frame.rotation
+        pose=P.vehicle_pose(position,r[1],r[2],r[3],P.profiles[frame.profile])
+    else pose=P.pose(position,0,P.profiles.handheld) end
+    return pose,N.sigma_3d(estimate)
 end
 local function persist(p,s)
     local a=accountKey(p)
@@ -167,7 +249,22 @@ local function capture(p,quiet,frame)
         if not quiet then tell(p,'Return to the survey area.') end;return
     end
     local pose=frame.pose
-    local origin=pose.origin
+    local recorded,sigma=pose,nil
+    if contract.navigation=='integrated' then
+        local function refuse(msg) if quiet then feedback[p]=msg else tell(p,msg) end end
+        if not C.may_use(profile,contract,'nav-unit') then
+            refuse('No '..K.item['nav-unit'].name..' owned. Buy it on the contract board.');return
+        end
+        local estimated,why=estimatedPose(p,frame,getTickCount())
+        if not estimated then refuse('Navigation initializing: wait for a GNSS fix.');return end
+        sigma=why
+        if sigma>contract.max_pose_sigma_m then
+            refuse(string.format('Pose uncertainty %.2f m exceeds %.2f m; regain GNSS before capturing.',sigma,contract.max_pose_sigma_m));return
+        end
+        recorded=estimated
+    end
+    -- Acquisition projects with the true pose; the record keeps the estimated one.
+    local origin=recorded.origin
     local targets=refs(s);local count=0
     local vx,vy,vz=getElementVelocity(frame.key)
     if type(vx)~='number' or type(vy)~='number' or type(vz)~='number' then
@@ -178,14 +275,14 @@ local function capture(p,quiet,frame)
     local sampleMs=getTickCount()%4294967296
     local lens=F.lenses[s.data.lens]
     local camera={calibration_id=s.data.lens,sample_ms=sampleMs,exposure_s=Q.exposure_s,
-        platform=frame.profile,pose_source='ideal'}
+        platform=frame.profile,pose_source=sigma and 'integrated' or 'ideal',position_sigma_m=sigma}
     -- Synthetic acquisition projects truth only here. Ideal estimated pose is explicitly labelled.
     for _,panel in ipairs(contract.panels) do
         local id=panel.id
         local image,reason=Q.capture(lens.intrinsics,pose,targets[id],velocity,boxes,Q.normals[panel.facing])
         if image then
             local o={id='capture-'..(#s.data.observations+1),feature_id=id,pixel=image.pixel,
-                origin=origin,heading=pose.heading,camera_to_enu_xyzw=pose.camera_to_enu_xyzw,
+                origin=origin,heading=recorded.heading,camera_to_enu_xyzw=recorded.camera_to_enu_xyzw,
                 tick=math.floor(sampleMs%2147483648*0.06),camera=camera,
                 qualified=true,cells=image.cells,blur_px=image.blur_px}
             local ok,why=F.acquire(s.data,o);if ok then count=count+1 else rejected[why]=true end
@@ -233,7 +330,7 @@ local function accept(p,id)
     saveCareer(p,profile)
     if sessions[p] and sessions[p].data.contract_id~=id then
         -- Observations of the previous contract are already saved per capture.
-        sessions[p]=nil;auto[p]=nil
+        sessions[p]=nil;auto[p]=nil;navs[p]=nil
     end
     tell(p,'Accepted '..contract.title..' ('..contract.payment..' Coords). '..contract.brief)
     start(p)
@@ -293,6 +390,20 @@ local function snapshot(p)
         view.auto=auto[p]~=nil
         view.wasted=isPedDead(p)==true
         local frame=platformFrame(p);view.platform=frame and frame.profile or 'unavailable'
+        if integrated(session) then
+            local nav=navs[p]
+            local owned=C.may_use(profile,contract,'nav-unit')
+            local mode='initializing'
+            if not owned then mode='no_unit'
+            elseif nav and nav.filter then mode=nav.outage and 'dead_reckoning' or 'gnss' end
+            view.nav={mode=mode,sigma_m=nav and nav.filter and N.sigma_3d(nav.filter) or nil,
+                limit_m=contract.max_pose_sigma_m}
+            view.outages={}
+            for _,o in ipairs(contract.gnss_outages) do
+                view.outages[#view.outages+1]={x1=session.anchor[1]+o.min[1],y1=session.anchor[2]+o.min[2],
+                    x2=session.anchor[1]+o.max[1],y2=session.anchor[2]+o.max[2],z=session.anchor[3]}
+            end
+        end
         view.targets={}
         for i,panel in ipairs(contract.panels) do
             local at=panelPosition(session,panel)
@@ -368,7 +479,7 @@ addEventHandler('gsa:surveyAction',resourceRoot,function(action,argument)
     dispatch(client,action,argument)
 end,false)
 local function reset(p,notify)
-    sessions[p]=nil;careers[p]=nil;actionTimes[p]=nil;feedback[p]=nil;auto[p]=nil
+    sessions[p]=nil;careers[p]=nil;actionTimes[p]=nil;feedback[p]=nil;auto[p]=nil;navs[p]=nil
     if notify and valid(p) then snapshot(p) end
 end
 addEventHandler('onPlayerQuit',root,function() reset(source,false) end)
@@ -378,6 +489,7 @@ addEventHandler('onPlayerLogin',root,function() reset(source,true) end)
 addEventHandler('onPlayerWasted',root,function()
     local p=source
     if not sessions[p] then return end
+    navs[p]=nil
     if auto[p] then auto[p]=nil;tell(p,'Acquisition interrupted: automatic capture stopped. Observations kept.') end
     snapshot(p)
 end)
@@ -385,6 +497,13 @@ addEventHandler('onPlayerSpawn',root,function() if sessions[source] then snapsho
 
 -- Sample current platform at 5 Hz; never recreate a missed image at an old pose.
 setTimer(function()
+    local now=getTickCount()
+    -- Navigation runs at the same 5 Hz sampling, before any automatic exposure.
+    for p,s in pairs(sessions) do
+        local frame=valid(p) and integrated(s) and not s.data.settled and eligible(p,s) and not isPedDead(p)
+            and C.may_use(career(p),contractOf(s),'nav-unit') and platformFrame(p)
+        if frame then navStep(p,s,frame,now) else navs[p]=nil end
+    end
     for p,track in pairs(auto) do
         local session=sessions[p]
         if not valid(p) or not session or session.data.settled or #session.data.observations>=120 then

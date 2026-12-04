@@ -24,13 +24,22 @@ function P.pose(position,heading,profile)
 end
 -- MTA reports degrees in the requested intrinsic Z-X-Y order. At zero
 -- attitude, vehicle XYZ is right/forward/up and the camera is right/down/forward.
-function P.vehicle_pose(position,rx,ry,rz,profile)
-    if not finite(rx) or not finite(ry) or not finite(rz) then return nil,'attitude_unavailable' end
+local function bodyRotation(rx,ry,rz)
     local x,y,z=math.rad(rx)/2,math.rad(ry)/2,math.rad(rz)/2
     local qx={math.sin(x),0,0,math.cos(x)}
     local qy={0,math.sin(y),0,math.cos(y)}
     local qz={0,0,math.sin(z),math.cos(z)}
-    local body=S.compose_rotation(qz,S.compose_rotation(qx,qy))
+    return S.compose_rotation(qz,S.compose_rotation(qx,qy))
+end
+-- Vehicle right, forward and up unit vectors in ENU (for wheel aiding).
+function P.vehicle_axes(rx,ry,rz)
+    if not finite(rx) or not finite(ry) or not finite(rz) then return nil,'attitude_unavailable' end
+    local body=bodyRotation(rx,ry,rz)
+    return {right=S.rotate(body,{1,0,0}),forward=S.rotate(body,{0,1,0}),up=S.rotate(body,{0,0,1})}
+end
+function P.vehicle_pose(position,rx,ry,rz,profile)
+    if not finite(rx) or not finite(ry) or not finite(rz) then return nil,'attitude_unavailable' end
+    local body=bodyRotation(rx,ry,rz)
     local yaw=profile.yaw/2
     local mountYaw={0,0,math.sin(yaw),math.cos(yaw)}
     local cameraToBody=S.compose_rotation(mountYaw,{-math.sqrt(0.5),0,0,math.sqrt(0.5)})

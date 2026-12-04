@@ -54,13 +54,16 @@ function F.acquire(s,o)
         local c=o.camera
         if type(c)~='table' or not F.lenses[c.calibration_id]
             or not finite(c.sample_ms) or c.sample_ms<0 or c.sample_ms>=4294967296 or c.sample_ms%1~=0
-            or not finite(c.exposure_s) or c.exposure_s<=0 or c.pose_source~='ideal'
+            or not finite(c.exposure_s) or c.exposure_s<=0
+            or (c.pose_source~='ideal' and c.pose_source~='integrated')
+            or (c.pose_source=='integrated' and (not finite(c.position_sigma_m) or c.position_sigma_m<0))
+            or (c.pose_source=='ideal' and c.position_sigma_m~=nil)
             or not GSA.platform.profiles[c.platform] or (o.heading==nil and q==nil) then
             return false,'invalid_camera_record'
         end
         lens=F.lenses[c.calibration_id]
         record.camera={calibration_id=c.calibration_id,sample_ms=c.sample_ms,exposure_s=c.exposure_s,
-            platform=c.platform,pose_source=c.pose_source}
+            platform=c.platform,pose_source=c.pose_source,position_sigma_m=c.position_sigma_m}
     end
     if not C.ray(lens.intrinsics,o.pixel) then return false,'invalid_pixel' end
     if o.heading~=nil then record.heading=o.heading end
@@ -95,6 +98,44 @@ local function map_ray(o)
     local lens=F.lenses[o.camera and o.camera.calibration_id or F.standard]
     return GSA.platform.ray(lens.intrinsics,o,o.pixel)
 end
+-- Weighted least-squares point closest to all rays (sum of squared
+-- perpendicular distances). Solved relative to the first origin for precision.
+-- Returns nil if the normal matrix is singular or the point is behind a camera.
+local function det3(m)
+    return m[1][1]*(m[2][2]*m[3][3]-m[2][3]*m[3][2])-m[1][2]*(m[2][1]*m[3][3]-m[2][3]*m[3][1])
+        +m[1][3]*(m[2][1]*m[3][2]-m[2][2]*m[3][1])
+end
+local function intersect(rays)
+    local o0=rays[1].origin
+    local A={{0,0,0},{0,0,0},{0,0,0}};local b={0,0,0};local total=0
+    for _,r in ipairs(rays) do
+        local d,w=r.direction,r.weight or 1
+        local o=S.sub(r.origin,o0)
+        for i=1,3 do for j=1,3 do
+            local m=(i==j and 1 or 0)-d[i]*d[j]
+            A[i][j]=A[i][j]+w*m;b[i]=b[i]+w*m*o[j]
+        end end
+        total=total+w
+    end
+    local D=det3(A)
+    if not (math.abs(D)>1e-12*total^3) then return nil end
+    local x={}
+    for k=1,3 do
+        local M={{A[1][1],A[1][2],A[1][3]},{A[2][1],A[2][2],A[2][3]},{A[3][1],A[3][2],A[3][3]}}
+        for i=1,3 do M[i][k]=b[i] end
+        x[k]=det3(M)/D
+    end
+    local sum=0
+    for _,r in ipairs(rays) do
+        local v=S.sub(x,S.sub(r.origin,o0))
+        local along=v[1]*r.direction[1]+v[2]*r.direction[2]+v[3]*r.direction[3]
+        if along<=0 then return nil end
+        local perp=S.sub(v,S.scale(r.direction,along))
+        sum=sum+(r.weight or 1)*(perp[1]^2+perp[2]^2+perp[3]^2)
+    end
+    return {enu_m=S.add(o0,x),residual_m=math.sqrt(sum/total)}
+end
+F.intersect=intersect
 function F.process(s)
     local ids=contract(s).ids
     local by={}
@@ -106,7 +147,11 @@ function F.process(s)
             covered[o.feature_id]=covered[o.feature_id] or {}
             for _,id in ipairs(o.cells or {}) do covered[o.feature_id][id]=true end
             by[o.feature_id]=by[o.feature_id] or {}
-            by[o.feature_id][#by[o.feature_id]+1]=map_ray(o)
+            local ray=map_ray(o)
+            -- Weight by recorded pose uncertainty; ideal poses share the 2 cm floor.
+            local sigma=o.camera and o.camera.position_sigma_m or 0
+            ray.weight=1/(sigma*sigma+0.02*0.02)
+            by[o.feature_id][#by[o.feature_id]+1]=ray
         end
     end
     local points,missing={},{}
@@ -122,8 +167,13 @@ function F.process(s)
                     (not best or p.convergence_rad>best.convergence_rad) then best=p end
             end
         end end
-        if best then points[#points+1]={feature_id=id,enu_m=best.enu_m,
-            ray_separation_m=best.ray_separation_m}
+        if best then
+            -- A valid pair proves the feature is triangulable; the estimate then
+            -- uses every qualified ray, so recollection can always improve it.
+            local all=intersect(observations)
+            local point=all or best
+            points[#points+1]={feature_id=id,enu_m=point.enu_m,
+                ray_separation_m=all and all.residual_m or best.ray_separation_m,rays=#observations}
         else missing[#missing+1]=id end
     end
     local count,by_panel=0,{}

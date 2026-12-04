@@ -1,6 +1,6 @@
 -- MTA API doubles: exercise event ownership, throttle, private snapshots and lifecycle.
 local resource=assert(arg[1])
-for _,p in ipairs({'codec','science','camera','platform','quality','contracts','facades','career'}) do dofile(resource..'/core/'..p..'.lua') end
+for _,p in ipairs({'codec','science','camera','platform','quality','navigation','contracts','facades','career'}) do dofile(resource..'/core/'..p..'.lua') end
 local handlers,commands,snapshots={}, {}, {}
 root={};resourceRoot={}
 local a,b={player=true,x=0,y=0,z=0},{player=true,x=50,y=50,z=0}
@@ -299,6 +299,76 @@ source=a;handlers.onPlayerLogin();source=nil
 inCar=false
 print('PASS career handlers: locked board, argument validation, training credit, purchases, site travel, owned equipment, two-sided bicycle survey, reconciled ledger, guest purchase refused')
 
+-- Integrated navigation: the recorded pose is estimated, never the truth.
+a.account={['gsa.career.v1']=GSA.codec.encode({schema_version=1,active='sfo-overpass-corridor',purchases={'car'},
+    delivered={['facade-training-01']={payment=400},['lsia-hangar-row']={payment=600},
+        ['verdant-street-pair']={payment=1200},['lva-terminal-frontage']={payment=1600}}})}
+local navAccount=a.account
+source=a;handlers.onPlayerLogin();source=nil
+local speed=0
+function getElementVelocity(v) if v==car then return speed/50,0,0 end;return 0,0,0 end
+inCar,vehicleType,yaw=true,'Automobile',270
+a.x,a.y,a.z=-1300,-300,14
+car.x,car.y,car.z=a.x,a.y,a.z
+v=act('start')
+assert(v.active and v.contract.id=='sfo-overpass-corridor' and v.nav.mode=='no_unit' and #v.outages==1)
+assert(v.outages[1].x1==-1308 and v.outages[1].x2==-1292)
+assert(act('capture').total==0)
+v=send('buy','nav-unit');assert(owned(v,'nav-unit') and v.balance==2100 and v.nav.mode=='initializing')
+assert(act('capture').total==0) -- no fix yet
+-- Positions follow the mocked velocity exactly (trapezoidal, constant acceleration).
+local function tick(target)
+    local before=speed
+    speed=target or speed
+    clock=clock+200
+    car.x=car.x+(before+speed)/2*0.2;a.x=car.x
+    timer()
+end
+car.x=-1300-26;a.x=car.x
+for _=1,6 do tick() end
+v=act('status');assert(v.nav.mode=='gnss' and v.nav.sigma_m<0.06)
+assert(act('auto').auto)
+local modes={}
+for i=1,60 do
+    tick(math.min(5,0.5*i)) -- 2.5 m/s2 up to 5 m/s
+    local view=snapshots[#snapshots].view
+    if view.nav then modes[view.nav.mode]=true end
+end
+for i=9,0,-1 do tick(0.5*i) end
+v=act('status')
+assert(modes.gnss and modes.dead_reckoning,'expected captures with and without GNSS')
+assert(v.reconstructed==6 and v.status=='approved' and v.area_m2==24,tostring(v.reason))
+assert(v.rmse>1e-4 and v.rmse<0.10,'integrated RMSE '..tostring(v.rmse))
+local saved=GSA.codec.decode(navAccount['gsa.contract.sfo-overpass-corridor.v1'])
+local maxSigma=0
+for _,o in ipairs(saved.data.observations) do
+    assert(o.camera.pose_source=='integrated' and o.camera.position_sigma_m>0)
+    maxSigma=math.max(maxSigma,o.camera.position_sigma_m)
+end
+assert(maxSigma<=0.15)
+local integratedView=v
+-- On foot inside the outage there is no wheel aiding: uncertainty grows until refused.
+act('auto')
+inCar=false
+local walk=0
+function getElementVelocity(v) if v==car then return speed/50,0,0 end;return walk/50,0,0 end
+a.x=-1300-20
+for _=1,6 do clock=clock+200;timer() end
+assert(act('status').nav.mode=='gnss')
+walk=2
+for _=1,50 do clock=clock+200;a.x=a.x+0.4;timer() end
+walk=0
+for _=1,10 do clock=clock+200;timer() end
+v=act('capture')
+assert(v.total==#saved.data.observations and v.nav.mode=='dead_reckoning' and v.nav.sigma_m>0.15)
+assert(v.message:find('Pose uncertainty',1,true))
+-- Delivery pays once; reload keeps the integrated observations and their sigma.
+a.x=-1300-20
+for _=1,6 do clock=clock+200;timer() end
+v=act('deliver');assert(v.settled and v.payment==2000 and v.balance==4100)
+v=reconnect();assert(v.settled and v.rmse==integratedView.rmse)
+print(string.format('PASS integrated navigation: nav unit required, GNSS init, drive through outage (RMSE %.3f m, max sigma %.3f m), on-foot outage refusal, delivery and reload',integratedView.rmse,maxSigma))
+
 -- Exercise the actual client draw handler with the server snapshots above.
 -- A hollow cell has a 4x4 inset. Its position encodes west/east and lower/upper.
 localPlayer=a
@@ -392,7 +462,7 @@ commands.gsa_board()
 assert(keyFunctions.arrow_u and keyFunctions.arrow_d and sent[#sent]=='sync')
 keyFunctions.arrow_d();keyFunctions.arrow_d()
 commands.gsa_start();assert(sent[#sent]=='accept' and sentArgs[#sent]=='verdant-street-pair')
-keyFunctions.arrow_u();keyFunctions.arrow_u();keyFunctions.arrow_u()
+keyFunctions.arrow_u();keyFunctions.arrow_u();keyFunctions.arrow_u();keyFunctions.arrow_u()
 commands.gsa_start();assert(sent[#sent]=='buy' and sentArgs[#sent]=='wide-v1')
 holes,cells,labels={},{},{};handlers.onClientRender()
 local boardText=table.concat(labels,'\n')
@@ -405,4 +475,11 @@ snapshot(verdantView)
 assert(next(blips)==nil)
 local sixPanels=render(verdantView)
 assert(#cells==24 and #holes==0 and sixPanels:find('faces north',1,true) and sixPanels:find('6/6 reconstructed',1,true))
+local navText=render(integratedView)
+assert(navText:find('Pose: GNSS + IMU/DMI',1,true) and navText:find('SF AIRPORT OVERPASS CORRIDOR',1,true))
+local lost={}
+for k,val in pairs(integratedView) do lost[k]=val end
+lost.settled=false;lost.nav={mode='dead_reckoning',sigma_m=0.4,limit_m=0.15}
+navText=render(lost)
+assert(navText:find('GNSS OUTAGE: dead reckoning 0.40 m',1,true) and navText:find('drive back into GNSS coverage',1,true))
 print('PASS client board: site blip, navigation, accept and buy requests, six-panel HUD')

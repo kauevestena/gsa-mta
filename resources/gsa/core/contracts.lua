@@ -40,6 +40,16 @@ K.catalog={
             panel('bay-4',2,12,3.5,'S'),panel('bay-5',6,12,3.5,'S'),panel('bay-6',10,12,3.5,'S')},
         obstructions={box(-4.3,7,0,-3.7,7.6,6),box(3.7,7,0,4.3,7.6,6)},
         max_rmse_m=0.10,min_coverage=0.90,min_valid=0.80},
+    {id='sfo-overpass-corridor',title='SF airport overpass corridor',payment=2000,requires={'lva-terminal-frontage'},
+        site={x=-1300,y=-300,radius=40,name='San Fierro Airport'},
+        brief='Poses come from your GNSS/IMU/DMI unit, not ideal truth. A virtual overpass blocks GNSS for 16 m: bridge it with wheel aiding or capture around it.',
+        navigation='integrated',max_pose_sigma_m=0.15,
+        -- Virtual GNSS outage, east/north metres relative to the anchor.
+        gnss_outages={{min={-8,-15},max={8,15}}},
+        panels={panel('span-1',-18,8,2,'S'),panel('span-2',-12,8,2,'S'),panel('span-3',-4,8,2,'S'),
+            panel('span-4',4,8,2,'S'),panel('span-5',12,8,2,'S'),panel('span-6',18,8,2,'S')},
+        obstructions={},
+        max_rmse_m=0.10,min_coverage=0.90,min_valid=0.80},
 }
 K.by_id={}
 for _,c in ipairs(K.catalog) do
@@ -49,11 +59,13 @@ for _,c in ipairs(K.catalog) do
     for _,p in ipairs(c.panels) do c.ids[#c.ids+1]=p.id end
 end
 
--- Equipment item ids match platform profile names and lens calibration ids.
+-- Equipment item ids match platform profile names and lens calibration ids;
+-- nav-unit enables integrated navigation on contracts that require it.
 K.equipment={
     {id='bicycle',kind='platform',name='Bicycle camera mount',price=300},
     {id='car',kind='platform',name='Car roof camera mount',price=800},
     {id='wide-v1',kind='lens',name='Wide lens (106 deg)',price=500},
+    {id='nav-unit',kind='navigation',name='GNSS/IMU/DMI navigation unit',price=900},
 }
 K.item={}
 for _,e in ipairs(K.equipment) do K.item[e.id]=e end

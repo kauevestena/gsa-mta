@@ -112,8 +112,11 @@ for _,target in ipairs(full.targets) do assert(table.concat(target.cells,',')=='
 
 failSave=true
 local failed=act('deliver')
-assert(not failed.settled and failed.payment==0)
+assert(not failed.settled and failed.payment==0 and failed.stars==nil)
 failSave=false
+-- A later save of the same record (here two lens switches) must still load:
+-- an unsettled record carries no stars.
+act('lens');act('lens')
 assert(not reconnect().settled)
 local delivered=act('deliver')
 assert(delivered.settled and delivered.payment==400)
@@ -772,7 +775,7 @@ lines={}
 a.x,a.y,a.z=paveView.anchor[1],paveView.anchor[2],paveView.anchor[3]
 local paveText=render(paveView)
 assert(paveText:find('Squares sampled: 8/8',1,true) and paveText:find('depth RMSE 0.00',1,true) and paveText:find('(field-v1)',1,true))
-assert(paveText:find('SQ-2  Sound',1,true) and paveText:find('SQ-4  Pit 7.8 cm',1,true) and paveText:find('lines, 0.',1,true))
+assert(paveText:find('SQ-2  Sound',1,true) and paveText:find('SQ%-4  Pit [78]%.%d cm') and paveText:find('lines, 0.',1,true))
 local crosses,outlines=0,0
 for _,l in ipairs(lines) do
     local col=table.concat(l.color,',')

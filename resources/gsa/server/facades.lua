@@ -121,10 +121,20 @@ local function estimatedPose(p,frame,nowMs)
     else pose=P.pose(position,0,P.profiles.handheld) end
     return pose,N.sigma_3d(estimate)
 end
+local saveWarned={}
 local function persist(p,s)
     local a=accountKey(p)
     if not a then return false end
-    return setAccountData(a,saveKey(s.data.contract_id),J.encode(s))
+    local raw=J.encode(s)
+    local ok=setAccountData(a,saveKey(s.data.contract_id),raw)
+    -- Account data has no documented size limit: say so once if a save fails.
+    if not ok and saveWarned[p]~=s and valid(p) then
+        saveWarned[p]=s
+        outputChatBox(string.format('[GSA MMS] Could not save %s (%d KB). Progress is kept only until you leave.',
+            K.get(s.data.contract_id).title,math.ceil(#raw/1024)),p,255,190,90)
+    end
+    if ok and saveWarned[p]==s then saveWarned[p]=nil end
+    return ok
 end
 local function readContract(a,id)
     local raw=a and getAccountData(a,saveKey(id))
@@ -393,7 +403,7 @@ local function deliver(p)
     local q=service(contract).deliver(s.data,refs(s),calibrationOf(p))
     if q.status=='approved' then
         if not persist(p,s) then
-            s.data.settled=false;s.data.payment=0;tell(p,'Save failed; no payment committed.');return
+            s.data.settled=false;s.data.payment=0;s.data.stars=nil;tell(p,'Save failed; no payment committed.');return
         end
         local profile=career(p)
         C.credit(profile,contract.id,s.data.payment,s.data.stars)
@@ -860,7 +870,7 @@ addEventHandler('gsa:surveyAction',resourceRoot,function(action,argument)
 end,false)
 local function reset(p,notify)
     sessions[p]=nil;careers[p]=nil;actionTimes[p]=nil;feedback[p]=nil;auto[p]=nil;navs[p]=nil
-    scans[p]=nil;qcCache[p]=nil;discards[p]=nil;mounts[p]=nil;calibrations[p]=nil;hazards[p]=nil
+    scans[p]=nil;qcCache[p]=nil;discards[p]=nil;mounts[p]=nil;calibrations[p]=nil;hazards[p]=nil;saveWarned[p]=nil
     if notify and valid(p) then snapshot(p) end
 end
 addEventHandler('onPlayerQuit',root,function()

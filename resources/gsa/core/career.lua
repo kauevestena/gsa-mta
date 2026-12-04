@@ -35,12 +35,13 @@ function C.status(c,contract)
     if c.active==contract.id then return 'active' end
     return 'available'
 end
--- Idempotent: one ledger entry per contract, keyed by contract id.
-function C.credit(c,contract_id,payment)
+-- Idempotent: one ledger entry per contract, keyed by contract id. The
+-- payment must be a reachable settlement for the contract and its stars.
+function C.credit(c,contract_id,payment,stars)
     local contract=K.get(contract_id)
-    assert(contract and payment==contract.payment,'invalid credit')
+    assert(contract and K.valid_payment(contract,payment,stars),'invalid credit')
     if c.delivered[contract_id] then return false,'already_credited' end
-    c.delivered[contract_id]={payment=payment}
+    c.delivered[contract_id]={payment=payment,stars=stars}
     return true
 end
 function C.select(c,contract_id)
@@ -66,7 +67,7 @@ function C.restore(raw)
     local c=C.new()
     for id,entry in pairs(d.delivered) do
         assert(type(entry)=='table','invalid ledger entry')
-        assert(C.credit(c,id,entry.payment),'invalid ledger entry')
+        assert(C.credit(c,id,entry.payment,entry.stars),'invalid ledger entry')
     end
     for _,item in ipairs(d.purchases) do
         assert(K.item[item] and not C.owns(c,item),'invalid purchase')

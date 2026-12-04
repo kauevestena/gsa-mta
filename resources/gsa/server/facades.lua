@@ -193,7 +193,7 @@ local function career(p)
     if a then
         for _,contract in ipairs(K.catalog) do
             local stored=readContract(a,contract.id)
-            if stored and stored.data.settled then C.credit(profile,contract.id,stored.data.payment) end
+            if stored and stored.data.settled then C.credit(profile,contract.id,stored.data.payment,stored.data.stars) end
         end
     end
     careers[p]=profile
@@ -352,6 +352,11 @@ local function capture(p,quiet,frame)
     local message=string.format('%s: %d accepted. %s',frame.profile,count,table.concat(reasons,', '))
     if quiet then feedback[p]=message else tell(p,message) end
 end
+-- SCI-04 quote for an approved, undelivered product.
+local function tellQuote(p,q)
+    local x=q.settlement
+    if x then tell(p,string.format('Quote: %d stars, %d Coords (quality margin %.2f).',x.stars,x.payment,x.quality_margin)) end
+end
 local function status(p)
     if not valid(p) then return end
     local s=sessions[p];if not s then tell(p,'Use /gsastart.');return end
@@ -366,6 +371,7 @@ local function status(p)
             tell(p,string.format('Estimate: roll %.3f, pitch %.3f, yaw %.3f deg; lever %+.1f cm; time offset %+.1f ms',
                 math.deg(e[1]),math.deg(e[2]),math.deg(e[3]),e[4]*100,e[5]*1000))
         end
+        tellQuote(p,q)
         if q.heldout_rmse_m then tell(p,string.format('Held-out pass RMSE %.3f m (nominal %.3f m)',q.heldout_rmse_m,q.nominal_heldout_rmse_m)) end
         return
     end
@@ -373,6 +379,7 @@ local function status(p)
         local cal=calibrationOf(p)
         local product=L.process(s.data,cal);local q=L.evaluate(product,refs(s))
         tell(p,'Calibration: '..product.calibration_id)
+        tellQuote(p,q)
         tell(p,string.format('%s: %d returns in %d lines (%d scheduled, %d dropped); QC %s%s',contract.title,
             product.returns,product.lines,product.scheduled,product.dropped,q.status,q.reason and ' ('..q.reason..')' or ''))
         tell(p,string.format('Covered %d/%d m2 at %d+ returns/m2; mean density %.1f/m2%s',q.covered_area_m2,q.required_area_m2,
@@ -382,6 +389,7 @@ local function status(p)
     local product=F.process(s.data);local q=F.evaluate(product,refs(s))
     tell(p,string.format('%s: reconstructed %d/%d features; QC %s; missing: %s',contract.title,#product.points,#contract.ids,q.status,table.concat(product.missing,', ')))
     if q.rmse_m then tell(p,string.format('Independent synthetic RMSE %.3f m',q.rmse_m)) end
+    tellQuote(p,q)
     if product.coverage_required then tell(p,string.format('Sampled area: %d/%d m2 (%.0f%%)',product.covered_area_m2,product.required_area_m2,100*product.area_coverage)) end
     tell(p,string.format('Survey anchor: %.1f %.1f %.1f; ledger: %d Coords',s.anchor[1],s.anchor[2],s.anchor[3],s.data.payment))
 end
@@ -398,12 +406,13 @@ local function deliver(p)
             s.data.settled=false;s.data.payment=0;tell(p,'Save failed; no payment committed.');return
         end
         local profile=career(p)
-        C.credit(profile,contract.id,s.data.payment)
+        C.credit(profile,contract.id,s.data.payment,s.data.stars)
         if calibrating(contract) then calibrations[p]=nil;qcCache[p]=nil end
         -- If this save fails, the settled contract is credited again on the next load.
         saveCareer(p,profile)
-        if contract.training then tell(p,'Delivered. Training ledger: 400 Coords (not GTA cash).')
-        else tell(p,string.format('Delivered %s: +%d Coords. Balance %d Coords.',contract.title,contract.payment,C.balance(profile))) end
+        if contract.training then tell(p,string.format('Delivered, %d stars. Training ledger: %d Coords (not GTA cash).',s.data.stars,s.data.payment))
+        else tell(p,string.format('Delivered %s, %d stars: +%d of %d Coords. Balance %d Coords.',contract.title,s.data.stars,
+            s.data.payment,contract.payment,C.balance(profile))) end
         if calibrating(contract) then tell(p,'Profiler calibration field-v1 now applies to every point cloud you process.') end
     else tell(p,q.status..(q.reason and ': '..q.reason or '')..'; use /gsastatus.') end
 end
@@ -473,7 +482,8 @@ local function lidarView(p,session,profile,view)
     view.status=q.status;view.reason=q.reason;view.rmse=q.plane_rmse_m
     view.coverage=q.area_coverage;view.coverage_required=true
     view.area_m2=q.covered_area_m2;view.required_area_m2=q.required_area_m2
-    view.settled=d.settled;view.payment=d.payment
+    view.settled=d.settled;view.payment=d.payment;view.stars=d.stars
+    view.quote=not d.settled and q.settlement or nil
     view.calibration_id=product.calibration_id
     local cal=calibrating(contract)
     if cal then
@@ -525,6 +535,7 @@ local function snapshot(p)
     for _,c in ipairs(K.catalog) do
         local _,missing=C.available(profile,c)
         view.board[#view.board+1]={id=c.id,title=c.title,payment=c.payment,status=C.status(profile,c),
+            stars=profile.delivered[c.id] and profile.delivered[c.id].stars or nil,
             requires=missing and K.get(missing).title or nil,site=c.site and c.site.name or 'Anywhere',brief=c.brief}
     end
     view.shop={}
@@ -553,7 +564,8 @@ local function snapshot(p)
         view.status=q.status;view.rmse=q.rmse_m;view.reason=q.reason
         view.coverage=product.area_coverage;view.coverage_required=product.coverage_required
         view.area_m2=product.covered_area_m2;view.required_area_m2=product.required_area_m2
-        view.settled=session.data.settled;view.payment=session.data.payment
+        view.settled=session.data.settled;view.payment=session.data.payment;view.stars=session.data.stars
+        view.quote=not session.data.settled and q.settlement or nil
         view.lens=F.lenses[session.data.lens].name
         view.auto=auto[p]~=nil
         view.wasted=isPedDead(p)==true

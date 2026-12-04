@@ -266,16 +266,24 @@ function B.calibrate(s,planes)
     q.status='approved'
     return q
 end
+-- Held-out agreement near the range noise (1 cm) is excellent.
+local function settle(s,q)
+    if q.status=='approved' then
+        q.settlement=K.settlement(K.get(s.contract_id),{{value=q.heldout_rmse_m,limit=B.max_heldout_rmse_m,
+            excellent=L.profiler.range_sigma_m}})
+    end
+    return q
+end
 function B.evaluate(s,refs)
     local c=K.get(s.contract_id)
     assert(c and c.product=='calibration','not a calibration contract')
-    return B.calibrate(s,B.planes(c,refs))
+    return settle(s,B.calibrate(s,B.planes(c,refs)))
 end
 function B.deliver(s,refs)
     if s.settled then return {status='already_settled',payment=s.payment} end
     local q=B.evaluate(s,refs)
     if q.status=='approved' then
-        s.settled=true;s.payment=K.get(s.contract_id).payment
+        s.settled=true;s.payment=q.settlement.payment;s.stars=q.settlement.stars
         q.payment=s.payment
     end
     return q

@@ -21,6 +21,8 @@ L.max_gap_ms=500
 -- raw record stays bounded (about 70 KB encoded at the return limit).
 L.limits={lines=800,returns=4000,trajectory=1500}
 L.plane_tolerance_m=0.25
+-- Plane RMSE counted excellent: 1.5x the range noise.
+L.excellent_plane_rmse_m=0.015
 L.reflectivity={panel=0.6,box=0.3}
 
 local cosTable,sinTable={},{}
@@ -286,14 +288,19 @@ function L.evaluate(product,refs)
     q.plane_rmse_m=math.sqrt(sum/assigned)
     if q.area_coverage<c.min_coverage then q.status,q.reason='rejected','coverage_limit'
     elseif q.plane_rmse_m>c.max_plane_rmse_m then q.status,q.reason='rejected','plane_rmse_limit'
-    else q.status='approved' end
+    else
+        q.status='approved'
+        q.settlement=K.settlement(c,{{value=q.area_coverage,limit=c.min_coverage,excellent=1},
+            {value=q.mean_density,limit=c.min_density_per_m2,excellent=2*c.min_density_per_m2},
+            {value=q.plane_rmse_m,limit=c.max_plane_rmse_m,excellent=L.excellent_plane_rmse_m}})
+    end
     return q
 end
 function L.deliver(s,refs,calibration)
     if s.settled then return {status='already_settled',payment=s.payment} end
     local q=L.evaluate(L.process(s,calibration),refs)
     if q.status=='approved' then
-        s.settled=true;s.payment=contract(s.contract_id).payment
+        s.settled=true;s.payment=q.settlement.payment;s.stars=q.settlement.stars
         q.payment=s.payment
     end
     return q
@@ -312,7 +319,8 @@ function L.restore(raw)
     assert(type(d)=='table' and d.schema_version==1 and type(d.contract_id)=='string','invalid lidar save')
     local c=contract(d.contract_id)
     assert(d.profile==L.profiler.id,'unknown profiler')
-    assert(type(d.settled)=='boolean' and d.payment==(d.settled and c.payment or 0),'invalid settlement')
+    assert(type(d.settled)=='boolean','invalid settlement')
+    assert(d.settled and K.valid_payment(c,d.payment,d.stars) or (not d.settled and d.payment==0 and d.stars==nil),'invalid settlement')
     assert(type(d.lines)=='table' and type(d.trajectory)=='table','invalid lidar save')
     assert(int(d.scheduled) and int(d.dropped) and d.dropped>=0 and d.scheduled>=d.dropped+#d.lines,'invalid counts')
     local s=L.new(c.id)
@@ -343,6 +351,6 @@ function L.restore(raw)
     end
     assert(s.returns==d.returns,'invalid return count')
     s.scheduled,s.dropped=d.scheduled,d.dropped
-    s.settled,s.payment=d.settled,d.payment
+    s.settled,s.payment,s.stars=d.settled,d.payment,d.stars
     return s
 end

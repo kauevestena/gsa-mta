@@ -63,7 +63,28 @@ assert(tampered(function(d) d.purchases[#d.purchases+1]='bicycle' end)) -- dupli
 assert(tampered(function(d) d.delivered[K.training].payment=4000 end))
 assert(tampered(function(d) d.delivered[K.training]=nil end)) -- active contract now locked
 assert(tampered(function(d) d.schema_version=2 end))
-print('PASS career: derived balance, idempotent credit, purchases, unlocks and tamper rejection')
+-- SCI-04 settlement reproduces the shared facades compatibility fixture
+-- (coverage 0.94 on 0.90/0.98, valid images 0.89 on 0.80/0.98, base 400).
+local training=K.get(K.training)
+local x=K.settlement(training,{{value=0.94,limit=0.90,excellent=0.98},{value=0.89,limit=0.80,excellent=0.98}})
+local shared=S.facades({area_coverage=0.94,valid_image_fraction=0.89,privacy_redacted=true,all_required_features=true,
+    format_valid=true,base_coords=400,late_penalty=0})
+assert(math.abs(x.quality_margin-0.5)<1e-12 and x.stars==4 and x.payment==360)
+assert(shared.stars==x.stars and shared.payment_coords==x.payment)
+-- Lower-is-better metrics normalise the same way; values beyond excellent clip.
+assert(math.abs(K.margin({{value=0.06,limit=0.10,excellent=0.02}})-0.5)<1e-12 and K.margin({{value=0.01,limit=0.10,excellent=0.02}})==1)
+-- Recorded payments must be reachable for their stars; legacy records were full price.
+assert(K.valid_payment(training,360,4) and K.valid_payment(training,400,5) and K.valid_payment(training,320,3))
+assert(not K.valid_payment(training,400,4) and not K.valid_payment(training,359,4) and not K.valid_payment(training,400,6))
+assert(K.valid_payment(training,400,nil) and not K.valid_payment(training,360,nil) and not K.valid_payment(training,360.5,4))
+local rated=C.new()
+assert(C.credit(rated,K.training,360,4) and C.balance(rated)==360 and rated.delivered[K.training].stars==4)
+assert(not pcall(C.credit,C.new(),K.training,400,3))
+local ratedSave=J.decode(J.encode(rated))
+assert(C.restore(J.encode(ratedSave)).delivered[K.training].stars==4)
+ratedSave.delivered[K.training].payment=400
+assert(not pcall(C.restore,J.encode(ratedSave)))
+print('PASS career: derived balance, idempotent credit, purchases, unlocks, tamper rejection and SCI-04 star settlement')
 
 -- Feasibility: simulated routes through each contract with the pure services.
 local anchor={500000,7400000,100}
@@ -129,12 +150,13 @@ assert(not pcall(F.restore,J.encode(foreign)))
 -- Economy: each contract's prerequisite earnings cover a mount for the two-sided street.
 local earned=K.get(K.training).payment+K.get('lsia-hangar-row').payment
 assert(earned>=K.item.bicycle.price)
--- Every contract is affordable: prerequisite earnings cover all equipment it needs.
+-- Every contract is affordable at the minimum (3-star, 80%) settlement: prerequisite
+-- earnings cover all equipment it needs.
 local total,spent,counted=0,0,false
 for _,contract in ipairs(K.catalog) do
     if contract.navigation then spent=spent+K.item['nav-unit'].price end
     if contract.product=='pointcloud' and not counted then spent=spent+K.item.profiler.price+K.item.car.price;counted=true end
     assert(total>=spent or contract.training,contract.id..' unaffordable')
-    total=total+contract.payment
+    total=total+math.floor(contract.payment*0.8)
 end
 print('PASS contract feasibility: occlusion, two-sided street needs a mount, both-direction passes, close tall frontage needs the wide lens, settlement and economy')

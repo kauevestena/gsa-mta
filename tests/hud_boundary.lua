@@ -365,8 +365,13 @@ assert(v.message:find('Pose uncertainty',1,true))
 -- Delivery pays once; reload keeps the integrated observations and their sigma.
 a.x=-1300-20
 for _=1,6 do clock=clock+200;timer() end
-v=act('deliver');assert(v.settled and v.payment==2000 and v.balance==4100)
-v=reconnect();assert(v.settled and v.rmse==integratedView.rmse)
+-- SCI-04: the quote shown before delivery is what settles (RMSE costs stars here).
+local quote=integratedView.quote
+assert(quote and quote.stars==4 and quote.payment<2000 and quote.payment>=1600)
+v=act('deliver');assert(v.settled and v.payment==quote.payment and v.stars==4 and v.balance==2100+quote.payment)
+assert(row(v,'sfo-overpass-corridor').stars==4 and v.quote==nil)
+local balance=v.balance
+v=reconnect();assert(v.settled and v.rmse==integratedView.rmse and v.balance==balance and v.stars==4)
 print(string.format('PASS integrated navigation: nav unit required, GNSS init, drive through outage (RMSE %.3f m, max sigma %.3f m), on-foot outage refusal, delivery and reload',integratedView.rmse,maxSigma))
 
 -- LiDAR profiler through the real handlers: equipment and car mount gating,
@@ -378,7 +383,8 @@ v=act('start')
 assert(v.active and #v.targets==12 and v.lidar and not v.lidar.owned and v.lidar.returns==0)
 assert(act('lens').message:find('LiDAR profiler',1,true))
 v=act('capture');assert(not v.lidar.scanning and v.message:find('Buy it on the contract board',1,true))
-v=send('buy','profiler');assert(owned(v,'profiler') and v.balance==2600 and v.lidar.owned)
+v=send('buy','profiler');assert(owned(v,'profiler') and v.balance==balance-1500 and v.lidar.owned)
+balance=v.balance
 v=act('capture');assert(not v.lidar.scanning and v.message:find('roof-mounted',1,true)) -- on foot
 inCar,vehicleType=true,'BMX';car.x,car.y,car.z=a.x,a.y,a.z+0.6
 v=act('capture');assert(not v.lidar.scanning and v.message:find('roof-mounted',1,true))
@@ -416,7 +422,10 @@ local savedLidar=GSA.codec.decode(navAccount['gsa.contract.lsia-runway-profiles.
 assert(savedLidar.data.pose_source=='ideal' and savedLidar.data.returns==v.lidar.returns)
 v=reconnect()
 assert(v.status=='approved' and v.area_m2==48 and v.lidar.returns==lidarView.lidar.returns and v.rmse==lidarView.rmse)
-v=act('deliver');assert(v.settled and v.payment==2600 and v.balance==5200)
+assert(v.quote and v.quote.payment>=0.8*2600)
+local lidarQuote=v.quote
+v=act('deliver');assert(v.settled and v.payment==lidarQuote.payment and v.stars==lidarQuote.stars and v.balance==balance+v.payment)
+balance=v.balance
 v=act('capture');assert(v.message:find('Already delivered',1,true))
 assert(row(v,'lsia-runway-profiles').status=='delivered')
 print(string.format('PASS LiDAR handlers: profiler and car gating, 16 m/s pass thin, discard, 8 m/s main and cross street 48/48 m2 (plane RMSE %.3f m), stop on exit, reload, delivery',lidarView.rmse))
@@ -440,7 +449,9 @@ assert(v.status=='approved' and v.calibration.passes==3,tostring(v.reason))
 assert(v.rmse<0.012 and v.calibration.nominal_rmse>0.03)
 local calibrationView=v
 assert(act('status').message:find('Held-out pass RMSE',1,true))
-v=act('deliver');assert(v.settled and v.payment==500 and v.balance==5700 and v.message:find('field-v1',1,true))
+v=act('deliver')
+assert(v.settled and v.payment==calibrationView.quote.payment and v.balance==balance+v.payment and v.message:find('field-v1',1,true))
+balance=v.balance
 -- Angled facades: processed with the field calibration they pass; the same raw
 -- returns with the nominal calibration do not.
 v=send('accept','lva-sawtooth-frontage')
@@ -458,7 +469,7 @@ for _,panel in ipairs(GSA.contracts.get('lva-sawtooth-frontage').panels) do
 end
 local nominalSaw=GSA.lidar.evaluate(GSA.lidar.process(GSA.lidar.restore(GSA.codec.encode(sawSave.data))),sawRefs)
 assert(nominalSaw.status=='rejected' and nominalSaw.plane_rmse_m>0.03)
-v=act('deliver');assert(v.settled and v.payment==3200 and v.balance==8900)
+v=act('deliver');assert(v.settled and v.stars==5 and v.payment==3200 and v.balance==balance+3200)
 local sawView=v
 print(string.format('PASS calibration handlers: truth kept server-side, need three passes, held-out RMSE %.3f m (nominal %.3f m), sawtooth %.3f m calibrated vs %.3f m nominal, deliveries',
     calibrationView.rmse,calibrationView.calibration.nominal_rmse,sawView.rmse,nominalSaw.plane_rmse_m))
@@ -605,7 +616,9 @@ render(integratedView);assert(#lines==0) -- far away: nothing drawn
 local lidarText=render(lidarView)
 assert(#cells==48 and #holes==0)
 for _,cell in ipairs(cells) do assert(cell.y>0 and cell.y<720) end
-assert(lidarText:find('Profiler: off',1,true) and lidarText:find('plane RMSE',1,true) and lidarText:find('Deliver product',1,true))
+assert(lidarText:find('Profiler: off',1,true) and lidarText:find('m (nominal)',1,true) and lidarText:find('Deliver product',1,true))
+-- The SCI-04 quote is shown before delivery.
+assert(lidarText:find(string.format('%d stars | %d C',lidarView.quote.stars,lidarView.quote.payment),1,true))
 assert(lidarText:find('MAIN-N1  Dense',1,true) and lidarText:find('faces east',1,true) and lidarText:find('PROFILER OFF',1,true))
 local thin={}
 for k,val in pairs(lidarView) do thin[k]=val end

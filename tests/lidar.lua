@@ -169,12 +169,21 @@ local legacy=J.decode(saved);legacy.passes=nil
 for _,line in ipairs(legacy.lines) do line.p=nil end
 local old=L.restore(J.encode(legacy))
 assert(old.passes==1 and old.lines[#old.lines].p==1)
--- Delivery settles once at the contract price and survives reload.
+-- SCI-04: coverage, density and plane RMSE margins set stars and payment.
+-- 10 m/s gives full coverage, about 1.0x-2.0x the minimum density, ~1 cm RMSE.
+local quote=qa.settlement
+local expected=(1+math.min(1,(qa.mean_density-8)/8)+math.max(0,math.min(1,(0.05-qa.plane_rmse_m)/0.035)))/3
+near(quote.quality_margin,expected,1e-12)
+assert(quote.stars==3+math.floor(2*expected+1e-9) and quote.payment==math.floor(c.payment*(0.8+0.2*expected)+1e-9))
+assert(slow.settlement and slow.settlement.stars>=3 and fast.settlement==nil) -- only approved products are quoted
+-- Delivery settles once at the quoted price and survives reload.
 local settled=L.deliver(restored,refs)
-assert(settled.status=='approved' and settled.payment==c.payment)
+assert(settled.status=='approved' and settled.payment==quote.payment and restored.stars==quote.stars)
 assert(L.deliver(restored,refs).status=='already_settled')
 local again=L.restore(J.encode(restored))
-assert(again.settled and again.payment==c.payment)
+assert(again.settled and again.payment==quote.payment and again.stars==quote.stars)
+local forged=J.decode(J.encode(restored));forged.payment=c.payment;forged.stars=3
+assert(not pcall(L.restore,J.encode(forged)))
 -- Storage is bounded; a full record refuses new returns.
 local full=L.new(c.id)
 local one={{180,9000,100,1}}
@@ -182,5 +191,5 @@ for i=1,L.limits.lines do assert(L.record(full,i,one)) end
 local ok,why=L.record(full,L.limits.lines+1,one)
 assert(not ok and why=='storage_full' and L.record(full,L.limits.lines+2,{}))
 assert(#saved<70000,'raw record '..#saved..' bytes')
-print(string.format('PASS reload: QC identical after restore and LOD view; tampering refused; settles once; %d returns in %d bytes',
-    a.returns,#saved))
+print(string.format('PASS reload and settlement: QC identical after restore and LOD view; tampering refused; %d stars, %d Coords, once; %d returns in %d bytes',
+    quote.stars,quote.payment,a.returns,#saved))

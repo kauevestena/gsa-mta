@@ -354,7 +354,7 @@ sudo ufw allow 22126/udp</code></pre></li>
 
 <section id="career">
   <h2>9. Contracts and equipment</h2>
-  <p>After the training, press <kbd>I</kbd> to open the contract board. Use the arrow keys to select a row, then press <kbd>F5</kbd> to accept a contract or buy equipment. Each delivery pays Coords and unlocks the next contract.</p>
+  <p>After the training, press <kbd>I</kbd> to open the contract board. Use the arrow keys to select a row, then press <kbd>F5</kbd> to accept a contract or buy equipment. Each delivery pays Coords and unlocks the next contract. Better products pay more: once QC approves, the HUD shows a quote of 3 to 5 stars. A 3-star delivery pays 80% of the contract price and 5 stars pay 100%. Stars come from how far each measured quality figure (accuracy, coverage, point density) is beyond the minimum. You can keep improving the product before you deliver, but a contract can only be delivered once.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Contract</th><th>Where</th><th>What makes it harder</th><th>Pays</th></tr></thead>
     <tbody>
@@ -485,6 +485,7 @@ python3 tools/conformance.py --spec ../gsa-spec --lua lua5.1 --output results.js
   <p>Also implemented: a contract board with paid contracts at San Andreas sites, unlocks, a Coords ledger and an equipment shop (bicycle and car mounts, wide lens). Panels can face any compass direction.</p>
   <p>Also implemented: integrated GNSS/IMU/DMI navigation (Kalman filter with wheel aiding and zero-velocity updates) on the overpass contract, with a virtual GNSS outage. Reconstruction uses a weighted least-squares intersection of all rays.</p>
   <p>Also implemented: a car-mounted transversal LiDAR profiler with physical-time scan lines, raw returns, georeferencing on the recorded trajectory and point-density QC, on a crossroads point-cloud contract.</p>
+  <p>Also implemented: SCI-04 star ratings and quality-scaled payments for every contract.</p>
   <p>Also implemented: profiler calibration (boresight, forward lever arm and time offset) from control planes, with held-out validation and rejection of unobservable configurations, and a sawtooth contract that needs it.</p>
   <p>Not yet: real GTA facade geometry and visibility, gyro attitude estimation, PPK, camera calibration, multichannel LiDAR, and calm and hazardous variants. The site locations still need checking in a real client.</p>
 </section>

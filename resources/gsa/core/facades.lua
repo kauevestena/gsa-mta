@@ -203,13 +203,15 @@ function F.evaluate(product,refs)
     if rmse>c.max_rmse_m then return {status='rejected',reason='rmse_limit',rmse_m=rmse} end
     if product.coverage_required and product.area_coverage<c.min_coverage then return {status='rejected',reason='coverage_limit',rmse_m=rmse} end
     if product.valid_fraction<c.min_valid then return {status='rejected',reason='image_quality',rmse_m=rmse} end
-    return {status='approved',rmse_m=rmse}
+    local metrics={{value=rmse,limit=c.max_rmse_m,excellent=0.02},{value=product.valid_fraction,limit=c.min_valid,excellent=0.98}}
+    if product.coverage_required then metrics[3]={value=product.area_coverage,limit=c.min_coverage,excellent=0.98} end
+    return {status='approved',rmse_m=rmse,settlement=K.settlement(c,metrics)}
 end
 function F.deliver(s,refs)
     if s.settled then return {status='already_settled',payment=s.payment} end
     local q=F.evaluate(F.process(s),refs)
     if q.status=='approved' then
-        s.settled=true;s.payment=contract(s).payment
+        s.settled=true;s.payment=q.settlement.payment;s.stars=q.settlement.stars
         q.payment=s.payment
     end
     return q
@@ -218,7 +220,8 @@ function F.restore(raw)
     local data=J.decode(raw)
     local c=type(data.contract_id)=='string' and K.get(data.contract_id)
     assert((data.schema_version==1 or data.schema_version==2 or data.schema_version==3) and c and type(data.observations)=='table','invalid facade save')
-    assert(type(data.settled)=='boolean' and data.payment==(data.settled and c.payment or 0),'invalid settlement')
+    assert(type(data.settled)=='boolean','invalid settlement')
+    assert(data.settled and K.valid_payment(c,data.payment,data.stars) or (not data.settled and data.payment==0 and data.stars==nil),'invalid settlement')
     assert(data.coverage_required==nil or type(data.coverage_required)=='boolean','invalid coverage mode')
     -- Only the training contract predates coverage; later contracts always require it.
     assert(c.training or data.coverage_required==true,'coverage required')
@@ -230,6 +233,6 @@ function F.restore(raw)
     for _,o in ipairs(data.observations) do
         local ok,reason=F.acquire(s,o);assert(ok and reason~='duplicate','invalid saved observation')
     end
-    s.settled=data.settled;s.payment=data.payment
+    s.settled=data.settled;s.payment=data.payment;s.stars=data.stars
     return s
 end

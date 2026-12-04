@@ -144,7 +144,8 @@ local function drawBoard(sw,sh,scale)
             local c=statusColor[item.status] or statusColor.available
             color=rgba(c[1],c[2],c[3])
             text=item.title
-            detail=string.format('%d C | %s',item.payment,item.status)
+            detail=item.stars and string.format('%d C | %d stars',item.payment,item.stars)
+                or string.format('%d C | %s',item.payment,item.status)
         else
             color=item.owned and rgba(105,230,160) or white
             text=item.name
@@ -369,13 +370,14 @@ addEventHandler('onClientRender',root,function()
             end
         end
     end
-    local qc=state.settled and 'Delivered' or (state.status or 'pending')
+    local qc=state.settled and (state.stars and string.format('Delivered %d stars',state.stars) or 'Delivered')
+        or (state.status or 'pending')
     local metric=state.rmse and string.format(lidar and ' | plane RMSE %.3f m' or ' | RMSE %.3f m',state.rmse) or ''
     if calib then
         metric=state.rmse and string.format(' | held-out %.3f m (nominal %.3f)',state.rmse,calib.nominal_rmse or 0)
             or (calib.nominal_rmse and string.format(' | nominal %.3f m',calib.nominal_rmse) or '')
-    elseif lidar and state.calibration_id then
-        metric=metric..' | cal '..state.calibration_id
+    elseif lidar and state.calibration_id and state.rmse then
+        metric=string.format(' | RMSE %.3f m (%s)',state.rmse,state.calibration_id)
     end
     text('QC: '..qc..metric,x+12*scale,at(194),(state.status=='approved' or state.settled) and green or amber,true)
     local guide
@@ -419,6 +421,11 @@ addEventHandler('onClientRender',root,function()
     if same and state.anchor and not state.settled then
         local ax,ay=state.anchor[1],state.anchor[2]
         text(string.format('Offset: E %+.1f m  N %+.1f m',px-ax,py-ay),x+12*scale,at(238))
+        -- SCI-04 quote: what delivering now would pay.
+        if state.quote then
+            dxDrawText(string.format('%d stars | %d C',state.quote.stars,state.quote.payment),x,at(238),x+w-12*scale,at(258),
+                green,scale,'default-bold','right')
+        end
     end
     if lidar then
         text(string.format('%s | PROFILER %s (%s) | storage %d%%',state.platform or 'handheld',lidar.scanning and 'ON' or 'OFF',

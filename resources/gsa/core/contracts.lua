@@ -106,3 +106,32 @@ K.item={}
 for _,e in ipairs(K.equipment) do K.item[e.id]=e end
 
 function K.get(id) return K.by_id[id] end
+
+-- SCI-04 settlement. Each quantitative metric {value, limit, excellent} is
+-- normalised between its limit and an excellent value, clipped to [0,1] and
+-- averaged; predicates only gate approval. Approved products earn 3-5 stars
+-- and floor(base*(0.8+0.2q)) Coords.
+function K.margin(metrics)
+    if #metrics==0 then return 0 end
+    local sum=0
+    for _,m in ipairs(metrics) do
+        sum=sum+math.max(0,math.min(1,(m.value-m.limit)/(m.excellent-m.limit)))
+    end
+    return sum/#metrics
+end
+function K.settlement(contract,metrics)
+    local q=K.margin(metrics)
+    return {quality_margin=q,stars=3+math.floor(2*q+1e-9),payment=math.floor(contract.payment*(0.8+0.2*q)+1e-9)}
+end
+-- A recorded payment must be reachable for its contract and star count.
+-- Records from before star ratings (stars nil) were paid the full base.
+function K.valid_payment(contract,payment,stars)
+    if type(payment)~='number' or payment%1~=0 then return false end
+    if stars==nil then return payment==contract.payment end
+    if type(stars)~='number' or stars%1~=0 or stars<3 or stars>5 then return false end
+    -- Five stars needs q=1 (full base); otherwise q lies in [(stars-3)/2, (stars-2)/2).
+    if stars==5 then return payment==contract.payment end
+    local lo=math.floor(contract.payment*(0.8+0.1*(stars-3))+1e-9)
+    local hi=math.ceil(contract.payment*(0.8+0.1*(stars-2))-1e-9)-1
+    return payment>=lo and payment<=hi
+end

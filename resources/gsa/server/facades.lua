@@ -1,7 +1,7 @@
 -- Server-owned synthetic MMS contracts. No remotely triggered coordinates or rewards.
 -- Existing world geometry is not queried: contracts use virtual targets.
 local F,S,J,P,Q,K,C,N,L,B=GSA.facades,GSA.science,GSA.codec,GSA.platform,GSA.quality,GSA.contracts,GSA.career,GSA.navigation,GSA.lidar,GSA.calibration
-local H=GSA.hazard
+local H,V=GSA.hazard,GSA.pavement
 local sessions={}
 local scans={}
 local calibrationOf
@@ -30,10 +30,14 @@ end
 local function contractOf(s) return K.get(s.data.contract_id) end
 -- LiDAR contracts (point clouds and calibration) keep raw returns; the rest
 -- keep camera observations.
-local function pointcloud(contract) return contract.product=='pointcloud' or contract.product=='calibration' end
+local function pointcloud(contract)
+    return contract.product=='pointcloud' or contract.product=='calibration' or contract.product=='pavement'
+end
 local function calibrating(contract) return contract.product=='calibration' end
+local function paving(contract) return contract.product=='pavement' end
 local function service(contract)
     if calibrating(contract) then return {restore=L.restore,deliver=B.deliver} end
+    if paving(contract) then return {restore=L.restore,deliver=V.deliver} end
     return pointcloud(contract) and L or F
 end
 local function panelPosition(s,panel)
@@ -42,7 +46,9 @@ local function panelPosition(s,panel)
 end
 local function refs(s)
     local out={}
-    for _,panel in ipairs(contractOf(s).panels) do out[panel.id]=S.from_engine(panelPosition(s,panel)) end
+    local contract=contractOf(s)
+    for _,panel in ipairs(contract.panels) do out[panel.id]=S.from_engine(panelPosition(s,panel)) end
+    for _,q in ipairs(contract.squares or {}) do out[q.id]=S.from_engine(panelPosition(s,q)) end
     return out
 end
 -- Virtual obstructions, separate from GTA collision data.
@@ -338,6 +344,20 @@ local function status(p)
         if q.heldout_rmse_m then tell(p,string.format('Held-out pass RMSE %.3f m (nominal %.3f m)',q.heldout_rmse_m,q.nominal_heldout_rmse_m)) end
         return
     end
+    if paving(contract) then
+        local cal=calibrationOf(p)
+        local product=L.process(s.data,cal);local q=V.evaluate(product,refs(s))
+        tell(p,'Calibration: '..product.calibration_id)
+        tellQuote(p,q)
+        tell(p,string.format('%s: %d returns in %d lines; QC %s%s',contract.title,product.returns,product.lines,
+            q.status,q.reason and ' ('..q.reason..')' or ''))
+        for _,r in ipairs(q.squares or {}) do
+            tell(p,string.format('  %s: %d returns, %s line spacing, %s',r.id,r.returns,
+                r.line_spacing_m and string.format('%.2f m',r.line_spacing_m) or 'no',
+                r.detected and string.format('pit %.1f cm deep',r.depth_m*100) or 'no defect'))
+        end
+        return
+    end
     if pointcloud(contract) then
         local cal=calibrationOf(p)
         local product=L.process(s.data,cal);local q=L.evaluate(product,refs(s))
@@ -427,6 +447,8 @@ local function lidarQC(p,session)
         -- The solve is too heavy for every 1 s snapshot while scanning.
         if scans[p] then return {points={},unreferenced=0},{status='pending',reason='scanning'} end
         product=L.process(d);q=B.evaluate(d,refs(session))
+    elseif paving(contractOf(session)) then
+        product=L.process(d,cal);q=V.evaluate(product,refs(session))
     else
         product=L.process(d,cal);q=L.evaluate(product,refs(session))
     end
@@ -486,6 +508,13 @@ local function lidarView(p,session,profile,view)
         view.calibration={passes=B.passes(d),min_passes=B.min_passes,weak=q.weak,nominal_rmse=q.nominal_heldout_rmse_m,
             limit=B.max_heldout_rmse_m}
     end
+    local pave=paving(contract)
+    if pave then
+        view.rmse=q.depth_rmse_m;view.coverage=q.coverage;view.coverage_required=nil
+        view.area_m2=q.covered;view.required_area_m2=q.required
+        view.pavement={max_line_spacing=contract.max_line_spacing_m,min_returns=contract.min_square_returns,
+            missed=q.missed and #q.missed or 0,false_defects=q.false_defects and #q.false_defects or 0}
+    end
     view.wasted=isPedDead(p)==true
     local frame=platformFrame(p);view.platform=frame and frame.profile or 'unavailable'
     view.lidar={scanning=scans[p]~=nil,owned=C.may_use(profile,contract,'profiler'),
@@ -522,6 +551,14 @@ local function lidarView(p,session,profile,view)
         end
     end
     if cal then view.coverage=controls/#contract.panels;view.area_m2=controls;view.required_area_m2=#contract.panels end
+    -- Squares: the measured inventory only (detected and depth), never the reference pits.
+    for i,sq in ipairs(contract.squares or {}) do
+        local r=q.squares and q.squares[i] or {returns=0,lines=0}
+        view.targets[#view.targets+1]={id=sq.id,kind='square',size=sq.size,
+            x=session.anchor[1]+sq.offset[1],y=session.anchor[2]+sq.offset[2],z=session.anchor[3]+sq.offset[3],
+            count=r.returns,lines=r.lines,spacing=r.line_spacing_m,complete=r.covered==true,
+            detected=r.detected,depth=r.depth_m,cells={}}
+    end
 end
 -- Only a presentation projection is sent; no observations, account IDs or payment inputs.
 local function snapshot(p)

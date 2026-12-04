@@ -200,12 +200,23 @@ local function drawBox(o,color)
     end
 end
 local function drawWorld(px,py,pz)
-    local colors={done=tocolor(105,230,160,220),gap=tocolor(255,190,90,220),normal=tocolor(105,215,245,200)}
+    local colors={done=tocolor(105,230,160,220),gap=tocolor(255,190,90,220),normal=tocolor(105,215,245,200),
+        pit=tocolor(240,90,80,220)}
     for _,t in ipairs(state.targets or {}) do
         if distance(px,py,pz,t.x,t.y,t.z)<=80 then
-            local covered={}
-            for _,id in ipairs(t.cells or {}) do covered[id]=true end
-            drawPanel(t,covered,colors)
+            if t.kind=='square' then
+                -- Pavement square painted on the road; a cross marks a measured pit.
+                local h=(t.size or 1.6)/2
+                local z=t.z+0.05
+                local color=t.complete and colors.done or colors.gap
+                local c={{t.x-h,t.y-h,z},{t.x+h,t.y-h,z},{t.x+h,t.y+h,z},{t.x-h,t.y+h,z}}
+                for i=1,4 do line(c[i],c[i%4+1],color) end
+                if t.detected then line(c[1],c[3],colors.pit,1);line(c[2],c[4],colors.pit,1) end
+            else
+                local covered={}
+                for _,id in ipairs(t.cells or {}) do covered[id]=true end
+                drawPanel(t,covered,colors)
+            end
         end
     end
     local red=tocolor(240,90,80,200)
@@ -329,8 +340,12 @@ addEventHandler('onClientRender',root,function()
     else
         text(string.format('%d/%d reconstructed    %d observations',reconstructed,features,state.total or 0),x+12*scale,y+70*scale,white,true)
     end
+    local pave=state.pavement
     if calib then
         text(string.format('Control panels fitted: %d/%d | two speeds',state.area_m2 or 0,state.required_area_m2 or 0),x+12*scale,y+90*scale,cyan,true)
+    elseif pave then
+        text(string.format('Squares sampled: %d/%d | lines %.2f m apart or closer',state.area_m2 or 0,state.required_area_m2 or 0,
+            pave.max_line_spacing or 0.25),x+12*scale,y+90*scale,cyan,true)
     elseif lidar then
         text(string.format('Area: %.0f%% (%d/%d m2) | need 90%% at %d/m2',(state.coverage or 0)*100,state.area_m2 or 0,state.required_area_m2 or 0,lidar.min_density or 0),x+12*scale,y+90*scale,cyan,true)
     elseif state.coverage_required then
@@ -345,12 +360,17 @@ addEventHandler('onClientRender',root,function()
         local color=t.complete and green or (t.count>0 and amber or white)
         local status=t.complete and '3D ready' or (t.count>0 and 'More parallax' or 'Not captured')
         if calib then status=t.complete and 'Fitted' or (t.count>0 and 'Few returns' or 'No returns')
+        elseif t.kind=='square' then
+            status=t.complete and (t.detected and string.format('Pit %.1f cm',(t.depth or 0)*100) or 'Sound')
+                or (t.count>0 and 'Thin' or 'No returns')
         elseif lidar then status=t.complete and 'Dense' or (t.count>0 and 'Thin' or 'No returns') end
         if t.count==0 and t.facing=='N' then unseenNorth=true end
         local rowY=y+(128+(i-1)*rowH)*scale
         local label=string.upper(t.id)..'  '..status
         if t.facing and t.facing~='S' then label=label..' | faces '..facingName[t.facing] end
         if calib then label=label..string.format(' | %d returns',t.count or 0)
+        elseif t.kind=='square' then
+            label=label..(t.spacing and string.format(' | %d lines, %.2f m apart',t.lines or 0,t.spacing) or ' | no lines')
         elseif lidar then label=label..string.format(' | min %d/m2',t.density or 0) end
         if state.coverage_required then
             local covered={}
@@ -397,6 +417,8 @@ addEventHandler('onClientRender',root,function()
     if calib then
         metric=state.rmse and string.format(' | held-out %.3f m (nominal %.3f)',state.rmse,calib.nominal_rmse or 0)
             or (calib.nominal_rmse and string.format(' | nominal %.3f m',calib.nominal_rmse) or '')
+    elseif pave then
+        metric=state.rmse and string.format(' | depth RMSE %.3f m (%s)',state.rmse,state.calibration_id or 'nominal') or ''
     elseif lidar and state.calibration_id and state.rmse then
         metric=string.format(' | RMSE %.3f m (%s)',state.rmse,state.calibration_id)
     end
@@ -428,6 +450,14 @@ addEventHandler('onClientRender',root,function()
             guide='Returns lost to pose drift: cross the outage without slowing.'
         elseif not lidar.scanning and state.reason=='overlap_limit' then
             guide=string.format('Too little overlap: drive another pass below %d km/h.',limit)
+        elseif pave and not lidar.scanning and state.reason=='coverage_limit' and (lidar.returns or 0)>0 then
+            guide=string.format('Thin squares: drive over them below %d km/h, or add a pass.',limit)
+        elseif pave and not lidar.scanning and state.reason=='missed_defect' then
+            guide='The audit found a pit you missed: drive slower over the squares.'
+        elseif pave and not lidar.scanning and state.reason=='false_defect' then
+            guide='A sound square looks pitted: passes disagree. Calibrate the profiler first.'
+        elseif pave and not lidar.scanning and state.reason=='depth_limit' then
+            guide='Pit depths too uncertain: add a slow pass.'
         elseif not lidar.scanning and state.reason=='strip_spread_limit' then
             guide='Passes disagree: /gsadiscard twice and drive again.'
         elseif calib and lidar.scanning then guide='Drive along the field; switch off ('..key('gsa_capture')..') to end the pass.'
@@ -441,6 +471,7 @@ addEventHandler('onClientRender',root,function()
             guide=(lidar.returns or 0)==0 and key('gsa_capture')..'  Start profiler, then drive past the panels'
                 or key('gsa_capture')..'  Resume profiler for thin or empty cells'
         elseif state.status=='approved' then guide=key('gsa_capture')..'  Stop profiler, then deliver'
+        elseif pave then guide=string.format('Drive below %d km/h along the lanes, over the squares.',limit)
         else guide=string.format('Drive below %d km/h past each facade, square to it.',limit) end
     elseif nav and nav.mode=='no_unit' then guide='Buy the navigation unit ('..key('gsa_board')..') to georeference images.'
     elseif nav and nav.mode=='initializing' then guide='Hold still in open sky for a GNSS fix.'

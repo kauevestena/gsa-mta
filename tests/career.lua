@@ -1,14 +1,24 @@
 -- Contract catalog, career ledger and contract feasibility, without MTA.
 local root=assert(arg[1])
-for _,p in ipairs({'codec','science','camera','platform','quality','navigation','contracts','facades','career','lidar','calibration'}) do dofile(root..'/core/'..p..'.lua') end
+for _,p in ipairs({'codec','science','camera','platform','quality','navigation','contracts','facades','career','lidar','calibration','pavement'}) do dofile(root..'/core/'..p..'.lua') end
 local K,F,Q,P,S,C,J=GSA.contracts,GSA.facades,GSA.quality,GSA.platform,GSA.science,GSA.career,GSA.codec
 
 -- Catalog consistency: unique ids, known facings, prerequisites defined earlier.
 local seen={}
 for i,c in ipairs(K.catalog) do
-    assert(c.payment>0 and #c.panels>0)
+    assert(c.payment>0 and (#c.panels>0 or c.product=='pavement'))
     if c.product=='pointcloud' then assert(c.platform=='car' and c.min_density_per_m2>0 and c.max_plane_rmse_m>0)
     elseif c.product=='calibration' then assert(c.platform=='car' and #c.panels>=6)
+    elseif c.product=='pavement' then
+        assert(c.platform=='car' and #c.squares>0 and c.max_line_spacing_m>0 and c.defect_threshold_m>0 and c.max_depth_rmse_m>0)
+        local ids={}
+        for _,q in ipairs(c.squares) do
+            assert(not ids[q.id] and q.size>0);ids[q.id]=true
+            local d=q.defect
+            -- A pit lies inside its square and is deeper than the detection threshold.
+            if d then assert(math.abs(d.offset[1])+d.size[1]/2<q.size/2 and math.abs(d.offset[2])+d.size[2]/2<q.size/2
+                and d.depth>c.defect_threshold_m) end
+        end
     else assert(c.product==nil and c.max_rmse_m and c.min_valid) end
     local ids={}
     for _,p in ipairs(c.panels) do

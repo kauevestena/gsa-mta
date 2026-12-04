@@ -26,7 +26,7 @@ L.excellent_plane_rmse_m=0.015
 -- A pass contributes to strip agreement on a panel with this many returns.
 L.min_strip_returns=30
 L.excellent_strip_spread_m=0.02
-L.reflectivity={panel=0.6,box=0.3}
+L.reflectivity={panel=0.6,box=0.3,ground=0.25}
 
 local cosTable,sinTable={},{}
 for b=0,L.profiler.beams-1 do
@@ -56,6 +56,18 @@ function L.targets(contract,anchor)
         local lo,hi=add(anchor,b.min),add(anchor,b.max)
         out[#out+1]={kind='box',min=lo,max=hi,center=scale(add(lo,hi),0.5)}
     end
+    -- Pavement inspection squares: horizontal asphalt at the anchor height,
+    -- with an optional rectangular pit (offsets relative to the square).
+    for _,q in ipairs(contract.squares or {}) do
+        local c=add(anchor,q.offset)
+        local t={kind='ground',center=c,half=q.size/2}
+        if q.defect then
+            local d=q.defect
+            t.pit={c[1]+d.offset[1]-d.size[1]/2,c[2]+d.offset[2]-d.size[2]/2,
+                c[1]+d.offset[1]+d.size[1]/2,c[2]+d.offset[2]+d.size[2]/2,d.depth}
+        end
+        out[#out+1]=t
+    end
     return out
 end
 local function hitPanel(o,d,t)
@@ -82,6 +94,24 @@ local function hitBox(o,d,b)
     if not axis or lo<=0 then return nil end -- sensor inside the box, or behind
     return lo,math.abs(d[axis])
 end
+-- Ground square from above. A ray entering a pit's opening hits its floor
+-- if the floor point is still inside the opening; otherwise it meets a pit
+-- wall, which is not modelled and gives no return.
+local function hitGround(o,d,t)
+    if d[3]>=0 then return nil end
+    local z=t.center[3]
+    local dist=(z-o[3])/d[3]
+    if dist<=0 then return nil end
+    local x,y=o[1]+d[1]*dist,o[2]+d[2]*dist
+    if math.abs(x-t.center[1])>t.half or math.abs(y-t.center[2])>t.half then return nil end
+    local pit=t.pit
+    if pit and x>=pit[1] and x<=pit[3] and y>=pit[2] and y<=pit[4] then
+        dist=(z-pit[5]-o[3])/d[3]
+        x,y=o[1]+d[1]*dist,o[2]+d[2]*dist
+        if x<pit[1] or x>pit[3] or y<pit[2] or y>pit[4] then return nil end
+    end
+    return dist,-d[3]
+end
 -- One scan line at a pose {position, body_to_map_xyzw}. First return only;
 -- no return beyond range, at grazing incidence or where nothing is hit.
 -- rng (optional) adds range noise; nil gives exact ranges for analysis.
@@ -101,6 +131,10 @@ function L.scan(pose,targets,rng,mount)
             if t.kind=='panel' then
                 for _,u in ipairs({-1,1}) do for _,v in ipairs({-1,1}) do
                     corners[#corners+1]=add(t.center,{t.h[1]*u,t.h[2]*u,v})
+                end end
+            elseif t.kind=='ground' then
+                for _,u in ipairs({-1,1}) do for _,v in ipairs({-1,1}) do
+                    corners[#corners+1]=add(t.center,{t.half*u,t.half*v,0})
                 end end
             else
                 for i=0,7 do
@@ -125,7 +159,9 @@ function L.scan(pose,targets,rng,mount)
         local best,incidence,kind
         for _,t in ipairs(near) do
             local dist,cos
-            if t.kind=='panel' then dist,cos=hitPanel(origin,d,t) else dist,cos=hitBox(origin,d,t) end
+            if t.kind=='panel' then dist,cos=hitPanel(origin,d,t)
+            elseif t.kind=='ground' then dist,cos=hitGround(origin,d,t)
+            else dist,cos=hitBox(origin,d,t) end
             if dist and (not best or dist<best) then best,incidence,kind=dist,cos,t.kind end
         end
         if best and best>=profile.min_range_m and best<=profile.max_range_m and incidence>=profile.min_incidence_cos then
@@ -166,7 +202,7 @@ end
 -- trajectory [t_ms, e_mm, n_mm, u_mm, qx, qy, qz, qw (x1e6), sigma_mm].
 local function contract(id)
     local c=K.get(id)
-    assert(c and (c.product=='pointcloud' or c.product=='calibration'),'not a LiDAR contract')
+    assert(c and (c.product=='pointcloud' or c.product=='calibration' or c.product=='pavement'),'not a LiDAR contract')
     return c
 end
 function L.new(contract_id)

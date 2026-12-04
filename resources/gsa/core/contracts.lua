@@ -9,6 +9,14 @@ GSA.contracts=K
 K.training='facade-training-01'
 local function panel(id,e,n,u,facing) return {id=id,offset={e,n,u},facing=facing} end
 local function box(e1,n1,u1,e2,n2,u2) return {min={e1,n1,u1},max={e2,n2,u2}} end
+-- A 1.6 m pavement square at east/north metres from the anchor, with an
+-- optional pit: offset from the square centre, size {east, north}, depth.
+-- The anchor is the standing player's position, about 1 m above the road
+-- (the ped origin), so the road surface is 1 m below it.
+local function square(id,east,north,offset,size,depth)
+    return {id=id,offset={east,north,-1},size=1.6,
+        defect=offset and {offset=offset,size=size,depth=depth} or nil}
+end
 
 -- Site centres are approximate open ground in San Andreas (engine metres).
 -- Players may start anywhere within `radius`; the layout follows the start
@@ -103,6 +111,19 @@ K.catalog={
         obstructions={},
         min_density_per_m2=8,max_plane_rmse_m=0.07,min_coverage=0.90,max_speed_hint_mps=9,
         max_pose_sigma_m=0.09,max_strip_spread_m=0.10,min_overlap_panels=4},
+    -- Pavement inspection: the profiler's downward beams sample the road. The
+    -- product is a defect inventory: which squares hold a pit, and how deep.
+    {id='lsia-apron-pavement',title='LSIA apron pavement inspection',payment=2400,requires={'lsia-underpass-strips'},
+        product='pavement',platform='car',
+        site={x=1800,y=-2593,radius=40,name='LS airport south runway'},
+        brief='Eight marked squares on two lanes, some with potholes. Report which hold a defect and how deep. The profiler samples the road once per line: drive slowly enough to land several lines in the smallest pit.',
+        panels={},obstructions={},
+        squares={square('sq-1',-21,1.75,{0,0},{0.8,0.6},0.05),square('sq-2',-15,-1.75),
+            square('sq-3',-9,1.75,{0.2,-0.1},{0.5,0.5},0.03),square('sq-4',-3,-1.75,{-0.1,0},{1.0,0.7},0.08),
+            square('sq-5',3,1.75),square('sq-6',9,-1.75,{0,0.2},{0.6,0.4},0.04),
+            square('sq-7',15,1.75,{0.1,0},{0.7,0.9},0.025),square('sq-8',21,-1.75)},
+        min_square_returns=80,max_line_spacing_m=0.25,min_defect_cells=3,defect_threshold_m=0.012,
+        max_depth_rmse_m=0.01,min_coverage=1,max_speed_hint_mps=5},
 }
 K.by_id={}
 for _,c in ipairs(K.catalog) do
@@ -110,7 +131,9 @@ for _,c in ipairs(K.catalog) do
     K.by_id[c.id]=c
     c.ids={}
     for _,p in ipairs(c.panels) do c.ids[#c.ids+1]=p.id end
+    for _,q in ipairs(c.squares or {}) do c.ids[#c.ids+1]=q.id end
 end
+
 
 -- Equipment item ids match platform profile names and lens calibration ids;
 -- nav-unit enables integrated navigation on contracts that require it.

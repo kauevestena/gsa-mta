@@ -58,6 +58,7 @@ def main():
     run(args.lua, str(ROOT / "tests/calibration.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/underpass.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/hazard.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/pavement.lua"), str(resource))
 
 
 if __name__ == "__main__":

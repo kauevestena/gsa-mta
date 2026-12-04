@@ -56,6 +56,7 @@ Press **I** (`gsa_board`) to open the contract board. Arrow keys select a row; *
 | `verdant-calibration-field` | Verdant Meadows runway | 10 angled and tall control panels; the product is a profiler calibration | 500 | crossroads |
 | `lva-sawtooth-frontage` | LV airport cargo apron | 12 angled facades, plane RMSE ≤ 0.03 m: needs the field calibration | 3200 | calibration field |
 | `lsia-underpass-strips` | LS airport east runway | 10 angled facades, integrated trajectory, 40 m virtual GNSS outage, pose sigma ≤ 0.09 m, strip agreement ≤ 0.10 m | 3600 | sawtooth frontage |
+| `lsia-apron-pavement` | LS airport south runway | 8 road squares, 5 with pits of 2.5–8 cm; the product is a defect inventory | 2400 | underpass |
 
 Equipment: bicycle camera mount (300 Coords), car roof camera mount (800), wide lens (500), GNSS/IMU/DMI navigation unit (900), roof LiDAR profiler (1500). Panels face any of the eight compass directions. Training lends every mount and lens; paid contracts accept exposures only from owned equipment. The handheld camera always faces north, so the two-sided street needs a vehicle mount and a pass in each direction. Close to the tall Las Venturas frontage the standard lens misses the upper cells.
 
@@ -66,6 +67,7 @@ Settlement follows SCI-04. Each quantitative metric is normalised between its li
 - Camera products: RMSE 0.10 → 0.02 m, valid images 0.80 → 0.98, area coverage 0.90 → 0.98.
 - Point clouds: coverage 0.90 → 1.00, mean density 1× → 2× the minimum, plane RMSE limit → 0.015 m, and where required strip agreement limit → 0.02 m.
 - Calibration: held-out RMSE 0.02 → 0.01 m.
+- Pavement: mean returns per square 1× → 2× the minimum, pit depth RMSE 0.01 → 0.003 m.
 
 Predicates only gate approval. The HUD and `/gsastatus` show the quote before delivery, the board shows the stars earned, and the ledger stores payment and stars together. A payment that its star count cannot produce is refused on load. Settlements recorded before ratings existed carry no stars and must equal the base price. The facades compatibility fixture (coverage 0.94, valid 0.89, base 400: q = 0.5, 4 stars, 360 Coords) is reproduced by both the shared adapter and the career rule.
 
@@ -102,6 +104,20 @@ On the underpass contract the profiler is georeferenced with the integrated traj
 Every line records its pass. For each panel seen by at least two passes with 30 or more returns each, the per-pass mean offset along the panel normal is computed. The spread (max − min) is a relative measure that needs no reference geometry. The product needs at least four overlapping panels, and an RMS spread over them of ≤ 0.10 m. Strip agreement is checked before absolute plane RMSE (≤ 0.07 m), because it is the more actionable message.
 
 Together these make a speed window that does not depend on the unit's random bias. In `tests/underpass.lua`, two passes at 4 m/s lose the far side of the outage to drift. From 6 to 10 m/s they are approved: over 40 seeds the median spread is 0.03 m and the largest 0.08 m. At 11–12 m/s no pass leaves 30 returns on a panel, so there is nothing to compare. One pass alone has no overlap. A 0.20 m trajectory offset on the return pass spreads 0.15 m and is rejected.
+
+### Pavement inspection (MMS-06)
+
+The pavement contract turns the profiler's downward beams into a road-condition product. Eight 1.6 m squares are painted on two lanes, 1 m below the anchor (the standing player's position is the ped origin). Five hold a rectangular pit. A ray that enters a pit opening returns from its floor when the floor point is still inside the opening. Otherwise it would meet a pit wall, which is not modelled, so there is no return. Asphalt has reflectivity 0.25.
+
+`core/pavement.lua` estimates each square from the georeferenced returns and the square outline only:
+
+1. Fit a least-squares plane, refitted five times without returns more than 2 cm below it.
+2. Average the residuals in 0.2 m cells. A cell is defective when its mean is more than 1.2 cm below the plane.
+3. A square has a pit when at least three cells are defective. The depth is the median residual in those cells, refined to the returns deeper than half that first estimate, so that asphalt at the pit edge does not pull it up.
+
+A square counts as sampled with at least 80 returns and scan lines no more than 0.25 m apart along track. Lines arrive at 20 Hz, so that means one pass at up to 5 m/s, or more passes. QC then compares the inventory with the reference pits: a missed pit, a false pit or a depth RMSE above 1 cm rejects the product. Players see only their own measured depths, never the references.
+
+In `tests/pavement.lua` one 4 m/s pass finds all five pits (depth RMSE about 1 mm) and leaves the three sound squares sound; 8 m/s spaces lines 0.40 m apart. Two opposite passes at 8 m/s sample densely enough, but with the nominal calibration the 0.3° roll error tilts the road one way on each pass. The two surfaces then split and sound squares look pitted. With the calibration the same returns are approved.
 
 ### Interruption
 

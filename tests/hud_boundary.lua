@@ -1,6 +1,6 @@
 -- MTA API doubles: exercise event ownership, throttle, private snapshots and lifecycle.
 local resource=assert(arg[1])
-for _,p in ipairs({'codec','science','camera','platform','quality','navigation','contracts','facades','career','lidar','calibration','hazard'}) do dofile(resource..'/core/'..p..'.lua') end
+for _,p in ipairs({'codec','science','camera','platform','quality','navigation','contracts','facades','career','lidar','calibration','hazard','pavement'}) do dofile(resource..'/core/'..p..'.lua') end
 local handlers,commands,snapshots={}, {}, {}
 root={};resourceRoot={}
 local a,b={player=true,x=0,y=0,z=0},{player=true,x=50,y=50,z=0}
@@ -551,6 +551,26 @@ balance=v.balance
 print(string.format('PASS underpass handlers: integrated trajectory (sigma up to %.3f m), one pass has no overlap, return pass agrees (strips %.3f m on %d panels), %d stars delivered',
     maxTrajectorySigma,stripView.lidar.strip_spread,stripView.lidar.overlap_panels,v.stars))
 
+-- Pavement inspection through the real handlers, processed with field-v1.
+v=send('accept','lsia-apron-pavement')
+assert(v.contract.id=='lsia-apron-pavement' and v.site.name=='LS airport south runway')
+inCar=false;a.x,a.y,a.z=1800,-2593,13
+v=act('start')
+assert(v.active and #v.targets==8 and v.targets[1].kind=='square' and v.targets[1].z==12 and v.pavement) -- anchor 13, road 1 m below
+for _,t in ipairs(v.targets) do assert(t.depth==nil and t.defect==nil) end -- reference pits never sent
+inCar=true;car.y,car.z=-2593,12.6 -- body origin 0.6 m above the road
+v=pass('x',1772,1828,8,270)
+assert(v.status=='rejected' and v.reason=='coverage_limit' and v.targets[1].spacing>0.25,tostring(v.reason))
+v=act('discard');v=act('discard');assert(v.lidar.returns==0)
+v=pass('x',1772,1828,4,270)
+assert(v.status=='approved' and v.area_m2==8 and v.calibration_id=='field-v1' and v.rmse<0.005,tostring(v.reason))
+local pits=0
+for _,t in ipairs(v.targets) do if t.detected then pits=pits+1;assert(t.depth>0.02 and t.depth<0.09) end end
+assert(pits==5)
+local paveView=v
+assert(act('status').message:find('no defect',1,true))
+v=act('deliver');assert(v.settled and v.payment==paveView.quote.payment and v.stars==paveView.quote.stars)
+
 -- Exercise the actual client draw handler with the server snapshots above.
 -- A hollow cell has a 4x4 inset. Its position encodes west/east and lower/upper.
 localPlayer=a
@@ -747,6 +767,24 @@ assert(hazardLines()==4)
 lines={}
 local calmHold={};for k,val in pairs(holdView) do calmHold[k]=val end
 calmHold.calm=true;render(calmHold);assert(hazardLines()==0)
+-- Pavement HUD: squares on the road, measured pits crossed, inventory rows.
+lines={}
+a.x,a.y,a.z=paveView.anchor[1],paveView.anchor[2],paveView.anchor[3]
+local paveText=render(paveView)
+assert(paveText:find('Squares sampled: 8/8',1,true) and paveText:find('depth RMSE 0.00',1,true) and paveText:find('(field-v1)',1,true))
+assert(paveText:find('SQ-2  Sound',1,true) and paveText:find('SQ-4  Pit 7.8 cm',1,true) and paveText:find('lines, 0.',1,true))
+local crosses,outlines=0,0
+for _,l in ipairs(lines) do
+    local col=table.concat(l.color,',')
+    if col=='240,90,80,220' then crosses=crosses+1 end
+    if col=='105,230,160,220' and l[3]==12.05 and l[6]==12.05 then outlines=outlines+1 end
+end
+assert(crosses==10 and outlines==32,crosses..' '..outlines)
+local thin={};for k,val in pairs(paveView) do thin[k]=val end
+thin.status,thin.reason,thin.quote='rejected','coverage_limit',nil
+assert(render(thin):find('Thin squares: drive over them below 18 km/h',1,true))
+thin.reason='false_defect'
+assert(render(thin):find('Calibrate the profiler first',1,true))
 -- Underpass HUD: pose source and uncertainty, strip agreement, drift guidance.
 local stripText=render(stripView)
 assert(stripText:find('pose GNSS 0.0',1,true) and stripText:find('strips 0.0',1,true) and stripText:find('Deliver product',1,true))
@@ -763,4 +801,4 @@ assert(driftText:find('120 unusable',1,true) and driftText:find('cross the outag
 drift.lidar.scanning=true;drift.nav={mode='dead_reckoning',sigma_m=0.12,limit_m=0.09}
 driftText=render(drift)
 assert(driftText:find('pose OUTAGE 0.12 m',1,true) and driftText:find('Pose past 9 cm',1,true))
-print('PASS client board and world overlays: site blip, navigation, accept and buy requests, six-panel HUD, panel cells, obstruction boxes, outage zone, distance culling, LiDAR, calibration and underpass HUD, angled panels')
+print('PASS client board and world overlays: site blip, navigation, accept and buy requests, six-panel HUD, panel cells, obstruction boxes, outage zone, distance culling, LiDAR, calibration, underpass and pavement HUD, angled panels')

@@ -6,7 +6,8 @@ local C={}
 GSA.career=C
 
 function C.new()
-    return {schema_version=1,active=K.training,delivered={},purchases={}}
+    -- calm: the PLAY-04 variant without hazard interruptions.
+    return {schema_version=1,active=K.training,delivered={},purchases={},calm=false}
 end
 function C.balance(c)
     local total=0
@@ -63,7 +64,8 @@ end
 function C.restore(raw)
     local d=J.decode(raw)
     assert(type(d)=='table' and d.schema_version==1 and type(d.active)=='string' and K.get(d.active)
-        and type(d.delivered)=='table' and type(d.purchases)=='table','invalid career save')
+        and type(d.delivered)=='table' and type(d.purchases)=='table'
+        and (d.calm==nil or type(d.calm)=='boolean'),'invalid career save')
     local c=C.new()
     for id,entry in pairs(d.delivered) do
         assert(type(entry)=='table','invalid ledger entry')
@@ -77,5 +79,6 @@ function C.restore(raw)
     assert(C.balance(c)>=0,'negative balance')
     assert(C.available(c,K.get(d.active)),'locked active contract')
     c.active=d.active
+    c.calm=d.calm==true
     return c
 end

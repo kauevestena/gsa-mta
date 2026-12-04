@@ -25,6 +25,9 @@ K.catalog={
         panels={panel('hangar-1',-4.5,12,2,'S'),panel('hangar-2',-1.5,12,2,'S'),
             panel('hangar-3',1.5,12,2,'S'),panel('hangar-4',4.5,12,2,'S')},
         obstructions={box(-0.5,6,0,1.5,7,3)},
+        -- Hazardous variant only: acquiring in front of the doors draws a permit check.
+        hazard={zone={min={-6,0},max={6,11}},hold_s=10,
+            text='Airport security stops you for a permit check.'},
         max_rmse_m=0.10,min_coverage=0.90,min_valid=0.80},
     {id='verdant-street-pair',title='Verdant Meadows street',payment=1200,requires={'lsia-hangar-row'},
         site={x=200,y=2502,radius=40,name='Verdant Meadows airstrip'},
@@ -32,6 +35,8 @@ K.catalog={
         panels={panel('north-1',-3,9,2,'S'),panel('north-2',0,9,2,'S'),panel('north-3',3,9,2,'S'),
             panel('south-1',-3,-9,2,'N'),panel('south-2',0,-9,2,'N'),panel('south-3',3,-9,2,'N')},
         obstructions={},
+        hazard={zone={min={-2,-8},max={2,8}},hold_s=10,
+            text='A crop duster taxis across the street: hold short.'},
         max_rmse_m=0.10,min_coverage=0.90,min_valid=0.80},
     {id='lva-terminal-frontage',title='LV airport terminal frontage',payment=1600,requires={'verdant-street-pair'},
         site={x=1600,y=1500,radius=40,name='Las Venturas Airport'},

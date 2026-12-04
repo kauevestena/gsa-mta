@@ -1,6 +1,7 @@
 -- Server-owned synthetic MMS contracts. No remotely triggered coordinates or rewards.
 -- Existing world geometry is not queried: contracts use virtual targets.
 local F,S,J,P,Q,K,C,N,L,B=GSA.facades,GSA.science,GSA.codec,GSA.platform,GSA.quality,GSA.contracts,GSA.career,GSA.navigation,GSA.lidar,GSA.calibration
+local H=GSA.hazard
 local sessions={}
 local scans={}
 local calibrationOf
@@ -12,6 +13,8 @@ local actionTimes={}
 local feedback={}
 local auto={}
 local navs={}
+local hazards={}
+local hazardCheck
 local function tell(p,msg) feedback[p]=msg;outputChatBox('[GSA MMS] '..msg,p,180,230,255) end
 local function valid(p) return isElement(p) and getElementType(p)=='player' end
 local function accountKey(p)
@@ -158,7 +161,7 @@ local function saveCareer(p,profile)
     local a=accountKey(p)
     if not a or profile.readonly then return false end
     local copy={schema_version=profile.schema_version,active=profile.active,
-        delivered=profile.delivered,purchases=profile.purchases}
+        delivered=profile.delivered,purchases=profile.purchases,calm=profile.calm}
     return setAccountData(a,careerKey,J.encode(copy))
 end
 -- Physical profiler mounting: server-only truth, never sent to clients. Each
@@ -261,6 +264,11 @@ local function capture(p,quiet,frame)
     local pos=S.to_engine(frame.position)
     if math.abs(pos[1]-s.anchor[1])>30 or math.abs(pos[2]-s.anchor[2])>30 then
         if not quiet then tell(p,'Return to the survey area.') end;return
+    end
+    local holding,event=hazardCheck(p,s,true)
+    if holding then
+        if not quiet and not event then tell(p,string.format('Hazard hold: %d s left.',H.remaining_s(hazards[p].state,getTickCount()))) end
+        return
     end
     local pose=frame.pose
     local recorded,sigma=pose,nil
@@ -449,11 +457,22 @@ local function navView(p,session,profile,contract,view)
             x2=session.anchor[1]+o.max[1],y2=session.anchor[2]+o.max[2],z=session.anchor[3]}
     end
 end
+-- Hazard state for the HUD: the zone, the hold countdown and the variant.
+local function hazardView(p,session,contract,view)
+    local hazard=contract.hazard
+    if not hazard then return end
+    local h=hazards[p]
+    local state=h and h.session==session and h.state or H.new()
+    local A=session.anchor
+    view.hazard={text=hazard.text,phase=state.phase,remaining=H.remaining_s(state,getTickCount()),
+        x1=A[1]+hazard.zone.min[1],y1=A[2]+hazard.zone.min[2],x2=A[1]+hazard.zone.max[1],y2=A[2]+hazard.zone.max[2],z=A[3]}
+end
 local function lidarView(p,session,profile,view)
     local contract=contractOf(session)
     local d=session.data
     local product,q=lidarQC(p,session)
     view.contract={id=contract.id,title=contract.title,training=false}
+    hazardView(p,session,contract,view)
     view.anchor=session.anchor;view.dimension=session.dimension;view.interior=session.interior
     view.status=q.status;view.reason=q.reason;view.rmse=q.plane_rmse_m
     view.coverage=q.area_coverage;view.coverage_required=true
@@ -510,6 +529,7 @@ local function snapshot(p)
     local profile=career(p)
     local view={active=session~=nil,message=feedback[p] or '',can_save=accountKey(p)~=nil}
     view.balance=C.balance(profile)
+    view.calm=profile.calm==true
     view.board={}
     for _,c in ipairs(K.catalog) do
         local _,missing=C.available(profile,c)
@@ -538,6 +558,7 @@ local function snapshot(p)
             if o.qualified then counts[o.feature_id]=(counts[o.feature_id] or 0)+1 end
         end
         view.contract={id=contract.id,title=contract.title,training=contract.training==true}
+        hazardView(p,session,contract,view)
         view.anchor=session.anchor;view.dimension=session.dimension;view.interior=session.interior
         view.total=#session.data.observations;view.reconstructed=#product.points;view.features=#contract.ids
         view.status=q.status;view.rmse=q.rmse_m;view.reason=q.reason
@@ -569,6 +590,32 @@ local function stopScan(p,message)
     scans[p]=nil
     if s then persist(p,s) end
     if message and valid(p) then tell(p,message) end
+end
+-- Hazards act on acquisition only: they stop it, refuse it during the hold,
+-- and never touch observations or QC. Returns whether acquisition is held.
+hazardCheck=function(p,s,acquiring)
+    local contract=contractOf(s)
+    if not contract.hazard or s.data.settled then return false end
+    local h=hazards[p]
+    if not h or h.session~=s then h={session=s,state=H.new()};hazards[p]=h end
+    local east,north
+    local x,y=getElementPosition(p)
+    if type(x)=='number' and type(y)=='number' and eligible(p,s) then east,north=x-s.anchor[1],y-s.anchor[2] end
+    local now=getTickCount()
+    local event=H.step(h.state,contract.hazard,career(p).calm==true,acquiring,east,north,now)
+    if event=='interrupt' then
+        if scans[p] then stopScan(p) end
+        auto[p]=nil
+        tell(p,string.format('%s Acquisition stopped for %d s; observations kept.',contract.hazard.text,H.remaining_s(h.state,now)))
+    elseif event=='recover' then
+        tell(p,'Hazard cleared: resume acquisition.')
+    end
+    return H.holding(h.state),event
+end
+local function holdMessage(p,s)
+    if not hazardCheck(p,s,false) then return false end
+    tell(p,string.format('Hazard hold: %d s left.',H.remaining_s(hazards[p].state,getTickCount())))
+    return true
 end
 local function discard(p)
     local s=sessions[p]
@@ -658,10 +705,14 @@ toggleScan=function(p)
         tell(p,'No '..K.item['nav-unit'].name..' owned. Buy it on the contract board.');return
     end
     if full(s.data) then tell(p,'Profiler storage full. Deliver, or /gsadiscard twice to start over.');return end
+    if holdMessage(p,s) then return end
     local now=getTickCount()
     L.begin_pass(s.data)
-    scans[p]={schedule=L.schedule(now),rng=N.rng(now+104729),saved=now,shown=now}
-    -- The first line is due now, at the current pose.
+    -- The first line's truth time (sensor time plus the clock lag) must not
+    -- precede the first pose sample, or it would be dropped for a negative lag.
+    local lead=math.max(0,-physicalMount(p).lag_ms)
+    scans[p]={schedule=L.schedule(now+lead),rng=N.rng(now+104729),saved=now,shown=now}
+    -- With no lead, the first line is due now, at the current pose.
     lidarStep(p,scans[p],now)
     if not scans[p] then return end
     tell(p,string.format('Profiler scanning %d lines/s. Drive past the panels below %d km/h for density.',
@@ -675,6 +726,7 @@ local function toggleAuto(p)
     if isPedDead(p) then tell(p,'Respawn before enabling automatic capture.');return end
     local frame,err=platformFrame(p)
     if not frame then tell(p,err);return end
+    if holdMessage(p,session) then return end
     auto[p]={};tell(p,'Automatic distance-triggered acquisition enabled.')
 end
 local function switchLens(p)
@@ -704,8 +756,19 @@ local function contracts(p)
         outputChatBox(string.format('  %s: %s, %d Coords%s (/gsabuy %s)',e.id,e.name,e.price,C.owns(profile,e.id) and ' [owned]' or '',e.id),p,180,230,255)
     end
 end
+-- PLAY-04: the calm variant has the same objectives, QC, payments and unlocks.
+local function toggleCalm(p)
+    local profile=career(p)
+    profile.calm=not profile.calm
+    if accountKey(p) and not saveCareer(p,profile) then
+        profile.calm=not profile.calm
+        tell(p,'Could not save the variant.');return
+    end
+    tell(p,(profile.calm and 'Calm variant: no hazard interruptions.' or 'Hazardous variant: hazards can interrupt acquisition.')
+        ..' Objectives, QC and payments are unchanged.')
+end
 local actions={lens=switchLens,start=start,capture=capture,status=status,deliver=deliver,auto=toggleAuto,
-    contracts=contracts,discard=discard}
+    contracts=contracts,discard=discard,calm=toggleCalm}
 local argumentActions={accept=accept,buy=buy}
 local function dispatch(p,action,argument)
     if not valid(p) or type(action)~='string' then return end
@@ -721,7 +784,7 @@ local function dispatch(p,action,argument)
     elseif argumentActions[action] then argumentActions[action](p,argument) end
     snapshot(p)
 end
-for _,action in ipairs({'start','capture','status','deliver','auto','lens','contracts','discard'}) do
+for _,action in ipairs({'start','capture','status','deliver','auto','lens','contracts','discard','calm'}) do
     local name=action
     addCommandHandler('gsa'..name,function(p) dispatch(p,name) end)
 end
@@ -735,7 +798,7 @@ addEventHandler('gsa:surveyAction',resourceRoot,function(action,argument)
 end,false)
 local function reset(p,notify)
     sessions[p]=nil;careers[p]=nil;actionTimes[p]=nil;feedback[p]=nil;auto[p]=nil;navs[p]=nil
-    scans[p]=nil;qcCache[p]=nil;discards[p]=nil;mounts[p]=nil;calibrations[p]=nil
+    scans[p]=nil;qcCache[p]=nil;discards[p]=nil;mounts[p]=nil;calibrations[p]=nil;hazards[p]=nil
     if notify and valid(p) then snapshot(p) end
 end
 addEventHandler('onPlayerQuit',root,function()
@@ -764,6 +827,13 @@ setTimer(function()
         local frame=valid(p) and integrated(s) and not s.data.settled and eligible(p,s) and not isPedDead(p)
             and C.may_use(career(p),contractOf(s),'nav-unit') and platformFrame(p)
         if frame then navStep(p,s,frame,now) else navs[p]=nil end
+    end
+    -- Hazards first: an interruption stops this tick's acquisition.
+    for p,s in pairs(sessions) do
+        if valid(p) then
+            local _,event=hazardCheck(p,s,auto[p]~=nil or scans[p]~=nil)
+            if event then snapshot(p) end
+        end
     end
     for p,scan in pairs(scans) do lidarStep(p,scan,now) end
     for p,track in pairs(auto) do

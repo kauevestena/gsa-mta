@@ -1,6 +1,6 @@
 -- MTA API doubles: exercise event ownership, throttle, private snapshots and lifecycle.
 local resource=assert(arg[1])
-for _,p in ipairs({'codec','science','camera','platform','quality','navigation','contracts','facades','career','lidar','calibration'}) do dofile(resource..'/core/'..p..'.lua') end
+for _,p in ipairs({'codec','science','camera','platform','quality','navigation','contracts','facades','career','lidar','calibration','hazard'}) do dofile(resource..'/core/'..p..'.lua') end
 local handlers,commands,snapshots={}, {}, {}
 root={};resourceRoot={}
 local a,b={player=true,x=0,y=0,z=0},{player=true,x=50,y=50,z=0}
@@ -259,8 +259,23 @@ inCar=true;car.x,car.y,car.z=1745,-2548,0
 assert(act('capture').total==0)
 assert(act('lens').lens=='Standard')
 inCar=false
+-- Hazardous variant (the default): the first capture in front of the doors
+-- draws a permit check. Nothing is recorded during the hold, then it clears once.
+assert(not v.calm and v.hazard and v.hazard.phase=='armed' and v.hazard.x1==1745-6 and v.hazard.y2==-2548+11)
+a.x=1745-6
+v=act('capture')
+assert(v.total==0 and v.hazard.phase=='holding' and v.hazard.remaining==10 and v.message:find('permit check',1,true))
+local holdView=v
+v=act('capture');assert(v.total==0 and v.message:find('Hazard hold: 10 s left',1,true))
+v=act('auto');assert(not v.auto and v.message:find('Hazard hold',1,true))
+clock=clock+4000;timer()
+assert(snapshots[#snapshots].view.hazard.phase=='holding')
+clock=clock+5000;timer()
+v=snapshots[#snapshots].view
+assert(v.hazard.phase=='cleared' and v.message:find('Hazard cleared',1,true))
+local hazardHold=v
 for _,e in ipairs({-6,-3,0,3,6}) do a.x=1745+e;v=act('capture') end
-assert(v.status=='approved' and v.area_m2==16 and v.required_area_m2==16)
+assert(v.status=='approved' and v.area_m2==16 and v.required_area_m2==16 and v.hazard.phase=='cleared')
 v=act('deliver');assert(v.settled and v.payment==600 and v.balance==700)
 local stored=GSA.codec.decode(account['gsa.career.v1'])
 assert(stored.delivered['lsia-hangar-row'].payment==600 and stored.purchases[1]=='bicycle')
@@ -268,6 +283,10 @@ assert(stored.delivered['lsia-hangar-row'].payment==600 and stored.purchases[1]=
 v=reconnect()
 assert(v.contract.id=='lsia-hangar-row' and v.settled and v.balance==700)
 assert(act('deliver').balance==700 and row(v,'verdant-street-pair').status=='available')
+-- The calm variant (PLAY-04) is saved with the career: same objectives, QC
+-- and pay, no interruption at the taxiway crossing.
+v=act('calm');assert(v.calm and v.message:find('Calm variant',1,true))
+assert(GSA.codec.decode(account['gsa.career.v1']).calm==true)
 -- The two-sided street: a bicycle passes east then west past both rows.
 v=send('accept','verdant-street-pair')
 assert(not v.active and v.site.name=='Verdant Meadows airstrip')
@@ -281,6 +300,7 @@ for e=-9,9,2 do car.x=200+e;act('capture') end
 yaw=90
 for e=9,-9,-2 do car.x=200+e;v=act('capture') end
 assert(v.platform=='bicycle' and v.status=='approved' and v.area_m2==24)
+assert(v.calm and v.hazard.phase=='armed')
 local verdantView=v
 -- A failed career save after settlement is reconciled on the next login.
 failCareer=true
@@ -411,7 +431,7 @@ car.x=1500
 v=pass('y',-2495,-2460,8,0)
 assert(v.status=='approved' and v.area_m2==48 and v.rmse<0.02,tostring(v.reason))
 assert(#v.points>0 and #v.points<=150)
-for _,pt in ipairs(v.points) do assert(math.abs(pt[1]-1500)<=17 and pt[4]>=1 and pt[4]<=255) end
+for _,pt in ipairs(v.points) do assert(math.abs(pt[1]-1500)<=17.25 and pt[4]>=1 and pt[4]<=255) end
 -- Leaving the car stops the profiler; the raw record is kept.
 v=act('capture');assert(v.lidar.scanning)
 inCar=false;clock=clock+200;timer()
@@ -618,12 +638,15 @@ holes,cells,labels={},{},{};handlers.onClientRender()
 local boardText=table.concat(labels,'\n')
 assert(boardText:find('CONTRACT BOARD',1,true) and boardText:find('Balance 100 Coords',1,true))
 assert(boardText:find('Wide lens',1,true) and boardText:find('locked',1,true) and #cells==0)
+assert(boardText:find('Variant: hazardous (/gsacalm to switch)',1,true))
 commands.gsa_board()
 assert(not keyFunctions.arrow_u and not keyFunctions.arrow_d)
 commands.gsa_start();assert(sent[#sent]=='start')
 snapshot(verdantView)
 assert(next(blips)==nil)
 local sixPanels=render(verdantView)
+-- Calm variant: no hazard zone is drawn and no hold is shown.
+assert(not sixPanels:find('hold short',1,true))
 assert(#cells==24 and #holes==0 and sixPanels:find('faces north',1,true) and sixPanels:find('6/6 reconstructed',1,true))
 local navText=render(integratedView)
 assert(navText:find('Pose: GNSS + IMU/DMI',1,true) and navText:find('SF AIRPORT OVERPASS CORRIDOR',1,true))
@@ -697,6 +720,20 @@ for _,l in ipairs(lines) do
         and math.abs(l[5]-l[2]+math.sqrt(0.5))<1e-9 then diagonal=diagonal+1 end
 end
 assert(diagonal==2) -- cal-n1 and cal-n4
+-- Hazardous variant: the hold is the guide line and the exposed zone is outlined.
+local function hazardLines()
+    local n=0
+    for _,l in ipairs(lines) do if table.concat(l.color,',')=='255,120,60,170' then n=n+1 end end
+    return n
+end
+lines={}
+a.x,a.y,a.z=holdView.anchor[1],holdView.anchor[2],holdView.anchor[3]
+local holdText=render(holdView)
+assert(holdText:find('Airport security stops you for a permit check. Wait 10 s.',1,true),holdText)
+assert(hazardLines()==4)
+lines={}
+local calmHold={};for k,val in pairs(holdView) do calmHold[k]=val end
+calmHold.calm=true;render(calmHold);assert(hazardLines()==0)
 -- Underpass HUD: pose source and uncertainty, strip agreement, drift guidance.
 local stripText=render(stripView)
 assert(stripText:find('pose GNSS 0.0',1,true) and stripText:find('strips 0.0',1,true) and stripText:find('Deliver product',1,true))

@@ -117,7 +117,7 @@ local function drawBoard(sw,sh,scale)
     local list=rows()
     local w=420*scale
     local x=sw-w-24*scale
-    local h=(118+#list*22+70)*scale
+    local h=(118+#list*22+90)*scale
     local y=math.max(10*scale,(sh-h)/2)
     local white=rgba(235,245,250);local cyan=rgba(105,215,245)
     dxDrawRectangle(x,y,w,h,rgba(12,22,32,235))
@@ -165,6 +165,8 @@ local function drawBoard(sw,sh,scale)
     elseif selected then
         line(selected.item.owned and 'Already owned.' or 'Coords are earned by delivering contracts.',rowY,cyan)
     end
+    -- PLAY-04: same objectives, QC and pay; the calm variant has no interruptions.
+    line(string.format('Variant: %s (/gsacalm to switch)',state.calm and 'calm' or 'hazardous'),y+h-44*scale,cyan)
     line('ARROWS select | '..key('gsa_start')..' accept / buy | '..key('gsa_board')..' close',y+h-24*scale,white,false)
 end
 
@@ -215,6 +217,16 @@ local function drawWorld(px,py,pz)
         if distance(px,py,pz,pt[1],pt[2],pt[3])<=60 then
             local i=pt[4] or 128
             line({pt[1],pt[2],pt[3]-0.05},{pt[1],pt[2],pt[3]+0.05},tocolor(80+i*0.6,160+i*0.35,255,230),3)
+        end
+    end
+    local hz=state.hazard
+    if hz and not state.calm and hz.phase~='cleared' and distance(px,py,pz,(hz.x1+hz.x2)/2,(hz.y1+hz.y2)/2,hz.z)<=100 then
+        -- Exposed zone of the hazardous variant: a ground outline.
+        local orange=tocolor(255,120,60,170)
+        local corners={{hz.x1,hz.y1},{hz.x2,hz.y1},{hz.x2,hz.y2},{hz.x1,hz.y2}}
+        for i,c in ipairs(corners) do
+            local d=corners[i%4+1]
+            line({c[1],c[2],hz.z+0.15},{d[1],d[2],hz.z+0.15},orange,2)
         end
     end
     local amber=tocolor(255,190,90,160)
@@ -399,6 +411,8 @@ addEventHandler('onClientRender',root,function()
         guide=contract.training and 'Training ledger: '..tostring(state.payment or 0)..' Coords'
             or string.format('Paid %d Coords. %s  Next contract',state.payment or 0,key('gsa_board'))
     elseif state.wasted then guide='Respawn to resume acquisition.'
+    elseif state.hazard and state.hazard.phase=='holding' then
+        guide=string.format('%s Wait %d s.',state.hazard.text,state.hazard.remaining or 0)
     elseif lidar then
         local limit=math.floor((lidar.speed_hint or 11)*3.6)
         if not lidar.owned then guide='Buy the roof LiDAR profiler ('..key('gsa_board')..').'

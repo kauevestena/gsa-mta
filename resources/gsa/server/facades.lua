@@ -1,9 +1,12 @@
 -- Server-owned synthetic MMS contracts. No remotely triggered coordinates or rewards.
 -- Existing world geometry is not queried: contracts use virtual targets.
-local F,S,J,P,Q,K,C,N,L=GSA.facades,GSA.science,GSA.codec,GSA.platform,GSA.quality,GSA.contracts,GSA.career,GSA.navigation,GSA.lidar
+local F,S,J,P,Q,K,C,N,L,B=GSA.facades,GSA.science,GSA.codec,GSA.platform,GSA.quality,GSA.contracts,GSA.career,GSA.navigation,GSA.lidar,GSA.calibration
 local sessions={}
 local scans={}
+local calibrationOf
 local qcCache={}
+local mounts={}
+local calibrations={}
 local careers={}
 local actionTimes={}
 local feedback={}
@@ -22,9 +25,14 @@ local function saveKey(id)
     return id==K.training and 'gsa.facade.training.v1' or ('gsa.contract.'..id..'.v1')
 end
 local function contractOf(s) return K.get(s.data.contract_id) end
--- Point-cloud contracts keep raw LiDAR returns; the rest keep camera observations.
-local function pointcloud(contract) return contract.product=='pointcloud' end
-local function service(contract) return pointcloud(contract) and L or F end
+-- LiDAR contracts (point clouds and calibration) keep raw returns; the rest
+-- keep camera observations.
+local function pointcloud(contract) return contract.product=='pointcloud' or contract.product=='calibration' end
+local function calibrating(contract) return contract.product=='calibration' end
+local function service(contract)
+    if calibrating(contract) then return {restore=L.restore,deliver=B.deliver} end
+    return pointcloud(contract) and L or F
+end
 local function panelPosition(s,panel)
     local o=panel.offset
     return {s.anchor[1]+o[1],s.anchor[2]+o[2],s.anchor[3]+o[3]}
@@ -198,6 +206,50 @@ local function saveCareer(p,profile)
         delivered=profile.delivered,purchases=profile.purchases}
     return setAccountData(a,careerKey,J.encode(copy))
 end
+-- Physical profiler mounting: server-only truth, never sent to clients. Each
+-- unit differs from nominal by fixed magnitudes with random signs; the sensor
+-- clock lag is whole milliseconds.
+local truthKey='gsa.truth.profiler.v1'
+local mountError={math.rad(0.3),math.rad(0.4),math.rad(0.3),0.05,0.010}
+local function physicalMount(p)
+    if mounts[p] then return mounts[p] end
+    local a=accountKey(p)
+    local raw=a and getAccountData(a,truthKey)
+    local theta
+    if raw and raw~=false then
+        local ok,d=pcall(J.decode,raw)
+        if ok and type(d)=='table' and #d==5 then
+            theta=d
+            for i=1,5 do if type(d[i])~='number' or d[i]~=d[i] or math.abs(d[i])>1 then theta=nil end end
+        end
+    end
+    if not theta then
+        local g=N.rng(getTickCount()+65537)
+        theta={}
+        for i=1,5 do theta[i]=mountError[i]*(g.uniform()<0.5 and -1 or 1) end
+        if a then setAccountData(a,truthKey,J.encode(theta)) end
+    end
+    local lag=math.floor(theta[5]*1000+0.5)
+    theta[5]=lag/1000
+    mounts[p]={mount=B.mount(theta,'physical'),lag_ms=lag}
+    return mounts[p]
+end
+-- Estimated calibration: re-derived from the settled calibration contract's
+-- raw record (never stored separately), cached per login. Nil means nominal.
+local calibrationContract
+for _,c in ipairs(K.catalog) do if c.product=='calibration' then calibrationContract=c;break end end
+calibrationOf=function(p)
+    if calibrations[p]~=nil then return calibrations[p] or nil end
+    local cal=false
+    local a=accountKey(p)
+    local stored=a and calibrationContract and readContract(a,calibrationContract.id)
+    if stored and stored.data.settled then
+        local q=B.evaluate(stored.data,refs(stored))
+        if q.status=='approved' then cal=B.mount(q.estimate,'field-v1') end
+    end
+    calibrations[p]=cal
+    return cal or nil
+end
 local function atSite(p,contract)
     if not contract.site then return true end
     if getElementDimension(p)~=0 or getElementInterior(p)~=0 then return false end
@@ -304,8 +356,23 @@ local function status(p)
     if not valid(p) then return end
     local s=sessions[p];if not s then tell(p,'Use /gsastart.');return end
     local contract=contractOf(s)
+    if calibrating(contract) then
+        local q=B.evaluate(s.data,refs(s))
+        tell(p,string.format('%s: %d returns in %d passes; QC %s%s',contract.title,s.data.returns,q.passes,
+            q.status,q.reason and ' ('..q.reason..')' or ''))
+        if q.weak and #q.weak>0 then tell(p,'Not separable: '..table.concat(q.weak,', ')..'. Drive a pass at a different speed.') end
+        if q.estimate then
+            local e=q.estimate
+            tell(p,string.format('Estimate: roll %.3f, pitch %.3f, yaw %.3f deg; lever %+.1f cm; time offset %+.1f ms',
+                math.deg(e[1]),math.deg(e[2]),math.deg(e[3]),e[4]*100,e[5]*1000))
+        end
+        if q.heldout_rmse_m then tell(p,string.format('Held-out pass RMSE %.3f m (nominal %.3f m)',q.heldout_rmse_m,q.nominal_heldout_rmse_m)) end
+        return
+    end
     if pointcloud(contract) then
-        local product=L.process(s.data);local q=L.evaluate(product,refs(s))
+        local cal=calibrationOf(p)
+        local product=L.process(s.data,cal);local q=L.evaluate(product,refs(s))
+        tell(p,'Calibration: '..product.calibration_id)
         tell(p,string.format('%s: %d returns in %d lines (%d scheduled, %d dropped); QC %s%s',contract.title,
             product.returns,product.lines,product.scheduled,product.dropped,q.status,q.reason and ' ('..q.reason..')' or ''))
         tell(p,string.format('Covered %d/%d m2 at %d+ returns/m2; mean density %.1f/m2%s',q.covered_area_m2,q.required_area_m2,
@@ -324,17 +391,20 @@ local function deliver(p)
     if not accountKey(p) then tell(p,'Log in and restart the contract to settle durably.');return end
     local contract=contractOf(s)
     if scans[p] then tell(p,'Stop the profiler before delivering.');return end
-    local q=service(contract).deliver(s.data,refs(s))
+    -- Point clouds settle with the current estimated calibration.
+    local q=service(contract).deliver(s.data,refs(s),calibrationOf(p))
     if q.status=='approved' then
         if not persist(p,s) then
             s.data.settled=false;s.data.payment=0;tell(p,'Save failed; no payment committed.');return
         end
         local profile=career(p)
         C.credit(profile,contract.id,s.data.payment)
+        if calibrating(contract) then calibrations[p]=nil;qcCache[p]=nil end
         -- If this save fails, the settled contract is credited again on the next load.
         saveCareer(p,profile)
         if contract.training then tell(p,'Delivered. Training ledger: 400 Coords (not GTA cash).')
         else tell(p,string.format('Delivered %s: +%d Coords. Balance %d Coords.',contract.title,contract.payment,C.balance(profile))) end
+        if calibrating(contract) then tell(p,'Profiler calibration field-v1 now applies to every point cloud you process.') end
     else tell(p,q.status..(q.reason and ': '..q.reason or '')..'; use /gsastatus.') end
 end
 local function accept(p,id)
@@ -369,10 +439,18 @@ end
 -- Point-cloud view: QC is cached per raw-record revision; points are a LOD subset.
 local function lidarQC(p,session)
     local d=session.data
-    local key=d.returns..':'..#d.lines..':'..#d.trajectory..':'..tostring(d.settled)
+    local cal=calibrationOf(p)
+    local key=d.returns..':'..#d.lines..':'..#d.trajectory..':'..tostring(d.settled)..':'..(cal and cal.id or 'nominal')
     local cached=qcCache[p]
     if cached and cached.data==d and cached.key==key then return cached.product,cached.q end
-    local product=L.process(d);local q=L.evaluate(product,refs(session))
+    local product,q
+    if calibrating(contractOf(session)) then
+        -- The solve is too heavy for every 1 s snapshot while scanning.
+        if scans[p] then return {points={},unreferenced=0},{status='pending',reason='scanning'} end
+        product=L.process(d);q=B.evaluate(d,refs(session))
+    else
+        product=L.process(d,cal);q=L.evaluate(product,refs(session))
+    end
     qcCache[p]={data=d,key=key,product=product,q=q}
     return product,q
 end
@@ -396,6 +474,13 @@ local function lidarView(p,session,profile,view)
     view.coverage=q.area_coverage;view.coverage_required=true
     view.area_m2=q.covered_area_m2;view.required_area_m2=q.required_area_m2
     view.settled=d.settled;view.payment=d.payment
+    view.calibration_id=product.calibration_id
+    local cal=calibrating(contract)
+    if cal then
+        view.rmse=q.heldout_rmse_m
+        view.calibration={passes=B.passes(d),min_passes=B.min_passes,weak=q.weak,nominal_rmse=q.nominal_heldout_rmse_m,
+            limit=B.max_heldout_rmse_m}
+    end
     view.wasted=isPedDead(p)==true
     local frame=platformFrame(p);view.platform=frame and frame.profile or 'unavailable'
     view.lidar={scanning=scans[p]~=nil,owned=C.may_use(profile,contract,'profiler'),
@@ -410,14 +495,25 @@ local function lidarView(p,session,profile,view)
     end
     view.obstructions=obstructionView(session,contract)
     view.targets={}
+    local controls=0
     for i,panel in ipairs(contract.panels) do
         local at=panelPosition(session,panel)
-        local counts=q.cell_density and q.cell_density[panel.id] or {0,0,0,0}
-        local cells=q.covered_cells and q.covered_cells[panel.id] or {}
-        view.targets[i]={id=panel.id,x=at[1],y=at[2],z=at[3],facing=panel.facing,
-            count=counts[1]+counts[2]+counts[3]+counts[4],complete=#cells==4,cells=cells,
-            density=math.min(counts[1],counts[2],counts[3],counts[4])}
+        if cal then
+            -- Control planes: complete once enough fitted returns lie on them.
+            local count=q.counts and q.counts[panel.id] or 0
+            local complete=count>=20
+            if complete then controls=controls+1 end
+            view.targets[i]={id=panel.id,x=at[1],y=at[2],z=at[3],facing=panel.facing,count=count,complete=complete,
+                cells=complete and {1,2,3,4} or {},density=count}
+        else
+            local counts=q.cell_density and q.cell_density[panel.id] or {0,0,0,0}
+            local cells=q.covered_cells and q.covered_cells[panel.id] or {}
+            view.targets[i]={id=panel.id,x=at[1],y=at[2],z=at[3],facing=panel.facing,
+                count=counts[1]+counts[2]+counts[3]+counts[4],complete=#cells==4,cells=cells,
+                density=math.min(counts[1],counts[2],counts[3],counts[4])}
+        end
     end
+    if cal then view.coverage=controls/#contract.panels;view.area_m2=controls;view.required_area_m2=#contract.panels end
 end
 -- Only a presentation projection is sent; no observations, account IDs or payment inputs.
 local function snapshot(p)
@@ -522,7 +618,10 @@ local function lidarStep(p,scan,now)
     if not frame or frame.profile~=contract.platform or not frame.rotation then
         stopScan(p,'Profiler stopped: it needs the car roof mount.');snapshot(p);return
     end
-    local due=L.due(scan.schedule,now)
+    -- Lines are stamped in the sensor clock, which lags the server by the
+    -- physical offset; acquisition uses the physical mount.
+    local physical=physicalMount(p)
+    local due=L.due(scan.schedule,now-physical.lag_ms)
     local pos=S.to_engine(frame.position)
     if math.abs(pos[1]-s.anchor[1])>40 or math.abs(pos[2]-s.anchor[2])>40 then
         -- Outside the survey area the profiler records nothing.
@@ -546,9 +645,9 @@ local function lidarStep(p,scan,now)
         end
         scan.targets=scan.targets or L.targets(contract,S.from_engine(s.anchor))
         for _,t in ipairs(due) do
-            local pose=L.pose_at(scan.last,cur,t)
+            local pose=L.pose_at(scan.last,cur,t+physical.lag_ms)
             if pose then
-                if not L.record(s.data,t,L.scan(pose,scan.targets,scan.rng)) then
+                if not L.record(s.data,t,L.scan(pose,scan.targets,scan.rng,physical.mount)) then
                     stopScan(p,'Profiler storage full: deliver, or /gsadiscard twice to start over.');snapshot(p);return
                 end
             else L.drop(s.data,1) end
@@ -579,6 +678,7 @@ toggleScan=function(p)
     end
     if full(s.data) then tell(p,'Profiler storage full. Deliver, or /gsadiscard twice to start over.');return end
     local now=getTickCount()
+    L.begin_pass(s.data)
     scans[p]={schedule=L.schedule(now),rng=N.rng(now+104729),saved=now,shown=now}
     -- The first line is due now, at the current pose.
     lidarStep(p,scans[p],now)
@@ -654,7 +754,7 @@ addEventHandler('gsa:surveyAction',resourceRoot,function(action,argument)
 end,false)
 local function reset(p,notify)
     sessions[p]=nil;careers[p]=nil;actionTimes[p]=nil;feedback[p]=nil;auto[p]=nil;navs[p]=nil
-    scans[p]=nil;qcCache[p]=nil;discards[p]=nil
+    scans[p]=nil;qcCache[p]=nil;discards[p]=nil;mounts[p]=nil;calibrations[p]=nil
     if notify and valid(p) then snapshot(p) end
 end
 addEventHandler('onPlayerQuit',root,function()

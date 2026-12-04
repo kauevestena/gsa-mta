@@ -1,13 +1,14 @@
 -- Contract catalog, career ledger and contract feasibility, without MTA.
 local root=assert(arg[1])
-for _,p in ipairs({'codec','science','camera','platform','quality','navigation','contracts','facades','career','lidar'}) do dofile(root..'/core/'..p..'.lua') end
+for _,p in ipairs({'codec','science','camera','platform','quality','navigation','contracts','facades','career','lidar','calibration'}) do dofile(root..'/core/'..p..'.lua') end
 local K,F,Q,P,S,C,J=GSA.contracts,GSA.facades,GSA.quality,GSA.platform,GSA.science,GSA.career,GSA.codec
 
 -- Catalog consistency: unique ids, known facings, prerequisites defined earlier.
 local seen={}
 for i,c in ipairs(K.catalog) do
-    assert(c.payment>0 and #c.panels>0 and c.min_coverage)
+    assert(c.payment>0 and #c.panels>0)
     if c.product=='pointcloud' then assert(c.platform=='car' and c.min_density_per_m2>0 and c.max_plane_rmse_m>0)
+    elseif c.product=='calibration' then assert(c.platform=='car' and #c.panels>=6)
     else assert(c.product==nil and c.max_rmse_m and c.min_valid) end
     local ids={}
     for _,p in ipairs(c.panels) do
@@ -129,10 +130,10 @@ assert(not pcall(F.restore,J.encode(foreign)))
 local earned=K.get(K.training).payment+K.get('lsia-hangar-row').payment
 assert(earned>=K.item.bicycle.price)
 -- Every contract is affordable: prerequisite earnings cover all equipment it needs.
-local total,spent=0,0
+local total,spent,counted=0,0,false
 for _,contract in ipairs(K.catalog) do
     if contract.navigation then spent=spent+K.item['nav-unit'].price end
-    if contract.product=='pointcloud' then spent=spent+K.item.profiler.price+K.item.car.price end
+    if contract.product=='pointcloud' and not counted then spent=spent+K.item.profiler.price+K.item.car.price;counted=true end
     assert(total>=spent or contract.training,contract.id..' unaffordable')
     total=total+contract.payment
 end

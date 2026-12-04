@@ -1,6 +1,6 @@
 -- MTA API doubles: exercise event ownership, throttle, private snapshots and lifecycle.
 local resource=assert(arg[1])
-for _,p in ipairs({'codec','science','camera','platform','quality','navigation','contracts','facades','career','lidar'}) do dofile(resource..'/core/'..p..'.lua') end
+for _,p in ipairs({'codec','science','camera','platform','quality','navigation','contracts','facades','career','lidar','calibration'}) do dofile(resource..'/core/'..p..'.lua') end
 local handlers,commands,snapshots={}, {}, {}
 root={};resourceRoot={}
 local a,b={player=true,x=0,y=0,z=0},{player=true,x=50,y=50,z=0}
@@ -421,6 +421,48 @@ v=act('capture');assert(v.message:find('Already delivered',1,true))
 assert(row(v,'lsia-runway-profiles').status=='delivered')
 print(string.format('PASS LiDAR handlers: profiler and car gating, 16 m/s pass thin, discard, 8 m/s main and cross street 48/48 m2 (plane RMSE %.3f m), stop on exit, reload, delivery',lidarView.rmse))
 
+-- Calibration through the real handlers: the physical mount is server truth;
+-- three passes at different speeds give an estimate checked on the held-out pass.
+local truthTheta=GSA.codec.decode(navAccount['gsa.truth.profiler.v1'])
+assert(#truthTheta==5 and math.abs(truthTheta[4])==0.05)
+for _,snap in ipairs(snapshots) do assert(snap.view.truth==nil and snap.view.mount==nil) end
+v=send('accept','verdant-calibration-field')
+assert(v.contract.id=='verdant-calibration-field' and v.site.name=='Verdant Meadows runway')
+inCar=false;a.x,a.y,a.z=380,2502,13
+v=act('start');assert(v.active and #v.targets==10 and v.calibration and v.calibration.passes==0)
+inCar,vehicleType=true,'Automobile';car.x,car.y,car.z=a.x,a.y,a.z+0.6
+pass('x',350,410,6,270)
+v=pass('x',410,350,12,90)
+assert(v.status=='insufficient' and v.reason=='need_passes' and v.calibration.passes==2)
+assert(not act('deliver').settled)
+v=pass('x',350,410,9,270)
+assert(v.status=='approved' and v.calibration.passes==3,tostring(v.reason))
+assert(v.rmse<0.012 and v.calibration.nominal_rmse>0.03)
+local calibrationView=v
+assert(act('status').message:find('Held-out pass RMSE',1,true))
+v=act('deliver');assert(v.settled and v.payment==500 and v.balance==5700 and v.message:find('field-v1',1,true))
+-- Angled facades: processed with the field calibration they pass; the same raw
+-- returns with the nominal calibration do not.
+v=send('accept','lva-sawtooth-frontage')
+inCar=false;a.x,a.y,a.z=1500,1250,13
+v=act('start');assert(v.active and #v.targets==12)
+inCar=true;car.x,car.y,car.z=a.x,a.y,a.z+0.6
+pass('x',1470,1530,10,270)
+v=pass('x',1530,1470,10,90)
+assert(v.status=='approved' and v.calibration_id=='field-v1' and v.rmse<0.012,tostring(v.reason))
+local sawSave=GSA.codec.decode(navAccount['gsa.contract.lva-sawtooth-frontage.v1'])
+local sawRefs={}
+for _,panel in ipairs(GSA.contracts.get('lva-sawtooth-frontage').panels) do
+    local o=panel.offset
+    sawRefs[panel.id]=GSA.science.from_engine({sawSave.anchor[1]+o[1],sawSave.anchor[2]+o[2],sawSave.anchor[3]+o[3]})
+end
+local nominalSaw=GSA.lidar.evaluate(GSA.lidar.process(GSA.lidar.restore(GSA.codec.encode(sawSave.data))),sawRefs)
+assert(nominalSaw.status=='rejected' and nominalSaw.plane_rmse_m>0.03)
+v=act('deliver');assert(v.settled and v.payment==3200 and v.balance==8900)
+local sawView=v
+print(string.format('PASS calibration handlers: truth kept server-side, need three passes, held-out RMSE %.3f m (nominal %.3f m), sawtooth %.3f m calibrated vs %.3f m nominal, deliveries',
+    calibrationView.rmse,calibrationView.calibration.nominal_rmse,sawView.rmse,nominalSaw.plane_rmse_m))
+
 -- Exercise the actual client draw handler with the server snapshots above.
 -- A hollow cell has a 4x4 inset. Its position encodes west/east and lower/upper.
 localPlayer=a
@@ -575,4 +617,27 @@ lines={}
 a.x,a.y,a.z=lidarView.anchor[1],lidarView.anchor[2],lidarView.anchor[3]
 render(lidarView)
 assert(#lines==12*17+#lidarView.points,#lines)
-print('PASS client board and world overlays: site blip, navigation, accept and buy requests, six-panel HUD, panel cells, obstruction boxes, outage zone, distance culling, LiDAR HUD and points')
+-- Calibration HUD: passes, held-out residual, fitted control panels, guidance.
+local calText=render(calibrationView)
+assert(calText:find('3 passes (need 3)',1,true) and calText:find('held-out',1,true) and calText:find('Fitted',1,true))
+assert(calText:find('faces south-east',1,true) and calText:find('Deliver product',1,true))
+local flat={}
+for k,val in pairs(calibrationView) do flat[k]=val end
+flat.status,flat.reason,flat.rmse='rejected','unobservable',nil
+flat.calibration={passes=3,min_passes=3,weak={'lever_forward','time_offset'},nominal_rmse=0.05,limit=0.02}
+flat.platform='car'
+assert(render(flat):find('Cannot separate lever_forward / time_offset',1,true))
+flat.status,flat.reason='insufficient','need_passes';flat.calibration.passes=2
+assert(render(flat):find('Pass 2 done',1,true))
+lines={}
+a.x,a.y,a.z=calibrationView.anchor[1],calibrationView.anchor[2],calibrationView.anchor[3]
+render(calibrationView)
+assert(#lines==10*17+#calibrationView.points)
+-- Angled panels: the facing tick of a south-east panel points south-east.
+local diagonal=0
+for _,l in ipairs(lines) do
+    if table.concat(l.color,',')=='105,215,245,200' and math.abs(l[4]-l[1]-math.sqrt(0.5))<1e-9
+        and math.abs(l[5]-l[2]+math.sqrt(0.5))<1e-9 then diagonal=diagonal+1 end
+end
+assert(diagonal==2) -- cal-n1 and cal-n4
+print('PASS client board and world overlays: site blip, navigation, accept and buy requests, six-panel HUD, panel cells, obstruction boxes, outage zone, distance culling, LiDAR and calibration HUD, angled panels')

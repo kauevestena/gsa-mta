@@ -7,9 +7,10 @@ Q.max_blur_px=2
 Q.min_incidence_cos=0.5
 Q.minimum_coverage=0.90
 local function length(v) return math.sqrt(v[1]^2+v[2]^2+v[3]^2) end
--- Panels face a cardinal direction. The normal points from the panel toward
+-- Panels face a cardinal or intercardinal direction. The normal points from the panel toward
 -- its viewers; the horizontal axis is the viewer's right when facing it.
-Q.normals={N={0,1,0},E={1,0,0},S={0,-1,0},W={-1,0,0}}
+local d=math.sqrt(0.5)
+Q.normals={N={0,1,0},E={1,0,0},S={0,-1,0},W={-1,0,0},NE={d,d,0},NW={-d,d,0},SE={d,-d,0},SW={-d,-d,0}}
 local function axes(normal)
     normal=normal or Q.normals.S
     return normal,{-normal[2],normal[1],0}

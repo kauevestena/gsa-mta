@@ -80,11 +80,13 @@ end
 -- One scan line at a pose {position, body_to_map_xyzw}. First return only;
 -- no return beyond range, at grazing incidence or where nothing is hit.
 -- rng (optional) adds range noise; nil gives exact ranges for analysis.
-function L.scan(pose,targets,rng)
+-- mount (optional) is the physical mounting; nominal when omitted.
+function L.scan(pose,targets,rng,mount)
     local profile=L.profiler
+    mount=mount or profile
     local q=pose.body_to_map_xyzw
-    local origin=add(pose.position,S.rotate(q,profile.lever_body_m))
-    local sensor=S.compose_rotation(q,profile.sensor_to_body_xyzw)
+    local origin=add(pose.position,S.rotate(q,mount.lever_body_m))
+    local sensor=S.compose_rotation(q,mount.sensor_to_body_xyzw)
     local forward,left,up=S.rotate(sensor,{1,0,0}),S.rotate(sensor,{0,1,0}),S.rotate(sensor,{0,0,1})
     -- Only targets within range that straddle the scan plane can return.
     local near={}
@@ -155,17 +157,22 @@ function L.pose_at(a,b,t)
 end
 
 -- Raw record: scheduled/dropped line counts, lines with returns
--- {t=ms, r={{beam, range_mm, intensity, return_number}}}, and the estimated
+-- {t=ms, p=pass, r={{beam, range_mm, intensity, return_number}}}, and the estimated
 -- trajectory [t_ms, e_mm, n_mm, u_mm, qx, qy, qz, qw (x1e6), sigma_mm].
 local function contract(id)
     local c=K.get(id)
-    assert(c and c.product=='pointcloud','not a point-cloud contract')
+    assert(c and (c.product=='pointcloud' or c.product=='calibration'),'not a LiDAR contract')
     return c
 end
 function L.new(contract_id)
     contract(contract_id)
     return {schema_version=1,contract_id=contract_id,profile=L.profiler.id,pose_source=nil,
-        lines={},trajectory={},scheduled=0,dropped=0,returns=0,settled=false,payment=0}
+        lines={},trajectory={},scheduled=0,dropped=0,returns=0,passes=0,settled=false,payment=0}
+end
+-- Each time the profiler is switched on a new pass begins; lines carry it.
+function L.begin_pass(s)
+    s.passes=s.passes+1
+    return s.passes
 end
 function L.drop(s,count)
     s.scheduled=s.scheduled+count;s.dropped=s.dropped+count
@@ -179,7 +186,7 @@ function L.record(s,t_ms,returns)
     end
     s.scheduled=s.scheduled+1
     if #returns>0 then
-        s.lines[#s.lines+1]={t=t_ms,r=returns}
+        s.lines[#s.lines+1]={t=t_ms,p=math.max(1,s.passes),r=returns}
         s.returns=s.returns+#returns
     end
     return true
@@ -204,24 +211,30 @@ local function sample(row)
         body_to_map_xyzw={row[5]/1e6,row[6]/1e6,row[7]/1e6,row[8]/1e6},sigma_m=row[9]/1000}
 end
 
--- Points are always regenerated from the raw returns and the trajectory.
-function L.process(s)
-    local profile=L.profiler
+L.sample=sample
+-- Points are always regenerated from the raw returns and the trajectory, with
+-- an estimated calibration {id, lever_body_m, sensor_to_body_xyzw,
+-- time_offset_s} (nominal when omitted). Line times are in the sensor clock.
+function L.process(s,calibration)
+    local cal=calibration or {id='nominal',lever_body_m=L.profiler.lever_body_m,
+        sensor_to_body_xyzw=L.profiler.sensor_to_body_xyzw,time_offset_s=0}
+    local offset=cal.time_offset_s*1000
     local points,unreferenced,j={},0,1
     local tr=s.trajectory
     for _,line in ipairs(s.lines) do
-        while j<#tr and tr[j+1][1]<line.t do j=j+1 end
+        local t=line.t+offset
+        while j<#tr and tr[j+1][1]<t do j=j+1 end
         local a,b=tr[j],tr[j+1]
-        if a and a[1]==line.t then b=a end
-        local ok=a and b and a[1]<=line.t and b[1]>=line.t and b[1]-a[1]<=L.max_gap_ms
+        if a and a[1]==t then b=a end
+        local ok=a and b and a[1]<=t and b[1]>=t and b[1]-a[1]<=L.max_gap_ms
         if not ok then unreferenced=unreferenced+#line.r
         else
             local A,B=sample(a),sample(b)
-            local input={estimated_time_offset_s=0,lever_arm_body_m=profile.lever_body_m,
-                sensor_to_body_xyzw=profile.sensor_to_body_xyzw,
+            local input={estimated_time_offset_s=cal.time_offset_s,lever_arm_body_m=cal.lever_body_m,
+                sensor_to_body_xyzw=cal.sensor_to_body_xyzw,
                 trajectory={{time_s=A.t/1000,position_enu_m=A.position,body_to_map_xyzw=A.body_to_map_xyzw},
                     {time_s=B.t/1000,position_enu_m=B.position,body_to_map_xyzw=B.body_to_map_xyzw}}}
-            local f=a==b and 0 or (line.t-a[1])/(b[1]-a[1])
+            local f=a==b and 0 or (t-a[1])/(b[1]-a[1])
             local sigma=A.sigma_m+(B.sigma_m-A.sigma_m)*f
             for _,r in ipairs(line.r) do
                 input.sensor_point_m=scale(L.direction(r[1]),r[2]/1000)
@@ -231,7 +244,7 @@ function L.process(s)
         end
     end
     return {contract_id=s.contract_id,points=points,unreferenced=unreferenced,lines=#s.lines,
-        scheduled=s.scheduled,dropped=s.dropped,returns=s.returns,pose_source=s.pose_source}
+        scheduled=s.scheduled,dropped=s.dropped,returns=s.returns,pose_source=s.pose_source,calibration_id=cal.id}
 end
 -- Evaluation geometry (panel centres) is passed separately, as for facades.
 -- Density is distinct returns per m2 of each 1 m2 panel cell within the
@@ -276,9 +289,9 @@ function L.evaluate(product,refs)
     else q.status='approved' end
     return q
 end
-function L.deliver(s,refs)
+function L.deliver(s,refs,calibration)
     if s.settled then return {status='already_settled',payment=s.payment} end
-    local q=L.evaluate(L.process(s),refs)
+    local q=L.evaluate(L.process(s,calibration),refs)
     if q.status=='approved' then
         s.settled=true;s.payment=contract(s.contract_id).payment
         q.payment=s.payment
@@ -310,14 +323,23 @@ function L.restore(raw)
         local smp=sample(row)
         assert(L.record_pose(s,row[1],smp.position,smp.body_to_map_xyzw,smp.sigma_m,d.pose_source),'invalid trajectory order')
     end
+    -- Saves made before passes were recorded hold one pass.
+    local passes=d.passes==nil and (#d.lines>0 and 1 or 0) or d.passes
+    assert(int(passes) and passes>=0,'invalid pass count')
+    s.passes=passes
+    local lastPass=1
     for _,line in ipairs(d.lines) do
         assert(type(line)=='table' and type(line.r)=='table' and #line.r>0,'invalid line')
+        local p=line.p==nil and 1 or line.p
+        assert(int(p) and p>=lastPass and p<=math.max(1,passes),'invalid pass')
+        lastPass=p
         for _,r in ipairs(line.r) do
             assert(type(r)=='table' and #r==4 and int(r[1]) and r[1]>=0 and r[1]<L.profiler.beams
                 and int(r[2]) and r[2]>0 and r[2]<=L.profiler.max_range_m*1000+100
                 and int(r[3]) and r[3]>=1 and r[3]<=255 and r[4]==1,'invalid return')
         end
         assert(L.record(s,line.t,line.r),'invalid line order or storage')
+        s.lines[#s.lines].p=p
     end
     assert(s.returns==d.returns,'invalid return count')
     s.scheduled,s.dropped=d.scheduled,d.dropped

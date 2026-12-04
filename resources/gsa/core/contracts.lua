@@ -62,6 +62,28 @@ K.catalog={
         min_density_per_m2=8,max_plane_rmse_m=0.05,min_coverage=0.90,
         -- Advice only (about 40 km/h); QC reads density, never speed.
         max_speed_hint_mps=11},
+    -- Calibration field: declared control planes at several ranges, heights and
+    -- orientations. The product is an estimated profiler calibration.
+    {id='verdant-calibration-field',title='Profiler calibration field',payment=500,requires={'lsia-runway-profiles'},
+        product='calibration',platform='car',
+        site={x=380,y=2502,radius=40,name='Verdant Meadows runway'},
+        brief='Calibrate the profiler on angled control panels. Drive at least three passes along the field, at two different speeds and in both directions; the last pass checks the result.',
+        panels={panel('cal-n1',-20,8,2,'SE'),panel('cal-n2',-12,13,5,'SW'),panel('cal-n3',-4,8,6,'S'),
+            panel('cal-n4',4,13,2,'SE'),panel('cal-n5',12,8,5,'SW'),
+            panel('cal-s1',-16,-8,5,'NE'),panel('cal-s2',-8,-13,2,'NW'),panel('cal-s3',0,-8,6,'N'),
+            panel('cal-s4',8,-13,5,'NE'),panel('cal-s5',16,-8,2,'NW')},
+        obstructions={},min_coverage=0,max_speed_hint_mps=11},
+    -- Angled facades turn along-track mounting errors into plane residuals.
+    {id='lva-sawtooth-frontage',title='LV cargo sawtooth frontage',payment=3200,requires={'verdant-calibration-field'},
+        product='pointcloud',platform='car',
+        site={x=1500,y=1250,radius=40,name='LV airport cargo apron'},
+        brief='Angled facades on both sides of the road. Boresight, lever-arm and timing errors now show as plane residuals: calibrate the profiler first.',
+        panels={panel('saw-n1',-15,9,2,'SE'),panel('saw-n2',-9,9,2,'SW'),panel('saw-n3',-3,9,2,'SE'),
+            panel('saw-n4',3,9,2,'SW'),panel('saw-n5',9,9,2,'SE'),panel('saw-n6',15,9,2,'SW'),
+            panel('saw-s1',-15,-9,2,'NE'),panel('saw-s2',-9,-9,2,'NW'),panel('saw-s3',-3,-9,2,'NE'),
+            panel('saw-s4',3,-9,2,'NW'),panel('saw-s5',9,-9,2,'NE'),panel('saw-s6',15,-9,2,'NW')},
+        obstructions={},
+        min_density_per_m2=8,max_plane_rmse_m=0.03,min_coverage=0.90,max_speed_hint_mps=9},
 }
 K.by_id={}
 for _,c in ipairs(K.catalog) do

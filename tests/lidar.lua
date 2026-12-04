@@ -163,6 +163,12 @@ assert(tampered(function(d) d.settled=true end))
 assert(tampered(function(d) d.trajectory[3][5]=d.trajectory[3][5]+400000 end))
 assert(tampered(function(d) d.scheduled=0 end))
 assert(tampered(function(d) d.pose_source='truth' end))
+assert(tampered(function(d) d.lines[1].p=99 end))
+-- Saves from before passes were recorded load as a single pass.
+local legacy=J.decode(saved);legacy.passes=nil
+for _,line in ipairs(legacy.lines) do line.p=nil end
+local old=L.restore(J.encode(legacy))
+assert(old.passes==1 and old.lines[#old.lines].p==1)
 -- Delivery settles once at the contract price and survives reload.
 local settled=L.deliver(restored,refs)
 assert(settled.status=='approved' and settled.payment==c.payment)

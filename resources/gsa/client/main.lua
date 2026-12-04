@@ -110,7 +110,7 @@ local function bearing(dx,dy)
     local a=math.deg(math.atan2(dx,dy))%360
     return compass[math.floor((a+22.5)/45)%8+1]
 end
-local facingName={N='north',E='east',S='south',W='west'}
+local facingName={N='north',E='east',S='south',W='west',NE='north-east',NW='north-west',SE='south-east',SW='south-west'}
 local statusColor={delivered={105,230,160},active={105,215,245},available={235,245,250},locked={120,132,140}}
 
 local function drawBoard(sw,sh,scale)
@@ -168,7 +168,8 @@ local function drawBoard(sw,sh,scale)
 end
 
 -- World overlays for the virtual scene: presentation only, not visibility.
-local normals={N={0,1},E={1,0},S={0,-1},W={-1,0}}
+local d=math.sqrt(0.5)
+local normals={N={0,1},E={1,0},S={0,-1},W={-1,0},NE={d,d},NW={-d,d},SE={d,-d},SW={-d,-d}}
 local function line(a,b,color,width) dxDrawLine3D(a[1],a[2],a[3],b[1],b[2],b[3],color,width or 2) end
 local function drawPanel(t,covered,color)
     local n=normals[t.facing or 'S']
@@ -298,12 +299,17 @@ addEventHandler('onClientRender',root,function()
     dxDrawRectangle(x+12*scale,y+55*scale,w-24*scale,8*scale,rgba(50,67,76))
     local progress=lidar and (state.coverage or 0) or reconstructed/features
     dxDrawRectangle(x+12*scale,y+55*scale,(w-24*scale)*progress,8*scale,green)
-    if lidar then
+    local calib=state.calibration
+    if calib then
+        text(string.format('%d returns | %d passes (need %d)',lidar.returns or 0,calib.passes or 0,calib.min_passes or 3),x+12*scale,y+70*scale,white,true)
+    elseif lidar then
         text(string.format('%d returns | %d lines | %d dropped',lidar.returns or 0,lidar.lines or 0,lidar.dropped or 0),x+12*scale,y+70*scale,white,true)
     else
         text(string.format('%d/%d reconstructed    %d observations',reconstructed,features,state.total or 0),x+12*scale,y+70*scale,white,true)
     end
-    if lidar then
+    if calib then
+        text(string.format('Control panels fitted: %d/%d | two speeds',state.area_m2 or 0,state.required_area_m2 or 0),x+12*scale,y+90*scale,cyan,true)
+    elseif lidar then
         text(string.format('Area: %.0f%% (%d/%d m2) | need 90%% at %d/m2',(state.coverage or 0)*100,state.area_m2 or 0,state.required_area_m2 or 0,lidar.min_density or 0),x+12*scale,y+90*scale,cyan,true)
     elseif state.coverage_required then
         text(string.format('Area: %.0f%% (%d/%d m2) | need 90%%',(state.coverage or 0)*100,state.area_m2 or 0,state.required_area_m2 or 12),x+12*scale,y+90*scale,cyan,true)
@@ -316,12 +322,14 @@ addEventHandler('onClientRender',root,function()
     for i,t in ipairs(targets) do
         local color=t.complete and green or (t.count>0 and amber or white)
         local status=t.complete and '3D ready' or (t.count>0 and 'More parallax' or 'Not captured')
-        if lidar then status=t.complete and 'Dense' or (t.count>0 and 'Thin' or 'No returns') end
+        if calib then status=t.complete and 'Fitted' or (t.count>0 and 'Few returns' or 'No returns')
+        elseif lidar then status=t.complete and 'Dense' or (t.count>0 and 'Thin' or 'No returns') end
         if t.count==0 and t.facing=='N' then unseenNorth=true end
         local rowY=y+(128+(i-1)*rowH)*scale
         local label=string.upper(t.id)..'  '..status
         if t.facing and t.facing~='S' then label=label..' | faces '..facingName[t.facing] end
-        if lidar then label=label..string.format(' | min %d/m2',t.density or 0) end
+        if calib then label=label..string.format(' | %d returns',t.count or 0)
+        elseif lidar then label=label..string.format(' | min %d/m2',t.density or 0) end
         if state.coverage_required then
             local covered={}
             for _,id in ipairs(t.cells) do covered[id]=true end
@@ -363,6 +371,12 @@ addEventHandler('onClientRender',root,function()
     end
     local qc=state.settled and 'Delivered' or (state.status or 'pending')
     local metric=state.rmse and string.format(lidar and ' | plane RMSE %.3f m' or ' | RMSE %.3f m',state.rmse) or ''
+    if calib then
+        metric=state.rmse and string.format(' | held-out %.3f m (nominal %.3f)',state.rmse,calib.nominal_rmse or 0)
+            or (calib.nominal_rmse and string.format(' | nominal %.3f m',calib.nominal_rmse) or '')
+    elseif lidar and state.calibration_id then
+        metric=metric..' | cal '..state.calibration_id
+    end
     text('QC: '..qc..metric,x+12*scale,at(194),(state.status=='approved' or state.settled) and green or amber,true)
     local guide
     if not same then guide='Return to original interior / dimension.'
@@ -377,6 +391,13 @@ addEventHandler('onClientRender',root,function()
         elseif state.status=='approved' and not lidar.scanning then
             guide=state.can_save and key('gsa_deliver')..'  Deliver product' or 'Log in to deliver durably.'
         elseif state.platform~='car' then guide='Drive a car: the profiler is roof-mounted.'
+        elseif calib and lidar.scanning then guide='Drive along the field; switch off ('..key('gsa_capture')..') to end the pass.'
+        elseif calib and state.reason=='unobservable' then
+            guide='Cannot separate '..table.concat(calib.weak or {},' / ')..': drive a pass at another speed.'
+        elseif calib and state.reason=='heldout_residual' then guide='The last pass disagrees: drive one more clean pass.'
+        elseif calib and state.reason=='heldout_too_small' then guide='Last pass too short: drive a full pass past the panels.'
+        elseif calib and (calib.passes or 0)>0 then
+            guide=string.format('Pass %d done: %s for another, at a different speed.',calib.passes,key('gsa_capture'))
         elseif not lidar.scanning then
             guide=(lidar.returns or 0)==0 and key('gsa_capture')..'  Start profiler, then drive past the panels'
                 or key('gsa_capture')..'  Resume profiler for thin or empty cells'

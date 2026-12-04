@@ -15,6 +15,7 @@ function isGuestAccount() return false end
 function getAccountData() return false end
 function setAccountData() return true end
 function getPedOccupiedVehicle() return false end
+function isPedDead(p) return p.dead==true end
 function getElementVelocity() return 0,0,0 end
 function setTimer(fn) timer=fn end
 function getElementPosition(p) return p.x,p.y,p.z end
@@ -176,6 +177,30 @@ assert(restoredInclined.reconstructed==3 and restoredInclined.rmse<1e-6)
 assert(act('deliver').payment==400)
 print('PASS two differently tilted vehicle captures, unavailable attitude, reload and delivery')
 
+-- Death interrupts acquisition without discarding committed observations.
+a.account={}
+source=a;handlers.onPlayerLogin();source=nil
+act('start')
+car.x,car.y,pitch,roll=-3,0,0,0
+assert(act('capture').total==3)
+assert(act('auto').auto)
+a.dead=true
+source=a;handlers.onPlayerWasted();source=nil
+local wasted=snapshots[#snapshots].view
+assert(wasted.active and not wasted.auto and wasted.wasted and wasted.total==3)
+car.x=1
+assert(act('capture').total==3)
+assert(not act('auto').auto)
+timer()
+assert(act('status').total==3)
+a.dead=false
+source=a;handlers.onPlayerSpawn();source=nil
+assert(not snapshots[#snapshots].view.wasted)
+local resumed=act('capture')
+assert(resumed.total==6 and resumed.reconstructed==3)
+assert(reconnect().total==6)
+print('PASS interruption: death stops automatic capture and blocks exposures, keeps committed observations, resumes after respawn')
+
 -- Exercise the actual client draw handler with the server snapshots above.
 -- A hollow cell has a 4x4 inset. Its position encodes west/east and lower/upper.
 localPlayer=a
@@ -188,6 +213,11 @@ function dxDrawRectangle(x,y,w,h)
     if w==4 and h==4 then holes[#holes+1]={x=x,y=y} end
 end
 function dxDrawText(label) labels[#labels+1]=label end
+local binds,chat,sent={}, {}, {}
+function getKeyBoundToCommand(command) return binds[command] end
+function bindKey(k,state,command) assert(state=='down' and type(command)=='string');binds[command]=k end
+function outputChatBox(text) chat[#chat+1]=text end
+function triggerServerEvent(name,element,action) sent[#sent+1]=action end
 dofile(resource..'/client/main.lua')
 local function render(view)
     source=resourceRoot
@@ -218,3 +248,26 @@ oldView.coverage_required=false
 local legacyText=render(oldView)
 assert(legacyText:find('Legacy training',1,true) and not legacyText:find('/4 cells',1,true))
 print('PASS client draw calls: upper gaps hollow, completed coverage, legacy display')
+
+-- Default keys avoid MTA's console and stock play gamemode keys; rebinding is honoured.
+binds={gsa_capture='mouse2'}
+handlers.onClientResourceStart()
+assert(sent[#sent]=='sync' and binds.gsa_capture=='mouse2')
+local reserved={F1=1,F2=1,F3=1,F7=1,F8=1,F9=1,F11=1,F12=1,b=1,j=1,t=1,y=1,tab=1}
+local used={}
+for command,k in pairs(binds) do
+    assert(not reserved[k],command..' uses reserved key '..k)
+    assert(not used[k],'duplicate key '..k);used[k]=true
+end
+assert(binds.gsa_hud=='F4' and binds.gsa_deliver=='F10' and binds.gsa_auto=='k')
+assert(chat[#chat]:find('MOUSE2 Capture',1,true) and chat[#chat]:find('F10 Deliver',1,true))
+local hud=render(full)
+assert(hud:find('MOUSE2 Capture | F6 QC | F10 Deliver',1,true) and hud:find('F10  Deliver product',1,true))
+commands.gsa_capture();assert(sent[#sent]=='capture')
+binds.gsa_lens='n'
+assert(render(widePass):find('Wide (N)',1,true))
+local wastedView={}
+for k,v in pairs(gap) do wastedView[k]=v end
+wastedView.wasted=true
+assert(render(wastedView):find('Respawn to resume',1,true))
+print('PASS client controls: rebindable commands, non-conflicting defaults, HUD shows bound keys')

@@ -22,22 +22,37 @@ addEvent('gsa:surveySnapshot',true)
 addEventHandler('gsa:surveySnapshot',resourceRoot,function(view)
     if source==resourceRoot and type(view)=='table' then state=view end
 end,false)
-local bindings={
-    {'F5',function() request('start') end},
-    {'c',function() if state.active then request('capture') end end},
-    {'F6',function() request('status') end},
-    {'F7',function() if state.active then request('deliver') end end},
-    {'F8',function() show=not show end},
-    {'l',function() if state.active then request('lens') end end},
-    {'F9',function() if state.active then request('auto') end end}
+-- Named commands let players rebind keys in MTA Settings > Binds. Defaults avoid
+-- MTA's console (F8) and the stock play gamemode: freeroam F1/F2/J, radio F3,
+-- scoreboard settings F7, help manager F9 and handling editor B.
+local controls={
+    {command='gsa_start',key='F5',label='Start',action=function() request('start') end},
+    {command='gsa_capture',key='c',label='Capture',action=function() if state.active then request('capture') end end},
+    {command='gsa_lens',key='l',label='Lens',action=function() if state.active then request('lens') end end},
+    {command='gsa_qc',key='F6',label='QC',action=function() request('status') end},
+    {command='gsa_deliver',key='F10',label='Deliver',action=function() if state.active then request('deliver') end end},
+    {command='gsa_auto',key='k',label='Auto',action=function() if state.active then request('auto') end end},
+    {command='gsa_hud',key='F4',label='HUD',action=function() show=not show end}
 }
+local byCommand={}
+for _,c in ipairs(controls) do byCommand[c.command]=c;addCommandHandler(c.command,c.action) end
+-- Current key for a command, following any player rebinding.
+local function key(command)
+    local bound=getKeyBoundToCommand(command)
+    return string.upper(bound or byCommand[command].key)
+end
+local function help()
+    local parts={}
+    for _,c in ipairs(controls) do parts[#parts+1]=key(c.command)..' '..c.label end
+    outputChatBox('GSA MMS: '..table.concat(parts,' | ')..'  (rebind in Settings > Binds)')
+end
+addCommandHandler('gsahelp',help)
 addEventHandler('onClientResourceStart',resourceRoot,function()
-    for _,b in ipairs(bindings) do bindKey(b[1],'down',b[2]) end
+    for _,c in ipairs(controls) do
+        if not getKeyBoundToCommand(c.command) then bindKey(c.key,'down',c.command) end
+    end
     request('sync')
-    outputChatBox('GSA MMS: F5 start | C capture | L lens | F6 QC | F7 deliver | F8 toggle survey HUD')
-end)
-addEventHandler('onClientResourceStop',resourceRoot,function()
-    for _,b in ipairs(bindings) do unbindKey(b[1],'down',b[2]) end
+    help()
 end)
 local function rgba(r,g,b,a) return tocolor(r,g,b,a or 255) end
 local function distance(x,y,z,tx,ty,tz)
@@ -56,7 +71,7 @@ addEventHandler('onClientRender',root,function()
     if not state.active then
         dxDrawRectangle(x,sh-72*scale,w,50*scale,bg)
         text('GSA | Mobile mapping',x+10*scale,sh-67*scale,cyan,true)
-        text('F5  Start / restore training    F8  Hide',x+10*scale,sh-45*scale)
+        text(key('gsa_start')..'  Start / restore training    '..key('gsa_hud')..'  Hide',x+10*scale,sh-45*scale)
         return
     end
     dxDrawRectangle(x,y,w,340*scale,bg)
@@ -114,20 +129,21 @@ addEventHandler('onClientRender',root,function()
     local guide
     if not same then guide='Return to original interior / dimension.'
     elseif state.settled then guide='Training ledger: '..tostring(state.payment or 0)..' Coords'
+    elseif state.wasted then guide='Respawn to resume acquisition.'
     elseif state.reason=='coverage_limit' then
-        guide=state.lens=='Standard' and 'Make a wider pass or try the wide lens (L).' or 'Make a wider pass facing the hollow cells.'
+        guide=state.lens=='Standard' and 'Make a wider pass or try the wide lens ('..key('gsa_lens')..').' or 'Make a wider pass facing the hollow cells.'
     elseif state.reason=='rmse_limit' then guide='Position error too high. Recheck viewpoints.'
     elseif state.reason=='image_quality' then guide='Image quality too low. Recollect clear views.'
-    elseif state.status=='approved' then guide=state.can_save and 'F7  Deliver product' or 'Log in to deliver durably.'
-    elseif (state.total or 0)==0 then guide='C  Capture from the starting area'
+    elseif state.status=='approved' then guide=state.can_save and key('gsa_deliver')..'  Deliver product' or 'Log in to deliver durably.'
+    elseif (state.total or 0)==0 then guide=key('gsa_capture')..'  Capture from the starting area'
     else guide='Move east/west 2+ m and capture again.' end
     text(guide,x+12*scale,y+216*scale,cyan,true)
     if same and state.anchor and not state.settled then
         local ax,ay=state.anchor[1],state.anchor[2]
         text(string.format('Offset: E %+.1f m  N %+.1f m',px-ax,py-ay),x+12*scale,y+238*scale)
     end
-    text(string.format('%s | %s (L) | AUTO %s (F9)',state.platform or 'handheld',state.lens or 'Standard',state.auto and 'ON' or 'OFF'),x+12*scale,y+258*scale,cyan,true)
-    text('C Capture | F6 QC | F7 Deliver',x+12*scale,y+278*scale)
+    text(string.format('%s | %s (%s) | AUTO %s (%s)',state.platform or 'handheld',state.lens or 'Standard',key('gsa_lens'),state.auto and 'ON' or 'OFF',key('gsa_auto')),x+12*scale,y+258*scale,cyan,true)
+    text(key('gsa_capture')..' Capture | '..key('gsa_qc')..' QC | '..key('gsa_deliver')..' Deliver',x+12*scale,y+278*scale)
     if state.message and state.message~='' then
         dxDrawText(state.message,x+12*scale,y+298*scale,x+w-12*scale,y+339*scale,white,0.8*scale,'default','left','top',true,true)
     end

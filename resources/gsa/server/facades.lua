@@ -85,6 +85,8 @@ local function capture(p,quiet,frame)
     local s=sessions[p]
     if not s or not eligible(p,s) then tell(p,'Start training in the same interior/dimension.');return end
     if s.data.settled then tell(p,'Already delivered.');return end
+    -- An interruption cancels new exposures only; committed observations stay.
+    if isPedDead(p) then if not quiet then tell(p,'Acquisition interrupted. Respawn to continue.') end;return end
     if not frame then
         local err
         frame,err=platformFrame(p)
@@ -165,6 +167,7 @@ local function snapshot(p)
         view.settled=session.data.settled;view.payment=session.data.payment
         view.lens=F.lenses[session.data.lens].name
         view.auto=auto[p]~=nil
+        view.wasted=isPedDead(p)==true
         local frame=platformFrame(p);view.platform=frame and frame.profile or 'unavailable'
         view.targets={}
         for i,id in ipairs(F.ids) do
@@ -179,6 +182,7 @@ local function toggleAuto(p)
     local session=sessions[p]
     if auto[p] then auto[p]=nil;tell(p,'Automatic acquisition stopped.');return end
     if not session or session.data.settled then tell(p,'Start an unsettled contract first.');return end
+    if isPedDead(p) then tell(p,'Respawn before enabling automatic capture.');return end
     local frame,err=platformFrame(p)
     if not frame then tell(p,err);return end
     auto[p]={};tell(p,'Automatic distance-triggered acquisition enabled.')
@@ -226,6 +230,14 @@ end
 addEventHandler('onPlayerQuit',root,function() reset(source,false) end)
 addEventHandler('onPlayerLogout',root,function() reset(source,true) end)
 addEventHandler('onPlayerLogin',root,function() reset(source,true) end)
+-- Death stops automatic acquisition; the contract and its observations survive.
+addEventHandler('onPlayerWasted',root,function()
+    local p=source
+    if not sessions[p] then return end
+    if auto[p] then auto[p]=nil;tell(p,'Acquisition interrupted: automatic capture stopped. Observations kept.') end
+    snapshot(p)
+end)
+addEventHandler('onPlayerSpawn',root,function() if sessions[source] then snapshot(source) end end)
 
 -- Sample current platform at 5 Hz; never recreate a missed image at an old pose.
 setTimer(function()

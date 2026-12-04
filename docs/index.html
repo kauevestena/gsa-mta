@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GSA for MTA · Setup guide</title>
+<meta name="description" content="Install Multi Theft Auto, run a local server with the GSA mobile mapping resource and play the first facade survey, on Windows or Debian-based Linux.">
+<style>
+:root{
+  --bg:#f7f8fa;--surface:#ffffff;--text:#1b2330;--muted:#5b6676;--line:#dde2ea;
+  --accent:#0b6e8a;--accent-soft:#e3f2f6;--code-bg:#0f1923;--code-text:#e6eef5;
+  --warn-bg:#fff6e0;--warn-line:#e8b44a;--note-bg:#eef4ff;--note-line:#7b9be0;
+  --radius:10px;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0e141b;--surface:#151d27;--text:#e3e9f0;--muted:#9aa7b6;--line:#26323f;
+    --accent:#5cc3df;--accent-soft:#16303a;--code-bg:#0a0f15;--code-text:#dbe6ef;
+    --warn-bg:#2d2512;--warn-line:#a4802f;--note-bg:#18233a;--note-line:#4d6db3;}
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,"Helvetica Neue",Arial,sans-serif}
+a{color:var(--accent)}
+header.hero{background:linear-gradient(135deg,#0b3c4d,#0b6e8a);color:#fff;padding:3rem 1.25rem 2.5rem}
+header.hero .inner{max-width:72rem;margin:0 auto}
+header.hero h1{margin:0 0 .4rem;font-size:clamp(1.8rem,4vw,2.6rem);line-height:1.2}
+header.hero p{margin:0;max-width:44rem;color:#d7eef5;font-size:1.08rem}
+header.hero .tag{display:inline-block;margin-bottom:.9rem;padding:.15rem .6rem;border:1px solid #8fd3e6;
+  border-radius:99px;font-size:.8rem;letter-spacing:.04em;text-transform:uppercase;color:#bfe9f4}
+.layout{max-width:72rem;margin:0 auto;padding:2rem 1.25rem 4rem;display:grid;grid-template-columns:1fr;gap:2rem}
+@media (min-width:960px){.layout{grid-template-columns:15rem minmax(0,1fr)}}
+nav.toc{font-size:.92rem}
+@media (min-width:960px){nav.toc{position:sticky;top:1rem;align-self:start;max-height:calc(100vh - 2rem);overflow:auto}}
+nav.toc h2{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 .5rem}
+nav.toc ol{list-style:none;margin:0;padding:0;border-left:2px solid var(--line)}
+nav.toc li a{display:block;padding:.28rem .8rem;color:var(--muted);text-decoration:none;margin-left:-2px;border-left:2px solid transparent}
+nav.toc li a:hover{color:var(--text);border-left-color:var(--accent)}
+main{min-width:0}
+main section{margin-bottom:3rem}
+h2{font-size:1.55rem;margin:0 0 1rem;line-height:1.25;scroll-margin-top:1rem}
+h3{font-size:1.15rem;margin:1.8rem 0 .6rem;scroll-margin-top:1rem}
+p,li{max-width:48rem}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:1.1rem 1.25rem}
+.grid3{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr))}
+.grid3 h3{margin-top:0}
+.callout{border-left:4px solid var(--note-line);background:var(--note-bg);padding:.8rem 1rem;border-radius:0 var(--radius) var(--radius) 0;margin:1rem 0;max-width:48rem}
+.callout.warn{border-color:var(--warn-line);background:var(--warn-bg)}
+.callout p{margin:.3rem 0}
+code{font-family:var(--mono);font-size:.9em;background:var(--accent-soft);padding:.08rem .35rem;border-radius:5px}
+p code,li code,td code{overflow-wrap:anywhere}
+pre{position:relative;background:var(--code-bg);color:var(--code-text);padding:1rem 1.1rem;border-radius:var(--radius);
+  overflow:auto;font:14px/1.55 var(--mono);max-width:48rem}
+pre code{background:none;padding:0;color:inherit;font-size:inherit}
+pre.has-copy{padding-right:4.5rem}
+pre .c{color:#7f93a6}
+button.copy{position:absolute;top:.5rem;right:.5rem;font:12px var(--mono);padding:.2rem .55rem;border-radius:6px;
+  border:1px solid #3a4a5a;background:#1c2834;color:#c9d6e2;cursor:pointer;opacity:.85}
+button.copy:hover{opacity:1}
+ol.steps{counter-reset:step;list-style:none;padding:0;margin:0}
+ol.steps>li{counter-increment:step;position:relative;padding-left:2.6rem;margin:0 0 1.4rem}
+ol.steps>li::before{content:counter(step);position:absolute;left:0;top:.05rem;width:1.8rem;height:1.8rem;border-radius:50%;
+  background:var(--accent);color:var(--surface);font-weight:700;display:grid;place-items:center;font-size:.9rem}
+ol.steps>li>strong:first-child{display:block;margin-bottom:.2rem}
+table{border-collapse:collapse;width:100%;max-width:48rem;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;font-size:.95rem}
+th,td{text-align:left;padding:.55rem .8rem;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--accent-soft);font-weight:600}
+tr:last-child td{border-bottom:none}
+.table-wrap{overflow-x:auto;max-width:48rem}
+.table-wrap table{min-width:32rem}
+kbd{font-family:var(--mono);font-size:.85em;padding:.1rem .45rem;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--surface);white-space:nowrap}
+.os-switch{display:inline-flex;gap:.25rem;padding:.25rem;background:var(--surface);border:1px solid var(--line);border-radius:99px;margin:0 0 1.2rem}
+.os-switch button{font:inherit;font-size:.95rem;border:0;background:none;color:var(--muted);padding:.4rem 1rem;border-radius:99px;cursor:pointer}
+.os-switch button[aria-selected="true"]{background:var(--accent);color:var(--surface);font-weight:600}
+.os-label{display:inline-block;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);
+  border:1px solid var(--accent);border-radius:99px;padding:.05rem .55rem;margin-bottom:.6rem}
+/* Without JavaScript both systems stay visible, each labelled. */
+.js .os-label{display:none}
+.js[data-os="windows"] [data-only="linux"],.js[data-os="linux"] [data-only="windows"]{display:none}
+.no-js-hide{display:none}.js .no-js-hide{display:inline-flex}
+details{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:.7rem 1rem;margin:.6rem 0;max-width:48rem}
+details summary{cursor:pointer;font-weight:600}
+details[open] summary{margin-bottom:.5rem}
+footer{border-top:1px solid var(--line);color:var(--muted);font-size:.88rem;padding:1.5rem 1.25rem;text-align:center}
+.diagram{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:1rem 0;max-width:48rem}
+.diagram .box{flex:1 1 11rem;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:.7rem .9rem;font-size:.92rem}
+.diagram .box b{display:block;color:var(--accent)}
+.diagram .arrow{color:var(--muted);font-size:1.3rem}
+</style>
+</head>
+<body>
+<script>document.body.classList.add('js');document.body.dataset.os=(function(){
+  try{var s=localStorage.getItem('gsa-os');if(s==='windows'||s==='linux')return s}catch(e){}
+  if(location.hash==='#linux')return 'linux';
+  return /Linux|X11/.test(navigator.userAgent)&&!/Android/.test(navigator.userAgent)?'linux':'windows';
+})();</script>
+
+<header class="hero">
+  <div class="inner">
+    <span class="tag">Early development · setup guide</span>
+    <h1>GSA for Multi Theft Auto</h1>
+    <p>Run a local server with the GSA mobile mapping resource, connect with an MTA client and complete your first synthetic facade survey. Covers Windows and Debian-based Linux (Debian, Ubuntu, Mint and similar).</p>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc" aria-label="Contents">
+  <h2>Contents</h2>
+  <ol>
+    <li><a href="#overview">1. How it fits together</a></li>
+    <li><a href="#requirements">2. What you need</a></li>
+    <li><a href="#code">3. Get the GSA code</a></li>
+    <li><a href="#install">4. Install MTA and the server</a></li>
+    <li><a href="#resource">5. Add the GSA resource</a></li>
+    <li><a href="#run">6. Start and connect</a></li>
+    <li><a href="#account">7. Create an account</a></li>
+    <li><a href="#play">8. First survey</a></li>
+    <li><a href="#controls">9. Controls</a></li>
+    <li><a href="#update">10. Updating</a></li>
+    <li><a href="#trouble">11. Troubleshooting</a></li>
+    <li><a href="#dev">12. For developers</a></li>
+    <li><a href="#status">13. Project status</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<section id="overview">
+  <h2>1. How it fits together</h2>
+  <p>GSA is an educational mobile mapping game. In this version it runs as a <em>resource</em> (a script package) on a Multi Theft Auto: San Andreas (MTA:SA) server. You play it by connecting an MTA client to that server. The client runs on top of your own copy of GTA: San Andreas.</p>
+  <div class="diagram" aria-label="Components">
+    <div class="box"><b>Your GTA: San Andreas</b>Classic PC version, installed separately</div>
+    <span class="arrow" aria-hidden="true">→</span>
+    <div class="box"><b>MTA:SA client</b>Free multiplayer client, runs the game</div>
+    <span class="arrow" aria-hidden="true">⇄</span>
+    <div class="box"><b>MTA:SA server</b>Runs the <code>gsa</code> resource from this repository</div>
+  </div>
+  <p>Server and client can run on the same computer, which is the easiest way to try GSA. This repository contains only original Lua code and data. It does not include any game files. You need your own legally obtained copy of the game.</p>
+</section>
+
+<section id="requirements">
+  <h2>2. What you need</h2>
+  <div class="grid3">
+    <div class="card">
+      <h3>To play (client)</h3>
+      <ul>
+        <li>A <strong>Windows</strong> PC. On Linux, the client runs through Wine on a best-effort basis (see <a href="#install">step 4</a>).</li>
+        <li><strong>GTA: San Andreas, classic PC version</strong>. The 2021 <em>Definitive Edition</em> does <strong>not</strong> work with MTA. Check MTA's list of <a href="https://wiki.multitheftauto.com/wiki/Where_to_buy_GTASA">compatible versions and where to buy them</a>.</li>
+        <li><strong>MTA:SA 1.6</strong>, free from <a href="https://multitheftauto.com/">multitheftauto.com</a>.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>To host (server)</h3>
+      <ul>
+        <li><strong>Windows</strong>: included in the MTA:SA installer.</li>
+        <li><strong>Linux x86-64</strong>: official native server, no game files required.</li>
+        <li>Open ports if others connect over a network: <code>22003/udp</code>, <code>22005/tcp</code>, <code>22126/udp</code>.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>From this repository</h3>
+      <ul>
+        <li>The <code>resources/gsa</code> folder.</li>
+        <li>Optional: <code>tools/install-server-linux.sh</code> to install a Linux server automatically.</li>
+        <li>Optional, for developers: Lua 5.1 and 5.4 to run the tests.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="code">
+  <h2>3. Get the GSA code</h2>
+  <p>Either download a ZIP or clone with Git.</p>
+  <div class="os-switch no-js-hide" role="tablist" aria-label="Operating system">
+    <button role="tab" data-os-choice="windows">Windows</button>
+    <button role="tab" data-os-choice="linux">Debian / Ubuntu</button>
+  </div>
+  <div data-only="windows">
+    <span class="os-label">Windows</span>
+    <p><strong>ZIP:</strong> download <a href="https://github.com/kauevestena/gsa-mta/archive/refs/heads/main.zip">gsa-mta-main.zip</a>, right-click it and choose <em>Extract All…</em>. The resource is in <code>gsa-mta-main\resources\gsa</code>.</p>
+    <p><strong>Git</strong> (PowerShell, with <a href="https://git-scm.com/download/win">Git for Windows</a> installed):</p>
+<pre><code>cd $HOME\Documents
+git clone https://github.com/kauevestena/gsa-mta.git</code></pre>
+  </div>
+  <div data-only="linux">
+    <span class="os-label">Debian / Ubuntu</span>
+<pre><code>sudo apt update
+sudo apt install git
+git clone https://github.com/kauevestena/gsa-mta.git ~/gsa-mta</code></pre>
+  </div>
+  <div class="callout"><p>Whichever method you use, the folder you will copy is the one that contains <code>meta.xml</code> directly: <code>resources/gsa</code>. Copy that folder itself, not its parent or the whole repository.</p></div>
+</section>
+
+<section id="install">
+  <h2>4. Install MTA and the server</h2>
+  <div class="os-switch no-js-hide" role="tablist" aria-label="Operating system">
+    <button role="tab" data-os-choice="windows">Windows</button>
+    <button role="tab" data-os-choice="linux">Debian / Ubuntu</button>
+  </div>
+
+  <div data-only="windows">
+    <span class="os-label">Windows</span>
+    <ol class="steps">
+      <li><strong>Install GTA: San Andreas.</strong> Install your classic PC copy and start it once to check it runs. A folder outside <code>Program Files</code>, such as <code>C:\Games\GTA San Andreas</code>, avoids permission problems.</li>
+      <li><strong>Install MTA:SA 1.6.</strong> Download the installer from <a href="https://multitheftauto.com/">multitheftauto.com</a> and run it. On the components page, keep <em>Dedicated server</em> ticked. When asked, select your GTA: San Andreas folder. The installer makes Steam and Rockstar Store copies compatible without changing the original files.</li>
+      <li><strong>Find the server folder.</strong> With the default install location it is:
+<pre><code>C:\Program Files (x86)\MTA San Andreas 1.6\server</code></pre>
+        It contains <code>MTA Server.exe</code> and <code>mods\deathmatch</code>, where the configuration (<code>mtaserver.conf</code>) and the resources live. If the folder is missing, run the installer again and tick <em>Dedicated server</em>.</li>
+    </ol>
+  </div>
+
+  <div data-only="linux">
+    <span class="os-label">Debian / Ubuntu</span>
+    <h3>Server: automatic install (recommended)</h3>
+    <p>The script downloads the official 64-bit server, its default configuration and MTA's default resources from multitheftauto.com. It copies <code>resources/gsa</code> and enables it at startup. Run it again later to update. It keeps your configuration, accounts and other resources, and it does not start the server.</p>
+<pre><code>sudo apt install curl tar unzip libncursesw6 zlib1g
+cd ~/gsa-mta
+tools/install-server-linux.sh ~/mta-server</code></pre>
+    <p>The script also does <a href="#resource">step 5</a> for you, so you can go straight to <a href="#run">step 6</a>.</p>
+
+    <details>
+      <summary>Server: manual install</summary>
+<pre><code><span class="c"># Dependencies (libssl1.1 is needed only by the optional MySQL module)</span>
+sudo apt install curl tar unzip libncursesw6 zlib1g
+
+<span class="c"># Server binaries</span>
+mkdir -p ~/mta-server && cd ~/mta-server
+curl -fLO https://linux.multitheftauto.com/dl/multitheftauto_linux_x64.tar.gz
+tar -xzf multitheftauto_linux_x64.tar.gz --strip-components=1
+
+<span class="c"># Default configuration: mtaserver.conf, acl.xml, vehiclecolors.conf</span>
+curl -fLO https://linux.multitheftauto.com/dl/baseconfig.tar.gz
+mkdir -p mods/deathmatch
+tar -xzf baseconfig.tar.gz -C mods/deathmatch --strip-components=1
+
+<span class="c"># Default resources, including the "play" gamemode used for spawning</span>
+mkdir -p mods/deathmatch/resources
+curl -fLO https://mirror-cdn.multitheftauto.com/mtasa/resources/mtasa-resources-latest.zip
+unzip -q mtasa-resources-latest.zip -d mods/deathmatch/resources</code></pre>
+      <p>Then continue with <a href="#resource">step 5</a>.</p>
+    </details>
+
+    <h3>Client on Linux (optional)</h3>
+    <p>MTA has no native Linux client. The Windows client can run under Wine, but the MTA project supports this only on a best-effort basis. Updates and anti-cheat can break it. Follow MTA's own guides, then connect to your server as in <a href="#run">step 6</a>:</p>
+    <ul>
+      <li><a href="https://wiki.multitheftauto.com/wiki/Client_on_Linux_Manual">Client on Linux (Wine)</a>. Use a 32-bit Wine prefix and install the Tahoma and Verdana fonts.</li>
+      <li><a href="https://wiki.multitheftauto.com/wiki/Client_on_Linux_using_Lutris_Manual">Client on Linux using Lutris</a></li>
+      <li><a href="https://wiki.multitheftauto.com/wiki/Client_on_Linux_using_Bottles/Soda_Manual">Client on Linux using Bottles</a></li>
+    </ul>
+    <p>A common setup is a Linux server with the client on a Windows PC on the same network.</p>
+  </div>
+</section>
+
+<section id="resource">
+  <h2>5. Add the GSA resource</h2>
+  <div class="os-switch no-js-hide" role="tablist" aria-label="Operating system">
+    <button role="tab" data-os-choice="windows">Windows</button>
+    <button role="tab" data-os-choice="linux">Debian / Ubuntu</button>
+  </div>
+  <div data-only="windows">
+    <span class="os-label">Windows</span>
+    <ol class="steps">
+      <li><strong>Copy the folder.</strong> Copy <code>resources\gsa</code> from the repository into
+<pre><code>C:\Program Files (x86)\MTA San Andreas 1.6\server\mods\deathmatch\resources\</code></pre>
+        so that <code>…\resources\gsa\meta.xml</code> exists. Windows will ask for administrator permission. Alternatively, in PowerShell <em>run as administrator</em> from the folder where you cloned or extracted the repository:
+<pre><code>$res = "${env:ProgramFiles(x86)}\MTA San Andreas 1.6\server\mods\deathmatch\resources"
+Copy-Item -Recurse -Force .\gsa-mta\resources\gsa "$res\gsa"</code></pre>
+        If you downloaded the ZIP, replace <code>.\gsa-mta</code> with <code>.\gsa-mta-main</code>.</li>
+      <li><strong>Start it with the server.</strong> Open <code>…\server\mods\deathmatch\mtaserver.conf</code> in Notepad as administrator. Near the end, next to the other <code>&lt;resource …/&gt;</code> lines and before <code>&lt;/config&gt;</code>, add:
+<pre><code>&lt;resource src="gsa" startup="1" protected="0"/&gt;</code></pre>
+        Keep the existing <code>play</code> line. That gamemode spawns players and provides the freeroam menu used to create vehicles.</li>
+    </ol>
+  </div>
+  <div data-only="linux">
+    <span class="os-label">Debian / Ubuntu</span>
+    <p>Skip this step if you used <code>install-server-linux.sh</code>. Otherwise:</p>
+<pre><code>cp -a ~/gsa-mta/resources/gsa ~/mta-server/mods/deathmatch/resources/
+<span class="c"># Start gsa with the server (adds one line before &lt;/config&gt;)</span>
+grep -q 'resource src="gsa"' ~/mta-server/mods/deathmatch/mtaserver.conf || \
+  sed -i 's#&lt;/config&gt;#    &lt;resource src="gsa" startup="1" protected="0"/&gt;\n&lt;/config&gt;#' \
+  ~/mta-server/mods/deathmatch/mtaserver.conf</code></pre>
+    <p>Keep the existing <code>play</code> line in <code>mtaserver.conf</code>. That gamemode spawns players and provides the freeroam menu used to create vehicles.</p>
+  </div>
+  <div class="callout"><p>The <code>gsa</code> resource needs no special ACL rights. It stores progress with standard account data, so you do not need to edit <code>acl.xml</code>.</p></div>
+</section>
+
+<section id="run">
+  <h2>6. Start the server and connect</h2>
+  <div class="os-switch no-js-hide" role="tablist" aria-label="Operating system">
+    <button role="tab" data-os-choice="windows">Windows</button>
+    <button role="tab" data-os-choice="linux">Debian / Ubuntu</button>
+  </div>
+  <div data-only="windows">
+    <span class="os-label">Windows</span>
+    <ol class="steps">
+      <li><strong>Start the server.</strong> Run <code>MTA Server.exe</code> from the server folder, or the <em>MTA Server</em> Start menu entry. If Windows Firewall asks, allow access on <em>private</em> networks.</li>
+    </ol>
+  </div>
+  <div data-only="linux">
+    <span class="os-label">Debian / Ubuntu</span>
+    <ol class="steps">
+      <li><strong>Start the server.</strong>
+<pre><code>cd ~/mta-server
+./mta-server64</code></pre>
+        To keep it running after you close the terminal, start it inside <code>tmux</code> or <code>screen</code>. If other machines will connect and you use <code>ufw</code>:
+<pre><code>sudo ufw allow 22003/udp
+sudo ufw allow 22005/tcp
+sudo ufw allow 22126/udp</code></pre></li>
+    </ol>
+  </div>
+  <ol class="steps" start="2" style="counter-reset:step 1">
+    <li><strong>Check the console.</strong> The server console should list <code>gsa</code> among the started resources, without script errors. Type <code>start gsa</code> in the console if it did not start automatically.</li>
+    <li><strong>Connect.</strong> Open MTA:SA and choose <em>Quick Connect</em>. Enter host <code>127.0.0.1</code> (or the server's LAN address) and port <code>22003</code>. The server also appears under <em>Local</em> in the server browser. The client downloads the resource and the GSA panel appears at the bottom left.</li>
+  </ol>
+</section>
+
+<section id="account">
+  <h2>7. Create an account</h2>
+  <p>Guests can try everything, but only a logged-in account saves the survey and records a delivery. Press <kbd>T</kbd> to open chat, then type:</p>
+<pre><code>/register yourname yourpassword
+/login yourname yourpassword</code></pre>
+  <p>Alternatively, type <code>addaccount yourname yourpassword</code> in the server console and then <code>/login</code> in the game. <strong>Log in before you start a survey.</strong> A survey started as a guest cannot be settled later.</p>
+</section>
+
+<section id="play">
+  <h2>8. First survey</h2>
+  <p>The training contract places three virtual facade panels (<code>facade-a/b/c</code>) <strong>12 m north</strong> of where you start it, spaced 3 m apart. You record each panel from at least two different positions. The server reconstructs it by triangulation and then checks quality before you deliver. North is up on the map (<kbd>F11</kbd>).</p>
+
+  <h3>Quick start on foot</h3>
+  <ol class="steps">
+    <li><strong>Find open, flat ground.</strong> An airport apron or a large car park works well. Use the freeroam menu (<kbd>F1</kbd>) to warp if needed.</li>
+    <li><strong>Start the contract.</strong> Press <kbd>F5</kbd>. Markers appear on the three targets.</li>
+    <li><strong>Capture.</strong> Press <kbd>C</kbd>. The handheld camera always faces north.</li>
+    <li><strong>Move and capture again.</strong> Walk at least 2 m east or west (the HUD shows your offset) and press <kbd>C</kbd> again. Each panel should show <em>3D ready</em>.</li>
+    <li><strong>Check quality.</strong> Press <kbd>F6</kbd>. QC needs all three features, an RMSE of 0.10 m or less and at least 90% of the 12 m² support area. Hollow squares in the panel diagrams are cells that still need coverage.</li>
+    <li><strong>Deliver.</strong> Press <kbd>F10</kbd>. The training ledger records 400 Coords, only once. These are not GTA cash. Reconnect and deliver again: the ledger does not change.</li>
+  </ol>
+
+  <h3>Vehicle survey</h3>
+  <p>Open the freeroam menu (<kbd>F1</kbd> → <em>Create vehicle</em>) and spawn a car or a BMX. The vehicle camera is mounted on the <strong>left</strong> and looks sideways, so drive <strong>east</strong> with the panels on your left. Only the driver can capture. Captures are rejected if motion blur is too high, so drive slowly.</p>
+  <ol class="steps">
+    <li><strong>Start a new contract</strong> while logged in. Note the anchor offsets on the HUD.</li>
+    <li><strong>Close pass.</strong> About 10 m north of the anchor, drive slowly from 9 m west to 9 m east and capture about every 1.5 m. With the standard lens this reconstructs all three panels but leaves the upper cells hollow (6/12 m²), so delivery is refused.</li>
+    <li><strong>Recollect.</strong> Press <kbd>L</kbd> for the wide lens, or make a wider pass near the anchor's northing. Press <kbd>K</kbd> to capture automatically every 3 m (2 m on a bicycle).</li>
+    <li><strong>Deliver</strong> once QC approves (<kbd>F6</kbd>, then <kbd>F10</kbd>).</li>
+  </ol>
+  <div class="callout warn">
+    <p><strong>Things to know.</strong> Targets are virtual. Markers can show through buildings and are not evidence of visibility. Dying interrupts acquisition: automatic capture stops and new exposures are refused until you respawn, but the observations you already captured are kept. Leaving the 30 m training area or changing interior or dimension blocks captures until you return.</p>
+  </div>
+</section>
+
+<section id="controls">
+  <h2>9. Controls</h2>
+  <p>All keys can be changed in MTA <em>Settings → Binds</em>, where they are listed under their command names. The HUD and <code>/gsahelp</code> always show the keys currently bound. The defaults avoid keys used by MTA itself and by the default <code>play</code> gamemode.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Default key</th><th>Command</th><th>Chat command</th><th>Action</th></tr></thead>
+    <tbody>
+      <tr><td><kbd>F5</kbd></td><td><code>gsa_start</code></td><td><code>/gsastart</code></td><td>Start or restore the training contract</td></tr>
+      <tr><td><kbd>C</kbd></td><td><code>gsa_capture</code></td><td><code>/gsacapture</code></td><td>Capture one exposure</td></tr>
+      <tr><td><kbd>L</kbd></td><td><code>gsa_lens</code></td><td><code>/gsalens</code></td><td>Switch between the standard and wide lens</td></tr>
+      <tr><td><kbd>K</kbd></td><td><code>gsa_auto</code></td><td><code>/gsaauto</code></td><td>Toggle distance-triggered automatic capture (vehicle)</td></tr>
+      <tr><td><kbd>F6</kbd></td><td><code>gsa_qc</code></td><td><code>/gsastatus</code></td><td>Process and show QC</td></tr>
+      <tr><td><kbd>F10</kbd></td><td><code>gsa_deliver</code></td><td><code>/gsadeliver</code></td><td>Deliver an approved product</td></tr>
+      <tr><td><kbd>F4</kbd></td><td><code>gsa_hud</code></td><td>—</td><td>Show or hide the survey HUD</td></tr>
+      <tr><td>—</td><td>—</td><td><code>/gsahelp</code></td><td>List current key bindings</td></tr>
+      <tr><td>—</td><td>—</td><td><code>/gsaenu</code></td><td>Show your local ENU position and heights</td></tr>
+    </tbody>
+  </table></div>
+  <p>Keys used by MTA or the default resources, for reference: <kbd>F1</kbd> freeroam, <kbd>F2</kbd> freeroam map, <kbd>F3</kbd> radio, <kbd>F7</kbd> scoreboard settings, <kbd>F8</kbd> console, <kbd>F9</kbd> help, <kbd>F11</kbd> map, <kbd>F12</kbd> screenshot, <kbd>T</kbd> chat, <kbd>Tab</kbd> scoreboard.</p>
+</section>
+
+<section id="update">
+  <h2>10. Updating GSA</h2>
+  <div class="os-switch no-js-hide" role="tablist" aria-label="Operating system">
+    <button role="tab" data-os-choice="windows">Windows</button>
+    <button role="tab" data-os-choice="linux">Debian / Ubuntu</button>
+  </div>
+  <div data-only="windows">
+    <span class="os-label">Windows</span>
+    <p>Pull the latest code (<code>git pull</code>) or download a fresh ZIP. Delete the old <code>…\resources\gsa</code> folder and copy the new one as in <a href="#resource">step 5</a>.</p>
+  </div>
+  <div data-only="linux">
+    <span class="os-label">Debian / Ubuntu</span>
+<pre><code>cd ~/gsa-mta && git pull
+tools/install-server-linux.sh ~/mta-server</code></pre>
+  </div>
+  <p>Then, in the server console (no restart needed):</p>
+<pre><code>refresh
+restart gsa</code></pre>
+  <p>Saved surveys are stored with each player account and survive updates. Older saves keep the rules they were created with.</p>
+</section>
+
+<section id="trouble">
+  <h2>11. Troubleshooting</h2>
+  <details><summary>“Resource not found” or gsa is not listed</summary>
+    <p>Check that <code>mods/deathmatch/resources/gsa/meta.xml</code> exists. A common mistake is an extra folder level, such as <code>resources/gsa-mta-main/…</code>. Type <code>refresh</code> in the server console, then <code>start gsa</code>.</p></details>
+  <details><summary>Script errors</summary>
+    <p>Errors appear in the server console and in <code>mods/deathmatch/logs/server.log</code>. To see client-side errors in game, give your account admin rights and use <code>/debugscript 3</code>: add <code>&lt;object name="user.yourname"/&gt;</code> to the <code>Admin</code> group in <code>acl.xml</code> while the server is stopped. Please report errors as a <a href="https://github.com/kauevestena/gsa-mta/issues">GitHub issue</a> with the log lines.</p></details>
+  <details><summary>The server does not start on Linux</summary>
+    <p><code>error while loading shared libraries: libncursesw.so.6</code>: run <code>sudo apt install libncursesw6</code>. If the port is already in use, another server is running. Stop it or change <code>&lt;serverport&gt;</code> and <code>&lt;httpport&gt;</code> in <code>mtaserver.conf</code>.</p></details>
+  <details><summary>Others cannot connect</summary>
+    <p>Allow <code>22003/udp</code> and <code>22005/tcp</code> (plus <code>22126/udp</code> for the server list) in the firewall, and forward them on your router for internet play. Players should connect to the server machine's LAN or public IP, not <code>127.0.0.1</code>.</p></details>
+  <details><summary>A key opens something else</summary>
+    <p>Another resource uses that key. Rebind the GSA command in <em>Settings → Binds</em>, or use the chat commands in the <a href="#controls">controls table</a>.</p></details>
+  <details><summary>“driver_required”, “unsupported_vehicle”, “motion_blur”, “grazing_view”</summary>
+    <p>Only the driver of a car or BMX can capture from a vehicle. Other vehicle types are not supported yet. Slow down to reduce blur. Face the panels more directly: the line of sight must be within about 60° of the panel's normal, which points south.</p></details>
+  <details><summary>“Saved training is invalid; not overwritten”</summary>
+    <p>The stored survey could not be read. GSA refuses to overwrite it, to avoid losing data. Report it as an issue. Your account data is in the server's <code>internal.db</code> under the key <code>gsa.facade.training.v1</code>.</p></details>
+</section>
+
+<section id="dev">
+  <h2>12. For developers</h2>
+  <p>The scientific core is plain Lua and runs without MTA. Tests use mocked MTA APIs, including a simulated vehicle pass, account storage, client draw calls and key bindings.</p>
+  <div class="os-switch no-js-hide" role="tablist" aria-label="Operating system">
+    <button role="tab" data-os-choice="windows">Windows</button>
+    <button role="tab" data-os-choice="linux">Debian / Ubuntu</button>
+  </div>
+  <div data-only="windows">
+    <span class="os-label">Windows</span>
+    <p>The simplest route is <a href="https://learn.microsoft.com/windows/wsl/install">WSL</a> with Ubuntu (<code>wsl --install</code> in an administrator PowerShell). Then follow the Debian / Ubuntu commands inside WSL.</p>
+  </div>
+  <div data-only="linux">
+    <span class="os-label">Debian / Ubuntu</span>
+<pre><code>sudo apt install lua5.1 lua5.4 python3 python3-pip
+cd ~/gsa-mta
+for lua in lua5.1 lua5.4; do
+  for t in camera facades hud_boundary platform quality; do
+    $lua tests/$t.lua resources/gsa || echo "FAILED: $t ($lua)"
+  done
+done</code></pre>
+    <p>Shared-spec conformance, the same check CI runs:</p>
+<pre><code>git clone https://github.com/kauevestena/gsa-spec.git ../gsa-spec
+git -C ../gsa-spec checkout "$(cat SPEC_REVISION)"
+python3 -m pip install -r ../gsa-spec/requirements.txt
+python3 tools/conformance.py --spec ../gsa-spec --lua lua5.1 --output results.json</code></pre>
+  </div>
+  <p>Layout: <code>resources/gsa/core</code> holds the engine-free services. <code>server</code> contains the MTA integration and is authoritative for acquisition, QC and settlement. <code>client</code> handles input and the HUD only. See the <a href="https://github.com/kauevestena/gsa-mta#readme">README</a> and the <a href="https://github.com/kauevestena/gsa-spec">shared specification</a>.</p>
+</section>
+
+<section id="status">
+  <h2>13. Project status</h2>
+  <div class="callout warn">
+    <p>GSA for MTA is in early development. The headless tests and shared-spec conformance pass on Lua 5.1 and 5.4. The in-game procedure above has <strong>not yet been verified in a real MTA client</strong>. Expect rough edges, and please report what you find.</p>
+  </div>
+  <p>Implemented: a synthetic three-panel facade training contract with handheld, bicycle and car camera mounts (full vehicle attitude), two calibrated lenses, distance-triggered capture, two-view triangulation, sampled area coverage, motion-blur and incidence checks, QC, idempotent delivery, account persistence and interruption on death.</p>
+  <p>Not yet: real GTA facade geometry and visibility, noisy navigation (GNSS/IMU), calibration, LiDAR, calm and hazardous variants, and fleet progression.</p>
+</section>
+
+</main>
+</div>
+
+<footer>
+  GSA for MTA · original code and data only. No game files are distributed. Multi Theft Auto and GTA: San Andreas are owned by their respective rights holders. ·
+  <a href="https://github.com/kauevestena/gsa-mta">Source on GitHub</a>
+</footer>
+
+<script>
+(function(){
+  var body=document.body;
+  function choose(os,persist){
+    body.dataset.os=os;
+    document.querySelectorAll('[data-os-choice]').forEach(function(b){
+      b.setAttribute('aria-selected',String(b.dataset.osChoice===os));
+    });
+    if(persist){try{localStorage.setItem('gsa-os',os)}catch(e){}}
+  }
+  document.querySelectorAll('[data-os-choice]').forEach(function(b){
+    b.addEventListener('click',function(){
+      var top=b.getBoundingClientRect().top;
+      choose(b.dataset.osChoice,true);
+      // Keep the clicked switch in place while content above it changes height.
+      window.scrollBy(0,b.getBoundingClientRect().top-top);
+    });
+  });
+  choose(body.dataset.os,false);
+  document.querySelectorAll('pre').forEach(function(pre){
+    if(!navigator.clipboard)return;
+    var btn=document.createElement('button');
+    btn.className='copy';btn.type='button';btn.textContent='Copy';
+    btn.addEventListener('click',function(){
+      var text=pre.querySelector('code').innerText;
+      navigator.clipboard.writeText(text).then(function(){
+        btn.textContent='Copied';setTimeout(function(){btn.textContent='Copy'},1500);
+      });
+    });
+    pre.classList.add('has-copy');
+    pre.appendChild(btn);
+  });
+})();
+</script>
+</body>
+</html>

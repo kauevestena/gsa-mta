@@ -51,6 +51,7 @@ def main():
     run(args.lua, str(ROOT / "tests/platform.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/quality.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/career.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/navigation.lua"), str(resource))
 
 
 if __name__ == "__main__":

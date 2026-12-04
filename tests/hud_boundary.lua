@@ -381,6 +381,7 @@ function dxDrawRectangle(x,y,w,h)
     if w==4 and h==4 then holes[#holes+1]={x=x,y=y} end
 end
 function dxDrawText(label) labels[#labels+1]=label end
+function dxDrawLine3D() end
 local binds,chat,sent={}, {}, {}
 function getKeyBoundToCommand(command) return binds[command] end
 local keyFunctions={}
@@ -482,4 +483,28 @@ for k,val in pairs(integratedView) do lost[k]=val end
 lost.settled=false;lost.nav={mode='dead_reckoning',sigma_m=0.4,limit_m=0.15}
 navText=render(lost)
 assert(navText:find('GNSS OUTAGE: dead reckoning 0.40 m',1,true) and navText:find('drive back into GNSS coverage',1,true))
-print('PASS client board: site blip, navigation, accept and buy requests, six-panel HUD')
+-- World overlays: 4 edges per panel cell plus a facing tick, 12 per obstruction box,
+-- 12 per outage zone (two rectangles and four posts). Gaps and coverage differ in colour.
+local lines={}
+function dxDrawLine3D(x1,y1,z1,x2,y2,z2,color,width) lines[#lines+1]={x1,y1,z1,x2,y2,z2,color=color} end
+a.x,a.y,a.z=verdantView.anchor[1],verdantView.anchor[2],verdantView.anchor[3]
+render(verdantView)
+assert(#lines==6*(16+1),#lines)
+-- The south-row panels face north: their facing tick points north.
+local ticks=0
+for _,l in ipairs(lines) do if l[5]-l[2]==1 then ticks=ticks+1 end end
+assert(ticks==3)
+lines={}
+a.x,a.y,a.z=gap.anchor[1],gap.anchor[2],gap.anchor[3]
+render(gap) -- training: three panels and the virtual obstruction box
+assert(#lines==3*17+12)
+local gapColors={}
+for _,l in ipairs(lines) do gapColors[table.concat(l.color,',')]=true end
+assert(gapColors['105,230,160,220'] and gapColors['255,190,90,220'] and gapColors['240,90,80,200'])
+lines={}
+a.x,a.y,a.z=integratedView.anchor[1],integratedView.anchor[2],integratedView.anchor[3]
+render(integratedView)
+assert(#lines==6*17+12)
+a.x=a.x+500;lines={}
+render(integratedView);assert(#lines==0) -- far away: nothing drawn
+print('PASS client board and world overlays: site blip, navigation, accept and buy requests, six-panel HUD, panel cells, obstruction boxes, outage zone, distance culling')

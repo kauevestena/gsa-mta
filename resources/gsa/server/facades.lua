@@ -404,6 +404,12 @@ local function snapshot(p)
                     x2=session.anchor[1]+o.max[1],y2=session.anchor[2]+o.max[2],z=session.anchor[3]}
             end
         end
+        view.obstructions={}
+        for _,o in ipairs(contract.obstructions) do
+            local A=session.anchor
+            view.obstructions[#view.obstructions+1]={min={A[1]+o.min[1],A[2]+o.min[2],A[3]+o.min[3]},
+                max={A[1]+o.max[1],A[2]+o.max[2],A[3]+o.max[3]}}
+        end
         view.targets={}
         for i,panel in ipairs(contract.panels) do
             local at=panelPosition(session,panel)

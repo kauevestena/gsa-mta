@@ -167,8 +167,67 @@ local function drawBoard(sw,sh,scale)
     line('ARROWS select | '..key('gsa_start')..' accept / buy | '..key('gsa_board')..' close',y+h-24*scale,white,false)
 end
 
+-- World overlays for the virtual scene: presentation only, not visibility.
+local normals={N={0,1},E={1,0},S={0,-1},W={-1,0}}
+local function line(a,b,color,width) dxDrawLine3D(a[1],a[2],a[3],b[1],b[2],b[3],color,width or 2) end
+local function drawPanel(t,covered,color)
+    local n=normals[t.facing or 'S']
+    local h={-n[2],n[1]} -- viewer's right when facing the panel
+    for id=1,4 do
+        local a=(id-1)%2-0.5
+        local b=math.floor((id-1)/2)-0.5
+        local cx,cy,cz=t.x+h[1]*a,t.y+h[2]*a,t.z+b
+        local function corner(u,v) return {cx+h[1]*u,cy+h[2]*u,cz+v} end
+        local c1,c2,c3,c4=corner(-0.5,-0.5),corner(0.5,-0.5),corner(0.5,0.5),corner(-0.5,0.5)
+        local cellColor=covered[id] and color.done or color.gap
+        line(c1,c2,cellColor);line(c2,c3,cellColor);line(c3,c4,cellColor);line(c4,c1,cellColor)
+    end
+    -- Short tick from the panel centre toward the side it faces.
+    line({t.x,t.y,t.z},{t.x+n[1],t.y+n[2],t.z},color.normal,1)
+end
+local function drawBox(o,color)
+    local lo,hi=o.min,o.max
+    local c={}
+    for i=0,7 do
+        c[i]={i%2==0 and lo[1] or hi[1],math.floor(i/2)%2==0 and lo[2] or hi[2],i<4 and lo[3] or hi[3]}
+    end
+    for _,e in ipairs({{0,1},{1,3},{3,2},{2,0},{4,5},{5,7},{7,6},{6,4},{0,4},{1,5},{2,6},{3,7}}) do
+        line(c[e[1]],c[e[2]],color)
+    end
+end
+local function drawWorld(px,py,pz)
+    local colors={done=tocolor(105,230,160,220),gap=tocolor(255,190,90,220),normal=tocolor(105,215,245,200)}
+    for _,t in ipairs(state.targets or {}) do
+        if distance(px,py,pz,t.x,t.y,t.z)<=80 then
+            local covered={}
+            for _,id in ipairs(t.cells or {}) do covered[id]=true end
+            drawPanel(t,covered,colors)
+        end
+    end
+    local red=tocolor(240,90,80,200)
+    for _,o in ipairs(state.obstructions or {}) do
+        if distance(px,py,pz,o.min[1],o.min[2],o.min[3])<=80 then drawBox(o,red) end
+    end
+    local amber=tocolor(255,190,90,160)
+    for _,o in ipairs(state.outages or {}) do
+        if distance(px,py,pz,(o.x1+o.x2)/2,(o.y1+o.y2)/2,o.z)<=100 then
+            -- Footprint on the ground, overpass deck above and corner posts.
+            local corners={{o.x1,o.y1},{o.x2,o.y1},{o.x2,o.y2},{o.x1,o.y2}}
+            for i,c in ipairs(corners) do
+                local d=corners[i%4+1]
+                line({c[1],c[2],o.z+0.1},{d[1],d[2],o.z+0.1},amber)
+                line({c[1],c[2],o.z+5},{d[1],d[2],o.z+5},amber)
+                line({c[1],c[2],o.z+0.1},{c[1],c[2],o.z+5},amber,1)
+            end
+        end
+    end
+end
 addEventHandler('onClientRender',root,function()
     if not show then return end
+    if state.active and getElementDimension(localPlayer)==state.dimension
+        and getElementInterior(localPlayer)==state.interior then
+        drawWorld(getElementPosition(localPlayer))
+    end
     local sw,sh=guiGetScreenSize()
     local scale=math.max(0.65,math.min(1.2,sw/1280,sh/720))
     if board.open then drawBoard(sw,sh,scale) end

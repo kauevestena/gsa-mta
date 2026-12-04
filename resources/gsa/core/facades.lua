@@ -1,10 +1,10 @@
 -- First MMS contract: observation custody, two-view reconstruction and settlement.
 -- Feature completeness and sampled synthetic support-area coverage are separate.
-local S,C,J=GSA.science,GSA.camera,GSA.codec
+local S,C,J,K=GSA.science,GSA.camera,GSA.codec,GSA.contracts
 local F={}
 GSA.facades=F
-F.id='facade-training-01'
-F.ids={'facade-a','facade-b','facade-c'}
+F.id=K.training
+F.ids=K.get(K.training).ids -- training panels, the original fixed API
 -- These revision IDs are persisted. Assign a new ID when changing intrinsics.
 F.standard='standard-v1'
 F.wide='wide-v1'
@@ -14,7 +14,11 @@ F.lenses={
 }
 F.intrinsics=F.lenses[F.standard].intrinsics -- original fixed-camera API
 local known={}
-for _,id in ipairs(F.ids) do known[id]=true end
+for _,c in ipairs(K.catalog) do
+    known[c.id]={}
+    for _,id in ipairs(c.ids) do known[c.id][id]=true end
+end
+local function contract(s) return K.get(s.contract_id) end
 local function finite(x) return type(x)=='number' and x==x and math.abs(x)<math.huge end
 local function vec(v,n)
     if type(v)~='table' or #v~=n then return false end
@@ -22,15 +26,17 @@ local function vec(v,n)
     return true
 end
 local function norm(v) return math.sqrt(v[1]^2+v[2]^2+v[3]^2) end
-function F.new(coverage_required)
-    return {schema_version=3,lens=F.standard,contract_id=F.id,observations={},settled=false,payment=0,coverage_required=coverage_required==true}
+function F.new(coverage_required,contract_id)
+    contract_id=contract_id or F.id
+    assert(K.get(contract_id),'unknown contract')
+    return {schema_version=3,lens=F.standard,contract_id=contract_id,observations={},settled=false,payment=0,coverage_required=coverage_required==true}
 end
 -- Records contain measured pixels and estimated pose only, never target coordinates.
 -- Legacy observations without heading retain their original north-facing pose.
 function F.acquire(s,o)
     if s.settled then return false,'already_settled' end
     if type(o)~='table' or type(o.id)~='string' or #o.id==0 or #o.id>80
-        or not known[o.feature_id] or not vec(o.pixel,2) or not vec(o.origin,3)
+        or not known[s.contract_id][o.feature_id] or not vec(o.pixel,2) or not vec(o.origin,3)
         or not finite(o.tick) or o.tick<0 or o.tick%1~=0
         or (o.heading~=nil and not finite(o.heading))
         or type(o.qualified)~='boolean' then return false,'invalid_observation' end
@@ -90,6 +96,7 @@ local function map_ray(o)
     return GSA.platform.ray(lens.intrinsics,o,o.pixel)
 end
 function F.process(s)
+    local ids=contract(s).ids
     local by={}
     local valid=0
     local covered={}
@@ -103,7 +110,7 @@ function F.process(s)
         end
     end
     local points,missing={},{}
-    for _,id in ipairs(F.ids) do
+    for _,id in ipairs(ids) do
         local observations=by[id] or {}
         local best
         for i=1,#observations do for j=i+1,#observations do
@@ -120,48 +127,52 @@ function F.process(s)
         else missing[#missing+1]=id end
     end
     local count,by_panel=0,{}
-    for _,id in ipairs(F.ids) do
+    for _,id in ipairs(ids) do
         local cells={}
         for cell=1,4 do
             if covered[id] and covered[id][cell] then cells[#cells+1]=cell;count=count+1 end
         end
         by_panel[id]=cells
     end
-    return {points=points,missing=missing,feature_completeness=#points/#F.ids,
+    return {contract_id=s.contract_id,points=points,missing=missing,feature_completeness=#points/#ids,
         valid_fraction=#s.observations>0 and valid/#s.observations or 0,
-        coverage_required=s.coverage_required,area_coverage=count/(4*#F.ids),
-        covered_area_m2=count,required_area_m2=4*#F.ids,covered_cells=by_panel}
+        coverage_required=s.coverage_required,area_coverage=count/(4*#ids),
+        covered_area_m2=count,required_area_m2=4*#ids,covered_cells=by_panel}
 end
 -- Evaluator receives separate independent synthetic references, never used by process.
 function F.evaluate(product,refs)
+    local c=K.get(product.contract_id or F.id)
     local sum,n=0,0
     for _,p in ipairs(product.points) do
         local ref=refs[p.feature_id]
         if not vec(ref,3) then return {status='invalid',reason='missing_reference'} end
         local d=norm(S.sub(p.enu_m,ref));sum=sum+d*d;n=n+1
     end
-    if n<#F.ids then return {status='insufficient',reason='missing_features',missing=product.missing} end
+    if n<#c.ids then return {status='insufficient',reason='missing_features',missing=product.missing} end
     local rmse=math.sqrt(sum/n)
-    if rmse>0.10 then return {status='rejected',reason='rmse_limit',rmse_m=rmse} end
-    if product.coverage_required and product.area_coverage<0.90 then return {status='rejected',reason='coverage_limit',rmse_m=rmse} end
-    if product.valid_fraction<0.80 then return {status='rejected',reason='image_quality',rmse_m=rmse} end
+    if rmse>c.max_rmse_m then return {status='rejected',reason='rmse_limit',rmse_m=rmse} end
+    if product.coverage_required and product.area_coverage<c.min_coverage then return {status='rejected',reason='coverage_limit',rmse_m=rmse} end
+    if product.valid_fraction<c.min_valid then return {status='rejected',reason='image_quality',rmse_m=rmse} end
     return {status='approved',rmse_m=rmse}
 end
 function F.deliver(s,refs)
     if s.settled then return {status='already_settled',payment=s.payment} end
     local q=F.evaluate(F.process(s),refs)
     if q.status=='approved' then
-        s.settled=true;s.payment=400
+        s.settled=true;s.payment=contract(s).payment
         q.payment=s.payment
     end
     return q
 end
 function F.restore(raw)
     local data=J.decode(raw)
-    assert((data.schema_version==1 or data.schema_version==2 or data.schema_version==3) and data.contract_id==F.id and type(data.observations)=='table','invalid facade save')
-    assert(type(data.settled)=='boolean' and data.payment==(data.settled and 400 or 0),'invalid settlement')
+    local c=type(data.contract_id)=='string' and K.get(data.contract_id)
+    assert((data.schema_version==1 or data.schema_version==2 or data.schema_version==3) and c and type(data.observations)=='table','invalid facade save')
+    assert(type(data.settled)=='boolean' and data.payment==(data.settled and c.payment or 0),'invalid settlement')
     assert(data.coverage_required==nil or type(data.coverage_required)=='boolean','invalid coverage mode')
-    local s=F.new(data.coverage_required)
+    -- Only the training contract predates coverage; later contracts always require it.
+    assert(c.training or data.coverage_required==true,'coverage required')
+    local s=F.new(data.coverage_required,c.id)
     if data.schema_version>=2 then
         assert(F.lenses[data.lens],'unknown saved lens')
         s.lens=data.lens

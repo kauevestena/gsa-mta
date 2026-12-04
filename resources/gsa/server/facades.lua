@@ -1,7 +1,8 @@
--- Server-owned synthetic MMS training. No remotely triggered coordinates or rewards.
--- Existing world geometry is not queried: this increment uses virtual targets.
-local F,S,J,P,Q=GSA.facades,GSA.science,GSA.codec,GSA.platform,GSA.quality
+-- Server-owned synthetic MMS contracts. No remotely triggered coordinates or rewards.
+-- Existing world geometry is not queried: contracts use virtual targets.
+local F,S,J,P,Q,K,C=GSA.facades,GSA.science,GSA.codec,GSA.platform,GSA.quality,GSA.contracts,GSA.career
 local sessions={}
+local careers={}
 local actionTimes={}
 local feedback={}
 local auto={}
@@ -12,18 +13,29 @@ local function accountKey(p)
     if not a or isGuestAccount(a) then return nil end
     return a
 end
-local key='gsa.facade.training.v1'
+local careerKey='gsa.career.v1'
+-- The training key predates the catalog and is kept for existing saves.
+local function saveKey(id)
+    return id==K.training and 'gsa.facade.training.v1' or ('gsa.contract.'..id..'.v1')
+end
+local function contractOf(s) return K.get(s.data.contract_id) end
+local function panelPosition(s,panel)
+    local o=panel.offset
+    return {s.anchor[1]+o[1],s.anchor[2]+o[2],s.anchor[3]+o[3]}
+end
 local function refs(s)
     local out={}
-    for i,id in ipairs(F.ids) do
-        out[id]=S.from_engine({s.anchor[1]+(i-2)*3,s.anchor[2]+12,s.anchor[3]+2})
-    end
+    for _,panel in ipairs(contractOf(s).panels) do out[panel.id]=S.from_engine(panelPosition(s,panel)) end
     return out
 end
--- Virtual obstruction, separate from GTA collision data.
-local function occluders(session)
-    local a=S.from_engine(session.anchor)
-    return {{min=S.add(a,{5.5,5,0}),max=S.add(a,{6.5,6,4})}}
+-- Virtual obstructions, separate from GTA collision data.
+local function occluders(s)
+    local a=S.from_engine(s.anchor)
+    local out={}
+    for _,b in ipairs(contractOf(s).obstructions) do
+        out[#out+1]={min=S.add(a,b.min),max=S.add(a,b.max)}
+    end
+    return out
 end
 local function playerFrame(p)
     local x,y,z=getElementPosition(p)
@@ -50,40 +62,90 @@ end
 local function eligible(p,s)
     return getElementDimension(p)==s.dimension and getElementInterior(p)==s.interior
 end
-local function start(p)
-    if not valid(p) then return end
-    if sessions[p] then tell(p,'Training already active.');return end
-    local a=accountKey(p)
-    local raw=a and getAccountData(a,key)
-    if raw and raw~=false then
-        local ok,stored=pcall(J.decode,raw)
-        if not ok or type(stored)~='table' or type(stored.anchor)~='table' or type(stored.anchor[1])~='number'
-            or type(stored.anchor[2])~='number' or type(stored.anchor[3])~='number'
-            or type(stored.dimension)~='number' or type(stored.interior)~='number' then
-            tell(p,'Saved training is invalid; not overwritten.');return
-        end
-        local loaded,data=pcall(function() return F.restore(J.encode(stored.data)) end)
-        if not loaded then tell(p,'Saved observations invalid; not overwritten.');return end
-        stored.data=data;sessions[p]=stored
-        tell(p,'Restored training. /gsastatus shows progress.');return
-    end
-    local pos=playerFrame(p)
-    local s={anchor={pos[1],pos[2],pos[3]-1},dimension=getElementDimension(p),
-        interior=getElementInterior(p),data=F.new(true)}
-    sessions[p]=s
-    tell(p,'Synthetic camera training: three virtual targets 12 m north. Move east/west at least 2 m between captures. /gsacapture, /gsastatus, /gsadeliver.')
-    if not a then tell(p,'Guest session: no durable save or payment. Log in before starting for persistence.') end
-end
--- Save anchor along with observations, preserving the same reference scene across reload.
 local function persist(p,s)
     local a=accountKey(p)
     if not a then return false end
-    return setAccountData(a,key,J.encode(s))
+    return setAccountData(a,saveKey(s.data.contract_id),J.encode(s))
+end
+local function readContract(a,id)
+    local raw=a and getAccountData(a,saveKey(id))
+    if not raw or raw==false then return nil end
+    local ok,stored=pcall(J.decode,raw)
+    if not ok or type(stored)~='table' or type(stored.anchor)~='table' or type(stored.anchor[1])~='number'
+        or type(stored.anchor[2])~='number' or type(stored.anchor[3])~='number'
+        or type(stored.dimension)~='number' or type(stored.interior)~='number' then
+        return false,'Saved contract is invalid; not overwritten.'
+    end
+    local loaded,data=pcall(function() return F.restore(J.encode(stored.data)) end)
+    if not loaded or data.contract_id~=id then return false,'Saved observations invalid; not overwritten.' end
+    stored.data=data
+    return stored
+end
+-- Career: loaded once per login. The ledger is reconciled with settled
+-- contract saves, so an interrupted delivery is credited on the next load.
+local function career(p)
+    if careers[p] then return careers[p] end
+    local a=accountKey(p)
+    local raw=a and getAccountData(a,careerKey)
+    local profile
+    if raw and raw~=false then
+        local ok,restored=pcall(C.restore,raw)
+        if not ok then
+            tell(p,'Saved career is invalid; not overwritten. Progress is not saved this session.')
+            profile=C.new();profile.readonly=true
+        else profile=restored end
+    else profile=C.new() end
+    if a then
+        for _,contract in ipairs(K.catalog) do
+            local stored=readContract(a,contract.id)
+            if stored and stored.data.settled then C.credit(profile,contract.id,stored.data.payment) end
+        end
+    end
+    careers[p]=profile
+    return profile
+end
+local function saveCareer(p,profile)
+    local a=accountKey(p)
+    if not a or profile.readonly then return false end
+    local copy={schema_version=profile.schema_version,active=profile.active,
+        delivered=profile.delivered,purchases=profile.purchases}
+    return setAccountData(a,careerKey,J.encode(copy))
+end
+local function atSite(p,contract)
+    if not contract.site then return true end
+    if getElementDimension(p)~=0 or getElementInterior(p)~=0 then return false end
+    local x,y=getElementPosition(p)
+    return (x-contract.site.x)^2+(y-contract.site.y)^2<=contract.site.radius^2
+end
+local function start(p)
+    if not valid(p) then return end
+    local profile=career(p)
+    local contract=K.get(profile.active)
+    if sessions[p] and sessions[p].data.contract_id==contract.id then tell(p,contract.title..' already active.');return end
+    local a=accountKey(p)
+    local stored,err=readContract(a,contract.id)
+    if stored==false then tell(p,err);return end
+    if stored then
+        sessions[p]=stored
+        tell(p,'Restored '..contract.title..'. /gsastatus shows progress.');return
+    end
+    if not atSite(p,contract) then
+        tell(p,'Travel to '..contract.site.name..' (map blip), then start the survey.');return
+    end
+    local pos=playerFrame(p)
+    sessions[p]={anchor={pos[1],pos[2],pos[3]-1},dimension=getElementDimension(p),
+        interior=getElementInterior(p),data=F.new(true,contract.id)}
+    if contract.training then
+        tell(p,'Synthetic camera training: three virtual targets 12 m north. Move east/west at least 2 m between captures. /gsacapture, /gsastatus, /gsadeliver.')
+    else
+        tell(p,contract.title..': '..contract.brief..' Panels are placed relative to where you stand now.')
+    end
+    if not a then tell(p,'Guest session: no durable save or payment. Log in before starting for persistence.') end
 end
 local function capture(p,quiet,frame)
     if not valid(p) then return end
     local s=sessions[p]
-    if not s or not eligible(p,s) then tell(p,'Start training in the same interior/dimension.');return end
+    if not s or not eligible(p,s) then tell(p,'Start the contract in the same interior/dimension.');return end
     if s.data.settled then tell(p,'Already delivered.');return end
     -- An interruption cancels new exposures only; committed observations stay.
     if isPedDead(p) then if not quiet then tell(p,'Acquisition interrupted. Respawn to continue.') end;return end
@@ -92,9 +154,17 @@ local function capture(p,quiet,frame)
         frame,err=platformFrame(p)
         if not frame then if not quiet then tell(p,err) end;return end
     end
+    local contract=contractOf(s)
+    local profile=career(p)
+    if not C.may_use(profile,contract,frame.profile) then
+        if not quiet then tell(p,'No '..K.item[frame.profile].name..' owned. Buy it on the contract board.') end;return
+    end
+    if not C.may_use(profile,contract,s.data.lens) then
+        if not quiet then tell(p,'Wide lens not owned. Press the lens key to return to standard.') end;return
+    end
     local pos=S.to_engine(frame.position)
     if math.abs(pos[1]-s.anchor[1])>30 or math.abs(pos[2]-s.anchor[2])>30 then
-        if not quiet then tell(p,'Return to the training area.') end;return
+        if not quiet then tell(p,'Return to the survey area.') end;return
     end
     local pose=frame.pose
     local origin=pose.origin
@@ -110,8 +180,9 @@ local function capture(p,quiet,frame)
     local camera={calibration_id=s.data.lens,sample_ms=sampleMs,exposure_s=Q.exposure_s,
         platform=frame.profile,pose_source='ideal'}
     -- Synthetic acquisition projects truth only here. Ideal estimated pose is explicitly labelled.
-    for _,id in ipairs(F.ids) do
-        local image,reason=Q.capture(lens.intrinsics,pose,targets[id],velocity,boxes)
+    for _,panel in ipairs(contract.panels) do
+        local id=panel.id
+        local image,reason=Q.capture(lens.intrinsics,pose,targets[id],velocity,boxes,Q.normals[panel.facing])
         if image then
             local o={id='capture-'..(#s.data.observations+1),feature_id=id,pixel=image.pixel,
                 origin=origin,heading=pose.heading,camera_to_enu_xyzw=pose.camera_to_enu_xyzw,
@@ -128,30 +199,82 @@ end
 local function status(p)
     if not valid(p) then return end
     local s=sessions[p];if not s then tell(p,'Use /gsastart.');return end
+    local contract=contractOf(s)
     local product=F.process(s.data);local q=F.evaluate(product,refs(s))
-    tell(p,string.format('Reconstructed %d/3 features; QC %s; missing: %s',#product.points,q.status,table.concat(product.missing,', ')))
+    tell(p,string.format('%s: reconstructed %d/%d features; QC %s; missing: %s',contract.title,#product.points,#contract.ids,q.status,table.concat(product.missing,', ')))
     if q.rmse_m then tell(p,string.format('Independent synthetic RMSE %.3f m',q.rmse_m)) end
     if product.coverage_required then tell(p,string.format('Sampled area: %d/%d m2 (%.0f%%)',product.covered_area_m2,product.required_area_m2,100*product.area_coverage)) end
-    tell(p,string.format('Training anchor: %.1f %.1f %.1f; ledger: %d Coords',s.anchor[1],s.anchor[2],s.anchor[3],s.data.payment))
+    tell(p,string.format('Survey anchor: %.1f %.1f %.1f; ledger: %d Coords',s.anchor[1],s.anchor[2],s.anchor[3],s.data.payment))
 end
 local function deliver(p)
     if not valid(p) then return end
-    local s=sessions[p];if not s or not eligible(p,s) then tell(p,'Use /gsastart in the training area.');return end
-    if not accountKey(p) then tell(p,'Log in and restart training to settle durably.');return end
+    local s=sessions[p];if not s or not eligible(p,s) then tell(p,'Use /gsastart in the survey area.');return end
+    if not accountKey(p) then tell(p,'Log in and restart the contract to settle durably.');return end
+    local contract=contractOf(s)
     local q=F.deliver(s.data,refs(s))
     if q.status=='approved' then
         if not persist(p,s) then
             s.data.settled=false;s.data.payment=0;tell(p,'Save failed; no payment committed.');return
         end
-        tell(p,'Delivered. Training ledger: 400 Coords (not GTA cash).')
+        local profile=career(p)
+        C.credit(profile,contract.id,s.data.payment)
+        -- If this save fails, the settled contract is credited again on the next load.
+        saveCareer(p,profile)
+        if contract.training then tell(p,'Delivered. Training ledger: 400 Coords (not GTA cash).')
+        else tell(p,string.format('Delivered %s: +%d Coords. Balance %d Coords.',contract.title,contract.payment,C.balance(profile))) end
     else tell(p,q.status..(q.reason and ': '..q.reason or '')..'; use /gsastatus.') end
+end
+local function accept(p,id)
+    local profile=career(p)
+    local contract=type(id)=='string' and K.get(id)
+    if not contract then tell(p,'Unknown contract.');return end
+    local ok,why=C.select(profile,id)
+    if not ok then tell(p,'Locked: '..why..'.');return end
+    saveCareer(p,profile)
+    if sessions[p] and sessions[p].data.contract_id~=id then
+        -- Observations of the previous contract are already saved per capture.
+        sessions[p]=nil;auto[p]=nil
+    end
+    tell(p,'Accepted '..contract.title..' ('..contract.payment..' Coords). '..contract.brief)
+    start(p)
+end
+local function buy(p,item)
+    local profile=career(p)
+    if not accountKey(p) or profile.readonly then tell(p,'Log in to buy equipment.');return end
+    local entry=type(item)=='string' and K.item[item]
+    if not entry then tell(p,'Unknown item.');return end
+    local ok,why=C.buy(profile,item)
+    if not ok then tell(p,entry.name..': '..why:gsub('_',' ')..'.');return end
+    if not saveCareer(p,profile) then
+        table.remove(profile.purchases)
+        tell(p,'Save failed; purchase cancelled.');return
+    end
+    tell(p,string.format('Bought %s for %d Coords. Balance %d Coords.',entry.name,entry.price,C.balance(profile)))
 end
 
 -- Only a presentation projection is sent; no observations, account IDs or payment inputs.
 local function snapshot(p)
     local session=sessions[p]
+    local profile=career(p)
     local view={active=session~=nil,message=feedback[p] or '',can_save=accountKey(p)~=nil}
+    view.balance=C.balance(profile)
+    view.board={}
+    for _,c in ipairs(K.catalog) do
+        local _,missing=C.available(profile,c)
+        view.board[#view.board+1]={id=c.id,title=c.title,payment=c.payment,status=C.status(profile,c),
+            requires=missing and K.get(missing).title or nil,site=c.site and c.site.name or 'Anywhere',brief=c.brief}
+    end
+    view.shop={}
+    for _,e in ipairs(K.equipment) do
+        view.shop[#view.shop+1]={id=e.id,name=e.name,price=e.price,owned=C.owns(profile,e.id)}
+    end
+    local selected=K.get(profile.active)
+    view.contract={id=selected.id,title=selected.title,training=selected.training==true}
+    if selected.site and not session then
+        view.site={x=selected.site.x,y=selected.site.y,radius=selected.site.radius,name=selected.site.name}
+    end
     if session then
+        local contract=contractOf(session)
         local product=F.process(session.data)
         local q=F.evaluate(product,refs(session))
         local complete,counts={},{}
@@ -159,8 +282,9 @@ local function snapshot(p)
         for _,o in ipairs(session.data.observations) do
             if o.qualified then counts[o.feature_id]=(counts[o.feature_id] or 0)+1 end
         end
+        view.contract={id=contract.id,title=contract.title,training=contract.training==true}
         view.anchor=session.anchor;view.dimension=session.dimension;view.interior=session.interior
-        view.total=#session.data.observations;view.reconstructed=#product.points
+        view.total=#session.data.observations;view.reconstructed=#product.points;view.features=#contract.ids
         view.status=q.status;view.rmse=q.rmse_m;view.reason=q.reason
         view.coverage=product.area_coverage;view.coverage_required=product.coverage_required
         view.area_m2=product.covered_area_m2;view.required_area_m2=product.required_area_m2
@@ -170,10 +294,11 @@ local function snapshot(p)
         view.wasted=isPedDead(p)==true
         local frame=platformFrame(p);view.platform=frame and frame.profile or 'unavailable'
         view.targets={}
-        for i,id in ipairs(F.ids) do
-            view.targets[i]={id=id,x=session.anchor[1]+(i-2)*3,y=session.anchor[2]+12,
-                z=session.anchor[3]+2,count=counts[id] or 0,complete=complete[id]==true,
-                cells=product.covered_cells[id]}
+        for i,panel in ipairs(contract.panels) do
+            local at=panelPosition(session,panel)
+            view.targets[i]={id=panel.id,x=at[1],y=at[2],z=at[3],facing=panel.facing,
+                count=counts[panel.id] or 0,complete=complete[panel.id]==true,
+                cells=product.covered_cells[panel.id]}
         end
     end
     triggerClientEvent(p,'gsa:surveySnapshot',resourceRoot,view)
@@ -192,6 +317,9 @@ local function switchLens(p)
     if not session or session.data.settled then tell(p,'Start an unsettled contract first.');return end
     local previous=session.data.lens
     local nextLens=previous==F.standard and F.wide or F.standard
+    if not C.may_use(career(p),contractOf(session),nextLens) then
+        tell(p,F.lenses[nextLens].name..' lens not owned. Buy it on the contract board.');return
+    end
     session.data.lens=nextLens
     if accountKey(p) and not persist(p,session) then
         session.data.lens=previous
@@ -200,31 +328,47 @@ local function switchLens(p)
     end
     tell(p,F.lenses[nextLens].name..' lens equipped for subsequent exposures.')
 end
-local actions={lens=switchLens,start=start,capture=capture,status=status,deliver=deliver,auto=toggleAuto}
-local function dispatch(p,action)
+local function contracts(p)
+    local profile=career(p)
+    tell(p,string.format('Balance %d Coords. Contracts (use /gsaaccept <id>):',C.balance(profile)))
+    for _,c in ipairs(K.catalog) do
+        outputChatBox(string.format('  %s [%s] %s, %d Coords, %s',c.id,C.status(profile,c),c.title,c.payment,c.site and c.site.name or 'anywhere'),p,180,230,255)
+    end
+    for _,e in ipairs(K.equipment) do
+        outputChatBox(string.format('  %s: %s, %d Coords%s (/gsabuy %s)',e.id,e.name,e.price,C.owns(profile,e.id) and ' [owned]' or '',e.id),p,180,230,255)
+    end
+end
+local actions={lens=switchLens,start=start,capture=capture,status=status,deliver=deliver,auto=toggleAuto,
+    contracts=contracts}
+local argumentActions={accept=accept,buy=buy}
+local function dispatch(p,action,argument)
     if not valid(p) or type(action)~='string' then return end
-    if action~='sync' and not actions[action] then return end
+    if action~='sync' and not actions[action] and not argumentActions[action] then return end
+    if argumentActions[action] and (type(argument)~='string' or #argument>64) then return end
     -- Shared throttle for command and remote actions; handle tick rollover.
     local now=getTickCount()
     local previous=actionTimes[p]
     if previous and now>=previous and now-previous<400 then return end
     actionTimes[p]=now
     feedback[p]=nil
-    if actions[action] then actions[action](p) end
+    if actions[action] then actions[action](p)
+    elseif argumentActions[action] then argumentActions[action](p,argument) end
     snapshot(p)
 end
-for _,action in ipairs({'start','capture','status','deliver','auto','lens'}) do
+for _,action in ipairs({'start','capture','status','deliver','auto','lens','contracts'}) do
     local name=action
     addCommandHandler('gsa'..name,function(p) dispatch(p,name) end)
 end
+addCommandHandler('gsaaccept',function(p,_,id) dispatch(p,'accept',id) end)
+addCommandHandler('gsabuy',function(p,_,item) dispatch(p,'buy',item) end)
 addEvent('gsa:surveyAction',true)
-addEventHandler('gsa:surveyAction',resourceRoot,function(action)
+addEventHandler('gsa:surveyAction',resourceRoot,function(action,argument)
     -- MTA's client is the authenticated sender, not an argument or source.
     if source~=resourceRoot or not client then return end
-    dispatch(client,action)
+    dispatch(client,action,argument)
 end,false)
 local function reset(p,notify)
-    sessions[p]=nil;actionTimes[p]=nil;feedback[p]=nil;auto[p]=nil
+    sessions[p]=nil;careers[p]=nil;actionTimes[p]=nil;feedback[p]=nil;auto[p]=nil
     if notify and valid(p) then snapshot(p) end
 end
 addEventHandler('onPlayerQuit',root,function() reset(source,false) end)

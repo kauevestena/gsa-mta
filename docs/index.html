@@ -115,11 +115,12 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:.88rem;padd
     <li><a href="#run">6. Start and connect</a></li>
     <li><a href="#account">7. Create an account</a></li>
     <li><a href="#play">8. First survey</a></li>
-    <li><a href="#controls">9. Controls</a></li>
-    <li><a href="#update">10. Updating</a></li>
-    <li><a href="#trouble">11. Troubleshooting</a></li>
-    <li><a href="#dev">12. For developers</a></li>
-    <li><a href="#status">13. Project status</a></li>
+    <li><a href="#career">9. Contracts and equipment</a></li>
+    <li><a href="#controls">10. Controls</a></li>
+    <li><a href="#update">11. Updating</a></li>
+    <li><a href="#trouble">12. Troubleshooting</a></li>
+    <li><a href="#dev">13. For developers</a></li>
+    <li><a href="#status">14. Project status</a></li>
   </ol>
 </nav>
 
@@ -349,13 +350,31 @@ sudo ufw allow 22126/udp</code></pre></li>
   </div>
 </section>
 
+<section id="career">
+  <h2>9. Contracts and equipment</h2>
+  <p>After the training, press <kbd>I</kbd> to open the contract board. Use the arrow keys to select a row, then press <kbd>F5</kbd> to accept a contract or buy equipment. Each delivery pays Coords and unlocks the next contract.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Contract</th><th>Where</th><th>What makes it harder</th><th>Pays</th></tr></thead>
+    <tbody>
+      <tr><td>Facade training</td><td>Anywhere</td><td>Three panels; all equipment on loan</td><td>400</td></tr>
+      <tr><td>LS airport hangar row</td><td>Los Santos International</td><td>Four panels, a virtual fuel truck blocks some views</td><td>600</td></tr>
+      <tr><td>Verdant Meadows street</td><td>Verdant Meadows airstrip</td><td>Facades on both sides: needs a bicycle or car mount and a pass in each direction</td><td>1200</td></tr>
+      <tr><td>LV airport terminal frontage</td><td>Las Venturas Airport</td><td>Six tall panels and two pillars; close passes need the wide lens</td><td>1600</td></tr>
+    </tbody>
+  </table></div>
+  <p>Equipment: bicycle camera mount (300 Coords), car roof camera mount (800), wide lens (500). Paid contracts only accept captures from equipment you own. When you accept a contract, a blip marks its site on the map (<kbd>F11</kbd>). Go there and press <kbd>F5</kbd> within 40 m of the site. The panels are placed relative to where you stand, so pick open ground. Each contract keeps its own saved progress, so you can switch contracts without losing captures.</p>
+</section>
+
 <section id="controls">
-  <h2>9. Controls</h2>
+  <h2>10. Controls</h2>
   <p>All keys can be changed in MTA <em>Settings → Binds</em>, where they are listed under their command names. The HUD and <code>/gsahelp</code> always show the keys currently bound. The defaults avoid keys used by MTA itself and by the default <code>play</code> gamemode.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Default key</th><th>Command</th><th>Chat command</th><th>Action</th></tr></thead>
     <tbody>
-      <tr><td><kbd>F5</kbd></td><td><code>gsa_start</code></td><td><code>/gsastart</code></td><td>Start or restore the training contract</td></tr>
+      <tr><td><kbd>F5</kbd></td><td><code>gsa_start</code></td><td><code>/gsastart</code></td><td>Start or restore the selected contract. With the board open: accept or buy the selected row</td></tr>
+      <tr><td><kbd>I</kbd></td><td><code>gsa_board</code></td><td><code>/gsacontracts</code></td><td>Open or close the contract board (arrow keys select)</td></tr>
+      <tr><td>—</td><td>—</td><td><code>/gsaaccept &lt;id&gt;</code></td><td>Accept a contract by id</td></tr>
+      <tr><td>—</td><td>—</td><td><code>/gsabuy &lt;item&gt;</code></td><td>Buy <code>bicycle</code>, <code>car</code> or <code>wide-v1</code></td></tr>
       <tr><td><kbd>C</kbd></td><td><code>gsa_capture</code></td><td><code>/gsacapture</code></td><td>Capture one exposure</td></tr>
       <tr><td><kbd>L</kbd></td><td><code>gsa_lens</code></td><td><code>/gsalens</code></td><td>Switch between the standard and wide lens</td></tr>
       <tr><td><kbd>K</kbd></td><td><code>gsa_auto</code></td><td><code>/gsaauto</code></td><td>Toggle distance-triggered automatic capture (vehicle)</td></tr>
@@ -370,7 +389,7 @@ sudo ufw allow 22126/udp</code></pre></li>
 </section>
 
 <section id="update">
-  <h2>10. Updating GSA</h2>
+  <h2>11. Updating GSA</h2>
   <div class="os-switch no-js-hide" role="tablist" aria-label="Operating system">
     <button role="tab" data-os-choice="windows">Windows</button>
     <button role="tab" data-os-choice="linux">Debian / Ubuntu</button>
@@ -391,7 +410,7 @@ restart gsa</code></pre>
 </section>
 
 <section id="trouble">
-  <h2>11. Troubleshooting</h2>
+  <h2>12. Troubleshooting</h2>
   <details><summary>“Resource not found” or gsa is not listed</summary>
     <p>Check that <code>mods/deathmatch/resources/gsa/meta.xml</code> exists. A common mistake is an extra folder level, such as <code>resources/gsa-mta-main/…</code>. Type <code>refresh</code> in the server console, then <code>start gsa</code>.</p></details>
   <details><summary>Script errors</summary>
@@ -409,7 +428,7 @@ restart gsa</code></pre>
 </section>
 
 <section id="dev">
-  <h2>12. For developers</h2>
+  <h2>13. For developers</h2>
   <p>The scientific core is plain Lua and runs without MTA. Tests use mocked MTA APIs, including a simulated vehicle pass, account storage, client draw calls and key bindings.</p>
   <div class="os-switch no-js-hide" role="tablist" aria-label="Operating system">
     <button role="tab" data-os-choice="windows">Windows</button>
@@ -424,7 +443,7 @@ restart gsa</code></pre>
 <pre><code>sudo apt install lua5.1 lua5.4 python3 python3-pip
 cd ~/gsa-mta
 for lua in lua5.1 lua5.4; do
-  for t in camera facades hud_boundary platform quality; do
+  for t in camera facades hud_boundary platform quality career; do
     $lua tests/$t.lua resources/gsa || echo "FAILED: $t ($lua)"
   done
 done</code></pre>
@@ -438,12 +457,13 @@ python3 tools/conformance.py --spec ../gsa-spec --lua lua5.1 --output results.js
 </section>
 
 <section id="status">
-  <h2>13. Project status</h2>
+  <h2>14. Project status</h2>
   <div class="callout warn">
     <p>GSA for MTA is in early development. The headless tests and shared-spec conformance pass on Lua 5.1 and 5.4. The in-game procedure above has <strong>not yet been verified in a real MTA client</strong>. Expect rough edges, and please report what you find.</p>
   </div>
   <p>Implemented: a synthetic three-panel facade training contract with handheld, bicycle and car camera mounts (full vehicle attitude), two calibrated lenses, distance-triggered capture, two-view triangulation, sampled area coverage, motion-blur and incidence checks, QC, idempotent delivery, account persistence and interruption on death.</p>
-  <p>Not yet: real GTA facade geometry and visibility, noisy navigation (GNSS/IMU), calibration, LiDAR, calm and hazardous variants, and fleet progression.</p>
+  <p>Also implemented: a contract board with four contracts at San Andreas sites, unlocks, a Coords ledger and an equipment shop (bicycle and car mounts, wide lens). Panels can face any compass direction.</p>
+  <p>Not yet: real GTA facade geometry and visibility, noisy navigation (GNSS/IMU), calibration, LiDAR, and calm and hazardous variants. The site locations still need checking in a real client.</p>
 </section>
 
 </main>

@@ -1,6 +1,6 @@
 -- MTA API doubles: exercise event ownership, throttle, private snapshots and lifecycle.
 local resource=assert(arg[1])
-for _,p in ipairs({'codec','science','camera','platform','quality','facades'}) do dofile(resource..'/core/'..p..'.lua') end
+for _,p in ipairs({'codec','science','camera','platform','quality','contracts','facades','career'}) do dofile(resource..'/core/'..p..'.lua') end
 local handlers,commands,snapshots={}, {}, {}
 root={};resourceRoot={}
 local a,b={player=true,x=0,y=0,z=0},{player=true,x=50,y=50,z=0}
@@ -201,6 +201,104 @@ assert(resumed.total==6 and resumed.reconstructed==3)
 assert(reconnect().total==6)
 print('PASS interruption: death stops automatic capture and blocks exposures, keeps committed observations, resumes after respawn')
 
+-- Career through the real handlers: board, unlocks, purchases, sites, ledger.
+local account={}
+a.account=account
+a.x,a.y,a.z=0,0,0
+source=a;handlers.onPlayerLogin();source=nil
+local inCar,vehicleType,yaw=false,'Automobile',270
+function getPedOccupiedVehicle(p) return p==a and inCar and car or false end
+function getVehicleType(v) assert(v==car);return vehicleType end
+function getElementRotation(v,order) assert(v==car and order=='ZXY');return 0,0,yaw end
+function getElementVelocity(v) if v==car then return (yaw==90 and -3 or 3)/50,0,0 end;return 0,0,0 end
+local failCareer=false
+function setAccountData(ac,key,value)
+    if failSave or (failCareer and key=='gsa.career.v1') then return false end
+    ac[key]=value
+    return true
+end
+local function send(action,argument)
+    clock=clock+500
+    client=a;source=resourceRoot;handlers['gsa:surveyAction'](action,argument);client=nil;source=nil
+    return snapshots[#snapshots].view
+end
+local function row(view,id)
+    for _,c in ipairs(view.board) do if c.id==id then return c end end
+end
+local function owned(view,id)
+    for _,e in ipairs(view.shop) do if e.id==id then return e.owned end end
+end
+local v=act('sync')
+assert(v.balance==0 and v.contract.id=='facade-training-01' and not v.site)
+assert(row(v,'facade-training-01').status=='active' and row(v,'lsia-hangar-row').status=='locked')
+assert(row(v,'lsia-hangar-row').requires=='Facade training')
+v=send('accept','lsia-hangar-row');assert(v.contract.id=='facade-training-01' and not v.active)
+v=send('buy','bicycle');assert(v.balance==0 and not owned(v,'bicycle'))
+-- Arguments are validated before use; malformed requests are dropped unanswered.
+local count=#snapshots
+send('accept',{});send('buy',string.rep('x',65));send('accept')
+assert(#snapshots==count)
+-- Training on foot, then delivery credits the career.
+act('start');act('capture');a.x=4
+v=act('capture');assert(v.status=='approved')
+v=act('deliver');assert(v.settled and v.balance==400 and row(v,'lsia-hangar-row').status=='available')
+v=send('buy','bicycle');assert(v.balance==100 and owned(v,'bicycle'))
+v=send('buy','car');assert(v.balance==100 and not owned(v,'car'))
+-- Accepting away from the site selects the contract and points to it.
+v=send('accept','lsia-hangar-row')
+assert(v.contract.id=='lsia-hangar-row' and not v.active and v.site.name=='Los Santos International')
+assert(row(v,'lsia-hangar-row').status=='active')
+local siteView=v
+assert(not act('start').active)
+a.x,a.y=1745,-2548
+v=act('start')
+assert(v.active and v.contract.id=='lsia-hangar-row' and #v.targets==4 and v.features==4 and not v.site)
+assert(v.targets[1].x==1745-4.5 and v.targets[1].y==-2548+12 and v.targets[1].facing=='S')
+-- Paid contracts use owned equipment only: no car mount, no wide lens yet.
+inCar=true;car.x,car.y,car.z=1745,-2548,0
+assert(act('capture').total==0)
+assert(act('lens').lens=='Standard')
+inCar=false
+for _,e in ipairs({-6,-3,0,3,6}) do a.x=1745+e;v=act('capture') end
+assert(v.status=='approved' and v.area_m2==16 and v.required_area_m2==16)
+v=act('deliver');assert(v.settled and v.payment==600 and v.balance==700)
+local stored=GSA.codec.decode(account['gsa.career.v1'])
+assert(stored.delivered['lsia-hangar-row'].payment==600 and stored.purchases[1]=='bicycle')
+-- Reconnect: career and contract restore; repeated delivery pays nothing more.
+v=reconnect()
+assert(v.contract.id=='lsia-hangar-row' and v.settled and v.balance==700)
+assert(act('deliver').balance==700 and row(v,'verdant-street-pair').status=='available')
+-- The two-sided street: a bicycle passes east then west past both rows.
+v=send('accept','verdant-street-pair')
+assert(not v.active and v.site.name=='Verdant Meadows airstrip')
+a.x,a.y=200,2502;v=act('start');assert(v.active and #v.targets==6)
+local onFoot=act('capture')
+assert(onFoot.total==3) -- only the south-facing north row
+inCar,vehicleType=true,'BMX'
+car.y=2502
+yaw=270
+for e=-9,9,2 do car.x=200+e;act('capture') end
+yaw=90
+for e=9,-9,-2 do car.x=200+e;v=act('capture') end
+assert(v.platform=='bicycle' and v.status=='approved' and v.area_m2==24)
+local verdantView=v
+-- A failed career save after settlement is reconciled on the next login.
+failCareer=true
+v=act('deliver');assert(v.settled and v.balance==1900)
+assert(not GSA.codec.decode(account['gsa.career.v1']).delivered['verdant-street-pair'])
+failCareer=false
+v=reconnect()
+assert(v.balance==1900 and row(v,'verdant-street-pair').status=='delivered')
+-- Guests cannot buy.
+local guestAccount=a.account
+a.account=nil
+source=a;handlers.onPlayerLogout();source=nil
+v=send('buy','car');assert(v.balance==0 and not owned(v,'car'))
+a.account=guestAccount
+source=a;handlers.onPlayerLogin();source=nil
+inCar=false
+print('PASS career handlers: locked board, argument validation, training credit, purchases, site travel, owned equipment, two-sided bicycle survey, reconciled ledger, guest purchase refused')
+
 -- Exercise the actual client draw handler with the server snapshots above.
 -- A hollow cell has a 4x4 inset. Its position encodes west/east and lower/upper.
 localPlayer=a
@@ -215,9 +313,18 @@ end
 function dxDrawText(label) labels[#labels+1]=label end
 local binds,chat,sent={}, {}, {}
 function getKeyBoundToCommand(command) return binds[command] end
-function bindKey(k,state,command) assert(state=='down' and type(command)=='string');binds[command]=k end
+local keyFunctions={}
+function bindKey(k,state,command)
+    assert(state=='down')
+    if type(command)=='function' then keyFunctions[k]=command else binds[command]=k end
+end
+function unbindKey(k,state,fn) assert(keyFunctions[k]==fn);keyFunctions[k]=nil end
+local blips={}
+function createBlip(x,y,z,icon) local b={x=x,y=y,icon=icon};blips[b]=true;return b end
+function destroyElement(b) assert(blips[b]);blips[b]=nil end
 function outputChatBox(text) chat[#chat+1]=text end
-function triggerServerEvent(name,element,action) sent[#sent+1]=action end
+local sentArgs={}
+function triggerServerEvent(name,element,action,argument) sent[#sent+1]=action;sentArgs[#sent]=argument end
 dofile(resource..'/client/main.lua')
 local function render(view)
     source=resourceRoot
@@ -271,3 +378,31 @@ for k,v in pairs(gap) do wastedView[k]=v end
 wastedView.wasted=true
 assert(render(wastedView):find('Respawn to resume',1,true))
 print('PASS client controls: rebindable commands, non-conflicting defaults, HUD shows bound keys')
+
+-- Contract board: arrows move, the start key accepts or buys; the site gets one blip.
+local function snapshot(view) source=resourceRoot;handlers['gsa:surveySnapshot'](view);source=nil end
+snapshot(siteView)
+local blipCount=0;for b in pairs(blips) do blipCount=blipCount+1;assert(b.x==1750 and b.y==-2550) end
+assert(blipCount==1)
+snapshot(siteView);blipCount=0;for _ in pairs(blips) do blipCount=blipCount+1 end;assert(blipCount==1)
+holes,cells,labels={},{},{};handlers.onClientRender()
+local idle=table.concat(labels,'\n')
+assert(idle:find('LS airport hangar row | Los Santos International',1,true) and idle:find('I  Contracts',1,true))
+commands.gsa_board()
+assert(keyFunctions.arrow_u and keyFunctions.arrow_d and sent[#sent]=='sync')
+keyFunctions.arrow_d();keyFunctions.arrow_d()
+commands.gsa_start();assert(sent[#sent]=='accept' and sentArgs[#sent]=='verdant-street-pair')
+keyFunctions.arrow_u();keyFunctions.arrow_u();keyFunctions.arrow_u()
+commands.gsa_start();assert(sent[#sent]=='buy' and sentArgs[#sent]=='wide-v1')
+holes,cells,labels={},{},{};handlers.onClientRender()
+local boardText=table.concat(labels,'\n')
+assert(boardText:find('CONTRACT BOARD',1,true) and boardText:find('Balance 100 Coords',1,true))
+assert(boardText:find('Wide lens',1,true) and boardText:find('locked',1,true) and #cells==0)
+commands.gsa_board()
+assert(not keyFunctions.arrow_u and not keyFunctions.arrow_d)
+commands.gsa_start();assert(sent[#sent]=='start')
+snapshot(verdantView)
+assert(next(blips)==nil)
+local sixPanels=render(verdantView)
+assert(#cells==24 and #holes==0 and sixPanels:find('faces north',1,true) and sixPanels:find('6/6 reconstructed',1,true))
+print('PASS client board: site blip, navigation, accept and buy requests, six-panel HUD')

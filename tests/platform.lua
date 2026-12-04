@@ -1,5 +1,5 @@
 local root=assert(arg[1])
-for _,p in ipairs({'codec','science','camera','platform','quality','facades'}) do dofile(root..'/core/'..p..'.lua') end
+for _,p in ipairs({'codec','science','camera','platform','quality','contracts','facades'}) do dofile(root..'/core/'..p..'.lua') end
 local P,F,J=GSA.platform,GSA.facades,GSA.codec
 local function near(a,b) assert(math.abs(a-b)<1e-6,tostring(a)..' != '..tostring(b)) end
 local pose=P.pose({500000,7400000,100},math.pi/2,P.profiles.car)

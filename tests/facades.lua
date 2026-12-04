@@ -1,5 +1,5 @@
 local root=assert(arg[1])
-for _,p in ipairs({'codec','science','camera','platform','facades'}) do dofile(root..'/core/'..p..'.lua') end
+for _,p in ipairs({'codec','science','camera','platform','contracts','facades'}) do dofile(root..'/core/'..p..'.lua') end
 local F,J,S=GSA.facades,GSA.codec,GSA.science
 local refs={['facade-a']={500000,7400012,102},['facade-b']={500003,7400012,102},['facade-c']={500006,7400012,102}}
 local s=F.new()

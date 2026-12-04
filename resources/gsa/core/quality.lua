@@ -7,9 +7,19 @@ Q.max_blur_px=2
 Q.min_incidence_cos=0.5
 Q.minimum_coverage=0.90
 local function length(v) return math.sqrt(v[1]^2+v[2]^2+v[3]^2) end
-function Q.cell_center(center,id)
+-- Panels face a cardinal direction. The normal points from the panel toward
+-- its viewers; the horizontal axis is the viewer's right when facing it.
+Q.normals={N={0,1,0},E={1,0,0},S={0,-1,0},W={-1,0,0}}
+local function axes(normal)
+    normal=normal or Q.normals.S
+    return normal,{-normal[2],normal[1],0}
+end
+Q.axes=axes
+function Q.cell_center(center,id,normal)
     assert(id>=1 and id<=4 and id%1==0)
-    return S.add(center,{(id-1)%2-0.5,0,math.floor((id-1)/2)-0.5})
+    local _,h=axes(normal)
+    local a,b=(id-1)%2-0.5,math.floor((id-1)/2)-0.5
+    return S.add(center,{h[1]*a,h[2]*a,b})
 end
 function Q.blocked(origin,target,boxes)
     local d=S.sub(target,origin)
@@ -38,11 +48,12 @@ function Q.blur(k,pose,target,velocity)
     local w=k.fy*(-v[2]*z+c[2]*v[3])/(z*z)
     return math.sqrt(u*u+w*w)*Q.exposure_s
 end
-function Q.sample(k,pose,target,velocity,boxes)
+function Q.sample(k,pose,target,velocity,boxes,normal)
     local pixel,reason=P.project(k,pose,target)
     if not pixel then return nil,reason end
+    local n=axes(normal)
     local d=S.sub(pose.origin,target)
-    if length(d)<1e-9 or -d[2]/length(d)<Q.min_incidence_cos then return nil,'grazing_view' end
+    if length(d)<1e-9 or (n[1]*d[1]+n[2]*d[2]+n[3]*d[3])/length(d)<Q.min_incidence_cos then return nil,'grazing_view' end
     if Q.blocked(pose.origin,target,boxes) then return nil,'synthetic_occlusion' end
     local blur=Q.blur(k,pose,target,velocity)
     if blur>Q.max_blur_px then return nil,'motion_blur',blur end
@@ -50,15 +61,17 @@ function Q.sample(k,pose,target,velocity,boxes)
 end
 -- Four 1 m2 cells per 2 x 2 m panel. Center and corners must qualify.
 -- This is sampled area, not exact continuous visibility.
-function Q.capture(k,pose,center,velocity,boxes)
-    local pixel,reason,blur=Q.sample(k,pose,center,velocity,boxes)
+function Q.capture(k,pose,center,velocity,boxes,normal)
+    local pixel,reason,blur=Q.sample(k,pose,center,velocity,boxes,normal)
     if not pixel then return nil,reason,blur end
+    local _,h=axes(normal)
     local cells={}
     for id=1,4 do
-        local c=Q.cell_center(center,id)
+        local c=Q.cell_center(center,id,normal)
         local valid=true
-        for _,offset in ipairs({{0,0,0},{-0.5,0,-0.5},{-0.5,0,0.5},{0.5,0,-0.5},{0.5,0,0.5}}) do
-            if not Q.sample(k,pose,S.add(c,offset),velocity,boxes) then valid=false;break end
+        for _,o in ipairs({{0,0},{-0.5,-0.5},{-0.5,0.5},{0.5,-0.5},{0.5,0.5}}) do
+            local corner=S.add(c,{h[1]*o[1],h[2]*o[1],o[2]})
+            if not Q.sample(k,pose,corner,velocity,boxes,normal) then valid=false;break end
         end
         if valid then cells[#cells+1]=id end
     end

@@ -2,6 +2,8 @@
 local state={active=false}
 local show=true
 local sight={}
+local board={open=false,cursor=1}
+local blip,blipKey
 -- Client view obstruction is advisory only; never transmitted to server.
 setTimer(function()
     sight={}
@@ -15,23 +17,68 @@ setTimer(function()
         end
     end
 end,500,0)
-local function request(action)
-    triggerServerEvent('gsa:surveyAction',resourceRoot,action)
+local function request(action,argument)
+    triggerServerEvent('gsa:surveyAction',resourceRoot,action,argument)
+end
+-- One map blip for the selected contract's site while it has not started.
+local function updateBlip()
+    local site=state.site
+    local wanted=site and (site.name..site.x..site.y) or nil
+    if wanted==blipKey then return end
+    if blip then destroyElement(blip);blip=nil end
+    blipKey=wanted
+    if site then blip=createBlip(site.x,site.y,0,41) end
+end
+-- Board rows: contracts first, then equipment.
+local function rows()
+    local out={}
+    for _,c in ipairs(state.board or {}) do out[#out+1]={kind='contract',item=c} end
+    for _,e in ipairs(state.shop or {}) do out[#out+1]={kind='equipment',item=e} end
+    return out
+end
+local function move(step)
+    local n=#rows()
+    if n==0 then return end
+    board.cursor=(board.cursor-1+step)%n+1
+end
+local function up() move(-1) end
+local function down() move(1) end
+local function setBoard(open)
+    if board.open==open then return end
+    board.open=open
+    if open then
+        bindKey('arrow_u','down',up);bindKey('arrow_d','down',down)
+        request('sync')
+    else
+        unbindKey('arrow_u','down',up);unbindKey('arrow_d','down',down)
+    end
+end
+local function choose()
+    local row=rows()[board.cursor]
+    if not row then return end
+    if row.kind=='contract' then request('accept',row.item.id) else request('buy',row.item.id) end
 end
 addEvent('gsa:surveySnapshot',true)
 addEventHandler('gsa:surveySnapshot',resourceRoot,function(view)
-    if source==resourceRoot and type(view)=='table' then state=view end
+    if source==resourceRoot and type(view)=='table' then
+        state=view
+        if board.cursor>#rows() then board.cursor=1 end
+        updateBlip()
+    end
 end,false)
 -- Named commands let players rebind keys in MTA Settings > Binds. Defaults avoid
 -- MTA's console (F8) and the stock play gamemode: freeroam F1/F2/J, radio F3,
 -- scoreboard settings F7, help manager F9 and handling editor B.
 local controls={
-    {command='gsa_start',key='F5',label='Start',action=function() request('start') end},
+    {command='gsa_start',key='F5',label='Start/Select',action=function()
+        if board.open then choose() else request('start') end
+    end},
     {command='gsa_capture',key='c',label='Capture',action=function() if state.active then request('capture') end end},
     {command='gsa_lens',key='l',label='Lens',action=function() if state.active then request('lens') end end},
     {command='gsa_qc',key='F6',label='QC',action=function() request('status') end},
     {command='gsa_deliver',key='F10',label='Deliver',action=function() if state.active then request('deliver') end end},
     {command='gsa_auto',key='k',label='Auto',action=function() if state.active then request('auto') end end},
+    {command='gsa_board',key='i',label='Contracts',action=function() setBoard(not board.open) end},
     {command='gsa_hud',key='F4',label='HUD',action=function() show=not show end}
 }
 local byCommand={}
@@ -58,47 +105,129 @@ local function rgba(r,g,b,a) return tocolor(r,g,b,a or 255) end
 local function distance(x,y,z,tx,ty,tz)
     return math.sqrt((x-tx)^2+(y-ty)^2+(z-tz)^2)
 end
+local compass={'N','NE','E','SE','S','SW','W','NW'}
+local function bearing(dx,dy)
+    local a=math.deg(math.atan2(dx,dy))%360
+    return compass[math.floor((a+22.5)/45)%8+1]
+end
+local facingName={N='north',E='east',S='south',W='west'}
+local statusColor={delivered={105,230,160},active={105,215,245},available={235,245,250},locked={120,132,140}}
+
+local function drawBoard(sw,sh,scale)
+    local list=rows()
+    local w=420*scale
+    local x=sw-w-24*scale
+    local h=(118+#list*22+70)*scale
+    local y=math.max(10*scale,(sh-h)/2)
+    local white=rgba(235,245,250);local cyan=rgba(105,215,245)
+    dxDrawRectangle(x,y,w,h,rgba(12,22,32,235))
+    dxDrawRectangle(x,y,w,3*scale,cyan)
+    local function line(t,yy,color,bold,align)
+        dxDrawText(t,x+14*scale,yy,x+w-14*scale,yy+20*scale,color or white,scale,bold and 'default-bold' or 'default',align or 'left')
+    end
+    line('CONTRACT BOARD',y+10*scale,cyan,true)
+    line(string.format('Balance %d Coords',state.balance or 0),y+10*scale,white,true,'right')
+    local rowY=y+38*scale
+    local selected
+    for i,row in ipairs(list) do
+        if i==1 then line('Contracts',rowY,cyan);rowY=rowY+20*scale end
+        if row.kind=='equipment' and (i==1 or list[i-1].kind~='equipment') then
+            rowY=rowY+6*scale;line('Equipment',rowY,cyan);rowY=rowY+20*scale
+        end
+        local item=row.item
+        if i==board.cursor then
+            selected=row
+            dxDrawRectangle(x+8*scale,rowY-1*scale,w-16*scale,20*scale,rgba(40,70,86))
+        end
+        local text,detail,color
+        if row.kind=='contract' then
+            local c=statusColor[item.status] or statusColor.available
+            color=rgba(c[1],c[2],c[3])
+            text=item.title
+            detail=string.format('%d C | %s',item.payment,item.status)
+        else
+            color=item.owned and rgba(105,230,160) or white
+            text=item.name
+            detail=item.owned and 'owned' or string.format('%d C',item.price)
+        end
+        line(text,rowY,color,i==board.cursor)
+        line(detail,rowY,color,false,'right')
+        rowY=rowY+22*scale
+    end
+    rowY=rowY+6*scale
+    if selected and selected.kind=='contract' then
+        local item=selected.item
+        local where='Site: '..(item.site or 'Anywhere')
+        if item.status=='locked' and item.requires then where='Requires: '..item.requires end
+        line(where,rowY,cyan)
+        dxDrawText(item.brief or '',x+14*scale,rowY+20*scale,x+w-14*scale,rowY+56*scale,white,0.85*scale,'default','left','top',true,true)
+    elseif selected then
+        line(selected.item.owned and 'Already owned.' or 'Coords are earned by delivering contracts.',rowY,cyan)
+    end
+    line('ARROWS select | '..key('gsa_start')..' accept / buy | '..key('gsa_board')..' close',y+h-24*scale,white,false)
+end
+
 addEventHandler('onClientRender',root,function()
     if not show then return end
     local sw,sh=guiGetScreenSize()
     local scale=math.max(0.65,math.min(1.2,sw/1280,sh/720))
-    local x,y,w=18*scale,sh-358*scale,330*scale
+    if board.open then drawBoard(sw,sh,scale) end
     local bg=rgba(12,22,32,225);local white=rgba(235,245,250)
     local cyan=rgba(105,215,245);local green=rgba(105,230,160);local amber=rgba(255,190,90)
+    local w=330*scale
+    local x=18*scale
     local function text(t,xx,yy,color,bold)
         dxDrawText(t,xx,yy,xx+w,yy+20*scale,color or white,scale,bold and 'default-bold' or 'default')
     end
+    local px,py,pz=getElementPosition(localPlayer)
+    local contract=state.contract or {title='Facade training',training=true}
     if not state.active then
-        dxDrawRectangle(x,sh-72*scale,w,50*scale,bg)
-        text('GSA | Mobile mapping',x+10*scale,sh-67*scale,cyan,true)
-        text(key('gsa_start')..'  Start / restore training    '..key('gsa_hud')..'  Hide',x+10*scale,sh-45*scale)
+        dxDrawRectangle(x,sh-94*scale,w,72*scale,bg)
+        text('GSA | Mobile mapping',x+10*scale,sh-89*scale,cyan,true)
+        if state.balance then
+            dxDrawText(string.format('%d Coords',state.balance),x,sh-89*scale,x+w-10*scale,sh-69*scale,white,scale,'default-bold','right')
+        end
+        local where=''
+        if state.site then
+            where=string.format(' | %s %.0f m %s',state.site.name,distance(px,py,0,state.site.x,state.site.y,0),bearing(state.site.x-px,state.site.y-py))
+        end
+        text(contract.title..where,x+10*scale,sh-67*scale)
+        text(key('gsa_start')..'  Start / restore    '..key('gsa_board')..'  Contracts    '..key('gsa_hud')..'  Hide',x+10*scale,sh-45*scale)
         return
     end
-    dxDrawRectangle(x,y,w,340*scale,bg)
+    local targets=state.targets or {}
+    local extra=math.max(0,#targets-3)*20
+    local y=sh-(358+extra)*scale
+    local function at(offset) return y+(offset+extra)*scale end
+    dxDrawRectangle(x,y,w,(340+extra)*scale,bg)
     dxDrawRectangle(x,y,w,3*scale,cyan)
-    text('MMS / FACADE TRAINING',x+12*scale,y+10*scale,cyan,true)
+    text(contract.training and 'MMS / FACADE TRAINING' or 'MMS / '..string.upper(contract.title),x+12*scale,y+10*scale,cyan,true)
     text('Synthetic targets | ideal platform pose',x+12*scale,y+30*scale)
     local reconstructed=state.reconstructed or 0
+    local features=state.features or #targets
+    if features<1 then features=3 end
     dxDrawRectangle(x+12*scale,y+55*scale,w-24*scale,8*scale,rgba(50,67,76))
-    dxDrawRectangle(x+12*scale,y+55*scale,(w-24*scale)*reconstructed/3,8*scale,green)
-    text(string.format('%d/3 reconstructed    %d observations',reconstructed,state.total or 0),x+12*scale,y+70*scale,white,true)
+    dxDrawRectangle(x+12*scale,y+55*scale,(w-24*scale)*reconstructed/features,8*scale,green)
+    text(string.format('%d/%d reconstructed    %d observations',reconstructed,features,state.total or 0),x+12*scale,y+70*scale,white,true)
     if state.coverage_required then
         text(string.format('Area: %.0f%% (%d/%d m2) | need 90%%',(state.coverage or 0)*100,state.area_m2 or 0,state.required_area_m2 or 12),x+12*scale,y+90*scale,cyan,true)
     else text('Legacy training: feature-only QC',x+12*scale,y+90*scale) end
     local same=getElementDimension(localPlayer)==state.dimension and getElementInterior(localPlayer)==state.interior
-    local px,py,pz=getElementPosition(localPlayer)
     if state.coverage_required then
-        text('Hollow = gap  |  west left, upper cells on top',x+12*scale,y+108*scale)
+        text('Hollow = gap | as seen facing the panel',x+12*scale,y+108*scale)
     end
-    for i,t in ipairs(state.targets or {}) do
+    local unseenNorth=false
+    for i,t in ipairs(targets) do
         local color=t.complete and green or (t.count>0 and amber or white)
         local status=t.complete and '3D ready' or (t.count>0 and 'More parallax' or 'Not captured')
+        if t.count==0 and t.facing=='N' then unseenNorth=true end
         local rowY=y+(108+i*20)*scale
         local label=string.upper(t.id)..'  '..status
+        if t.facing and t.facing~='S' then label=label..' | faces '..facingName[t.facing] end
         if state.coverage_required then
             local covered={}
             for _,id in ipairs(t.cells) do covered[id]=true end
-            -- IDs 1/2 are lower west/east; IDs 3/4 are upper west/east.
+            -- IDs 1/2 are lower left/right as seen facing the panel; 3/4 are upper.
             for id=1,4 do
                 local cellX=x+(12+(id-1)%2*9)*scale
                 local cellY=rowY+(1-math.floor((id-1)/2))*9*scale
@@ -125,26 +254,30 @@ addEventHandler('onClientRender',root,function()
     end
     local qc=state.settled and 'Delivered' or (state.status or 'pending')
     local metric=state.rmse and string.format(' | RMSE %.3f m',state.rmse) or ''
-    text('QC: '..qc..metric,x+12*scale,y+194*scale,(state.status=='approved' or state.settled) and green or amber,true)
+    text('QC: '..qc..metric,x+12*scale,at(194),(state.status=='approved' or state.settled) and green or amber,true)
     local guide
     if not same then guide='Return to original interior / dimension.'
-    elseif state.settled then guide='Training ledger: '..tostring(state.payment or 0)..' Coords'
+    elseif state.settled then
+        guide=contract.training and 'Training ledger: '..tostring(state.payment or 0)..' Coords'
+            or string.format('Paid %d Coords. %s  Next contract',state.payment or 0,key('gsa_board'))
     elseif state.wasted then guide='Respawn to resume acquisition.'
+    elseif unseenNorth and state.platform=='handheld' then
+        guide='Handheld camera faces north. Mount it on a vehicle for north-facing panels.'
     elseif state.reason=='coverage_limit' then
         guide=state.lens=='Standard' and 'Make a wider pass or try the wide lens ('..key('gsa_lens')..').' or 'Make a wider pass facing the hollow cells.'
     elseif state.reason=='rmse_limit' then guide='Position error too high. Recheck viewpoints.'
     elseif state.reason=='image_quality' then guide='Image quality too low. Recollect clear views.'
     elseif state.status=='approved' then guide=state.can_save and key('gsa_deliver')..'  Deliver product' or 'Log in to deliver durably.'
     elseif (state.total or 0)==0 then guide=key('gsa_capture')..'  Capture from the starting area'
-    else guide='Move east/west 2+ m and capture again.' end
-    text(guide,x+12*scale,y+216*scale,cyan,true)
+    else guide='Move 2+ m along the facade and capture again.' end
+    text(guide,x+12*scale,at(216),cyan,true)
     if same and state.anchor and not state.settled then
         local ax,ay=state.anchor[1],state.anchor[2]
-        text(string.format('Offset: E %+.1f m  N %+.1f m',px-ax,py-ay),x+12*scale,y+238*scale)
+        text(string.format('Offset: E %+.1f m  N %+.1f m',px-ax,py-ay),x+12*scale,at(238))
     end
-    text(string.format('%s | %s (%s) | AUTO %s (%s)',state.platform or 'handheld',state.lens or 'Standard',key('gsa_lens'),state.auto and 'ON' or 'OFF',key('gsa_auto')),x+12*scale,y+258*scale,cyan,true)
-    text(key('gsa_capture')..' Capture | '..key('gsa_qc')..' QC | '..key('gsa_deliver')..' Deliver',x+12*scale,y+278*scale)
+    text(string.format('%s | %s (%s) | AUTO %s (%s)',state.platform or 'handheld',state.lens or 'Standard',key('gsa_lens'),state.auto and 'ON' or 'OFF',key('gsa_auto')),x+12*scale,at(258),cyan,true)
+    text(key('gsa_capture')..' Capture | '..key('gsa_qc')..' QC | '..key('gsa_deliver')..' Deliver',x+12*scale,at(278))
     if state.message and state.message~='' then
-        dxDrawText(state.message,x+12*scale,y+298*scale,x+w-12*scale,y+339*scale,white,0.8*scale,'default','left','top',true,true)
+        dxDrawText(state.message,x+12*scale,at(298),x+w-12*scale,at(339),white,0.8*scale,'default','left','top',true,true)
     end
 end)

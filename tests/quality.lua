@@ -1,5 +1,5 @@
 local root=assert(arg[1])
-for _,p in ipairs({'codec','science','camera','platform','quality','facades'}) do dofile(root..'/core/'..p..'.lua') end
+for _,p in ipairs({'codec','science','camera','platform','quality','contracts','facades'}) do dofile(root..'/core/'..p..'.lua') end
 local Q,F,J=GSA.quality,GSA.facades,GSA.codec
 local k=F.intrinsics
 local pose={origin={500000,7400000,101},heading=0}

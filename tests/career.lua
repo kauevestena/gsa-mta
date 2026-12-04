@@ -1,0 +1,125 @@
+-- Contract catalog, career ledger and contract feasibility, without MTA.
+local root=assert(arg[1])
+for _,p in ipairs({'codec','science','camera','platform','quality','contracts','facades','career'}) do dofile(root..'/core/'..p..'.lua') end
+local K,F,Q,P,S,C,J=GSA.contracts,GSA.facades,GSA.quality,GSA.platform,GSA.science,GSA.career,GSA.codec
+
+-- Catalog consistency: unique ids, known facings, prerequisites defined earlier.
+local seen={}
+for i,c in ipairs(K.catalog) do
+    assert(c.payment>0 and #c.panels>0 and c.min_coverage and c.max_rmse_m and c.min_valid)
+    local ids={}
+    for _,p in ipairs(c.panels) do
+        assert(Q.normals[p.facing] and not ids[p.id] and #p.offset==3);ids[p.id]=true
+    end
+    for _,r in ipairs(c.requires or {}) do assert(seen[r],c.id..' requires a later or unknown contract') end
+    assert(c.training or (c.site and c.site.radius>0 and c.site.name),c.id..' needs a site')
+    assert((i==1)==(c.training==true))
+    seen[c.id]=true
+end
+for _,e in ipairs(K.equipment) do
+    assert(e.price>0)
+    assert((e.kind=='platform' and P.profiles[e.id]) or (e.kind=='lens' and F.lenses[e.id]))
+end
+-- The default training ids and settlement stay as before the catalog.
+assert(table.concat(F.ids,',')=='facade-a,facade-b,facade-c' and K.get(K.training).payment==400)
+
+-- Generalized panel axes reproduce the original south-facing cells exactly.
+local center={500000,7400012,102}
+assert(J.encode(Q.cell_center(center,3,Q.normals.S))==J.encode(S.add(center,{-0.5,0,0.5})))
+local east=Q.cell_center(center,1,Q.normals.N) -- viewer stands north, looks south: left is east
+assert(east[1]==center[1]+0.5 and east[3]==center[3]-0.5)
+print('PASS catalog: unique panels, cardinal facings, ordered prerequisites, equipment, training unchanged')
+
+-- Career ledger: derived balance, idempotent credit, purchases, unlocks.
+local c=C.new()
+assert(C.balance(c)==0 and c.active==K.training and C.owns(c,'handheld') and C.owns(c,F.standard))
+assert(C.status(c,K.get('lsia-hangar-row'))=='locked')
+local ok,why=C.select(c,'lsia-hangar-row');assert(not ok and why=='requires Facade training')
+ok,why=C.buy(c,'bicycle');assert(not ok and why=='insufficient_coords')
+assert(not pcall(C.credit,c,K.training,399))
+assert(C.credit(c,K.training,400))
+ok,why=C.credit(c,K.training,400);assert(not ok and why=='already_credited' and C.balance(c)==400)
+assert(C.buy(c,'bicycle') and C.balance(c)==100 and C.owns(c,'bicycle'))
+ok,why=C.buy(c,'bicycle');assert(not ok and why=='already_owned')
+ok,why=C.buy(c,'car');assert(not ok and why=='insufficient_coords')
+ok,why=C.buy(c,'jetpack');assert(not ok and why=='unknown_item')
+assert(C.may_use(c,K.get(K.training),'car') and not C.may_use(c,K.get('lsia-hangar-row'),'car'))
+assert(C.may_use(c,K.get('lsia-hangar-row'),'bicycle'))
+assert(C.select(c,'lsia-hangar-row') and C.status(c,K.get('lsia-hangar-row'))=='active')
+local saved=J.encode(c)
+local r=C.restore(saved)
+assert(C.balance(r)==100 and r.active=='lsia-hangar-row' and C.owns(r,'bicycle'))
+-- Tampered saves are refused rather than repaired.
+local function tampered(edit) local d=J.decode(saved);edit(d);return not pcall(C.restore,J.encode(d)) end
+assert(tampered(function(d) d.purchases[#d.purchases+1]='car' end)) -- negative balance
+assert(tampered(function(d) d.purchases[#d.purchases+1]='bicycle' end)) -- duplicate
+assert(tampered(function(d) d.delivered[K.training].payment=4000 end))
+assert(tampered(function(d) d.delivered[K.training]=nil end)) -- active contract now locked
+assert(tampered(function(d) d.schema_version=2 end))
+print('PASS career: derived balance, idempotent credit, purchases, unlocks and tamper rejection')
+
+-- Feasibility: simulated routes through each contract with the pure services.
+local anchor={500000,7400000,100}
+local function run(id,passes)
+    local contract=K.get(id);local s=F.new(true,id);local refs,boxes={},{}
+    for _,p in ipairs(contract.panels) do refs[p.id]=S.add(anchor,p.offset) end
+    for _,b in ipairs(contract.obstructions) do boxes[#boxes+1]={min=S.add(anchor,b.min),max=S.add(anchor,b.max)} end
+    local n=0
+    for _,pass in ipairs(passes) do
+        s.lens=pass.lens or F.standard
+        for e=pass.from,pass.to,pass.step do
+            local pos=S.add(anchor,{e,pass.n,0});local pose
+            if pass.platform=='handheld' then pose=P.pose(S.add(pos,{0,0,1}),0,P.profiles.handheld)
+            else pose=P.vehicle_pose(pos,0,0,pass.rz,P.profiles[pass.platform]) end
+            local v={pass.rz==90 and -4 or 4,0,0}
+            for _,p in ipairs(contract.panels) do
+                local im=Q.capture(F.lenses[s.lens].intrinsics,pose,refs[p.id],v,boxes,Q.normals[p.facing])
+                if im then
+                    n=n+1
+                    assert(F.acquire(s,{id='o'..n,feature_id=p.id,pixel=im.pixel,origin=pose.origin,
+                        heading=pose.heading,camera_to_enu_xyzw=pose.camera_to_enu_xyzw,tick=1,qualified=true,
+                        cells=im.cells,blur_px=im.blur_px,camera={calibration_id=s.lens,sample_ms=n,
+                        exposure_s=Q.exposure_s,platform=pass.platform,pose_source='ideal'}}))
+                end
+            end
+        end
+    end
+    s=F.restore(J.encode(s))
+    local product=F.process(s)
+    return F.evaluate(product,refs),product,s,refs
+end
+local q=run('lsia-hangar-row',{{platform='handheld',n=0,from=-6,to=6,step=3}})
+assert(q.status=='approved' and q.rmse_m<1e-6)
+-- Hiding behind the fuel truck: views through the box are rejected.
+local hidden,product=run('lsia-hangar-row',{{platform='handheld',n=6.5,from=-0.4,to=1.4,step=0.6}})
+assert(hidden.status~='approved' and product.covered_area_m2<16)
+-- A north-facing handheld camera never sees the south side of the street.
+q,product=run('verdant-street-pair',{{platform='handheld',n=0,from=-9,to=9,step=2}})
+assert(q.reason=='missing_features' and product.covered_area_m2==12)
+for _,id in ipairs({'south-1','south-2','south-3'}) do assert(#product.covered_cells[id]==0) end
+-- A bicycle mount looks left: east- then westbound passes cover both sides.
+q=run('verdant-street-pair',{{platform='bicycle',rz=270,n=0,from=-9,to=9,step=2},
+    {platform='bicycle',rz=90,n=0,from=9,to=-9,step=-2}})
+assert(q.status=='approved')
+q=run('verdant-street-pair',{{platform='car',rz=270,n=0,from=-12,to=12,step=3},
+    {platform='car',rz=90,n=0,from=12,to=-12,step=-3}})
+assert(q.status=='approved')
+q=run('lva-terminal-frontage',{{platform='car',rz=270,n=0,from=-18,to=18,step=3}})
+assert(q.status=='approved')
+-- Close to the frontage the standard lens leaves the tall panels' upper cells empty.
+q,product=run('lva-terminal-frontage',{{platform='car',rz=270,n=8,from=-14,to=14,step=1.5}})
+assert(q.reason=='coverage_limit' and product.covered_area_m2==12)
+local wide,wideProduct=run('lva-terminal-frontage',{{platform='car',rz=270,n=8,from=-14,to=14,step=1.5,lens=F.wide}})
+assert(wide.status=='approved' and wideProduct.covered_area_m2==24)
+-- Saved non-training contracts round-trip and settle at their own price.
+local _,_,s,refs=run('lsia-hangar-row',{{platform='handheld',n=0,from=-6,to=6,step=3}})
+local settled=F.deliver(s,refs);assert(settled.payment==600)
+s=F.restore(J.encode(s));assert(s.settled and s.payment==600 and s.contract_id=='lsia-hangar-row')
+local legacy=J.decode(J.encode(F.new(true,'lsia-hangar-row')));legacy.coverage_required=false
+assert(not pcall(F.restore,J.encode(legacy)))
+local foreign=J.decode(J.encode(s));foreign.observations[1].feature_id='facade-a'
+assert(not pcall(F.restore,J.encode(foreign)))
+-- Economy: each contract's prerequisite earnings cover a mount for the two-sided street.
+local earned=K.get(K.training).payment+K.get('lsia-hangar-row').payment
+assert(earned>=K.item.bicycle.price)
+print('PASS contract feasibility: occlusion, two-sided street needs a mount, both-direction passes, close tall frontage needs the wide lens, settlement and economy')

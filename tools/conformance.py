@@ -37,6 +37,8 @@ def main():
         path = resource / script.attrib["src"]
         # Parse without invoking engine functions.
         run(args.lua, "-e", "assert(loadfile(" + repr(str(path)) + "))")
+    # Every global each script touches must be a known name for its side.
+    run(sys.executable, str(ROOT / "tools/mta_api_check.py"), "--luac", args.lua.replace("lua", "luac", 1))
     run(args.lua, str(ROOT / "tests/runner.lua"), str(resource), str(spec),
         str(args.output.resolve()), rev, digest)
     run(sys.executable, checker, "--results", str(args.output.resolve()))

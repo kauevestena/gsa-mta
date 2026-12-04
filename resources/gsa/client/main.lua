@@ -208,6 +208,13 @@ local function drawWorld(px,py,pz)
     for _,o in ipairs(state.obstructions or {}) do
         if distance(px,py,pz,o.min[1],o.min[2],o.min[3])<=80 then drawBox(o,red) end
     end
+    -- LiDAR points (a server LOD subset): short ticks, brighter for stronger returns.
+    for _,pt in ipairs(state.points or {}) do
+        if distance(px,py,pz,pt[1],pt[2],pt[3])<=60 then
+            local i=pt[4] or 128
+            line({pt[1],pt[2],pt[3]-0.05},{pt[1],pt[2],pt[3]+0.05},tocolor(80+i*0.6,160+i*0.35,255,230),3)
+        end
+    end
     local amber=tocolor(255,190,90,160)
     for _,o in ipairs(state.outages or {}) do
         if distance(px,py,pz,(o.x1+o.x2)/2,(o.y1+o.y2)/2,o.z)<=100 then
@@ -255,14 +262,28 @@ addEventHandler('onClientRender',root,function()
         return
     end
     local targets=state.targets or {}
-    local extra=math.max(0,#targets-3)*20
+    local lidar=state.lidar
+    -- Rows tighten beyond six panels so twelve still fit a 720p screen.
+    local rowH=#targets>6 and 16 or 20
+    local extra=math.max(0,#targets*rowH-60)
     local y=sh-(358+extra)*scale
     local function at(offset) return y+(offset+extra)*scale end
     dxDrawRectangle(x,y,w,(340+extra)*scale,bg)
     dxDrawRectangle(x,y,w,3*scale,cyan)
     text(contract.training and 'MMS / FACADE TRAINING' or 'MMS / '..string.upper(contract.title),x+12*scale,y+10*scale,cyan,true)
     local nav=state.nav
-    if nav then
+    local speed=0
+    local vehicle=getPedOccupiedVehicle(localPlayer)
+    if vehicle then
+        local vx,vy,vz=getElementVelocity(vehicle)
+        speed=math.sqrt(vx*vx+vy*vy+vz*vz)*50
+    end
+    if lidar then
+        local limit=lidar.speed_hint or 11
+        local mode=not lidar.owned and 'not owned' or (lidar.scanning and string.format('SCANNING %d lines/s',lidar.line_hz or 20) or 'off')
+        text(string.format('Profiler: %s | %.0f km/h',mode,speed*3.6),x+12*scale,y+30*scale,
+            lidar.scanning and speed<=limit and green or amber)
+    elseif nav then
         local navText={gnss='GNSS + IMU/DMI',dead_reckoning='GNSS OUTAGE: dead reckoning',
             initializing='waiting for GNSS fix',no_unit='no navigation unit'}
         local sigma=nav.sigma_m and string.format(' %.2f m',nav.sigma_m) or ''
@@ -275,9 +296,16 @@ addEventHandler('onClientRender',root,function()
     local features=state.features or #targets
     if features<1 then features=3 end
     dxDrawRectangle(x+12*scale,y+55*scale,w-24*scale,8*scale,rgba(50,67,76))
-    dxDrawRectangle(x+12*scale,y+55*scale,(w-24*scale)*reconstructed/features,8*scale,green)
-    text(string.format('%d/%d reconstructed    %d observations',reconstructed,features,state.total or 0),x+12*scale,y+70*scale,white,true)
-    if state.coverage_required then
+    local progress=lidar and (state.coverage or 0) or reconstructed/features
+    dxDrawRectangle(x+12*scale,y+55*scale,(w-24*scale)*progress,8*scale,green)
+    if lidar then
+        text(string.format('%d returns | %d lines | %d dropped',lidar.returns or 0,lidar.lines or 0,lidar.dropped or 0),x+12*scale,y+70*scale,white,true)
+    else
+        text(string.format('%d/%d reconstructed    %d observations',reconstructed,features,state.total or 0),x+12*scale,y+70*scale,white,true)
+    end
+    if lidar then
+        text(string.format('Area: %.0f%% (%d/%d m2) | need 90%% at %d/m2',(state.coverage or 0)*100,state.area_m2 or 0,state.required_area_m2 or 0,lidar.min_density or 0),x+12*scale,y+90*scale,cyan,true)
+    elseif state.coverage_required then
         text(string.format('Area: %.0f%% (%d/%d m2) | need 90%%',(state.coverage or 0)*100,state.area_m2 or 0,state.required_area_m2 or 12),x+12*scale,y+90*scale,cyan,true)
     else text('Legacy training: feature-only QC',x+12*scale,y+90*scale) end
     local same=getElementDimension(localPlayer)==state.dimension and getElementInterior(localPlayer)==state.interior
@@ -288,17 +316,19 @@ addEventHandler('onClientRender',root,function()
     for i,t in ipairs(targets) do
         local color=t.complete and green or (t.count>0 and amber or white)
         local status=t.complete and '3D ready' or (t.count>0 and 'More parallax' or 'Not captured')
+        if lidar then status=t.complete and 'Dense' or (t.count>0 and 'Thin' or 'No returns') end
         if t.count==0 and t.facing=='N' then unseenNorth=true end
-        local rowY=y+(108+i*20)*scale
+        local rowY=y+(128+(i-1)*rowH)*scale
         local label=string.upper(t.id)..'  '..status
         if t.facing and t.facing~='S' then label=label..' | faces '..facingName[t.facing] end
+        if lidar then label=label..string.format(' | min %d/m2',t.density or 0) end
         if state.coverage_required then
             local covered={}
             for _,id in ipairs(t.cells) do covered[id]=true end
             -- IDs 1/2 are lower left/right as seen facing the panel; 3/4 are upper.
             for id=1,4 do
                 local cellX=x+(12+(id-1)%2*9)*scale
-                local cellY=rowY+(1-math.floor((id-1)/2))*9*scale
+                local cellY=rowY+(1-math.floor((id-1)/2))*math.min(9,rowH/2)*scale
                 dxDrawRectangle(cellX,cellY,8*scale,8*scale,covered[id] and green or amber)
                 if not covered[id] then
                     dxDrawRectangle(cellX+2*scale,cellY+2*scale,4*scale,4*scale,bg)
@@ -332,7 +362,7 @@ addEventHandler('onClientRender',root,function()
         end
     end
     local qc=state.settled and 'Delivered' or (state.status or 'pending')
-    local metric=state.rmse and string.format(' | RMSE %.3f m',state.rmse) or ''
+    local metric=state.rmse and string.format(lidar and ' | plane RMSE %.3f m' or ' | RMSE %.3f m',state.rmse) or ''
     text('QC: '..qc..metric,x+12*scale,at(194),(state.status=='approved' or state.settled) and green or amber,true)
     local guide
     if not same then guide='Return to original interior / dimension.'
@@ -340,6 +370,18 @@ addEventHandler('onClientRender',root,function()
         guide=contract.training and 'Training ledger: '..tostring(state.payment or 0)..' Coords'
             or string.format('Paid %d Coords. %s  Next contract',state.payment or 0,key('gsa_board'))
     elseif state.wasted then guide='Respawn to resume acquisition.'
+    elseif lidar then
+        local limit=math.floor((lidar.speed_hint or 11)*3.6)
+        if not lidar.owned then guide='Buy the roof LiDAR profiler ('..key('gsa_board')..').'
+        elseif lidar.full then guide='Storage full: deliver, or /gsadiscard twice to start over.'
+        elseif state.status=='approved' and not lidar.scanning then
+            guide=state.can_save and key('gsa_deliver')..'  Deliver product' or 'Log in to deliver durably.'
+        elseif state.platform~='car' then guide='Drive a car: the profiler is roof-mounted.'
+        elseif not lidar.scanning then
+            guide=(lidar.returns or 0)==0 and key('gsa_capture')..'  Start profiler, then drive past the panels'
+                or key('gsa_capture')..'  Resume profiler for thin or empty cells'
+        elseif state.status=='approved' then guide=key('gsa_capture')..'  Stop profiler, then deliver'
+        else guide=string.format('Drive below %d km/h past each facade, square to it.',limit) end
     elseif nav and nav.mode=='no_unit' then guide='Buy the navigation unit ('..key('gsa_board')..') to georeference images.'
     elseif nav and nav.mode=='initializing' then guide='Hold still in open sky for a GNSS fix.'
     elseif nav and nav.sigma_m and nav.sigma_m>nav.limit_m then guide='Pose too uncertain: drive back into GNSS coverage.'
@@ -357,8 +399,14 @@ addEventHandler('onClientRender',root,function()
         local ax,ay=state.anchor[1],state.anchor[2]
         text(string.format('Offset: E %+.1f m  N %+.1f m',px-ax,py-ay),x+12*scale,at(238))
     end
-    text(string.format('%s | %s (%s) | AUTO %s (%s)',state.platform or 'handheld',state.lens or 'Standard',key('gsa_lens'),state.auto and 'ON' or 'OFF',key('gsa_auto')),x+12*scale,at(258),cyan,true)
-    text(key('gsa_capture')..' Capture | '..key('gsa_qc')..' QC | '..key('gsa_deliver')..' Deliver',x+12*scale,at(278))
+    if lidar then
+        text(string.format('%s | PROFILER %s (%s) | storage %d%%',state.platform or 'handheld',lidar.scanning and 'ON' or 'OFF',
+            key('gsa_capture'),math.floor(100*(lidar.returns or 0)/(lidar.capacity or 1))),x+12*scale,at(258),cyan,true)
+        text(key('gsa_capture')..' Profiler | '..key('gsa_qc')..' QC | '..key('gsa_deliver')..' Deliver',x+12*scale,at(278))
+    else
+        text(string.format('%s | %s (%s) | AUTO %s (%s)',state.platform or 'handheld',state.lens or 'Standard',key('gsa_lens'),state.auto and 'ON' or 'OFF',key('gsa_auto')),x+12*scale,at(258),cyan,true)
+        text(key('gsa_capture')..' Capture | '..key('gsa_qc')..' QC | '..key('gsa_deliver')..' Deliver',x+12*scale,at(278))
+    end
     if state.message and state.message~='' then
         dxDrawText(state.message,x+12*scale,at(298),x+w-12*scale,at(339),white,0.8*scale,'default','left','top',true,true)
     end

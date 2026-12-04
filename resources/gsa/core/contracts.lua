@@ -50,6 +50,18 @@ K.catalog={
             panel('span-4',4,8,2,'S'),panel('span-5',12,8,2,'S'),panel('span-6',18,8,2,'S')},
         obstructions={},
         max_rmse_m=0.10,min_coverage=0.90,min_valid=0.80},
+    -- Point-cloud product: a car-mounted transversal profiler, no camera.
+    {id='lsia-runway-profiles',title='LSIA crossroads point cloud',payment=2600,requires={'sfo-overpass-corridor'},
+        product='pointcloud',platform='car',
+        site={x=1500,y=-2490,radius=40,name='LS airport west runway'},
+        brief='Profile both sides of a street and a cross street with the roof LiDAR. Fast passes thin the points; cross-street facades need their own pass.',
+        panels={panel('main-n1',-16,9,2,'S'),panel('main-n2',-10,9,2,'S'),panel('main-n3',10,9,2,'S'),panel('main-n4',16,9,2,'S'),
+            panel('main-s1',-16,-9,2,'N'),panel('main-s2',-10,-9,2,'N'),panel('main-s3',10,-9,2,'N'),panel('main-s4',16,-9,2,'N'),
+            panel('cross-w1',-8,18,2,'E'),panel('cross-w2',-8,26,2,'E'),panel('cross-e1',8,18,2,'W'),panel('cross-e2',8,26,2,'W')},
+        obstructions={},
+        min_density_per_m2=8,max_plane_rmse_m=0.05,min_coverage=0.90,
+        -- Advice only (about 40 km/h); QC reads density, never speed.
+        max_speed_hint_mps=11},
 }
 K.by_id={}
 for _,c in ipairs(K.catalog) do
@@ -66,6 +78,7 @@ K.equipment={
     {id='car',kind='platform',name='Car roof camera mount',price=800},
     {id='wide-v1',kind='lens',name='Wide lens (106 deg)',price=500},
     {id='nav-unit',kind='navigation',name='GNSS/IMU/DMI navigation unit',price=900},
+    {id='profiler',kind='lidar',name='Roof LiDAR profiler (car)',price=1500},
 }
 K.item={}
 for _,e in ipairs(K.equipment) do K.item[e.id]=e end

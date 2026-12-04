@@ -1,0 +1,326 @@
+-- Transversal LiDAR profiler (MMS-05 first slice). Pure: a physical-time line
+-- schedule, raw returns, georeferencing on the recorded estimated trajectory,
+-- and point-cloud QC against separate evaluation geometry. No engine API.
+-- Body and sensor axes are forward, left, up (science.md). The scan plane is
+-- the sensor's left/up plane, so each line sweeps across the direction of travel.
+GSA=GSA or {}
+local L={}
+GSA.lidar=L
+local S,Q,K,J=GSA.science,GSA.quality,GSA.contracts,GSA.codec
+local add,sub,scale=S.add,S.sub,S.scale
+local function dot(a,b) return a[1]*b[1]+a[2]*b[2]+a[3]*b[3] end
+local function norm(a) return math.sqrt(dot(a,a)) end
+local function int(x) return type(x)=='number' and x%1==0 and math.abs(x)<2^53 end
+
+L.profiler={id='profiler-v1',line_period_ms=50,beams=360,step_deg=1,
+    min_range_m=0.5,max_range_m=40,range_sigma_m=0.01,min_incidence_cos=0.1,
+    -- Roof rack above the vehicle origin, sensor axes aligned with the body.
+    lever_body_m={0,0,1.6},sensor_to_body_xyzw={0,0,0,1}}
+L.max_gap_ms=500
+-- Storage per contract. Account data has no documented size limit, so the
+-- raw record stays bounded (about 70 KB encoded at the return limit).
+L.limits={lines=800,returns=4000,trajectory=1500}
+L.plane_tolerance_m=0.25
+L.reflectivity={panel=0.6,box=0.3}
+
+local cosTable,sinTable={},{}
+for b=0,L.profiler.beams-1 do
+    local a=math.rad(-180+b*L.profiler.step_deg)
+    cosTable[b],sinTable[b]=math.cos(a),math.sin(a)
+end
+-- Beam b direction in sensor axes: 0 points right, 90 down, 180 left, 270 up.
+function L.direction(b)
+    assert(int(b) and b>=0 and b<L.profiler.beams,'invalid beam')
+    return {0,cosTable[b],sinTable[b]}
+end
+-- The engine's vehicle quaternion maps (right, forward, up) to ENU; the body
+-- frame is (forward, left, up), a +90 degree turn about up away from it.
+local half=math.sqrt(0.5)
+function L.body_to_map(right_forward_up_xyzw)
+    return S.compose_rotation(right_forward_up_xyzw,{0,0,half,half})
+end
+
+-- Virtual geometry in ENU: facade panels (front faces only) and obstruction boxes.
+function L.targets(contract,anchor)
+    local out={}
+    for _,p in ipairs(contract.panels) do
+        local n,h=Q.axes(Q.normals[p.facing])
+        out[#out+1]={kind='panel',center=add(anchor,p.offset),normal=n,h=h}
+    end
+    for _,b in ipairs(contract.obstructions) do
+        local lo,hi=add(anchor,b.min),add(anchor,b.max)
+        out[#out+1]={kind='box',min=lo,max=hi,center=scale(add(lo,hi),0.5)}
+    end
+    return out
+end
+local function hitPanel(o,d,t)
+    local den=dot(d,t.normal)
+    if den>=0 then return nil end
+    local dist=dot(sub(t.center,o),t.normal)/den
+    if dist<=0 then return nil end
+    local r=sub(add(o,scale(d,dist)),t.center)
+    if math.abs(dot(r,t.h))>1 or math.abs(r[3])>1 then return nil end
+    return dist,-den
+end
+local function hitBox(o,d,b)
+    local lo,hi,axis=-math.huge,math.huge,nil
+    for i=1,3 do
+        if math.abs(d[i])<1e-12 then
+            if o[i]<b.min[i] or o[i]>b.max[i] then return nil end
+        else
+            local t1,t2=(b.min[i]-o[i])/d[i],(b.max[i]-o[i])/d[i]
+            if math.min(t1,t2)>lo then lo=math.min(t1,t2);axis=i end
+            hi=math.min(hi,math.max(t1,t2))
+            if lo>hi then return nil end
+        end
+    end
+    if not axis or lo<=0 then return nil end -- sensor inside the box, or behind
+    return lo,math.abs(d[axis])
+end
+-- One scan line at a pose {position, body_to_map_xyzw}. First return only;
+-- no return beyond range, at grazing incidence or where nothing is hit.
+-- rng (optional) adds range noise; nil gives exact ranges for analysis.
+function L.scan(pose,targets,rng)
+    local profile=L.profiler
+    local q=pose.body_to_map_xyzw
+    local origin=add(pose.position,S.rotate(q,profile.lever_body_m))
+    local sensor=S.compose_rotation(q,profile.sensor_to_body_xyzw)
+    local forward,left,up=S.rotate(sensor,{1,0,0}),S.rotate(sensor,{0,1,0}),S.rotate(sensor,{0,0,1})
+    -- Only targets within range that straddle the scan plane can return.
+    local near={}
+    for _,t in ipairs(targets) do
+        if norm(sub(t.center,origin))<=profile.max_range_m+3 then
+            local corners={}
+            if t.kind=='panel' then
+                for _,u in ipairs({-1,1}) do for _,v in ipairs({-1,1}) do
+                    corners[#corners+1]=add(t.center,{t.h[1]*u,t.h[2]*u,v})
+                end end
+            else
+                for i=0,7 do
+                    corners[#corners+1]={i%2==0 and t.min[1] or t.max[1],math.floor(i/2)%2==0 and t.min[2] or t.max[2],
+                        i<4 and t.min[3] or t.max[3]}
+                end
+            end
+            local below,above=false,false
+            for _,k in ipairs(corners) do
+                local side=dot(sub(k,origin),forward)
+                if side<=1e-6 then below=true end
+                if side>=-1e-6 then above=true end
+            end
+            if below and above then near[#near+1]=t end
+        end
+    end
+    local returns={}
+    if #near==0 then return returns end
+    for b=0,profile.beams-1 do
+        local c,s=cosTable[b],sinTable[b]
+        local d={left[1]*c+up[1]*s,left[2]*c+up[2]*s,left[3]*c+up[3]*s}
+        local best,incidence,kind
+        for _,t in ipairs(near) do
+            local dist,cos
+            if t.kind=='panel' then dist,cos=hitPanel(origin,d,t) else dist,cos=hitBox(origin,d,t) end
+            if dist and (not best or dist<best) then best,incidence,kind=dist,cos,t.kind end
+        end
+        if best and best>=profile.min_range_m and best<=profile.max_range_m and incidence>=profile.min_incidence_cos then
+            local measured=best+(rng and rng.normal()*profile.range_sigma_m or 0)
+            local i=255*L.reflectivity[kind]*incidence*math.min(1,(10/best)^2)
+            returns[#returns+1]={b,math.floor(measured*1000+0.5),math.max(1,math.min(255,math.floor(i+0.5))),1}
+        end
+    end
+    return returns
+end
+
+-- Line k is due at t0 + k*period in physical time, however often it is polled.
+function L.schedule(t0_ms)
+    assert(int(t0_ms),'invalid schedule start')
+    return {t0=t0_ms,k=0}
+end
+function L.due(schedule,now_ms)
+    local out,period={},L.profiler.line_period_ms
+    while schedule.t0+schedule.k*period<=now_ms do
+        out[#out+1]=schedule.t0+schedule.k*period
+        schedule.k=schedule.k+1
+    end
+    return out
+end
+-- Pose between two samples {t, position, body_to_map_xyzw}; nil if the line
+-- falls outside them or the sampling gap is too long to interpolate.
+function L.pose_at(a,b,t)
+    if not b or t>b.t then return nil,'pose_unavailable' end
+    if t==b.t then return {position=b.position,body_to_map_xyzw=b.body_to_map_xyzw} end
+    if not a or t<a.t or b.t-a.t>L.max_gap_ms then return nil,'pose_unavailable' end
+    local f=(t-a.t)/(b.t-a.t)
+    return {position=add(a.position,scale(sub(b.position,a.position),f)),
+        body_to_map_xyzw=S.slerp(a.body_to_map_xyzw,b.body_to_map_xyzw,f)}
+end
+
+-- Raw record: scheduled/dropped line counts, lines with returns
+-- {t=ms, r={{beam, range_mm, intensity, return_number}}}, and the estimated
+-- trajectory [t_ms, e_mm, n_mm, u_mm, qx, qy, qz, qw (x1e6), sigma_mm].
+local function contract(id)
+    local c=K.get(id)
+    assert(c and c.product=='pointcloud','not a point-cloud contract')
+    return c
+end
+function L.new(contract_id)
+    contract(contract_id)
+    return {schema_version=1,contract_id=contract_id,profile=L.profiler.id,pose_source=nil,
+        lines={},trajectory={},scheduled=0,dropped=0,returns=0,settled=false,payment=0}
+end
+function L.drop(s,count)
+    s.scheduled=s.scheduled+count;s.dropped=s.dropped+count
+end
+function L.record(s,t_ms,returns)
+    assert(int(t_ms),'invalid line time')
+    local last=s.lines[#s.lines]
+    if last and t_ms<=last.t then return false,'nonmonotone' end
+    if #returns>0 and (#s.lines>=L.limits.lines or s.returns+#returns>L.limits.returns) then
+        return false,'storage_full'
+    end
+    s.scheduled=s.scheduled+1
+    if #returns>0 then
+        s.lines[#s.lines+1]={t=t_ms,r=returns}
+        s.returns=s.returns+#returns
+    end
+    return true
+end
+local function mm(x) return math.floor(x*1000+0.5) end
+function L.record_pose(s,t_ms,position,body_to_map,sigma_m,source)
+    assert(int(t_ms) and (source=='ideal' or source=='integrated'),'invalid trajectory sample')
+    assert(s.pose_source==nil or s.pose_source==source,'mixed pose sources')
+    local last=s.trajectory[#s.trajectory]
+    if last and t_ms<=last[1] then return false,'nonmonotone' end
+    if #s.trajectory>=L.limits.trajectory then return false,'storage_full' end
+    local q=body_to_map
+    local n=math.sqrt(q[1]^2+q[2]^2+q[3]^2+q[4]^2)
+    s.pose_source=source
+    s.trajectory[#s.trajectory+1]={t_ms,mm(position[1]),mm(position[2]),mm(position[3]),
+        math.floor(q[1]/n*1e6+0.5),math.floor(q[2]/n*1e6+0.5),math.floor(q[3]/n*1e6+0.5),
+        math.floor(q[4]/n*1e6+0.5),mm(sigma_m or 0)}
+    return true
+end
+local function sample(row)
+    return {t=row[1],position={row[2]/1000,row[3]/1000,row[4]/1000},
+        body_to_map_xyzw={row[5]/1e6,row[6]/1e6,row[7]/1e6,row[8]/1e6},sigma_m=row[9]/1000}
+end
+
+-- Points are always regenerated from the raw returns and the trajectory.
+function L.process(s)
+    local profile=L.profiler
+    local points,unreferenced,j={},0,1
+    local tr=s.trajectory
+    for _,line in ipairs(s.lines) do
+        while j<#tr and tr[j+1][1]<line.t do j=j+1 end
+        local a,b=tr[j],tr[j+1]
+        if a and a[1]==line.t then b=a end
+        local ok=a and b and a[1]<=line.t and b[1]>=line.t and b[1]-a[1]<=L.max_gap_ms
+        if not ok then unreferenced=unreferenced+#line.r
+        else
+            local A,B=sample(a),sample(b)
+            local input={estimated_time_offset_s=0,lever_arm_body_m=profile.lever_body_m,
+                sensor_to_body_xyzw=profile.sensor_to_body_xyzw,
+                trajectory={{time_s=A.t/1000,position_enu_m=A.position,body_to_map_xyzw=A.body_to_map_xyzw},
+                    {time_s=B.t/1000,position_enu_m=B.position,body_to_map_xyzw=B.body_to_map_xyzw}}}
+            local f=a==b and 0 or (line.t-a[1])/(b[1]-a[1])
+            local sigma=A.sigma_m+(B.sigma_m-A.sigma_m)*f
+            for _,r in ipairs(line.r) do
+                input.sensor_point_m=scale(L.direction(r[1]),r[2]/1000)
+                points[#points+1]={enu_m=S.transform(input,line.t/1000),intensity=r[3],t=line.t,
+                    beam=r[1],sigma_m=sigma}
+            end
+        end
+    end
+    return {contract_id=s.contract_id,points=points,unreferenced=unreferenced,lines=#s.lines,
+        scheduled=s.scheduled,dropped=s.dropped,returns=s.returns,pose_source=s.pose_source}
+end
+-- Evaluation geometry (panel centres) is passed separately, as for facades.
+-- Density is distinct returns per m2 of each 1 m2 panel cell within the
+-- plane tolerance; a cell is covered at the contract's minimum density.
+function L.evaluate(product,refs)
+    local c=contract(product.contract_id)
+    local panels={}
+    for _,p in ipairs(c.panels) do
+        local center=refs[p.id]
+        if type(center)~='table' then return {status='invalid',reason='missing_reference'} end
+        local n,h=Q.axes(Q.normals[p.facing])
+        panels[#panels+1]={id=p.id,center=center,normal=n,h=h,counts={0,0,0,0}}
+    end
+    local sum,assigned=0,0
+    for _,point in ipairs(product.points) do
+        for _,p in ipairs(panels) do
+            local r=sub(point.enu_m,p.center)
+            local d=dot(r,p.normal)
+            local u,v=dot(r,p.h),r[3]
+            if math.abs(d)<=L.plane_tolerance_m and math.abs(u)<=1 and math.abs(v)<=1 then
+                local cell=1+(u>=0 and 1 or 0)+(v>=0 and 2 or 0)
+                p.counts[cell]=p.counts[cell]+1
+                sum=sum+d*d;assigned=assigned+1
+                break
+            end
+        end
+    end
+    local covered,cells,density={},0,{}
+    for _,p in ipairs(panels) do
+        covered[p.id]={};density[p.id]=p.counts
+        for cell=1,4 do
+            if p.counts[cell]>=c.min_density_per_m2 then covered[p.id][#covered[p.id]+1]=cell;cells=cells+1 end
+        end
+    end
+    local required=4*#panels
+    local q={covered_cells=covered,cell_density=density,covered_area_m2=cells,required_area_m2=required,
+        area_coverage=cells/required,mean_density=assigned/required,assigned=assigned}
+    if assigned==0 then q.status,q.reason='insufficient','no_returns';return q end
+    q.plane_rmse_m=math.sqrt(sum/assigned)
+    if q.area_coverage<c.min_coverage then q.status,q.reason='rejected','coverage_limit'
+    elseif q.plane_rmse_m>c.max_plane_rmse_m then q.status,q.reason='rejected','plane_rmse_limit'
+    else q.status='approved' end
+    return q
+end
+function L.deliver(s,refs)
+    if s.settled then return {status='already_settled',payment=s.payment} end
+    local q=L.evaluate(L.process(s),refs)
+    if q.status=='approved' then
+        s.settled=true;s.payment=contract(s.contract_id).payment
+        q.payment=s.payment
+    end
+    return q
+end
+-- Presentation only: a deterministic stride subset of points. QC never reads it.
+function L.lod(points,max)
+    local out={}
+    if #points==0 or max<1 then return out end
+    local stride=math.max(1,math.ceil(#points/max))
+    for i=1,#points,stride do out[#out+1]=points[i] end
+    return out
+end
+-- Restores re-validate every raw record; tampered saves are refused.
+function L.restore(raw)
+    local d=J.decode(raw)
+    assert(type(d)=='table' and d.schema_version==1 and type(d.contract_id)=='string','invalid lidar save')
+    local c=contract(d.contract_id)
+    assert(d.profile==L.profiler.id,'unknown profiler')
+    assert(type(d.settled)=='boolean' and d.payment==(d.settled and c.payment or 0),'invalid settlement')
+    assert(type(d.lines)=='table' and type(d.trajectory)=='table','invalid lidar save')
+    assert(int(d.scheduled) and int(d.dropped) and d.dropped>=0 and d.scheduled>=d.dropped+#d.lines,'invalid counts')
+    local s=L.new(c.id)
+    for _,row in ipairs(d.trajectory) do
+        assert(type(row)=='table' and #row==9,'invalid trajectory sample')
+        for i=1,9 do assert(int(row[i]),'invalid trajectory sample') end
+        assert(row[9]>=0 and math.abs(row[5]^2+row[6]^2+row[7]^2+row[8]^2-1e12)<1e7,'invalid trajectory sample')
+        local smp=sample(row)
+        assert(L.record_pose(s,row[1],smp.position,smp.body_to_map_xyzw,smp.sigma_m,d.pose_source),'invalid trajectory order')
+    end
+    for _,line in ipairs(d.lines) do
+        assert(type(line)=='table' and type(line.r)=='table' and #line.r>0,'invalid line')
+        for _,r in ipairs(line.r) do
+            assert(type(r)=='table' and #r==4 and int(r[1]) and r[1]>=0 and r[1]<L.profiler.beams
+                and int(r[2]) and r[2]>0 and r[2]<=L.profiler.max_range_m*1000+100
+                and int(r[3]) and r[3]>=1 and r[3]<=255 and r[4]==1,'invalid return')
+        end
+        assert(L.record(s,line.t,line.r),'invalid line order or storage')
+    end
+    assert(s.returns==d.returns,'invalid return count')
+    s.scheduled,s.dropped=d.scheduled,d.dropped
+    s.settled,s.payment=d.settled,d.payment
+    return s
+end

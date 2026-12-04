@@ -31,6 +31,11 @@ local function bodyRotation(rx,ry,rz)
     local qz={0,0,math.sin(z),math.cos(z)}
     return S.compose_rotation(qz,S.compose_rotation(qx,qy))
 end
+-- Vehicle body (right, forward, up) to ENU rotation, xyzw.
+function P.body_rotation(rx,ry,rz)
+    if not finite(rx) or not finite(ry) or not finite(rz) then return nil,'attitude_unavailable' end
+    return bodyRotation(rx,ry,rz)
+end
 -- Vehicle right, forward and up unit vectors in ENU (for wheel aiding).
 function P.vehicle_axes(rx,ry,rz)
     if not finite(rx) or not finite(ry) or not finite(rz) then return nil,'attitude_unavailable' end

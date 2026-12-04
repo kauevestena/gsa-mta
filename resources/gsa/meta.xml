@@ -9,6 +9,7 @@
     <script src="core/contracts.lua" type="server" />
     <script src="core/facades.lua" type="server" />
     <script src="core/career.lua" type="server" />
+    <script src="core/lidar.lua" type="server" />
     <script src="core/mission.lua" type="server" />
     <script src="server/main.lua" type="server" />
     <script src="server/facades.lua" type="server" />

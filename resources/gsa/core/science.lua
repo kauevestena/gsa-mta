@@ -44,6 +44,7 @@ local function slerp(a,b,t)
     else local th=math.acos(d); w,z=math.sin((1-t)*th)/math.sin(th),math.sin(t*th)/math.sin(th) end
     return unit({w*a[1]+z*b[1],w*a[2]+z*b[2],w*a[3]+z*b[3],w*a[4]+z*b[4]})
 end
+S.slerp=slerp
 function S.transform(input,sensor_time)
     local t=sensor_time+input.estimated_time_offset_s
     local tr=input.trajectory

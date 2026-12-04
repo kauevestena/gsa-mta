@@ -1,6 +1,6 @@
 -- MTA API doubles: exercise event ownership, throttle, private snapshots and lifecycle.
 local resource=assert(arg[1])
-for _,p in ipairs({'codec','science','camera','platform','quality','navigation','contracts','facades','career'}) do dofile(resource..'/core/'..p..'.lua') end
+for _,p in ipairs({'codec','science','camera','platform','quality','navigation','contracts','facades','career','lidar'}) do dofile(resource..'/core/'..p..'.lua') end
 local handlers,commands,snapshots={}, {}, {}
 root={};resourceRoot={}
 local a,b={player=true,x=0,y=0,z=0},{player=true,x=50,y=50,z=0}
@@ -369,6 +369,58 @@ v=act('deliver');assert(v.settled and v.payment==2000 and v.balance==4100)
 v=reconnect();assert(v.settled and v.rmse==integratedView.rmse)
 print(string.format('PASS integrated navigation: nav unit required, GNSS init, drive through outage (RMSE %.3f m, max sigma %.3f m), on-foot outage refusal, delivery and reload',integratedView.rmse,maxSigma))
 
+-- LiDAR profiler through the real handlers: equipment and car mount gating,
+-- physical-time lines at 5 Hz polling, density versus speed, discard, reload, delivery.
+v=send('accept','lsia-runway-profiles')
+assert(v.contract.id=='lsia-runway-profiles' and v.site.name=='LS airport west runway')
+inCar=false;a.x,a.y,a.z=1500,-2490,13
+v=act('start')
+assert(v.active and #v.targets==12 and v.lidar and not v.lidar.owned and v.lidar.returns==0)
+assert(act('lens').message:find('LiDAR profiler',1,true))
+v=act('capture');assert(not v.lidar.scanning and v.message:find('Buy it on the contract board',1,true))
+v=send('buy','profiler');assert(owned(v,'profiler') and v.balance==2600 and v.lidar.owned)
+v=act('capture');assert(not v.lidar.scanning and v.message:find('roof-mounted',1,true)) -- on foot
+inCar,vehicleType=true,'BMX';car.x,car.y,car.z=a.x,a.y,a.z+0.6
+v=act('capture');assert(not v.lidar.scanning and v.message:find('roof-mounted',1,true))
+vehicleType='Automobile'
+local function pass(axis,from,to,mps,heading)
+    yaw=heading
+    car[axis]=from;a.x,a.y=car.x,car.y
+    local v1=act('capture');assert(v1.lidar.scanning,v1.message)
+    local steps=math.ceil(math.abs(to-from)/(mps*0.2))
+    for i=1,steps do clock=clock+200;car[axis]=from+(to-from)*i/steps;timer() end
+    local v2=act('capture');assert(not v2.lidar.scanning)
+    return v2
+end
+-- A fast pass along the main street thins the points below the cell density.
+v=pass('x',1470,1530,16,270)
+assert(v.lidar.returns>0 and v.lidar.dropped==0 and v.area_m2<32 and v.status=='rejected',v.area_m2)
+local fastReturns=v.lidar.returns
+v=act('discard');assert(v.lidar.returns==fastReturns and v.message:find('Repeat',1,true))
+v=act('discard');assert(v.lidar.returns==0 and v.lidar.lines==0)
+-- Slow passes along the main street and then the cross street.
+v=pass('x',1470,1530,8,270)
+assert(v.lidar.returns>fastReturns and v.area_m2==32 and v.status=='rejected' and v.reason=='coverage_limit')
+car.x=1500
+v=pass('y',-2495,-2460,8,0)
+assert(v.status=='approved' and v.area_m2==48 and v.rmse<0.02,tostring(v.reason))
+assert(#v.points>0 and #v.points<=150)
+for _,pt in ipairs(v.points) do assert(math.abs(pt[1]-1500)<=17 and pt[4]>=1 and pt[4]<=255) end
+-- Leaving the car stops the profiler; the raw record is kept.
+v=act('capture');assert(v.lidar.scanning)
+inCar=false;clock=clock+200;timer()
+v=snapshots[#snapshots].view
+assert(not v.lidar.scanning and v.message:find('car roof mount',1,true) and v.status=='approved')
+local lidarView=v
+local savedLidar=GSA.codec.decode(navAccount['gsa.contract.lsia-runway-profiles.v1'])
+assert(savedLidar.data.pose_source=='ideal' and savedLidar.data.returns==v.lidar.returns)
+v=reconnect()
+assert(v.status=='approved' and v.area_m2==48 and v.lidar.returns==lidarView.lidar.returns and v.rmse==lidarView.rmse)
+v=act('deliver');assert(v.settled and v.payment==2600 and v.balance==5200)
+v=act('capture');assert(v.message:find('Already delivered',1,true))
+assert(row(v,'lsia-runway-profiles').status=='delivered')
+print(string.format('PASS LiDAR handlers: profiler and car gating, 16 m/s pass thin, discard, 8 m/s main and cross street 48/48 m2 (plane RMSE %.3f m), stop on exit, reload, delivery',lidarView.rmse))
+
 -- Exercise the actual client draw handler with the server snapshots above.
 -- A hollow cell has a 4x4 inset. Its position encodes west/east and lower/upper.
 localPlayer=a
@@ -463,7 +515,7 @@ commands.gsa_board()
 assert(keyFunctions.arrow_u and keyFunctions.arrow_d and sent[#sent]=='sync')
 keyFunctions.arrow_d();keyFunctions.arrow_d()
 commands.gsa_start();assert(sent[#sent]=='accept' and sentArgs[#sent]=='verdant-street-pair')
-keyFunctions.arrow_u();keyFunctions.arrow_u();keyFunctions.arrow_u();keyFunctions.arrow_u()
+keyFunctions.arrow_u();keyFunctions.arrow_u();keyFunctions.arrow_u();keyFunctions.arrow_u();keyFunctions.arrow_u()
 commands.gsa_start();assert(sent[#sent]=='buy' and sentArgs[#sent]=='wide-v1')
 holes,cells,labels={},{},{};handlers.onClientRender()
 local boardText=table.concat(labels,'\n')
@@ -507,4 +559,20 @@ render(integratedView)
 assert(#lines==6*17+12)
 a.x=a.x+500;lines={}
 render(integratedView);assert(#lines==0) -- far away: nothing drawn
-print('PASS client board and world overlays: site blip, navigation, accept and buy requests, six-panel HUD, panel cells, obstruction boxes, outage zone, distance culling')
+-- LiDAR HUD: twelve compact panel rows fit a 720p screen; points are drawn as ticks.
+local lidarText=render(lidarView)
+assert(#cells==48 and #holes==0)
+for _,cell in ipairs(cells) do assert(cell.y>0 and cell.y<720) end
+assert(lidarText:find('Profiler: off',1,true) and lidarText:find('plane RMSE',1,true) and lidarText:find('Deliver product',1,true))
+assert(lidarText:find('MAIN-N1  Dense',1,true) and lidarText:find('faces east',1,true) and lidarText:find('PROFILER OFF',1,true))
+local thin={}
+for k,val in pairs(lidarView) do thin[k]=val end
+thin.status,thin.reason='rejected','coverage_limit'
+thin.lidar={scanning=true,owned=true,returns=10,lines=2,dropped=0,capacity=4000,min_density=8,speed_hint=11,line_hz=20}
+thin.platform='car'
+assert(render(thin):find('Drive below 39 km/h',1,true))
+lines={}
+a.x,a.y,a.z=lidarView.anchor[1],lidarView.anchor[2],lidarView.anchor[3]
+render(lidarView)
+assert(#lines==12*17+#lidarView.points,#lines)
+print('PASS client board and world overlays: site blip, navigation, accept and buy requests, six-panel HUD, panel cells, obstruction boxes, outage zone, distance culling, LiDAR HUD and points')

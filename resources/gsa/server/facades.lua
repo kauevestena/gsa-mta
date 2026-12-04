@@ -1,7 +1,9 @@
 -- Server-owned synthetic MMS contracts. No remotely triggered coordinates or rewards.
 -- Existing world geometry is not queried: contracts use virtual targets.
-local F,S,J,P,Q,K,C,N=GSA.facades,GSA.science,GSA.codec,GSA.platform,GSA.quality,GSA.contracts,GSA.career,GSA.navigation
+local F,S,J,P,Q,K,C,N,L=GSA.facades,GSA.science,GSA.codec,GSA.platform,GSA.quality,GSA.contracts,GSA.career,GSA.navigation,GSA.lidar
 local sessions={}
+local scans={}
+local qcCache={}
 local careers={}
 local actionTimes={}
 local feedback={}
@@ -20,6 +22,9 @@ local function saveKey(id)
     return id==K.training and 'gsa.facade.training.v1' or ('gsa.contract.'..id..'.v1')
 end
 local function contractOf(s) return K.get(s.data.contract_id) end
+-- Point-cloud contracts keep raw LiDAR returns; the rest keep camera observations.
+local function pointcloud(contract) return contract.product=='pointcloud' end
+local function service(contract) return pointcloud(contract) and L or F end
 local function panelPosition(s,panel)
     local o=panel.offset
     return {s.anchor[1]+o[1],s.anchor[2]+o[2],s.anchor[3]+o[3]}
@@ -158,7 +163,7 @@ local function readContract(a,id)
         or type(stored.dimension)~='number' or type(stored.interior)~='number' then
         return false,'Saved contract is invalid; not overwritten.'
     end
-    local loaded,data=pcall(function() return F.restore(J.encode(stored.data)) end)
+    local loaded,data=pcall(function() return service(K.get(id)).restore(J.encode(stored.data)) end)
     if not loaded or data.contract_id~=id then return false,'Saved observations invalid; not overwritten.' end
     stored.data=data
     return stored
@@ -216,7 +221,7 @@ local function start(p)
     end
     local pos=playerFrame(p)
     sessions[p]={anchor={pos[1],pos[2],pos[3]-1},dimension=getElementDimension(p),
-        interior=getElementInterior(p),data=F.new(true,contract.id)}
+        interior=getElementInterior(p),data=pointcloud(contract) and L.new(contract.id) or F.new(true,contract.id)}
     if contract.training then
         tell(p,'Synthetic camera training: three virtual targets 12 m north. Move east/west at least 2 m between captures. /gsacapture, /gsastatus, /gsadeliver.')
     else
@@ -224,10 +229,12 @@ local function start(p)
     end
     if not a then tell(p,'Guest session: no durable save or payment. Log in before starting for persistence.') end
 end
+local toggleScan
 local function capture(p,quiet,frame)
     if not valid(p) then return end
     local s=sessions[p]
     if not s or not eligible(p,s) then tell(p,'Start the contract in the same interior/dimension.');return end
+    if pointcloud(contractOf(s)) then toggleScan(p);return end
     if s.data.settled then tell(p,'Already delivered.');return end
     -- An interruption cancels new exposures only; committed observations stay.
     if isPedDead(p) then if not quiet then tell(p,'Acquisition interrupted. Respawn to continue.') end;return end
@@ -297,6 +304,14 @@ local function status(p)
     if not valid(p) then return end
     local s=sessions[p];if not s then tell(p,'Use /gsastart.');return end
     local contract=contractOf(s)
+    if pointcloud(contract) then
+        local product=L.process(s.data);local q=L.evaluate(product,refs(s))
+        tell(p,string.format('%s: %d returns in %d lines (%d scheduled, %d dropped); QC %s%s',contract.title,
+            product.returns,product.lines,product.scheduled,product.dropped,q.status,q.reason and ' ('..q.reason..')' or ''))
+        tell(p,string.format('Covered %d/%d m2 at %d+ returns/m2; mean density %.1f/m2%s',q.covered_area_m2,q.required_area_m2,
+            contract.min_density_per_m2,q.mean_density,q.plane_rmse_m and string.format('; plane RMSE %.3f m',q.plane_rmse_m) or ''))
+        return
+    end
     local product=F.process(s.data);local q=F.evaluate(product,refs(s))
     tell(p,string.format('%s: reconstructed %d/%d features; QC %s; missing: %s',contract.title,#product.points,#contract.ids,q.status,table.concat(product.missing,', ')))
     if q.rmse_m then tell(p,string.format('Independent synthetic RMSE %.3f m',q.rmse_m)) end
@@ -308,7 +323,8 @@ local function deliver(p)
     local s=sessions[p];if not s or not eligible(p,s) then tell(p,'Use /gsastart in the survey area.');return end
     if not accountKey(p) then tell(p,'Log in and restart the contract to settle durably.');return end
     local contract=contractOf(s)
-    local q=F.deliver(s.data,refs(s))
+    if scans[p] then tell(p,'Stop the profiler before delivering.');return end
+    local q=service(contract).deliver(s.data,refs(s))
     if q.status=='approved' then
         if not persist(p,s) then
             s.data.settled=false;s.data.payment=0;tell(p,'Save failed; no payment committed.');return
@@ -329,7 +345,8 @@ local function accept(p,id)
     if not ok then tell(p,'Locked: '..why..'.');return end
     saveCareer(p,profile)
     if sessions[p] and sessions[p].data.contract_id~=id then
-        -- Observations of the previous contract are already saved per capture.
+        -- Observations are saved per capture; raw LiDAR lines on stopping.
+        if scans[p] then toggleScan(p) end
         sessions[p]=nil;auto[p]=nil;navs[p]=nil
     end
     tell(p,'Accepted '..contract.title..' ('..contract.payment..' Coords). '..contract.brief)
@@ -349,6 +366,59 @@ local function buy(p,item)
     tell(p,string.format('Bought %s for %d Coords. Balance %d Coords.',entry.name,entry.price,C.balance(profile)))
 end
 
+-- Point-cloud view: QC is cached per raw-record revision; points are a LOD subset.
+local function lidarQC(p,session)
+    local d=session.data
+    local key=d.returns..':'..#d.lines..':'..#d.trajectory..':'..tostring(d.settled)
+    local cached=qcCache[p]
+    if cached and cached.data==d and cached.key==key then return cached.product,cached.q end
+    local product=L.process(d);local q=L.evaluate(product,refs(session))
+    qcCache[p]={data=d,key=key,product=product,q=q}
+    return product,q
+end
+local function full(d)
+    return d.returns>=L.limits.returns or #d.lines>=L.limits.lines or #d.trajectory>=L.limits.trajectory
+end
+local function obstructionView(session,contract)
+    local out,A={},session.anchor
+    for _,o in ipairs(contract.obstructions) do
+        out[#out+1]={min={A[1]+o.min[1],A[2]+o.min[2],A[3]+o.min[3]},max={A[1]+o.max[1],A[2]+o.max[2],A[3]+o.max[3]}}
+    end
+    return out
+end
+local function lidarView(p,session,profile,view)
+    local contract=contractOf(session)
+    local d=session.data
+    local product,q=lidarQC(p,session)
+    view.contract={id=contract.id,title=contract.title,training=false}
+    view.anchor=session.anchor;view.dimension=session.dimension;view.interior=session.interior
+    view.status=q.status;view.reason=q.reason;view.rmse=q.plane_rmse_m
+    view.coverage=q.area_coverage;view.coverage_required=true
+    view.area_m2=q.covered_area_m2;view.required_area_m2=q.required_area_m2
+    view.settled=d.settled;view.payment=d.payment
+    view.wasted=isPedDead(p)==true
+    local frame=platformFrame(p);view.platform=frame and frame.profile or 'unavailable'
+    view.lidar={scanning=scans[p]~=nil,owned=C.may_use(profile,contract,'profiler'),
+        returns=d.returns,lines=#d.lines,scheduled=d.scheduled,dropped=d.dropped,capacity=L.limits.returns,
+        full=full(d),unreferenced=product.unreferenced,
+        density=q.mean_density,min_density=contract.min_density_per_m2,speed_hint=contract.max_speed_hint_mps,
+        line_hz=math.floor(1000/L.profiler.line_period_ms)}
+    view.points={}
+    for i,point in ipairs(L.lod(product.points,150)) do
+        local e=S.to_engine(point.enu_m)
+        view.points[i]={e[1],e[2],e[3],point.intensity}
+    end
+    view.obstructions=obstructionView(session,contract)
+    view.targets={}
+    for i,panel in ipairs(contract.panels) do
+        local at=panelPosition(session,panel)
+        local counts=q.cell_density and q.cell_density[panel.id] or {0,0,0,0}
+        local cells=q.covered_cells and q.covered_cells[panel.id] or {}
+        view.targets[i]={id=panel.id,x=at[1],y=at[2],z=at[3],facing=panel.facing,
+            count=counts[1]+counts[2]+counts[3]+counts[4],complete=#cells==4,cells=cells,
+            density=math.min(counts[1],counts[2],counts[3],counts[4])}
+    end
+end
 -- Only a presentation projection is sent; no observations, account IDs or payment inputs.
 local function snapshot(p)
     local session=sessions[p]
@@ -370,7 +440,9 @@ local function snapshot(p)
     if selected.site and not session then
         view.site={x=selected.site.x,y=selected.site.y,radius=selected.site.radius,name=selected.site.name}
     end
-    if session then
+    if session and pointcloud(contractOf(session)) then
+        lidarView(p,session,profile,view)
+    elseif session then
         local contract=contractOf(session)
         local product=F.process(session.data)
         local q=F.evaluate(product,refs(session))
@@ -404,12 +476,7 @@ local function snapshot(p)
                     x2=session.anchor[1]+o.max[1],y2=session.anchor[2]+o.max[2],z=session.anchor[3]}
             end
         end
-        view.obstructions={}
-        for _,o in ipairs(contract.obstructions) do
-            local A=session.anchor
-            view.obstructions[#view.obstructions+1]={min={A[1]+o.min[1],A[2]+o.min[2],A[3]+o.min[3]},
-                max={A[1]+o.max[1],A[2]+o.max[2],A[3]+o.max[3]}}
-        end
+        view.obstructions=obstructionView(session,contract)
         view.targets={}
         for i,panel in ipairs(contract.panels) do
             local at=panelPosition(session,panel)
@@ -420,8 +487,108 @@ local function snapshot(p)
     end
     triggerClientEvent(p,'gsa:surveySnapshot',resourceRoot,view)
 end
+-- LiDAR profiler. Lines are due in physical time and scanned at the truth pose
+-- interpolated between 5 Hz samples; the record keeps the estimated trajectory.
+local discards={}
+local function stopScan(p,message)
+    local s=sessions[p]
+    scans[p]=nil
+    if s then persist(p,s) end
+    if message and valid(p) then tell(p,message) end
+end
+local function discard(p)
+    local s=sessions[p]
+    if not s or not pointcloud(contractOf(s)) then tell(p,'Only a raw LiDAR record can be discarded.');return end
+    if s.data.settled then tell(p,'Already delivered.');return end
+    local now=getTickCount()
+    if not discards[p] or now<discards[p] or now-discards[p]>5000 then
+        discards[p]=now
+        tell(p,string.format('Discard %d raw returns? Repeat /gsadiscard within 5 s to confirm.',s.data.returns));return
+    end
+    discards[p]=nil;scans[p]=nil
+    local previous=s.data
+    s.data=L.new(previous.contract_id)
+    if accountKey(p) and not persist(p,s) then s.data=previous;tell(p,'Save failed; record kept.');return end
+    tell(p,'Raw LiDAR record discarded. Start the profiler for a new acquisition.')
+end
+local function lidarStep(p,scan,now)
+    local s=valid(p) and sessions[p]
+    if not s or s.data.settled then scans[p]=nil;return end
+    if not eligible(p,s) or isPedDead(p) then
+        stopScan(p,'Profiler stopped: acquisition interrupted. Returns kept.');snapshot(p);return
+    end
+    local contract=contractOf(s)
+    local frame=platformFrame(p)
+    if not frame or frame.profile~=contract.platform or not frame.rotation then
+        stopScan(p,'Profiler stopped: it needs the car roof mount.');snapshot(p);return
+    end
+    local due=L.due(scan.schedule,now)
+    local pos=S.to_engine(frame.position)
+    if math.abs(pos[1]-s.anchor[1])>40 or math.abs(pos[2]-s.anchor[2])>40 then
+        -- Outside the survey area the profiler records nothing.
+        scan.last=nil
+    else
+        local r=frame.rotation
+        local q=L.body_to_map(P.body_rotation(r[1],r[2],r[3]))
+        local cur={t=now,position=frame.position,body_to_map_xyzw=q}
+        local estimate,sigma,source=frame.position,0,'ideal'
+        if integrated(s) then
+            local nav=navs[p]
+            estimate=nil
+            if nav and nav.key==frame.key and nav.filter then
+                local e=N.at(nav.filter,now/1000)
+                estimate,sigma,source=N.position(e),N.sigma_3d(e),'integrated'
+            end
+        end
+        -- Without an estimated pose the lines stay raw but unreferenced.
+        if estimate and not L.record_pose(s.data,now,estimate,q,sigma,source) then
+            stopScan(p,'Profiler stopped: trajectory storage full or clock reset.');snapshot(p);return
+        end
+        scan.targets=scan.targets or L.targets(contract,S.from_engine(s.anchor))
+        for _,t in ipairs(due) do
+            local pose=L.pose_at(scan.last,cur,t)
+            if pose then
+                if not L.record(s.data,t,L.scan(pose,scan.targets,scan.rng)) then
+                    stopScan(p,'Profiler storage full: deliver, or /gsadiscard twice to start over.');snapshot(p);return
+                end
+            else L.drop(s.data,1) end
+        end
+        scan.last=cur
+    end
+    if now-scan.saved>=2000 then scan.saved=now;persist(p,s) end
+    if now-scan.shown>=1000 then scan.shown=now;snapshot(p) end
+end
+toggleScan=function(p)
+    local s=sessions[p]
+    if scans[p] then
+        stopScan(p,string.format('Profiler stopped: %d returns in %d lines saved.',s.data.returns,#s.data.lines));return
+    end
+    if not s or not eligible(p,s) then tell(p,'Start the contract in the same interior/dimension.');return end
+    local contract=contractOf(s)
+    if s.data.settled then tell(p,'Already delivered.');return end
+    if isPedDead(p) then tell(p,'Respawn to continue.');return end
+    local profile=career(p)
+    if not C.may_use(profile,contract,'profiler') then
+        tell(p,'No '..K.item.profiler.name..' owned. Buy it on the contract board.');return
+    end
+    local frame,err=platformFrame(p)
+    if not frame then tell(p,err);return end
+    if frame.profile~=contract.platform then tell(p,'The profiler is roof-mounted: drive a car.');return end
+    if not C.may_use(profile,contract,frame.profile) then
+        tell(p,'No '..K.item[frame.profile].name..' owned. Buy it on the contract board.');return
+    end
+    if full(s.data) then tell(p,'Profiler storage full. Deliver, or /gsadiscard twice to start over.');return end
+    local now=getTickCount()
+    scans[p]={schedule=L.schedule(now),rng=N.rng(now+104729),saved=now,shown=now}
+    -- The first line is due now, at the current pose.
+    lidarStep(p,scans[p],now)
+    if not scans[p] then return end
+    tell(p,string.format('Profiler scanning %d lines/s. Drive past the panels below %d km/h for density.',
+        math.floor(1000/L.profiler.line_period_ms),math.floor(contract.max_speed_hint_mps*3.6)))
+end
 local function toggleAuto(p)
     local session=sessions[p]
+    if session and pointcloud(contractOf(session)) then toggleScan(p);return end
     if auto[p] then auto[p]=nil;tell(p,'Automatic acquisition stopped.');return end
     if not session or session.data.settled then tell(p,'Start an unsettled contract first.');return end
     if isPedDead(p) then tell(p,'Respawn before enabling automatic capture.');return end
@@ -431,6 +598,7 @@ local function toggleAuto(p)
 end
 local function switchLens(p)
     local session=sessions[p]
+    if session and pointcloud(contractOf(session)) then tell(p,'This contract uses the LiDAR profiler, not a camera lens.');return end
     if not session or session.data.settled then tell(p,'Start an unsettled contract first.');return end
     local previous=session.data.lens
     local nextLens=previous==F.standard and F.wide or F.standard
@@ -456,7 +624,7 @@ local function contracts(p)
     end
 end
 local actions={lens=switchLens,start=start,capture=capture,status=status,deliver=deliver,auto=toggleAuto,
-    contracts=contracts}
+    contracts=contracts,discard=discard}
 local argumentActions={accept=accept,buy=buy}
 local function dispatch(p,action,argument)
     if not valid(p) or type(action)~='string' then return end
@@ -472,7 +640,7 @@ local function dispatch(p,action,argument)
     elseif argumentActions[action] then argumentActions[action](p,argument) end
     snapshot(p)
 end
-for _,action in ipairs({'start','capture','status','deliver','auto','lens','contracts'}) do
+for _,action in ipairs({'start','capture','status','deliver','auto','lens','contracts','discard'}) do
     local name=action
     addCommandHandler('gsa'..name,function(p) dispatch(p,name) end)
 end
@@ -486,9 +654,14 @@ addEventHandler('gsa:surveyAction',resourceRoot,function(action,argument)
 end,false)
 local function reset(p,notify)
     sessions[p]=nil;careers[p]=nil;actionTimes[p]=nil;feedback[p]=nil;auto[p]=nil;navs[p]=nil
+    scans[p]=nil;qcCache[p]=nil;discards[p]=nil
     if notify and valid(p) then snapshot(p) end
 end
-addEventHandler('onPlayerQuit',root,function() reset(source,false) end)
+addEventHandler('onPlayerQuit',root,function()
+    -- Lines since the last periodic save belong to this account: keep them.
+    if scans[source] and sessions[source] then persist(source,sessions[source]) end
+    reset(source,false)
+end)
 addEventHandler('onPlayerLogout',root,function() reset(source,true) end)
 addEventHandler('onPlayerLogin',root,function() reset(source,true) end)
 -- Death stops automatic acquisition; the contract and its observations survive.
@@ -496,6 +669,7 @@ addEventHandler('onPlayerWasted',root,function()
     local p=source
     if not sessions[p] then return end
     navs[p]=nil
+    if scans[p] then stopScan(p,'Profiler stopped: acquisition interrupted. Returns kept.') end
     if auto[p] then auto[p]=nil;tell(p,'Acquisition interrupted: automatic capture stopped. Observations kept.') end
     snapshot(p)
 end)
@@ -510,6 +684,7 @@ setTimer(function()
             and C.may_use(career(p),contractOf(s),'nav-unit') and platformFrame(p)
         if frame then navStep(p,s,frame,now) else navs[p]=nil end
     end
+    for p,scan in pairs(scans) do lidarStep(p,scan,now) end
     for p,track in pairs(auto) do
         local session=sessions[p]
         if not valid(p) or not session or session.data.settled or #session.data.observations>=120 then

@@ -36,6 +36,7 @@ nav.toc h2{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:
 nav.toc ol{list-style:none;margin:0;padding:0;border-left:2px solid var(--line)}
 nav.toc li a{display:block;padding:.28rem .8rem;color:var(--muted);text-decoration:none;margin-left:-2px;border-left:2px solid transparent}
 nav.toc li a:hover{color:var(--text);border-left-color:var(--accent)}
+nav.toc li.sub a{padding-left:1.6rem;font-size:.92em}
 main{min-width:0}
 main section{margin-bottom:3rem}
 h2{font-size:1.55rem;margin:0 0 1rem;line-height:1.25;scroll-margin-top:1rem}
@@ -116,6 +117,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:.88rem;padd
     <li><a href="#account">7. Create an account</a></li>
     <li><a href="#play">8. First survey</a></li>
     <li><a href="#career">9. Contracts and equipment</a></li>
+    <li class="sub"><a href="#lidar">LiDAR contracts</a></li>
     <li><a href="#controls">10. Controls</a></li>
     <li><a href="#update">11. Updating</a></li>
     <li><a href="#trouble">12. Troubleshooting</a></li>
@@ -361,14 +363,21 @@ sudo ufw allow 22126/udp</code></pre></li>
       <tr><td>Verdant Meadows street</td><td>Verdant Meadows airstrip</td><td>Facades on both sides: needs a bicycle or car mount and a pass in each direction</td><td>1200</td></tr>
       <tr><td>LV airport terminal frontage</td><td>Las Venturas Airport</td><td>Six tall panels and two pillars; close passes need the wide lens</td><td>1600</td></tr>
       <tr><td>SF airport overpass corridor</td><td>San Fierro Airport</td><td>Real navigation: poses come from your GNSS/IMU/DMI unit, and a virtual overpass blocks GNSS for 16 m</td><td>2000</td></tr>
+      <tr><td>LSIA crossroads point cloud</td><td>LS airport west runway</td><td>A LiDAR product, not photos: twelve panels on a street and a cross street, a minimum point density, and a car-mounted profiler</td><td>2600</td></tr>
     </tbody>
   </table></div>
-  <p>Equipment: bicycle camera mount (300 Coords), car roof camera mount (800), wide lens (500), GNSS/IMU/DMI navigation unit (900). Paid contracts only accept captures from equipment you own. When you accept a contract, a blip marks its site on the map (<kbd>F11</kbd>). Go there and press <kbd>F5</kbd> within 40 m of the site. The panels are placed relative to where you stand, so pick open ground. Each contract keeps its own saved progress, so you can switch contracts without losing captures.</p>
+  <p>Equipment: bicycle camera mount (300 Coords), car roof camera mount (800), wide lens (500), GNSS/IMU/DMI navigation unit (900), roof LiDAR profiler (1500). Paid contracts only accept captures from equipment you own. When you accept a contract, a blip marks its site on the map (<kbd>F11</kbd>). Go there and press <kbd>F5</kbd> within 40 m of the site. The panels are placed relative to where you stand, so pick open ground. Each contract keeps its own saved progress, so you can switch contracts without losing captures.</p>
 </section>
 
 <section id="navigation">
   <h3>Navigation contracts</h3>
   <p>On the overpass corridor the camera position is no longer perfect. It comes from a navigation filter that combines GNSS fixes, an accelerometer and a wheel-speed sensor. The HUD shows <em>Pose: GNSS + IMU/DMI</em> with the current position uncertainty. Under the overpass, marked <em>GNSS OUTAGE</em> in the world, the filter dead-reckons and the uncertainty grows. In a vehicle, the wheel sensor keeps it small enough to keep capturing. On foot it soon exceeds 0.15 m and captures are refused until you return to open sky. Wait for the first fix (<em>waiting for GNSS fix</em>) before you capture.</p>
+</section>
+
+<section id="lidar">
+  <h3>LiDAR contracts</h3>
+  <p>The crossroads contract delivers a point cloud. Buy the roof LiDAR profiler, get into a car (you must own the car mount) and press <kbd>C</kbd> to switch the profiler on or off. It scans a vertical fan across the direction of travel 20 times per second, so it only sees facades that face the road you are driving. Each 1 m² panel cell needs at least 8 returns. Drive slowly past the panels, below about 40 km/h. Faster passes leave thin cells, shown in amber. Drive the main street, then turn into the cross street for the four facades that face it.</p>
+  <p>The HUD shows the profiler state, your speed, the number of returns and dropped lines, and each panel's weakest cell density. Points appear in the world as short blue-white ticks; only a sample of them is drawn, and the QC always uses every return. Getting out of the car stops the profiler and keeps what was recorded. Storage is limited (4000 returns). To start again from nothing, type <code>/gsadiscard</code> twice within 5 seconds.</p>
 </section>
 
 <section id="controls">
@@ -380,13 +389,14 @@ sudo ufw allow 22126/udp</code></pre></li>
       <tr><td><kbd>F5</kbd></td><td><code>gsa_start</code></td><td><code>/gsastart</code></td><td>Start or restore the selected contract. With the board open: accept or buy the selected row</td></tr>
       <tr><td><kbd>I</kbd></td><td><code>gsa_board</code></td><td><code>/gsacontracts</code></td><td>Open or close the contract board (arrow keys select)</td></tr>
       <tr><td>—</td><td>—</td><td><code>/gsaaccept &lt;id&gt;</code></td><td>Accept a contract by id</td></tr>
-      <tr><td>—</td><td>—</td><td><code>/gsabuy &lt;item&gt;</code></td><td>Buy <code>bicycle</code>, <code>car</code> or <code>wide-v1</code></td></tr>
-      <tr><td><kbd>C</kbd></td><td><code>gsa_capture</code></td><td><code>/gsacapture</code></td><td>Capture one exposure</td></tr>
+      <tr><td>—</td><td>—</td><td><code>/gsabuy &lt;item&gt;</code></td><td>Buy <code>bicycle</code>, <code>car</code>, <code>wide-v1</code>, <code>nav-unit</code> or <code>profiler</code></td></tr>
+      <tr><td><kbd>C</kbd></td><td><code>gsa_capture</code></td><td><code>/gsacapture</code></td><td>Capture one exposure. On LiDAR contracts: switch the profiler on or off</td></tr>
       <tr><td><kbd>L</kbd></td><td><code>gsa_lens</code></td><td><code>/gsalens</code></td><td>Switch between the standard and wide lens</td></tr>
       <tr><td><kbd>K</kbd></td><td><code>gsa_auto</code></td><td><code>/gsaauto</code></td><td>Toggle distance-triggered automatic capture (vehicle)</td></tr>
       <tr><td><kbd>F6</kbd></td><td><code>gsa_qc</code></td><td><code>/gsastatus</code></td><td>Process and show QC</td></tr>
       <tr><td><kbd>F10</kbd></td><td><code>gsa_deliver</code></td><td><code>/gsadeliver</code></td><td>Deliver an approved product</td></tr>
       <tr><td><kbd>F4</kbd></td><td><code>gsa_hud</code></td><td>—</td><td>Show or hide the survey HUD</td></tr>
+      <tr><td>—</td><td>—</td><td><code>/gsadiscard</code></td><td>Twice within 5 s: discard the raw LiDAR record of the current contract</td></tr>
       <tr><td>—</td><td>—</td><td><code>/gsahelp</code></td><td>List current key bindings</td></tr>
       <tr><td>—</td><td>—</td><td><code>/gsaenu</code></td><td>Show your local ENU position and heights</td></tr>
     </tbody>
@@ -449,7 +459,7 @@ restart gsa</code></pre>
 <pre><code>sudo apt install lua5.1 lua5.4 python3 python3-pip
 cd ~/gsa-mta
 for lua in lua5.1 lua5.4; do
-  for t in camera facades hud_boundary platform quality career navigation; do
+  for t in camera facades hud_boundary platform quality career navigation lidar; do
     $lua tests/$t.lua resources/gsa || echo "FAILED: $t ($lua)"
   done
 done</code></pre>
@@ -468,9 +478,10 @@ python3 tools/conformance.py --spec ../gsa-spec --lua lua5.1 --output results.js
     <p>GSA for MTA is in early development. The headless tests and shared-spec conformance pass on Lua 5.1 and 5.4. The in-game procedure above has <strong>not yet been verified in a real MTA client</strong>. Expect rough edges, and please report what you find.</p>
   </div>
   <p>Implemented: a synthetic three-panel facade training contract with handheld, bicycle and car camera mounts (full vehicle attitude), two calibrated lenses, distance-triggered capture, two-view triangulation, sampled area coverage, motion-blur and incidence checks, QC, idempotent delivery, account persistence and interruption on death.</p>
-  <p>Also implemented: a contract board with four contracts at San Andreas sites, unlocks, a Coords ledger and an equipment shop (bicycle and car mounts, wide lens). Panels can face any compass direction.</p>
+  <p>Also implemented: a contract board with paid contracts at San Andreas sites, unlocks, a Coords ledger and an equipment shop (bicycle and car mounts, wide lens). Panels can face any compass direction.</p>
   <p>Also implemented: integrated GNSS/IMU/DMI navigation (Kalman filter with wheel aiding and zero-velocity updates) on the overpass contract, with a virtual GNSS outage. Reconstruction uses a weighted least-squares intersection of all rays.</p>
-  <p>Not yet: real GTA facade geometry and visibility, gyro attitude estimation, PPK, calibration, LiDAR, and calm and hazardous variants. The site locations still need checking in a real client.</p>
+  <p>Also implemented: a car-mounted transversal LiDAR profiler with physical-time scan lines, raw returns, georeferencing on the recorded trajectory and point-density QC, on a crossroads point-cloud contract.</p>
+  <p>Not yet: real GTA facade geometry and visibility, gyro attitude estimation, PPK, calibration, multichannel LiDAR, and calm and hazardous variants. The site locations still need checking in a real client.</p>
 </section>
 
 </main>

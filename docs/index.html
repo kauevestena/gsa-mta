@@ -369,9 +369,10 @@ sudo ufw allow 22126/udp</code></pre></li>
       <tr><td>LSIA underpass point cloud</td><td>LS airport east runway</td><td>LiDAR with real navigation through a 40 m GNSS outage: keep moving, and drive both ways so the passes can be compared</td><td>3600</td></tr>
       <tr><td>LSIA apron pavement inspection</td><td>LS airport south runway</td><td>Find the potholes in eight squares on the road and measure how deep they are</td><td>2400</td></tr>
       <tr><td>SF docks warehouses in fog</td><td>San Fierro docks</td><td>Scan ten warehouse fronts in dense fog; the five dark ones only answer from close by</td><td>2800</td></tr>
+      <tr><td>Fort Carson storefronts (PPK)</td><td>Fort Carson main street</td><td>Scan eight storefronts where live GNSS is only good to about a metre; a base on the survey mark makes the point cloud usable</td><td>3400</td></tr>
     </tbody>
   </table></div>
-  <p>Equipment: bicycle camera mount (300 Coords), car roof camera mount (800), wide lens (500), GNSS/IMU/DMI navigation unit (900), roof LiDAR profiler (1500). Paid contracts only accept captures from equipment you own. When you accept a contract, a blip marks its site on the map (<kbd>F11</kbd>). Go there and press <kbd>F5</kbd> within 40 m of the site. The panels are placed relative to where you stand, so pick open ground. Each contract keeps its own saved progress, so you can switch contracts without losing captures.</p>
+  <p>Equipment: bicycle camera mount (300 Coords), car roof camera mount (800), wide lens (500), GNSS/IMU/DMI navigation unit (900), roof LiDAR profiler (1500), portable GNSS base receiver (1200). Paid contracts only accept captures from equipment you own. When you accept a contract, a blip marks its site on the map (<kbd>F11</kbd>). Go there and press <kbd>F5</kbd> within 40 m of the site. The panels are placed relative to where you stand, so pick open ground. Each contract keeps its own saved progress, so you can switch contracts without losing captures.</p>
   <h3>Calm and hazardous variants</h3>
   <p>By default the game is <em>hazardous</em>. On some contracts something interrupts your work once, the first time you capture or scan inside a marked area: an airport security permit check at the hangar row, or a crop duster taxiing across the Verdant Meadows street. The area is outlined in orange on the ground. Automatic capture and the profiler stop, and the HUD counts down until you can carry on. What you already captured is kept. Type <code>/gsacalm</code> to switch to the <em>calm</em> variant, which has no interruptions. Objectives, quality checks, payments and unlocks are the same in both, and the board shows which variant you are playing.</p>
 </section>
@@ -395,6 +396,9 @@ sudo ufw allow 22126/udp</code></pre></li>
   <h3>Driving through a GNSS outage</h3>
   <p>On the underpass contract the points are placed using your navigation unit's trajectory, so you need the navigation unit as well as the profiler. A virtual underpass, drawn as a box on the road, blocks GNSS over the middle 40 m. Inside it the HUD shows <em>pose OUTAGE</em> and the position uncertainty grows every second. Returns recorded once it is above 9 cm are counted as <em>unusable</em>. Do not crawl through: at 15 km/h the far half of the underpass is lost. Above about 40 km/h each pass is too thin.</p>
   <p>Drive through once in each direction at 25–35 km/h, switching the profiler off between passes. Where two passes saw the same panel, QC compares them. This <em>strip agreement</em> appears on the QC line as <em>strips 0.03 m</em> and must stay below 0.10 m. With a single pass the line shows <em>overlap 0/4</em> and asks for another pass.</p>
+  <h3>Post-processing with a GNSS base (PPK)</h3>
+  <p>At Fort Carson there is no correction network, so live GNSS is only good to about a metre. The HUD shows <em>pose autonomous GNSS</em>, and every return you record live is marked unusable. You fix this afterwards, with a base station. Buy the portable GNSS base receiver. After starting the contract, walk to the survey mark (a cyan cross on the ground, 30 m west of where you started) and type <code>/gsabase</code> while standing on it, on foot. A tripod appears and the base starts logging.</p>
+  <p>Now get in the car and drive one slow pass along the street with the profiler on. When you switch it off, the game reprocesses your trajectory: every GNSS fix taken while the base was logging is corrected with the base's measurements, and the trajectory is smoothed. The QC line shows how many fixes were corrected, for example <em>PPK 10/10 fixes</em>. Order matters: fixes taken before the base was set up cannot be corrected, so set up the base first.</p>
 </section>
 
 <section id="controls">
@@ -406,7 +410,7 @@ sudo ufw allow 22126/udp</code></pre></li>
       <tr><td><kbd>F5</kbd></td><td><code>gsa_start</code></td><td><code>/gsastart</code></td><td>Start or restore the selected contract. With the board open: accept or buy the selected row</td></tr>
       <tr><td><kbd>I</kbd></td><td><code>gsa_board</code></td><td><code>/gsacontracts</code></td><td>Open or close the contract board (arrow keys select)</td></tr>
       <tr><td>—</td><td>—</td><td><code>/gsaaccept &lt;id&gt;</code></td><td>Accept a contract by id</td></tr>
-      <tr><td>—</td><td>—</td><td><code>/gsabuy &lt;item&gt;</code></td><td>Buy <code>bicycle</code>, <code>car</code>, <code>wide-v1</code>, <code>nav-unit</code> or <code>profiler</code></td></tr>
+      <tr><td>—</td><td>—</td><td><code>/gsabuy &lt;item&gt;</code></td><td>Buy <code>bicycle</code>, <code>car</code>, <code>wide-v1</code>, <code>nav-unit</code>, <code>profiler</code> or <code>gnss-base</code></td></tr>
       <tr><td><kbd>C</kbd></td><td><code>gsa_capture</code></td><td><code>/gsacapture</code></td><td>Capture one exposure. On LiDAR contracts: switch the profiler on or off</td></tr>
       <tr><td><kbd>L</kbd></td><td><code>gsa_lens</code></td><td><code>/gsalens</code></td><td>Switch between the standard and wide lens</td></tr>
       <tr><td><kbd>K</kbd></td><td><code>gsa_auto</code></td><td><code>/gsaauto</code></td><td>Toggle distance-triggered automatic capture (vehicle)</td></tr>
@@ -416,6 +420,7 @@ sudo ufw allow 22126/udp</code></pre></li>
       <tr><td>—</td><td>—</td><td><code>/gsadiscard</code></td><td>Twice within 5 s: discard the raw LiDAR record of the current contract</td></tr>
       <tr><td>—</td><td>—</td><td><code>/gsaexport</code></td><td>Save the current LiDAR point cloud as a PLY file on the server</td></tr>
       <tr><td>—</td><td>—</td><td><code>/gsacalm</code></td><td>Switch between the hazardous and calm variants (saved with your career)</td></tr>
+      <tr><td>—</td><td>—</td><td><code>/gsabase</code></td><td>Set up the portable GNSS base on the survey mark (on foot, PPK contracts only)</td></tr>
       <tr><td>—</td><td>—</td><td><code>/gsahelp</code></td><td>List current key bindings</td></tr>
       <tr><td>—</td><td>—</td><td><code>/gsaenu</code></td><td>Show your local ENU position and heights</td></tr>
     </tbody>
@@ -506,7 +511,8 @@ python3 tools/conformance.py --spec ../gsa-spec --lua lua5.1 --output results.js
   <p>Also implemented: PLY export of LiDAR point clouds, and a pavement inspection product (pothole inventory) from the same profiler.</p>
   <p>Also implemented: calm and hazardous variants, with one timed interruption on the hangar row and the Verdant street.</p>
   <p>Also implemented: a LiDAR signal budget with fog attenuation, droplet clutter and dark facade materials, on a San Fierro docks contract.</p>
-  <p>Not yet: real GTA facade geometry and visibility, gyro attitude estimation, PPK, camera calibration and multichannel LiDAR. The site locations still need checking in a real client.</p>
+  <p>Also implemented: PPK. A portable base logs on a survey mark, the navigation filter is rerun from logged raw measurements with time-matched corrections, and the trajectory is smoothed backwards.</p>
+  <p>Not yet: real GTA facade geometry and visibility, gyro attitude estimation, camera calibration and multichannel LiDAR. The site locations still need checking in a real client.</p>
 </section>
 
 </main>

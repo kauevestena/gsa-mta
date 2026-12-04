@@ -7,6 +7,7 @@ local K,F,Q,P,S,C,J=GSA.contracts,GSA.facades,GSA.quality,GSA.platform,GSA.scien
 local seen={}
 for i,c in ipairs(K.catalog) do
     assert(c.payment>0 and (#c.panels>0 or c.product=='pavement'))
+    if c.gnss then assert(c.gnss=='autonomous' and c.navigation=='integrated' and #c.base_mark==3 and c.max_pose_sigma_m) end
     if c.fog then assert(c.product=='pointcloud' and c.fog.extinction_per_m>0 and c.fog.visibility_m>0) end
     if c.product=='pointcloud' then assert(c.platform=='car' and c.min_density_per_m2>0 and c.max_plane_rmse_m>0)
     elseif c.product=='calibration' then assert(c.platform=='car' and #c.panels>=6)
@@ -30,14 +31,15 @@ for i,c in ipairs(K.catalog) do
     assert(c.training or (c.site and c.site.radius>0 and c.site.name),c.id..' needs a site')
     assert((i==1)==(c.training==true))
     if c.navigation then
-        assert(c.navigation=='integrated' and c.max_pose_sigma_m>0 and #c.gnss_outages>0)
-        for _,o in ipairs(c.gnss_outages) do assert(o.min[1]<o.max[1] and o.min[2]<o.max[2]) end
+        -- Integrated navigation is needed for an outage or for PPK.
+        assert(c.navigation=='integrated' and c.max_pose_sigma_m>0 and (c.gnss=='autonomous' or #c.gnss_outages>0))
+        for _,o in ipairs(c.gnss_outages or {}) do assert(o.min[1]<o.max[1] and o.min[2]<o.max[2]) end
     end
     seen[c.id]=true
 end
 for _,e in ipairs(K.equipment) do
     assert(e.price>0)
-    assert((e.kind=='platform' and P.profiles[e.id]) or (e.kind=='lens' and F.lenses[e.id]) or (e.kind=='navigation' and e.id=='nav-unit') or (e.kind=='lidar' and e.id=='profiler'))
+    assert((e.kind=='platform' and P.profiles[e.id]) or (e.kind=='lens' and F.lenses[e.id]) or (e.kind=='navigation' and e.id=='nav-unit') or (e.kind=='lidar' and e.id=='profiler') or (e.kind=='base' and e.id=='gnss-base'))
 end
 -- The default training ids and settlement stay as before the catalog.
 assert(table.concat(F.ids,',')=='facade-a,facade-b,facade-c' and K.get(K.training).payment==400)

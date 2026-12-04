@@ -137,6 +137,18 @@ K.catalog={
             panel('dock-s4',8,-10,2,'N'),panel('dock-s5',16,-10,2,'N')},
         obstructions={},
         min_density_per_m2=8,max_plane_rmse_m=0.05,min_coverage=0.90,max_speed_hint_mps=8},
+    -- No correction network: live fixes are autonomous (about a metre off).
+    -- A base logging on the survey mark before and during the passes lets
+    -- processing correct the fixes (PPK).
+    {id='fc-ppk-storefronts',title='Fort Carson storefronts (PPK)',payment=3400,requires={'sf-fog-warehouses'},
+        product='pointcloud',platform='car',navigation='integrated',gnss='autonomous',
+        site={x=-180,y=1140,radius=40,name='Fort Carson main street'},
+        brief='No RTK network out here: live fixes are only good to about a metre. Set up the GNSS base on the survey mark on foot (/gsabase) before you drive. It logs while you scan, and processing corrects every fix it can pair with a base epoch.',
+        base_mark={-30,-5,-1},
+        panels={panel('fc-n1',-15,9,2,'S'),panel('fc-n2',-5,9,2,'S'),panel('fc-n3',5,9,2,'S'),panel('fc-n4',15,9,2,'S'),
+            panel('fc-s1',-15,-9,2,'N'),panel('fc-s2',-5,-9,2,'N'),panel('fc-s3',5,-9,2,'N'),panel('fc-s4',15,-9,2,'N')},
+        obstructions={},
+        min_density_per_m2=8,max_plane_rmse_m=0.05,min_coverage=0.90,max_speed_hint_mps=9,max_pose_sigma_m=0.09},
 }
 K.by_id={}
 for _,c in ipairs(K.catalog) do
@@ -156,6 +168,7 @@ K.equipment={
     {id='wide-v1',kind='lens',name='Wide lens (106 deg)',price=500},
     {id='nav-unit',kind='navigation',name='GNSS/IMU/DMI navigation unit',price=900},
     {id='profiler',kind='lidar',name='Roof LiDAR profiler (car)',price=1500},
+    {id='gnss-base',kind='base',name='Portable GNSS base receiver',price=1200},
 }
 K.item={}
 for _,e in ipairs(K.equipment) do K.item[e.id]=e end

@@ -1,7 +1,7 @@
 -- Server-owned synthetic MMS contracts. No remotely triggered coordinates or rewards.
 -- Existing world geometry is not queried: contracts use virtual targets.
 local F,S,J,P,Q,K,C,N,L,B=GSA.facades,GSA.science,GSA.codec,GSA.platform,GSA.quality,GSA.contracts,GSA.career,GSA.navigation,GSA.lidar,GSA.calibration
-local H,V=GSA.hazard,GSA.pavement
+local H,V,G=GSA.hazard,GSA.pavement,GSA.ppk
 local sessions={}
 local scans={}
 local calibrationOf
@@ -34,14 +34,31 @@ local function pointcloud(contract)
     return contract.product=='pointcloud' or contract.product=='calibration' or contract.product=='pavement'
 end
 local function calibrating(contract) return contract.product=='calibration' end
+-- Contracts without a correction network: autonomous live fixes, a raw
+-- navigation log and PPK processing against the player's base.
+local function ppk(contract) return contract.gnss=='autonomous' end
+local function ppkDeliver(d,refs,calibration)
+    if d.settled then return {status='already_settled',payment=d.payment} end
+    if not d.raw then return L.deliver(d,refs,calibration) end
+    local view=G.session(d,d.base)
+    local q=L.deliver(view,refs,calibration)
+    d.settled,d.payment,d.stars=view.settled,view.payment,view.stars
+    return q
+end
 local function paving(contract) return contract.product=='pavement' end
 local function service(contract)
     if calibrating(contract) then return {restore=L.restore,deliver=B.deliver} end
     if paving(contract) then return {restore=L.restore,deliver=V.deliver} end
+    if ppk(contract) then return {restore=L.restore,deliver=ppkDeliver} end
     return pointcloud(contract) and L or F
 end
 local function panelPosition(s,panel)
     local o=panel.offset
+    return {s.anchor[1]+o[1],s.anchor[2]+o[2],s.anchor[3]+o[3]}
+end
+-- The survey mark for the GNSS base, on the ground (engine coordinates).
+local function markPosition(s)
+    local o=contractOf(s).base_mark
     return {s.anchor[1]+o[1],s.anchor[2]+o[2],s.anchor[3]+o[3]}
 end
 local function refs(s)
@@ -106,7 +123,8 @@ local function navStep(p,s,frame,nowMs)
     end
     local vx,vy,vz=getElementVelocity(frame.key)
     if type(vx)~='number' or type(vy)~='number' or type(vz)~='number' then navs[p]=nil;return end
-    N.sense(nav,nowMs/1000,{vx*50,vy*50,vz*50},frame.axes,frame.position,inOutage(s,frame.position))
+    N.sense(nav,nowMs/1000,{vx*50,vy*50,vz*50},frame.axes,frame.position,inOutage(s,frame.position),
+        ppk(contractOf(s)) and G.rover(nowMs/1000) or nil)
 end
 -- Camera pose from the estimated position with the (ideal) platform attitude.
 local function estimatedPose(p,frame,nowMs)
@@ -380,6 +398,19 @@ local function status(p)
         if contract.max_pose_sigma_m and q.uncertain then
             tell(p,string.format('%d returns unusable: pose uncertainty above %.2f m',q.uncertain,contract.max_pose_sigma_m))
         end
+        if ppk(contract) then
+            local b=s.data.base
+            if not b then tell(p,'PPK: no base logging. Set it up on the survey mark (/gsabase) before your passes.')
+            elseif s.data.raw then
+                local view,stats=G.session(s.data,b)
+                tell(p,string.format('PPK: base logging %d s; %d fixes corrected, %d left autonomous (before the base or after its last epoch)',
+                    math.floor((b.last_ms-b.start_ms)/1000),stats.paired,stats.unpaired))
+                local post=L.evaluate(L.process(view,cal),refs(s))
+                tellQuote(p,post)
+                tell(p,string.format('After PPK: QC %s%s; covered %d/%d m2; %d returns unusable',post.status,
+                    post.reason and ' ('..post.reason..')' or '',post.covered_area_m2 or 0,post.required_area_m2 or 0,post.uncertain or 0))
+            end
+        end
         if contract.max_strip_spread_m and q.overlap_panels then
             tell(p,string.format('Strip agreement on %d panels (need %d): %s (limit %.3f m)',q.overlap_panels,contract.min_overlap_panels,
                 q.strip_spread_m and string.format('%.3f m RMS',q.strip_spread_m) or 'none',contract.max_strip_spread_m))
@@ -450,6 +481,13 @@ local function lidarQC(p,session)
     local d=session.data
     local cal=calibrationOf(p)
     local key=d.returns..':'..#d.lines..':'..#d.trajectory..':'..tostring(d.settled)..':'..(cal and cal.id or 'nominal')
+    local post=ppk(contractOf(session)) and d.raw~=nil and not scans[p]
+    if post and d.base then
+        -- Base epochs past the last sample change nothing.
+        local last=d.trajectory[#d.trajectory][1]+G.base_period_ms
+        key=key..':'..d.base.start_ms..':'..math.min(d.base.last_ms,last)
+    end
+    key=key..(post and ':ppk' or '')
     local cached=qcCache[p]
     if cached and cached.data==d and cached.key==key then return cached.product,cached.q end
     local product,q
@@ -459,6 +497,11 @@ local function lidarQC(p,session)
         product=L.process(d);q=B.evaluate(d,refs(session))
     elseif paving(contractOf(session)) then
         product=L.process(d,cal);q=V.evaluate(product,refs(session))
+    elseif post then
+        -- PPK is post-processing: it runs once the profiler is off.
+        local view,stats=G.session(d,d.base)
+        product=L.process(view,cal);q=L.evaluate(product,refs(session))
+        q.ppk=stats
     else
         product=L.process(d,cal);q=L.evaluate(product,refs(session))
     end
@@ -484,7 +527,8 @@ local function navView(p,session,profile,contract,view)
     view.nav={mode=mode,sigma_m=nav and nav.filter and N.sigma_3d(nav.filter) or nil,
         limit_m=contract.max_pose_sigma_m}
     view.outages={}
-    for _,o in ipairs(contract.gnss_outages) do
+    if ppk(contract) and mode=='gnss' then view.nav.mode='autonomous' end
+    for _,o in ipairs(contract.gnss_outages or {}) do
         view.outages[#view.outages+1]={x1=session.anchor[1]+o.min[1],y1=session.anchor[2]+o.min[2],
             x2=session.anchor[1]+o.max[1],y2=session.anchor[2]+o.max[2],z=session.anchor[3]}
     end
@@ -536,6 +580,12 @@ local function lidarView(p,session,profile,view)
         strip_spread=q.strip_spread_m,max_strip_spread=contract.max_strip_spread_m,
         overlap_panels=q.overlap_panels,min_overlap_panels=contract.min_overlap_panels}
     if integrated(session) then navView(p,session,profile,contract,view) end
+    if ppk(contract) then
+        local m=markPosition(session)
+        view.ppk={x=m[1],y=m[2],z=m[3],owned=C.may_use(profile,contract,'gnss-base'),base=d.base~=nil,
+            logging_s=d.base and math.floor((d.base.last_ms-d.base.start_ms)/1000) or nil,
+            processed=q.ppk~=nil,paired=q.ppk and q.ppk.paired,unpaired=q.ppk and q.ppk.unpaired}
+    end
     view.points={}
     for i,point in ipairs(L.lod(product.points,150)) do
         local e=S.to_engine(point.enu_m)
@@ -677,6 +727,8 @@ local function discard(p)
     discards[p]=nil;scans[p]=nil
     local previous=s.data
     s.data=L.new(previous.contract_id)
+    -- The base keeps logging on its mark.
+    s.data.base=previous.base
     if accountKey(p) and not persist(p,s) then s.data=previous;tell(p,'Save failed; record kept.');return end
     tell(p,'Raw LiDAR record discarded. Start the profiler for a new acquisition.')
 end
@@ -704,16 +756,22 @@ local function lidarStep(p,scan,now)
         local q=L.body_to_map(P.body_rotation(r[1],r[2],r[3]))
         local cur={t=now,position=frame.position,body_to_map_xyzw=q}
         local estimate,sigma,source=frame.position,0,'ideal'
+        local raw
         if integrated(s) then
             local nav=navs[p]
             estimate=nil
             if nav and nav.key==frame.key and nav.filter then
                 local e=N.at(nav.filter,now/1000)
                 estimate,sigma,source=N.position(e),N.sigma_3d(e),'integrated'
+                -- PPK contracts log this tick's raw measurements with the sample.
+                if ppk(contract) then
+                    raw=nav.measured
+                    if not raw or raw.t~=now/1000 then estimate=nil end
+                end
             end
         end
         -- Without an estimated pose the lines stay raw but unreferenced.
-        if estimate and not L.record_pose(s.data,now,estimate,q,sigma,source) then
+        if estimate and not L.record_pose(s.data,now,estimate,q,sigma,source,raw) then
             stopScan(p,'Profiler stopped: trajectory storage full or clock reset.');snapshot(p);return
         end
         scan.targets=scan.targets or L.targets(contract,S.from_engine(s.anchor))
@@ -829,6 +887,28 @@ local function export(p)
     tell(p,string.format('Exported %d points (%s calibration) to resources/gsa/%s on the server.',
         #product.points,product.calibration_id,path))
 end
+-- Portable GNSS base: set up on foot on the contract's survey mark. From
+-- then on it logs (until the session ends) and its epochs can correct the
+-- rover fixes recorded while it was logging.
+local function setupBase(p)
+    local s=sessions[p]
+    if not s or not ppk(contractOf(s)) then tell(p,'No base needed: this site has a correction network.');return end
+    local contract=contractOf(s)
+    if s.data.settled then tell(p,'Already delivered.');return end
+    if s.data.base then tell(p,'The base is already logging on the survey mark.');return end
+    if not C.may_use(career(p),contract,'gnss-base') then
+        tell(p,'No '..K.item['gnss-base'].name..' owned. Buy it on the contract board.');return
+    end
+    if not eligible(p,s) or getPedOccupiedVehicle(p) or isPedDead(p) then tell(p,'Set the base up on foot, on the survey mark.');return end
+    local x,y=getElementPosition(p)
+    local m=markPosition(s)
+    local d=math.sqrt((x-m[1])^2+(y-m[2])^2)
+    if d>G.max_setup_m then tell(p,string.format('The survey mark is %.0f m away: stand on it (cyan cross).',d));return end
+    local previous=s.data.base
+    s.data.base=G.base(getTickCount())
+    if accountKey(p) and not persist(p,s) then s.data.base=previous;tell(p,'Save failed; base not set up.');return end
+    tell(p,'GNSS base logging on the survey mark. Drive your passes now: processing pairs each fix with the base epochs around it.')
+end
 -- PLAY-04: the calm variant has the same objectives, QC, payments and unlocks.
 local function toggleCalm(p)
     local profile=career(p)
@@ -841,7 +921,7 @@ local function toggleCalm(p)
         ..' Objectives, QC and payments are unchanged.')
 end
 local actions={lens=switchLens,start=start,capture=capture,status=status,deliver=deliver,auto=toggleAuto,
-    contracts=contracts,discard=discard,calm=toggleCalm,export=export}
+    contracts=contracts,discard=discard,calm=toggleCalm,export=export,base=setupBase}
 local argumentActions={accept=accept,buy=buy}
 local function dispatch(p,action,argument)
     if not valid(p) or type(action)~='string' then return end
@@ -857,7 +937,7 @@ local function dispatch(p,action,argument)
     elseif argumentActions[action] then argumentActions[action](p,argument) end
     snapshot(p)
 end
-for _,action in ipairs({'start','capture','status','deliver','auto','lens','contracts','discard','calm','export'}) do
+for _,action in ipairs({'start','capture','status','deliver','auto','lens','contracts','discard','calm','export','base'}) do
     local name=action
     addCommandHandler('gsa'..name,function(p) dispatch(p,name) end)
 end
@@ -900,6 +980,11 @@ setTimer(function()
         local frame=valid(p) and integrated(s) and not s.data.settled and eligible(p,s) and not isPedDead(p)
             and C.may_use(career(p),contractOf(s),'nav-unit') and platformFrame(p)
         if frame then navStep(p,s,frame,now) else navs[p]=nil end
+    end
+    -- Bases log for as long as their session lasts (a clock reset stops them).
+    for _,s in pairs(sessions) do
+        local b=s.data.base
+        if b and not s.data.settled and now>=b.last_ms then b.last_ms=now end
     end
     -- Hazards first: an interruption stops this tick's acquisition.
     for p,s in pairs(sessions) do

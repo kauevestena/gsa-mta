@@ -1,6 +1,6 @@
 -- MTA API doubles: exercise event ownership, throttle, private snapshots and lifecycle.
 local resource=assert(arg[1])
-for _,p in ipairs({'codec','science','camera','platform','quality','navigation','contracts','facades','career','lidar','calibration','hazard','pavement'}) do dofile(resource..'/core/'..p..'.lua') end
+for _,p in ipairs({'codec','science','camera','platform','quality','navigation','contracts','facades','career','lidar','calibration','hazard','pavement','ppk'}) do dofile(resource..'/core/'..p..'.lua') end
 local handlers,commands,snapshots={}, {}, {}
 root={};resourceRoot={}
 local a,b={player=true,x=0,y=0,z=0},{player=true,x=50,y=50,z=0}
@@ -596,6 +596,62 @@ v=act('deliver');assert(v.settled and v.payment==fogView.quote.payment)
 print(string.format('PASS fog handlers: centre line sees only the concrete side (%d m2), 4 m toward the dark side covers all 40 m2, %d stars',
     fogGap.area_m2,v.stars))
 
+-- PPK: autonomous live fixes, a base on the survey mark, post-processing.
+v=send('accept','fc-ppk-storefronts')
+assert(v.contract.id=='fc-ppk-storefronts' and v.site.name=='Fort Carson main street')
+inCar=false;speed=0;a.x,a.y,a.z=-180,1140,20
+v=act('start')
+assert(v.active and v.ppk and v.ppk.x==-210 and v.ppk.y==1135 and v.ppk.z==19 and not v.ppk.base and not v.ppk.owned)
+local ppkUnowned=v
+v=act('base');assert(v.message:find('Buy it on the contract board',1,true))
+local beforeBase=v.balance
+v=send('buy','gnss-base');assert(owned(v,'gnss-base') and v.balance==beforeBase-1200 and v.ppk.owned)
+local ppkReady=v
+v=act('base');assert(v.message:find('survey mark is 30 m away',1,true) and not v.ppk.base)
+inCar=true;car.x,car.y,car.z=-210,1135,19.6
+v=act('base');assert(v.message:find('on foot',1,true))
+inCar=false;a.x,a.y=-209,1135.5
+v=act('base');assert(v.message:find('logging on the survey mark',1,true) and v.ppk.base)
+local baseSave=GSA.codec.decode(a.account['gsa.contract.fc-ppk-storefronts.v1'])
+assert(baseSave.data.base and baseSave.data.base.start_ms==baseSave.data.base.last_ms)
+v=act('base');assert(v.message:find('already logging',1,true))
+-- Drive one pass down the street: live poses are about a metre off and too
+-- uncertain; the raw log is reprocessed against the base after the pass.
+inCar=true;car.x,car.y,car.z=-250,1140,19.6;a.x,a.y=car.x,car.y
+speed,yaw=0,270
+for _=1,6 do clock=clock+200;timer() end
+v=act('status');assert(v.nav.mode=='autonomous' and v.nav.sigma_m>0.3)
+speed=8
+v=act('capture');assert(v.lidar.scanning)
+local scanningPPK
+while car.x<-110 do
+    clock=clock+200;car.x=car.x+speed*0.2;a.x=car.x;timer()
+    local view=snapshots[#snapshots].view
+    if view.lidar and view.lidar.scanning and view.lidar.returns>0 then scanningPPK=view end
+end
+assert(scanningPPK and not scanningPPK.ppk.processed and (scanningPPK.lidar.uncertain or 0)>0)
+v=act('capture');assert(not v.lidar.scanning)
+assert(v.ppk.processed and v.ppk.paired>=5 and v.ppk.unpaired==0 and v.status=='approved' and v.area_m2==32,
+    tostring(v.reason)..' '..tostring(v.ppk.paired))
+local ppkView=v
+assert(act('status').message:find('After PPK: QC approved',1,true))
+-- The save holds the raw log and the base; a reload processes identically.
+local ppkSave=GSA.codec.decode(a.account['gsa.contract.fc-ppk-storefronts.v1'])
+assert(#ppkSave.data.raw==#ppkSave.data.trajectory and ppkSave.data.base.last_ms>ppkSave.data.base.start_ms)
+local ppkRefs={}
+for _,panel in ipairs(GSA.contracts.get('fc-ppk-storefronts').panels) do
+    local o=panel.offset
+    ppkRefs[panel.id]=GSA.science.from_engine({ppkSave.anchor[1]+o[1],ppkSave.anchor[2]+o[2],ppkSave.anchor[3]+o[3]})
+end
+local restored=GSA.lidar.restore(GSA.codec.encode(ppkSave.data))
+local live=GSA.lidar.evaluate(GSA.lidar.process(restored),ppkRefs)
+assert(live.status~='approved')
+local again=GSA.lidar.evaluate(GSA.lidar.process((GSA.ppk.session(restored,restored.base))),ppkRefs)
+assert(again.status=='approved')
+v=act('deliver');assert(v.settled and v.payment==ppkView.quote.payment and v.stars==ppkView.quote.stars)
+print(string.format('PASS PPK handlers: base on the mark (on foot, owned), live QC %s, %d fixes corrected after the pass, %d stars; reload identical',
+    live.reason or live.status,ppkView.ppk.paired,v.stars))
+
 -- Exercise the actual client draw handler with the server snapshots above.
 -- A hollow cell has a 4x4 inset. Its position encodes west/east and lower/upper.
 localPlayer=a
@@ -693,7 +749,7 @@ commands.gsa_board()
 assert(keyFunctions.arrow_u and keyFunctions.arrow_d and sent[#sent]=='sync')
 keyFunctions.arrow_d();keyFunctions.arrow_d()
 commands.gsa_start();assert(sent[#sent]=='accept' and sentArgs[#sent]=='verdant-street-pair')
-keyFunctions.arrow_u();keyFunctions.arrow_u();keyFunctions.arrow_u();keyFunctions.arrow_u();keyFunctions.arrow_u()
+keyFunctions.arrow_u();keyFunctions.arrow_u();keyFunctions.arrow_u();keyFunctions.arrow_u();keyFunctions.arrow_u();keyFunctions.arrow_u()
 commands.gsa_start();assert(sent[#sent]=='buy' and sentArgs[#sent]=='wide-v1')
 holes,cells,labels={},{},{};handlers.onClientRender()
 local boardText=table.concat(labels,'\n')
@@ -820,6 +876,17 @@ assert(fogText:find('Fog swallows echoes from dark walls',1,true))
 render(paveView);assert(fogDistance=='reset')
 render(fogView);assert(fogDistance==40)
 handlers.onClientResourceStop();assert(fogDistance=='reset')
+-- PPK HUD: guidance before the base, during and after the pass; the mark.
+a.x,a.y,a.z=ppkReady.ppk.x,ppkReady.ppk.y,ppkReady.ppk.z
+assert(render(ppkUnowned):find('Buy the portable GNSS base',1,true))
+assert(render(ppkReady):find('Walk to the survey mark',1,true))
+lines={}
+local scanText=render(scanningPPK)
+assert(scanText:find('pose autonomous GNSS',1,true) and scanText:find('georeferenced by PPK after the pass',1,true))
+local tripod=0
+for _,l in ipairs(lines) do if table.concat(l.color,',')=='105,215,245,220' then tripod=tripod+1 end end
+assert(tripod==5) -- two arms of the cross and three tripod legs
+assert(render(ppkView):find('PPK %d+/%d+ fixes'))
 -- Underpass HUD: pose source and uncertainty, strip agreement, drift guidance.
 local stripText=render(stripView)
 assert(stripText:find('pose GNSS 0.0',1,true) and stripText:find('strips 0.0',1,true) and stripText:find('Deliver product',1,true))

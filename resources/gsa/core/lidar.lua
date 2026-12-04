@@ -264,12 +264,30 @@ function L.record(s,t_ms,returns)
     return true
 end
 local function mm(x) return math.floor(x*1000+0.5) end
-function L.record_pose(s,t_ms,position,body_to_map,sigma_m,source)
+-- Raw navigation measurements at a trajectory sample, kept for PPK reruns:
+-- {t, accel e/n/u (mm/s2), wheel speed (mm/s), slip (per mille, -1 for no
+-- wheel reading)} plus the GNSS fix e/n/u (mm) when one was taken.
+function L.raw_row(t_ms,m)
+    local row={t_ms,mm(m.accel[1]),mm(m.accel[2]),mm(m.accel[3]),m.speed and mm(m.speed) or 0,
+        m.speed and math.floor((m.slip or 0)*1000+0.5) or -1}
+    if m.fix then row[7],row[8],row[9]=mm(m.fix[1]),mm(m.fix[2]),mm(m.fix[3]) end
+    return row
+end
+function L.valid_raw_row(row,t_ms)
+    if type(row)~='table' or (#row~=6 and #row~=9) or row[1]~=t_ms then return false end
+    for i=1,#row do if not int(row[i]) then return false end end
+    return row[6]>=-1 and row[6]<=1000 and (row[6]>=0 or row[5]==0)
+end
+-- raw: optional measurement table (N.sense's nav.measured) logged with the
+-- sample. Once a session logs raw measurements, every sample must.
+function L.record_pose(s,t_ms,position,body_to_map,sigma_m,source,raw)
     assert(int(t_ms) and (source=='ideal' or source=='integrated'),'invalid trajectory sample')
     assert(s.pose_source==nil or s.pose_source==source,'mixed pose sources')
     local last=s.trajectory[#s.trajectory]
     if last and t_ms<=last[1] then return false,'nonmonotone' end
     if #s.trajectory>=L.limits.trajectory then return false,'storage_full' end
+    if #s.trajectory>0 and (s.raw~=nil)~=(raw~=nil) then return false,'raw_log_mismatch' end
+    if raw then s.raw=s.raw or {};s.raw[#s.raw+1]=L.raw_row(t_ms,raw) end
     local q=body_to_map
     local n=math.sqrt(q[1]^2+q[2]^2+q[3]^2+q[4]^2)
     s.pose_source=source
@@ -456,6 +474,18 @@ function L.restore(raw)
         assert(row[9]>=0 and math.abs(row[5]^2+row[6]^2+row[7]^2+row[8]^2-1e12)<1e7,'invalid trajectory sample')
         local smp=sample(row)
         assert(L.record_pose(s,row[1],smp.position,smp.body_to_map_xyzw,smp.sigma_m,d.pose_source),'invalid trajectory order')
+    end
+    if d.raw~=nil then
+        assert(type(d.raw)=='table' and #d.raw==#d.trajectory and #d.raw>0,'invalid raw log')
+        s.raw={}
+        for i,row in ipairs(d.raw) do
+            assert(L.valid_raw_row(row,d.trajectory[i][1]),'invalid raw log')
+            s.raw[i]=row
+        end
+    end
+    if d.base~=nil then
+        assert(GSA.ppk and GSA.ppk.valid_base(d.base) and c.gnss=='autonomous','invalid base record')
+        s.base={start_ms=d.base.start_ms,last_ms=d.base.last_ms}
     end
     -- Saves made before passes were recorded hold one pass.
     local passes=d.passes==nil and (#d.lines>0 and 1 or 0) or d.passes

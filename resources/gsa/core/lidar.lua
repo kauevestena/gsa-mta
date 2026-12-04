@@ -342,6 +342,28 @@ function L.deliver(s,refs,calibration)
     end
     return q
 end
+-- ASCII PLY of a processed product in MTA world coordinates (metres; add
+-- the datum origin in the header for the SCI-02 map frame). Every point is
+-- written, with its pass, time, intensity, pose sigma and whether QC may use
+-- it. The text is built in chunks; callers write it as returned.
+function L.ply(product,max_sigma_m)
+    local limit=max_sigma_m or math.huge
+    local o=S.to_engine({0,0,0})
+    local out={'ply','format ascii 1.0',
+        'comment GSA LiDAR '..product.contract_id..' profiler '..L.profiler.id..' calibration '..product.calibration_id,
+        'comment pose source '..tostring(product.pose_source)..'; frame MTA world XYZ (east, north, up, metres)',
+        string.format('comment map frame %s = world + (%.3f, %.3f, %.3f)',S.datum_id,-o[1],-o[2],-o[3]),
+        'element vertex '..#product.points,
+        'property double x','property double y','property double z',
+        'property uchar intensity','property ushort pass','property uint time_ms',
+        'property float sigma_m','property uchar usable','end_header'}
+    for _,p in ipairs(product.points) do
+        local e=S.to_engine(p.enu_m)
+        out[#out+1]=string.format('%.3f %.3f %.3f %d %d %d %.3f %d',e[1],e[2],e[3],p.intensity,p.pass or 1,
+            p.t%4294967296,p.sigma_m,p.sigma_m<=limit and 1 or 0)
+    end
+    return table.concat(out,'\n')..'\n'
+end
 -- Presentation only: a deterministic stride subset of points. QC never reads it.
 function L.lod(points,max)
     local out={}

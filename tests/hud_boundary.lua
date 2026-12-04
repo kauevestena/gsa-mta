@@ -532,6 +532,19 @@ local maxTrajectorySigma=0
 for _,row in ipairs(stripSave.data.trajectory) do maxTrajectorySigma=math.max(maxTrajectorySigma,row[9]/1000) end
 assert(maxTrajectorySigma>0.05)
 assert(act('status').message:find('Strip agreement on',1,true))
+-- Export writes the processed cloud inside the resource; failures are reported.
+local files={}
+function getAccountName() return 'surveyor one' end
+function fileCreate(path) if path:find('fail',1,true) then return false end;local f={path=path,data={}};files[path]=f;return f end
+function fileWrite(f,text) f.data[#f.data+1]=text;return #text end
+function fileClose(f) f.closed=true;return true end
+v=act('export')
+local exported=files['exports/lsia-underpass-strips-surveyor_one.ply']
+assert(exported and exported.closed and v.message:find('Exported',1,true) and v.message:find('field-v1',1,true))
+local ply=table.concat(exported.data)
+assert(ply:find('^ply\nformat ascii 1.0\n') and ply:find('element vertex '..tonumber(v.message:match('Exported (%d+)')),1,true))
+function getAccountName() return 'fail' end
+v=act('export');assert(v.message:find('Could not write',1,true))
 v=act('deliver')
 assert(v.settled and v.payment==stripView.quote.payment and v.stars==stripView.quote.stars and v.balance==stripView.balance+v.payment)
 balance=v.balance

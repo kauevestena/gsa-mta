@@ -116,3 +116,27 @@ local settled=L.deliver(s7,refs)
 assert(settled.status=='approved' and s7.payment==q7.settlement.payment and L.deliver(s7,refs).status=='already_settled')
 print(string.format('PASS strip agreement: a 0.20 m return-pass offset spreads %.3f m (limit %.2f); reload identical; %d stars, %d Coords',
     shifted.strip_spread_m,c.max_strip_spread_m,s7.stars,s7.payment))
+
+-- PLY export: every processed point, in MTA world coordinates to the
+-- millimetre, with pass, time, intensity, pose sigma and QC usability.
+local mixed=survey(4,1,2)
+local product=L.process(mixed)
+local text=L.ply(product,c.max_pose_sigma_m)
+local header,body=text:match('^(.-end_header\n)(.*)$')
+assert(header and header:find('element vertex '..#product.points..'\n',1,true) and header:find('calibration nominal',1,true))
+assert(header:find('map frame SAO_DATUM_LOCAL_V1 = world + (500000.000, 7400000.000, 100.000)',1,true))
+local n,usable,passes=0,0,{}
+for row in body:gmatch('[^\n]+') do
+    n=n+1
+    local x,y,z,i,pass,t,sigma,ok=row:match('^(%S+) (%S+) (%S+) (%d+) (%d+) (%d+) (%S+) ([01])$')
+    local p=product.points[n]
+    local e=S.to_engine(p.enu_m)
+    assert(math.abs(tonumber(x)-e[1])<=0.00051 and math.abs(tonumber(y)-e[2])<=0.00051 and math.abs(tonumber(z)-e[3])<=0.00051)
+    assert(tonumber(i)==p.intensity and tonumber(pass)==p.pass and tonumber(t)==p.t and math.abs(tonumber(sigma)-p.sigma_m)<=0.00051)
+    assert((ok=='1')==(p.sigma_m<=c.max_pose_sigma_m))
+    if ok=='1' then usable=usable+1 end
+    passes[pass]=true
+end
+local q4=L.evaluate(product,refs)
+assert(n==#product.points and n-usable==q4.uncertain and passes['1'] and passes['2'])
+print(string.format('PASS PLY export: %d points, %d flagged unusable as in QC, world coordinates to 1 mm, %d bytes',n,n-usable,#text))

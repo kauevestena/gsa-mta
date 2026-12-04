@@ -32,7 +32,8 @@ SHARED = {
     "root", "resourceRoot", "source",
 }
 SERVER = SHARED | {
-    "getAccountData", "setAccountData", "getPlayerAccount", "isGuestAccount", "triggerClientEvent",
+    "getAccountData", "setAccountData", "getPlayerAccount", "isGuestAccount", "getAccountName",
+    "triggerClientEvent", "fileCreate", "fileWrite", "fileClose",
     "client",
 }
 CLIENT = SHARED | {

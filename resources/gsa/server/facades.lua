@@ -756,6 +756,31 @@ local function contracts(p)
         outputChatBox(string.format('  %s: %s, %d Coords%s (/gsabuy %s)',e.id,e.name,e.price,C.owns(profile,e.id) and ' [owned]' or '',e.id),p,180,230,255)
     end
 end
+-- Writes the processed point cloud as ASCII PLY inside this resource's
+-- folder on the server (exports/<contract>-<account>.ply), overwriting the
+-- previous export. Presentation and analysis only: QC never reads it.
+local function export(p)
+    local s=sessions[p]
+    if not s or not pointcloud(contractOf(s)) then tell(p,'Start a LiDAR contract to export its point cloud.');return end
+    if scans[p] then tell(p,'Stop the profiler before exporting.');return end
+    local contract=contractOf(s)
+    local product=lidarQC(p,s)
+    if #product.points==0 then tell(p,'No georeferenced points to export yet.');return end
+    local a=accountKey(p)
+    local owner=a and string.gsub(getAccountName(a),'[^%w_%-]','_'):sub(1,32) or 'guest'
+    local path='exports/'..contract.id..'-'..owner..'.ply'
+    local text=L.ply(product,contract.max_pose_sigma_m)
+    local ok,written=pcall(function()
+        local f=fileCreate(path)
+        if not f then return false end
+        local n=fileWrite(f,text)
+        fileClose(f)
+        return n==#text
+    end)
+    if not ok or not written then tell(p,'Could not write '..path..' on the server.');return end
+    tell(p,string.format('Exported %d points (%s calibration) to resources/gsa/%s on the server.',
+        #product.points,product.calibration_id,path))
+end
 -- PLAY-04: the calm variant has the same objectives, QC, payments and unlocks.
 local function toggleCalm(p)
     local profile=career(p)
@@ -768,7 +793,7 @@ local function toggleCalm(p)
         ..' Objectives, QC and payments are unchanged.')
 end
 local actions={lens=switchLens,start=start,capture=capture,status=status,deliver=deliver,auto=toggleAuto,
-    contracts=contracts,discard=discard,calm=toggleCalm}
+    contracts=contracts,discard=discard,calm=toggleCalm,export=export}
 local argumentActions={accept=accept,buy=buy}
 local function dispatch(p,action,argument)
     if not valid(p) or type(action)~='string' then return end
@@ -784,7 +809,7 @@ local function dispatch(p,action,argument)
     elseif argumentActions[action] then argumentActions[action](p,argument) end
     snapshot(p)
 end
-for _,action in ipairs({'start','capture','status','deliver','auto','lens','contracts','discard','calm'}) do
+for _,action in ipairs({'start','capture','status','deliver','auto','lens','contracts','discard','calm','export'}) do
     local name=action
     addCommandHandler('gsa'..name,function(p) dispatch(p,name) end)
 end

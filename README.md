@@ -4,13 +4,17 @@ Mobile Mapping Systems game adapted from original [GSA](https://github.com/kauev
 
 Initial scientific foundation for [GSA specification 0.1.0](https://github.com/kauevestena/gsa-spec/tree/5a3f646dd489666b2a5487926e3a649dde3ef373). This repository contains original Lua code and shared JSON content only. MTA and a compatible, legally obtained GTA San Andreas installation are supplied separately. No proprietary assets are distributed.
 
+## Setup guide
+
+A step-by-step installation and first-playtest tutorial for Windows and Debian-based Linux is in [docs/index.html](docs/index.html). It is a self-contained static page ready for GitHub Pages: in the repository settings choose **Pages → Deploy from a branch → `main` / `/docs`**.
+
 ## Layout
 
 - resources/gsa/core: pure Lua 5.1-compatible services, used by the headless runner and MTA server.
 - resources/gsa/server: MTA integration boundary, resource startup and position diagnostic.
 - resources/gsa/client: client entry point (presentation only).
 - tests: deterministic adapter, including file-backed save/reload.
-- tools: pinned-spec verification and result generation.
+- tools: pinned-spec verification and result generation. `tools/install-server-linux.sh [DIR]` installs or updates a local MTA Linux x64 server (official server, base configuration and default resources) with this resource enabled.
 
 ## Numerical conformance
 
@@ -25,17 +29,21 @@ The driver checks the spec commit and runs the actual Lua services against the 1
 
 ## MTA smoke test (manual; not yet executed)
 
-Copy resources/gsa into the server's mods/deathmatch/resources directory; in the server console run refresh and start gsa. Connect with a compatible MTA client. Verify resource startup without script errors and use /gsaenu in chat to report the player's current ENU and distinct orthometric height. MTA local XYZ maps to east/north/up at one unit per metre, with datum origin removed before engine conversion. Engine float precision, map mapping and streaming remain to be validated in an actual client.
+Copy resources/gsa into the server's mods/deathmatch/resources directory (or on Linux run `tools/install-server-linux.sh`); in the server console run refresh and start gsa. Connect with a compatible MTA client. Verify resource startup without script errors and use /gsaenu in chat to report the player's current ENU and distinct orthometric height. MTA local XYZ maps to east/north/up at one unit per metre, with datum origin removed before engine conversion. Engine float precision, map mapping and streaming remain to be validated in an actual client.
 
 The control-survey foundation is **not integrated into a playable RTK mission yet**. The core accepts semantic observations, but actual safe-zone/sunlight/sky observations, player interactions, hazard actors, paused simulation clock, server session ownership, production acquisition, persistence integration and UI are subsequent work. The fixture synthesizes observations outside the estimator and exercises the same pure services, including save encoding and decoding. No carrier-phase solver or real GNSS is claimed.
 
 ## Synthetic MMS training (engine smoke pending)
 
-Start in an open flat area with a logged-in MTA account. Press F5 to start or restore, C to capture, move at least two metres east or west, and capture again. The survey HUD shows target markers, capture counts, reconstructed features, QC and position offset. F6 requests QC; F7 delivers; F8 toggles the HUD. Chat commands remain available. /gsastatus reports reconstructed features, missing features, independent synthetic RMSE and the training ledger. /gsadeliver commits 400 Coords once if QC passes. Leave and reconnect, then /gsastart and /gsadeliver to check idempotency. Guests can experiment but cannot settle durably. The resource does not award GTA money.
+Start in an open flat area with a logged-in MTA account. Press F5 to start or restore, C to capture, move at least two metres east or west, and capture again. The survey HUD shows target markers, capture counts, reconstructed features, QC and position offset. F6 requests QC; F10 delivers; F4 toggles the HUD; /gsahelp lists the keys currently bound. Every key is a named command (`gsa_start`, `gsa_capture`, `gsa_lens`, `gsa_qc`, `gsa_deliver`, `gsa_auto`, `gsa_hud`) and can be rebound in MTA Settings > Binds; the HUD shows the bound key. The defaults avoid MTA's console (F8) and the stock `play` gamemode keys (freeroam F1/F2/J, radio F3, scoreboard settings F7, help manager F9, handling editor B). Chat commands remain available. /gsastatus reports reconstructed features, missing features, independent synthetic RMSE and the training ledger. /gsadeliver commits 400 Coords once if QC passes. Leave and reconnect, then /gsastart and /gsadeliver to check idempotency. Guests can experiment but cannot settle durably. The resource does not award GTA money.
 
-This is an interactive HUD teaching increment using three virtual features north of the starting position, an explicitly ideal pose, north-facing handheld or side-looking vehicle-mounted synthetic camera and separate feature completeness and sampled synthetic surface coverage. Bicycle (BMX) and automobile driver platforms use fixed teaching lever arms, side-looking mounts that follow vehicle roll, pitch and yaw and a 5 Hz sampled distance trigger (F9 or /gsaauto). Capture spacing is 2 m handheld/bicycle and 3 m car. Manual capture remains available. Drive east past virtual targets to the north; reverse direction to see how mounting changes coverage. The north-facing handheld camera stays level. No screenshots, authoritative GTA raycast occlusion, actual facade geometry, privacy processing or hazard simulation are implemented. World-projected markers represent virtual targets and can appear through geometry; they are not evidence of visibility. New training sessions require at least 90% of the 12 m2 synthetic support area (three 2 x 2 m panels, four 1 m2 cells each). Each counted cell requires its center and all four corners to pass frustum, incidence, translational blur and server-defined virtual obstruction checks. Repeated observations do not inflate area. Older saved sessions retain feature-only QC; no migration invents coverage. Rejected exposures produce diagnostics rather than unusable submitted observations. A client-only view ray from the gameplay camera indicates possible GTA world obstruction; it never influences settlement. True GTA facade geometry, authoritative world visibility, full image qualification and playable evidence remain future work. Automatic capture is at the current sampled pose only; missed threshold crossings are not backfilled. Platform switches, teleports and sampling gaps reset distance. Account storage must be tested in MTA; no actual MTA runtime test has been performed.
+This is an interactive HUD teaching increment using three virtual features north of the starting position, an explicitly ideal pose, north-facing handheld or side-looking vehicle-mounted synthetic camera and separate feature completeness and sampled synthetic surface coverage. Bicycle (BMX) and automobile driver platforms use fixed teaching lever arms, side-looking mounts that follow vehicle roll, pitch and yaw and a 5 Hz sampled distance trigger (K or /gsaauto). Capture spacing is 2 m handheld/bicycle and 3 m car. Manual capture remains available. Drive east past virtual targets to the north; reverse direction to see how mounting changes coverage. The north-facing handheld camera stays level. No screenshots, authoritative GTA raycast occlusion, actual facade geometry, privacy processing or hazard simulation are implemented. World-projected markers represent virtual targets and can appear through geometry; they are not evidence of visibility. New training sessions require at least 90% of the 12 m2 synthetic support area (three 2 x 2 m panels, four 1 m2 cells each). Each counted cell requires its center and all four corners to pass frustum, incidence, translational blur and server-defined virtual obstruction checks. Repeated observations do not inflate area. Older saved sessions retain feature-only QC; no migration invents coverage. Rejected exposures produce diagnostics rather than unusable submitted observations. A client-only view ray from the gameplay camera indicates possible GTA world obstruction; it never influences settlement. True GTA facade geometry, authoritative world visibility, full image qualification and playable evidence remain future work. Automatic capture is at the current sampled pose only; missed threshold crossings are not backfilled. Platform switches, teleports and sampling gaps reset distance. Account storage must be tested in MTA; no actual MTA runtime test has been performed.
 
 Run lua5.1 tests/camera.lua resources/gsa and lua5.1 tests/facades.lua resources/gsa (also Lua 5.4). The HUD boundary test runs with mocked MTA APIs and checks per-player snapshots, rejected spoofed requests, command/event throttling and lifecycle reset. CI retains the original pinned 13 shared fixtures. Local facade and HUD tests supplement shared camera conformance. The interactive Gate B facade contract still requires runtime playtesting.
+
+### Interruption
+
+Dying interrupts acquisition. Automatic capture stops, new manual or automatic exposures are refused until the player respawns, and the HUD asks for a respawn. Observations committed before the interruption, the contract, lens selection and any settlement are kept. Calm and hazardous contract variants are not implemented yet; this rule is the shared interruption behaviour both will use.
 
 ### Facade recollection in the training HUD
 
@@ -43,15 +51,15 @@ Each target has a 2 × 2 panel diagram. Facing the panels from the south, west i
 
 To exercise the field sequence in a client, start a **new** training contract while logged in, on flat open ground with room to drive east. Use the anchor offsets in the HUD. The target centers are 12 m north of the anchor.
 
-1. Drive an automobile east about 10 m north of the anchor, with its left-mounted camera facing the panels. Use the standard lens and make a slow pass from 9 m west to 9 m east, taking manual captures about every 1.5 m. In the flat synthetic test, this reconstructs all three centers while leaving both upper cells on each panel hollow. F6 shows 6/12 m² and F7 refuses delivery.
-2. Reconnect and press F5 to restore. Check that the same gaps remain. Make a wider eastbound pass near the anchor's northing. Enable distance capture with F9 shortly before crossing the anchor. Inspect the panel diagrams and QC again.
-3. After approval, press F7, reconnect, restore, and try delivery again. The training ledger should still contain 400 Coords.
+1. Drive an automobile east about 10 m north of the anchor, with its left-mounted camera facing the panels. Use the standard lens and make a slow pass from 9 m west to 9 m east, taking manual captures about every 1.5 m. In the flat synthetic test, this reconstructs all three centers while leaving both upper cells on each panel hollow. F6 shows 6/12 m² and F10 refuses delivery.
+2. Reconnect and press F5 to restore. Check that the same gaps remain. Make a wider eastbound pass near the anchor's northing. Enable distance capture with K shortly before crossing the anchor. Inspect the panel diagrams and QC again.
+3. After approval, press F10, reconnect, restore, and try delivery again. The training ledger should still contain 400 Coords.
 
 The automated resource test drives the server handlers with simulated positions, a clock and an in-memory MTA account. It also checks client drawing calls for the missing upper cells. The route and expected results above still need confirmation in an MTA client, where vehicle attitude, road height, input timing and account storage can affect the experience.
 
 ### Choosing a lens on a facade pass
 
-Press **L** or use `/gsalens` during an active contract to switch between two synthetic pinhole calibrations. Manual and automatic exposures use the selected lens. You can change lenses between viewpoints and process both sets of observations together.
+Press **L** (default binding) or use `/gsalens` during an active contract to switch between two synthetic pinhole calibrations. Manual and automatic exposures use the selected lens. You can change lenses between viewpoints and process both sets of observations together.
 
 | Lens (revision) | Image | Focal length in pixels | Horizontal field of view |
 | --- | --- | --- | --- |

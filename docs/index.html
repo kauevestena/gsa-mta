@@ -366,6 +366,7 @@ sudo ufw allow 22126/udp</code></pre></li>
       <tr><td>LSIA crossroads point cloud</td><td>LS airport west runway</td><td>A LiDAR product, not photos: twelve panels on a street and a cross street, a minimum point density, and a car-mounted profiler</td><td>2600</td></tr>
       <tr><td>Profiler calibration field</td><td>Verdant Meadows runway</td><td>Calibrate the profiler on angled control panels: three passes, at two speeds</td><td>500</td></tr>
       <tr><td>LV cargo sawtooth frontage</td><td>LV airport cargo apron</td><td>Angled facades show every mounting error: deliverable only with a calibrated profiler</td><td>3200</td></tr>
+      <tr><td>LSIA underpass point cloud</td><td>LS airport east runway</td><td>LiDAR with real navigation through a 40 m GNSS outage: keep moving, and drive both ways so the passes can be compared</td><td>3600</td></tr>
     </tbody>
   </table></div>
   <p>Equipment: bicycle camera mount (300 Coords), car roof camera mount (800), wide lens (500), GNSS/IMU/DMI navigation unit (900), roof LiDAR profiler (1500). Paid contracts only accept captures from equipment you own. When you accept a contract, a blip marks its site on the map (<kbd>F11</kbd>). Go there and press <kbd>F5</kbd> within 40 m of the site. The panels are placed relative to where you stand, so pick open ground. Each contract keeps its own saved progress, so you can switch contracts without losing captures.</p>
@@ -382,6 +383,9 @@ sudo ufw allow 22126/udp</code></pre></li>
   <p>The HUD shows the profiler state, your speed, the number of returns and dropped lines, and each panel's weakest cell density. Points appear in the world as short blue-white ticks; only a sample of them is drawn, and the QC always uses every return. Getting out of the car stops the profiler and keeps what was recorded. Storage is limited (4000 returns). To start again from nothing, type <code>/gsadiscard</code> twice within 5 seconds.</p>
   <h3>Calibrating the profiler</h3>
   <p>No profiler is mounted exactly as specified. Small angle, lever-arm and timing errors are invisible on facades that face the road squarely, but on angled facades they push points off the wall. The calibration field fixes this. Each time you switch the profiler on and off is one <em>pass</em>. Drive along the field at least three times, for example at 20, 45 and 30 km/h. Vary the speed: at one constant speed a lever-arm error and a timing error look identical, and the HUD says <em>Cannot separate lever_forward / time_offset</em>. The last pass is kept aside to check the result. If its residual is below 0.02 m, deliver. From then on every point cloud you process uses the new calibration, shown as <em>cal field-v1</em> on the QC line.</p>
+  <h3>Driving through a GNSS outage</h3>
+  <p>On the underpass contract the points are placed using your navigation unit's trajectory, so you need the navigation unit as well as the profiler. A virtual underpass, drawn as a box on the road, blocks GNSS over the middle 40 m. Inside it the HUD shows <em>pose OUTAGE</em> and the position uncertainty grows every second. Returns recorded once it is above 9 cm are counted as <em>unusable</em>. Do not crawl through: at 15 km/h the far half of the underpass is lost. Above about 40 km/h each pass is too thin.</p>
+  <p>Drive through once in each direction at 25–35 km/h, switching the profiler off between passes. Where two passes saw the same panel, QC compares them. This <em>strip agreement</em> appears on the QC line as <em>strips 0.03 m</em> and must stay below 0.10 m. With a single pass the line shows <em>overlap 0/4</em> and asks for another pass.</p>
 </section>
 
 <section id="controls">
@@ -487,6 +491,7 @@ python3 tools/conformance.py --spec ../gsa-spec --lua lua5.1 --output results.js
   <p>Also implemented: a car-mounted transversal LiDAR profiler with physical-time scan lines, raw returns, georeferencing on the recorded trajectory and point-density QC, on a crossroads point-cloud contract.</p>
   <p>Also implemented: SCI-04 star ratings and quality-scaled payments for every contract.</p>
   <p>Also implemented: profiler calibration (boresight, forward lever arm and time offset) from control planes, with held-out validation and rejection of unobservable configurations, and a sawtooth contract that needs it.</p>
+  <p>Also implemented: LiDAR georeferenced with the integrated trajectory, exclusion of returns from uncertain poses, and strip agreement between overlapping passes, on an underpass contract with a GNSS outage.</p>
   <p>Not yet: real GTA facade geometry and visibility, gyro attitude estimation, PPK, camera calibration, multichannel LiDAR, and calm and hazardous variants. The site locations still need checking in a real client.</p>
 </section>
 

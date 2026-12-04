@@ -181,6 +181,61 @@ function N.at(s,time_s)
     return c
 end
 
+-- The synthetic teaching unit, one 5 Hz step at a time. Truth (velocity,
+-- vehicle axes, position) is read here only to synthesize measurements:
+-- accelerometer with a constant bias, wheel speed, the non-holonomic
+-- constraint, ZUPT when the measurements look stationary, and 1 Hz GNSS
+-- fixes outside outages. The filter sees the measurements alone.
+function N.sensor(seed)
+    local g=N.rng(seed)
+    local b=N.unit.accel_bias_max
+    return {rng=g,samples={},bias={(2*g.uniform()-1)*b,(2*g.uniform()-1)*b,(2*g.uniform()-1)*b}}
+end
+local function dot(a,b) return a[1]*b[1]+a[2]*b[2]+a[3]*b[3] end
+function N.sense(nav,t,v,axes,position,outage)
+    local u,g=N.unit,nav.rng
+    local accel={0,0,0}
+    if nav.last and t>nav.last.t and t-nav.last.t<=0.5 then
+        for i=1,3 do accel[i]=(v[i]-nav.last.v[i])/(t-nav.last.t) end
+    end
+    nav.last={t=t,v=v}
+    local measured={}
+    for i=1,3 do measured[i]=accel[i]+nav.bias[i]+g.normal()*u.accel_noise end
+    local f=nav.filter
+    -- A sampling gap (server stall, clock wrap) invalidates the motion model:
+    -- reinitialise from the next GNSS fix rather than trust the extrapolation.
+    if f and (t<=f.time_s or t-f.time_s>0.5) then nav.filter=nil;nav.accel=nil;f=nil end
+    -- Abrupt manoeuvres (crashes, hard braking) break the constant-acceleration
+    -- assumption: inflate process noise with the change in measured acceleration.
+    local jerk=0
+    if nav.accel then for i=1,3 do jerk=jerk+(measured[i]-nav.accel[i])^2 end end
+    nav.accel=measured
+    if f then N.predict(f,t,measured,u.process_accel+0.5*math.sqrt(jerk)) end
+    local speed
+    if f and axes then
+        local forward,right=axes.forward,axes.right
+        local along,side=dot(v,forward),dot(v,right)
+        local slip=math.min(1,math.abs(side)/math.max(math.abs(along),1))
+        speed=along+g.normal()*u.dmi_mps
+        N.dmi(f,speed,forward,u.dmi_mps,slip)
+        N.nhc(f,right,axes.up,u.nhc_mps)
+    end
+    nav.samples[#nav.samples+1]={speed=speed,accel=measured}
+    if #nav.samples>10 then table.remove(nav.samples,1) end
+    if f and N.stationary(nav.samples,u.stationary_samples,u.stationary_speed,u.stationary_accel) then
+        N.zupt(f,u.zupt_mps)
+    end
+    nav.outage=outage
+    if not outage and (not nav.fixTime or t-nav.fixTime>=u.gnss_period_s or t<nav.fixTime) then
+        local q=position
+        local fix={q[1]+g.normal()*u.gnss_h_m,q[2]+g.normal()*u.gnss_h_m,q[3]+g.normal()*u.gnss_v_m}
+        if f then N.gnss(f,fix,u.gnss_h_m,u.gnss_v_m)
+        else nav.filter=N.new(t,fix,{u.gnss_h_m,u.gnss_h_m,u.gnss_v_m},1) end
+        nav.fixTime=t
+    end
+    return nav.filter
+end
+
 -- Deterministic Park-Miller generator; exact in double precision on Lua 5.1.
 function N.rng(seed)
     local state=math.floor(math.abs(seed or 1))%2147483646+1

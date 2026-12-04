@@ -89,60 +89,15 @@ local function inOutage(s,position)
     end
     return false
 end
-local function dot(a,b) return a[1]*b[1]+a[2]*b[2]+a[3]*b[3] end
 local function navStep(p,s,frame,nowMs)
-    local u=N.unit
     local nav=navs[p]
     if not nav or nav.key~=frame.key then
-        local g=N.rng(nowMs+7919)
-        local b=u.accel_bias_max
-        nav={key=frame.key,rng=g,samples={},bias={(2*g.uniform()-1)*b,(2*g.uniform()-1)*b,(2*g.uniform()-1)*b}}
+        nav=N.sensor(nowMs+7919);nav.key=frame.key
         navs[p]=nav
     end
-    local g=nav.rng
-    local t=nowMs/1000
     local vx,vy,vz=getElementVelocity(frame.key)
     if type(vx)~='number' or type(vy)~='number' or type(vz)~='number' then navs[p]=nil;return end
-    local v={vx*50,vy*50,vz*50}
-    local accel={0,0,0}
-    if nav.last and t>nav.last.t and t-nav.last.t<=0.5 then
-        for i=1,3 do accel[i]=(v[i]-nav.last.v[i])/(t-nav.last.t) end
-    end
-    nav.last={t=t,v=v}
-    local measured={}
-    for i=1,3 do measured[i]=accel[i]+nav.bias[i]+g.normal()*u.accel_noise end
-    local f=nav.filter
-    -- A sampling gap (server stall, clock wrap) invalidates the motion model:
-    -- reinitialise from the next GNSS fix rather than trust the extrapolation.
-    if f and (t<=f.time_s or t-f.time_s>0.5) then nav.filter=nil;nav.accel=nil;f=nil end
-    -- Abrupt manoeuvres (crashes, hard braking) break the constant-acceleration
-    -- assumption: inflate process noise with the change in measured acceleration.
-    local jerk=0
-    if nav.accel then for i=1,3 do jerk=jerk+(measured[i]-nav.accel[i])^2 end end
-    nav.accel=measured
-    if f then N.predict(f,t,measured,u.process_accel+0.5*math.sqrt(jerk)) end
-    local speed
-    if f and frame.axes then
-        local forward,right=frame.axes.forward,frame.axes.right
-        local along,side=dot(v,forward),dot(v,right)
-        local slip=math.min(1,math.abs(side)/math.max(math.abs(along),1))
-        speed=along+g.normal()*u.dmi_mps
-        N.dmi(f,speed,forward,u.dmi_mps,slip)
-        N.nhc(f,right,frame.axes.up,u.nhc_mps)
-    end
-    nav.samples[#nav.samples+1]={speed=speed,accel=measured}
-    if #nav.samples>10 then table.remove(nav.samples,1) end
-    if f and N.stationary(nav.samples,u.stationary_samples,u.stationary_speed,u.stationary_accel) then
-        N.zupt(f,u.zupt_mps)
-    end
-    nav.outage=inOutage(s,frame.position)
-    if not nav.outage and (not nav.fixTime or t-nav.fixTime>=u.gnss_period_s or t<nav.fixTime) then
-        local q=frame.position
-        local fix={q[1]+g.normal()*u.gnss_h_m,q[2]+g.normal()*u.gnss_h_m,q[3]+g.normal()*u.gnss_v_m}
-        if f then N.gnss(f,fix,u.gnss_h_m,u.gnss_v_m)
-        else nav.filter=N.new(t,fix,{u.gnss_h_m,u.gnss_h_m,u.gnss_v_m},1) end
-        nav.fixTime=t
-    end
+    N.sense(nav,nowMs/1000,{vx*50,vy*50,vz*50},frame.axes,frame.position,inOutage(s,frame.position))
 end
 -- Camera pose from the estimated position with the (ideal) platform attitude.
 local function estimatedPose(p,frame,nowMs)
@@ -384,6 +339,13 @@ local function status(p)
             product.returns,product.lines,product.scheduled,product.dropped,q.status,q.reason and ' ('..q.reason..')' or ''))
         tell(p,string.format('Covered %d/%d m2 at %d+ returns/m2; mean density %.1f/m2%s',q.covered_area_m2,q.required_area_m2,
             contract.min_density_per_m2,q.mean_density,q.plane_rmse_m and string.format('; plane RMSE %.3f m',q.plane_rmse_m) or ''))
+        if contract.max_pose_sigma_m and q.uncertain then
+            tell(p,string.format('%d returns unusable: pose uncertainty above %.2f m',q.uncertain,contract.max_pose_sigma_m))
+        end
+        if contract.max_strip_spread_m and q.overlap_panels then
+            tell(p,string.format('Strip agreement on %d panels (need %d): %s (limit %.3f m)',q.overlap_panels,contract.min_overlap_panels,
+                q.strip_spread_m and string.format('%.3f m RMS',q.strip_spread_m) or 'none',contract.max_strip_spread_m))
+        end
         return
     end
     local product=F.process(s.data);local q=F.evaluate(product,refs(s))
@@ -473,6 +435,20 @@ local function obstructionView(session,contract)
     end
     return out
 end
+-- Navigation mode, pose uncertainty and outage zones for integrated contracts.
+local function navView(p,session,profile,contract,view)
+    local nav=navs[p]
+    local mode='initializing'
+    if not C.may_use(profile,contract,'nav-unit') then mode='no_unit'
+    elseif nav and nav.filter then mode=nav.outage and 'dead_reckoning' or 'gnss' end
+    view.nav={mode=mode,sigma_m=nav and nav.filter and N.sigma_3d(nav.filter) or nil,
+        limit_m=contract.max_pose_sigma_m}
+    view.outages={}
+    for _,o in ipairs(contract.gnss_outages) do
+        view.outages[#view.outages+1]={x1=session.anchor[1]+o.min[1],y1=session.anchor[2]+o.min[2],
+            x2=session.anchor[1]+o.max[1],y2=session.anchor[2]+o.max[2],z=session.anchor[3]}
+    end
+end
 local function lidarView(p,session,profile,view)
     local contract=contractOf(session)
     local d=session.data
@@ -497,7 +473,10 @@ local function lidarView(p,session,profile,view)
         returns=d.returns,lines=#d.lines,scheduled=d.scheduled,dropped=d.dropped,capacity=L.limits.returns,
         full=full(d),unreferenced=product.unreferenced,
         density=q.mean_density,min_density=contract.min_density_per_m2,speed_hint=contract.max_speed_hint_mps,
-        line_hz=math.floor(1000/L.profiler.line_period_ms)}
+        line_hz=math.floor(1000/L.profiler.line_period_ms),uncertain=q.uncertain,
+        strip_spread=q.strip_spread_m,max_strip_spread=contract.max_strip_spread_m,
+        overlap_panels=q.overlap_panels,min_overlap_panels=contract.min_overlap_panels}
+    if integrated(session) then navView(p,session,profile,contract,view) end
     view.points={}
     for i,point in ipairs(L.lod(product.points,150)) do
         local e=S.to_engine(point.enu_m)
@@ -570,20 +549,7 @@ local function snapshot(p)
         view.auto=auto[p]~=nil
         view.wasted=isPedDead(p)==true
         local frame=platformFrame(p);view.platform=frame and frame.profile or 'unavailable'
-        if integrated(session) then
-            local nav=navs[p]
-            local owned=C.may_use(profile,contract,'nav-unit')
-            local mode='initializing'
-            if not owned then mode='no_unit'
-            elseif nav and nav.filter then mode=nav.outage and 'dead_reckoning' or 'gnss' end
-            view.nav={mode=mode,sigma_m=nav and nav.filter and N.sigma_3d(nav.filter) or nil,
-                limit_m=contract.max_pose_sigma_m}
-            view.outages={}
-            for _,o in ipairs(contract.gnss_outages) do
-                view.outages[#view.outages+1]={x1=session.anchor[1]+o.min[1],y1=session.anchor[2]+o.min[2],
-                    x2=session.anchor[1]+o.max[1],y2=session.anchor[2]+o.max[2],z=session.anchor[3]}
-            end
-        end
+        if integrated(session) then navView(p,session,profile,contract,view) end
         view.obstructions=obstructionView(session,contract)
         view.targets={}
         for i,panel in ipairs(contract.panels) do
@@ -687,6 +653,9 @@ toggleScan=function(p)
     if frame.profile~=contract.platform then tell(p,'The profiler is roof-mounted: drive a car.');return end
     if not C.may_use(profile,contract,frame.profile) then
         tell(p,'No '..K.item[frame.profile].name..' owned. Buy it on the contract board.');return
+    end
+    if integrated(s) and not C.may_use(profile,contract,'nav-unit') then
+        tell(p,'No '..K.item['nav-unit'].name..' owned. Buy it on the contract board.');return
     end
     if full(s.data) then tell(p,'Profiler storage full. Deliver, or /gsadiscard twice to start over.');return end
     local now=getTickCount()

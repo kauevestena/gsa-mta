@@ -55,6 +55,7 @@ Press **I** (`gsa_board`) to open the contract board. Arrow keys select a row; *
 | `lsia-runway-profiles` | LS airport west runway | 12 panels on a street and a cross street, point-cloud product, car profiler | 2600 | overpass corridor |
 | `verdant-calibration-field` | Verdant Meadows runway | 10 angled and tall control panels; the product is a profiler calibration | 500 | crossroads |
 | `lva-sawtooth-frontage` | LV airport cargo apron | 12 angled facades, plane RMSE ≤ 0.03 m: needs the field calibration | 3200 | calibration field |
+| `lsia-underpass-strips` | LS airport east runway | 10 angled facades, integrated trajectory, 40 m virtual GNSS outage, pose sigma ≤ 0.09 m, strip agreement ≤ 0.10 m | 3600 | sawtooth frontage |
 
 Equipment: bicycle camera mount (300 Coords), car roof camera mount (800), wide lens (500), GNSS/IMU/DMI navigation unit (900), roof LiDAR profiler (1500). Panels face any of the eight compass directions. Training lends every mount and lens; paid contracts accept exposures only from owned equipment. The handheld camera always faces north, so the two-sided street needs a vehicle mount and a pass in each direction. Close to the tall Las Venturas frontage the standard lens misses the upper cells.
 
@@ -63,7 +64,7 @@ Paid contracts start only within 40 m of their site (shown with a map blip); pan
 Settlement follows SCI-04. Each quantitative metric is normalised between its limit and an excellent value, clipped to [0, 1], and averaged into a quality margin q. Approved products earn `3 + floor(2q)` stars and `floor(base × (0.8 + 0.2q))` Coords. The pairs (limit → excellent) are:
 
 - Camera products: RMSE 0.10 → 0.02 m, valid images 0.80 → 0.98, area coverage 0.90 → 0.98.
-- Point clouds: coverage 0.90 → 1.00, mean density 1× → 2× the minimum, plane RMSE limit → 0.015 m.
+- Point clouds: coverage 0.90 → 1.00, mean density 1× → 2× the minimum, plane RMSE limit → 0.015 m, and where required strip agreement limit → 0.02 m.
 - Calibration: held-out RMSE 0.02 → 0.01 m.
 
 Predicates only gate approval. The HUD and `/gsastatus` show the quote before delivery, the board shows the stars earned, and the ledger stores payment and stars together. A payment that its star count cannot produce is refused on load. Settlements recorded before ratings existed carry no stars and must equal the base price. The facades compatibility fixture (coverage 0.94, valid 0.89, base 400: q = 0.5, 4 stars, 360 Coords) is reproduced by both the shared adapter and the career rule.
@@ -80,7 +81,7 @@ Exposures on these contracts record the **estimated** camera origin (`pose_sourc
 
 The raw record (`gsa.contract.lsia-runway-profiles.v1`) holds the scheduled and dropped line counts, lines with returns as `{t, {beam, range_mm, intensity, return_number}}`, and the estimated trajectory sampled at 5 Hz (integer millimetres and quaternion components ×10⁶, plus sigma and pose source). Truth is never stored. Points are always regenerated from those records through the SCI-02 transform. QC uses separate panel reference geometry. Density is the number of distinct returns within 0.25 m of the panel plane in each 1 m² cell. A cell counts when it reaches the contract minimum (8 per m²), the product needs 90% of the 48 m² and a point-to-plane RMSE ≤ 0.05 m. Faster passes thin the cloud: 8 m/s gives about 18 returns/m², 16 m/s about 9 with gaps. A pass along the main street leaves the cross-street facades (which lie in the scan plane) empty. Storage is capped at 800 lines and 4000 returns, about 70 KB, because MTA documents no size limit for account data. `/gsadiscard` twice clears an unsettled record. The client draws a 150-point presentation subset; QC never reads it.
 
-C toggles the profiler, which needs the profiler and a car mount you own. It stops, and saves, when you leave the car, die or change interior. Otherwise the record is saved every 2 s and on stopping. Not yet: multichannel scanners, materials, weather, multiple returns, intensity calibration, relative precision across passes and point-cloud export.
+C toggles the profiler, which needs the profiler and a car mount you own. It stops, and saves, when you leave the car, die or change interior. Otherwise the record is saved every 2 s and on stopping. Not yet: multichannel scanners, materials, weather, multiple returns, intensity calibration, strip adjustment and point-cloud export.
 
 ### Profiler calibration (Gate D, first slice)
 
@@ -91,6 +92,14 @@ Along-track errors move points along facades that face the road squarely, so the
 The calibration field has ten control panels at two ranges, three heights and four orientations. Each profiler switch-on is a pass, recorded in the raw lines. Gauss-Newton with an analytic Jacobian fits roll, pitch, yaw, forward lever and time offset to point-to-plane residuals on every pass except the last, then re-associates and refines. The last pass is held out: its RMSE must be ≤ 0.02 m. Observability uses the eigen-decomposition of the normal matrix scaled by the acceptable 1σ per parameter (1, 1 and 0.5 mrad, 1 cm, 2 ms). Any direction with eigenvalue below 1 rejects the calibration and names the parameters involved. Passes all at one constant speed make a forward lever error and a time offset indistinguishable, and the HUD says *Cannot separate lever_forward / time_offset*.
 
 The estimate is re-derived from the settled field record at login and never stored separately. Products record the `calibration_id` they were processed with, and delivery uses it. In `tests/calibration.lua` all 32 sign combinations recover within 3σ.
+
+### Strip agreement under a GNSS outage
+
+On the underpass contract the profiler is georeferenced with the integrated trajectory (`pose_source='integrated'`). The synthetic unit's measurement step (`N.sensor`, `N.sense`) lives in the navigation core, so the server and the headless tests run the same code. Inside the 40 m outage the filter's 3D sigma grows with time, from about 0.03 m to 0.09 m after 5 s and 0.125 m after 10 s, almost independent of the unit's bias. Each point carries the sigma interpolated from the trajectory. Returns from poses above the contract's 0.09 m are excluded from QC and reported as unusable.
+
+Every line records its pass. For each panel seen by at least two passes with 30 or more returns each, the per-pass mean offset along the panel normal is computed. The spread (max − min) is a relative measure that needs no reference geometry. The product needs at least four overlapping panels, and an RMS spread over them of ≤ 0.10 m. Strip agreement is checked before absolute plane RMSE (≤ 0.07 m), because it is the more actionable message.
+
+Together these make a speed window that does not depend on the unit's random bias. In `tests/underpass.lua`, two passes at 4 m/s lose the far side of the outage to drift. From 6 to 10 m/s they are approved: over 40 seeds the median spread is 0.03 m and the largest 0.08 m. At 11–12 m/s no pass leaves 30 returns on a panel, so there is nothing to compare. One pass alone has no overlap. A 0.20 m trajectory offset on the return pass spreads 0.15 m and is rejected.
 
 ### Interruption
 

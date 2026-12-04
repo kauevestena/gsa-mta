@@ -84,6 +84,20 @@ K.catalog={
             panel('saw-s4',3,-9,2,'NW'),panel('saw-s5',9,-9,2,'NE'),panel('saw-s6',15,-9,2,'NW')},
         obstructions={},
         min_density_per_m2=8,max_plane_rmse_m=0.03,min_coverage=0.90,max_speed_hint_mps=9},
+    -- Integrated trajectory under a GNSS outage. Angled panels show along-track
+    -- drift; panels scanned on two passes show how far the passes disagree.
+    {id='lsia-underpass-strips',title='LSIA underpass point cloud',payment=3600,requires={'lva-sawtooth-frontage'},
+        product='pointcloud',platform='car',navigation='integrated',
+        site={x=1900,y=-2490,radius=40,name='LS airport east runway'},
+        brief='A virtual underpass blocks GNSS over the middle 40 m. Pose uncertainty grows with every second inside: returns from poses past 9 cm are unusable, so do not crawl through. Drive both ways; overlapping passes must agree.',
+        gnss_outages={{min={-20,-14},max={20,14}}},
+        panels={panel('tun-n1',-28,9,2,'SE'),panel('tun-n2',-12,9,2,'SW'),panel('tun-n3',0,9,2,'SE'),
+            panel('tun-n4',12,9,2,'SW'),panel('tun-n5',28,9,2,'SE'),
+            panel('tun-s1',-28,-9,2,'NE'),panel('tun-s2',-12,-9,2,'NW'),panel('tun-s3',0,-9,2,'NE'),
+            panel('tun-s4',12,-9,2,'NW'),panel('tun-s5',28,-9,2,'NE')},
+        obstructions={},
+        min_density_per_m2=8,max_plane_rmse_m=0.07,min_coverage=0.90,max_speed_hint_mps=9,
+        max_pose_sigma_m=0.09,max_strip_spread_m=0.10,min_overlap_panels=4},
 }
 K.by_id={}
 for _,c in ipairs(K.catalog) do

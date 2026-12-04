@@ -474,6 +474,50 @@ local sawView=v
 print(string.format('PASS calibration handlers: truth kept server-side, need three passes, held-out RMSE %.3f m (nominal %.3f m), sawtooth %.3f m calibrated vs %.3f m nominal, deliveries',
     calibrationView.rmse,calibrationView.calibration.nominal_rmse,sawView.rmse,nominalSaw.plane_rmse_m))
 
+-- Integrated LiDAR under a GNSS outage: the record keeps the filter's poses,
+-- one pass has nothing to compare, and the return pass must agree with it.
+v=send('accept','lsia-underpass-strips')
+assert(v.contract.id=='lsia-underpass-strips' and v.site.name=='LS airport east runway')
+inCar=false;a.x,a.y,a.z=1900,-2490,13
+v=act('start')
+assert(v.active and #v.targets==10 and v.nav and #v.outages==1 and v.outages[1].x1==1880 and v.lidar.max_strip_spread==0.10)
+inCar=true;car.x,car.y,car.z=1830,a.y,a.z+0.6;a.x=car.x
+speed,yaw=0,270
+for _=1,6 do clock=clock+200;timer() end
+assert(act('status').nav.mode=='gnss')
+local seen={}
+-- Constant speed; positions follow the mocked velocity.
+local function strip(to,mps,heading)
+    yaw=heading;speed=(to>car.x and 1 or -1)*mps
+    local v1=act('capture');assert(v1.lidar.scanning,v1.message)
+    while (speed>0 and car.x<to) or (speed<0 and car.x>to) do
+        clock=clock+200;car.x=car.x+speed*0.2;a.x=car.x;timer()
+        local view=snapshots[#snapshots].view
+        if view.nav then seen[view.nav.mode]=true end
+    end
+    local v2=act('capture');assert(not v2.lidar.scanning)
+    return v2
+end
+v=strip(1970,8,270)
+assert(seen.gnss and seen.dead_reckoning)
+assert(v.status=='rejected' and v.lidar.overlap_panels==0 and v.lidar.strip_spread==nil,tostring(v.reason))
+local onePass=v
+v=strip(1830,8,90)
+assert(v.status=='approved' and v.lidar.overlap_panels>=4 and v.lidar.strip_spread<=0.10,tostring(v.reason))
+assert(v.calibration_id=='field-v1' and v.quote and v.nav.mode=='gnss')
+local stripView=v
+local stripSave=GSA.codec.decode(navAccount['gsa.contract.lsia-underpass-strips.v1'])
+assert(stripSave.data.pose_source=='integrated')
+local maxTrajectorySigma=0
+for _,row in ipairs(stripSave.data.trajectory) do maxTrajectorySigma=math.max(maxTrajectorySigma,row[9]/1000) end
+assert(maxTrajectorySigma>0.05)
+assert(act('status').message:find('Strip agreement on',1,true))
+v=act('deliver')
+assert(v.settled and v.payment==stripView.quote.payment and v.stars==stripView.quote.stars and v.balance==stripView.balance+v.payment)
+balance=v.balance
+print(string.format('PASS underpass handlers: integrated trajectory (sigma up to %.3f m), one pass has no overlap, return pass agrees (strips %.3f m on %d panels), %d stars delivered',
+    maxTrajectorySigma,stripView.lidar.strip_spread,stripView.lidar.overlap_panels,v.stars))
+
 -- Exercise the actual client draw handler with the server snapshots above.
 -- A hollow cell has a 4x4 inset. Its position encodes west/east and lower/upper.
 localPlayer=a
@@ -653,4 +697,20 @@ for _,l in ipairs(lines) do
         and math.abs(l[5]-l[2]+math.sqrt(0.5))<1e-9 then diagonal=diagonal+1 end
 end
 assert(diagonal==2) -- cal-n1 and cal-n4
-print('PASS client board and world overlays: site blip, navigation, accept and buy requests, six-panel HUD, panel cells, obstruction boxes, outage zone, distance culling, LiDAR and calibration HUD, angled panels')
+-- Underpass HUD: pose source and uncertainty, strip agreement, drift guidance.
+local stripText=render(stripView)
+assert(stripText:find('pose GNSS 0.0',1,true) and stripText:find('strips 0.0',1,true) and stripText:find('Deliver product',1,true))
+local oneText=render(onePass)
+assert(oneText:find('overlap 0/4',1,true) or oneText:find('unusable',1,true),oneText)
+local drift={}
+for k,val in pairs(onePass) do drift[k]=val end
+drift.lidar={};for k,val in pairs(onePass.lidar) do drift.lidar[k]=val end
+drift.status,drift.reason,drift.lidar.uncertain='rejected','overlap_limit',0
+assert(render(drift):find('Too little overlap: drive another pass below 32 km/h',1,true))
+drift.reason,drift.lidar.uncertain='coverage_limit',120
+local driftText=render(drift)
+assert(driftText:find('120 unusable',1,true) and driftText:find('cross the outage without slowing',1,true))
+drift.lidar.scanning=true;drift.nav={mode='dead_reckoning',sigma_m=0.12,limit_m=0.09}
+driftText=render(drift)
+assert(driftText:find('pose OUTAGE 0.12 m',1,true) and driftText:find('Pose past 9 cm',1,true))
+print('PASS client board and world overlays: site blip, navigation, accept and buy requests, six-panel HUD, panel cells, obstruction boxes, outage zone, distance culling, LiDAR, calibration and underpass HUD, angled panels')

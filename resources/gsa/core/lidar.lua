@@ -23,6 +23,9 @@ L.limits={lines=800,returns=4000,trajectory=1500}
 L.plane_tolerance_m=0.25
 -- Plane RMSE counted excellent: 1.5x the range noise.
 L.excellent_plane_rmse_m=0.015
+-- A pass contributes to strip agreement on a panel with this many returns.
+L.min_strip_returns=30
+L.excellent_strip_spread_m=0.02
 L.reflectivity={panel=0.6,box=0.3}
 
 local cosTable,sinTable={},{}
@@ -241,7 +244,7 @@ function L.process(s,calibration)
             for _,r in ipairs(line.r) do
                 input.sensor_point_m=scale(L.direction(r[1]),r[2]/1000)
                 points[#points+1]={enu_m=S.transform(input,line.t/1000),intensity=r[3],t=line.t,
-                    beam=r[1],sigma_m=sigma}
+                    beam=r[1],sigma_m=sigma,pass=line.p}
             end
         end
     end
@@ -258,10 +261,10 @@ function L.evaluate(product,refs)
         local center=refs[p.id]
         if type(center)~='table' then return {status='invalid',reason='missing_reference'} end
         local n,h=Q.axes(Q.normals[p.facing])
-        panels[#panels+1]={id=p.id,center=center,normal=n,h=h,counts={0,0,0,0}}
+        panels[#panels+1]={id=p.id,center=center,normal=n,h=h,counts={0,0,0,0},strips={}}
     end
-    local sum,assigned=0,0
-    for _,point in ipairs(product.points) do
+    local sum,assigned,uncertain=0,0,0
+    local function assign(point)
         for _,p in ipairs(panels) do
             local r=sub(point.enu_m,p.center)
             local d=dot(r,p.normal)
@@ -270,9 +273,18 @@ function L.evaluate(product,refs)
                 local cell=1+(u>=0 and 1 or 0)+(v>=0 and 2 or 0)
                 p.counts[cell]=p.counts[cell]+1
                 sum=sum+d*d;assigned=assigned+1
-                break
+                local strip=p.strips[point.pass] or {n=0,d=0}
+                strip.n=strip.n+1;strip.d=strip.d+d
+                p.strips[point.pass]=strip
+                return
             end
         end
+    end
+    -- Returns georeferenced from a pose less certain than the contract allows
+    -- are excluded and counted.
+    local limit=c.max_pose_sigma_m or math.huge
+    for _,point in ipairs(product.points) do
+        if point.sigma_m>limit then uncertain=uncertain+1 else assign(point) end
     end
     local covered,cells,density={},0,{}
     for _,p in ipairs(panels) do
@@ -283,16 +295,41 @@ function L.evaluate(product,refs)
     end
     local required=4*#panels
     local q={covered_cells=covered,cell_density=density,covered_area_m2=cells,required_area_m2=required,
-        area_coverage=cells/required,mean_density=assigned/required,assigned=assigned}
+        area_coverage=cells/required,mean_density=assigned/required,assigned=assigned,uncertain=uncertain}
     if assigned==0 then q.status,q.reason='insufficient','no_returns';return q end
     q.plane_rmse_m=math.sqrt(sum/assigned)
+    -- Strip agreement: where two or more passes saw a panel, the spread of
+    -- their mean offsets along its normal. It needs no reference geometry,
+    -- so it exposes relative trajectory error between passes.
+    -- Reported as the RMS over overlapping panels of the max-min spread.
+    local overlap,strips,ss={},0,0
+    for _,p in ipairs(panels) do
+        local lo,hi,k=math.huge,-math.huge,0
+        for _,strip in pairs(p.strips) do
+            if strip.n>=L.min_strip_returns then
+                local m=strip.d/strip.n
+                lo,hi,k=math.min(lo,m),math.max(hi,m),k+1
+            end
+        end
+        if k>=2 then overlap[p.id]=hi-lo;strips=strips+1;ss=ss+(hi-lo)^2 end
+    end
+    q.strip_spread_by_panel=overlap
+    q.overlap_panels=strips
+    local spread=strips>0 and math.sqrt(ss/strips) or 0
+    if strips>0 then q.strip_spread_m=spread end
+    local metrics={{value=q.area_coverage,limit=c.min_coverage,excellent=1},
+        {value=q.mean_density,limit=c.min_density_per_m2,excellent=2*c.min_density_per_m2},
+        {value=q.plane_rmse_m,limit=c.max_plane_rmse_m,excellent=L.excellent_plane_rmse_m}}
     if q.area_coverage<c.min_coverage then q.status,q.reason='rejected','coverage_limit'
+    elseif c.max_strip_spread_m and strips<c.min_overlap_panels then q.status,q.reason='rejected','overlap_limit'
+    elseif c.max_strip_spread_m and spread>c.max_strip_spread_m then q.status,q.reason='rejected','strip_spread_limit'
     elseif q.plane_rmse_m>c.max_plane_rmse_m then q.status,q.reason='rejected','plane_rmse_limit'
     else
         q.status='approved'
-        q.settlement=K.settlement(c,{{value=q.area_coverage,limit=c.min_coverage,excellent=1},
-            {value=q.mean_density,limit=c.min_density_per_m2,excellent=2*c.min_density_per_m2},
-            {value=q.plane_rmse_m,limit=c.max_plane_rmse_m,excellent=L.excellent_plane_rmse_m}})
+        if c.max_strip_spread_m then
+            metrics[#metrics+1]={value=spread,limit=c.max_strip_spread_m,excellent=L.excellent_strip_spread_m}
+        end
+        q.settlement=K.settlement(c,metrics)
     end
     return q
 end

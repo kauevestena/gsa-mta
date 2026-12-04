@@ -283,8 +283,15 @@ addEventHandler('onClientRender',root,function()
     if lidar then
         local limit=lidar.speed_hint or 11
         local mode=not lidar.owned and 'not owned' or (lidar.scanning and string.format('SCANNING %d lines/s',lidar.line_hz or 20) or 'off')
-        text(string.format('Profiler: %s | %.0f km/h',mode,speed*3.6),x+12*scale,y+30*scale,
-            lidar.scanning and speed<=limit and green or amber)
+        -- Integrated contracts add the pose source and its uncertainty.
+        local pose,poseOk='',true
+        if nav then
+            local source={gnss='GNSS',dead_reckoning='OUTAGE',initializing='no fix',no_unit='no nav unit'}
+            pose=' | pose '..(source[nav.mode] or nav.mode)..(nav.sigma_m and string.format(' %.2f m',nav.sigma_m) or '')
+            poseOk=nav.sigma_m~=nil and nav.sigma_m<=nav.limit_m
+        end
+        text(string.format('Profiler: %s | %.0f km/h',mode,speed*3.6)..pose,x+12*scale,y+30*scale,
+            lidar.scanning and speed<=limit and poseOk and green or amber)
     elseif nav then
         local navText={gnss='GNSS + IMU/DMI',dead_reckoning='GNSS OUTAGE: dead reckoning',
             initializing='waiting for GNSS fix',no_unit='no navigation unit'}
@@ -304,7 +311,9 @@ addEventHandler('onClientRender',root,function()
     if calib then
         text(string.format('%d returns | %d passes (need %d)',lidar.returns or 0,calib.passes or 0,calib.min_passes or 3),x+12*scale,y+70*scale,white,true)
     elseif lidar then
-        text(string.format('%d returns | %d lines | %d dropped',lidar.returns or 0,lidar.lines or 0,lidar.dropped or 0),x+12*scale,y+70*scale,white,true)
+        local unusable=(lidar.uncertain or 0)>0 and string.format(' | %d unusable',lidar.uncertain) or ''
+        text(string.format('%d returns | %d lines | %d dropped',lidar.returns or 0,lidar.lines or 0,lidar.dropped or 0)..unusable,
+            x+12*scale,y+70*scale,white,true)
     else
         text(string.format('%d/%d reconstructed    %d observations',reconstructed,features,state.total or 0),x+12*scale,y+70*scale,white,true)
     end
@@ -379,6 +388,10 @@ addEventHandler('onClientRender',root,function()
     elseif lidar and state.calibration_id and state.rmse then
         metric=string.format(' | RMSE %.3f m (%s)',state.rmse,state.calibration_id)
     end
+    if lidar and lidar.max_strip_spread then
+        metric=metric..(lidar.strip_spread and string.format(' | strips %.3f m',lidar.strip_spread)
+            or string.format(' | overlap %d/%d',lidar.overlap_panels or 0,lidar.min_overlap_panels or 0))
+    end
     text('QC: '..qc..metric,x+12*scale,at(194),(state.status=='approved' or state.settled) and green or amber,true)
     local guide
     if not same then guide='Return to original interior / dimension.'
@@ -393,6 +406,16 @@ addEventHandler('onClientRender',root,function()
         elseif state.status=='approved' and not lidar.scanning then
             guide=state.can_save and key('gsa_deliver')..'  Deliver product' or 'Log in to deliver durably.'
         elseif state.platform~='car' then guide='Drive a car: the profiler is roof-mounted.'
+        elseif nav and nav.mode=='no_unit' then guide='Buy the navigation unit ('..key('gsa_board')..') to georeference the profiler.'
+        elseif nav and nav.mode=='initializing' then guide='Hold still in open sky for a GNSS fix.'
+        elseif nav and lidar.scanning and nav.sigma_m and nav.sigma_m>nav.limit_m then
+            guide=string.format('Pose past %d cm: these returns are unusable. Keep moving.',math.floor(nav.limit_m*100+0.5))
+        elseif not lidar.scanning and state.reason=='coverage_limit' and (lidar.uncertain or 0)>0 then
+            guide='Returns lost to pose drift: cross the outage without slowing.'
+        elseif not lidar.scanning and state.reason=='overlap_limit' then
+            guide=string.format('Too little overlap: drive another pass below %d km/h.',limit)
+        elseif not lidar.scanning and state.reason=='strip_spread_limit' then
+            guide='Passes disagree: /gsadiscard twice and drive again.'
         elseif calib and lidar.scanning then guide='Drive along the field; switch off ('..key('gsa_capture')..') to end the pass.'
         elseif calib and state.reason=='unobservable' then
             guide='Cannot separate '..table.concat(calib.weak or {},' / ')..': drive a pass at another speed.'

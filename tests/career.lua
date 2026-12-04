@@ -7,6 +7,7 @@ local K,F,Q,P,S,C,J=GSA.contracts,GSA.facades,GSA.quality,GSA.platform,GSA.scien
 local seen={}
 for i,c in ipairs(K.catalog) do
     assert(c.payment>0 and (#c.panels>0 or c.product=='pavement'))
+    if c.fog then assert(c.product=='pointcloud' and c.fog.extinction_per_m>0 and c.fog.visibility_m>0) end
     if c.product=='pointcloud' then assert(c.platform=='car' and c.min_density_per_m2>0 and c.max_plane_rmse_m>0)
     elseif c.product=='calibration' then assert(c.platform=='car' and #c.panels>=6)
     elseif c.product=='pavement' then
@@ -23,6 +24,7 @@ for i,c in ipairs(K.catalog) do
     local ids={}
     for _,p in ipairs(c.panels) do
         assert(Q.normals[p.facing] and not ids[p.id] and #p.offset==3);ids[p.id]=true
+        assert(p.material==nil or GSA.lidar.materials[p.material],'unknown material '..tostring(p.material))
     end
     for _,r in ipairs(c.requires or {}) do assert(seen[r],c.id..' requires a later or unknown contract') end
     assert(c.training or (c.site and c.site.radius>0 and c.site.name),c.id..' needs a site')

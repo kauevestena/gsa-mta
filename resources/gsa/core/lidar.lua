@@ -27,6 +27,16 @@ L.excellent_plane_rmse_m=0.015
 L.min_strip_returns=30
 L.excellent_strip_spread_m=0.02
 L.reflectivity={panel=0.6,box=0.3,ground=0.25}
+-- Facade materials (diffuse reflectivity at the profiler wavelength).
+L.materials={concrete=0.6,dark=0.025}
+-- Received signal: reflectivity x incidence cosine x range falloff (beyond
+-- 10 m) x two-way atmospheric transmission exp(-2 sigma r). Below this
+-- threshold there is no return. Intensity is 255 x signal, so dry-weather
+-- intensities are unchanged by the model.
+L.detection_min=0.004
+-- Fog backscatter: per beam, chance of a weak false return from droplets
+-- 0.5 to 2 m away, proportional to the extinction coefficient.
+L.clutter_per_extinction=0.05
 
 local cosTable,sinTable={},{}
 for b=0,L.profiler.beams-1 do
@@ -50,7 +60,8 @@ function L.targets(contract,anchor)
     local out={}
     for _,p in ipairs(contract.panels) do
         local n,h=Q.axes(Q.normals[p.facing])
-        out[#out+1]={kind='panel',center=add(anchor,p.offset),normal=n,h=h}
+        out[#out+1]={kind='panel',center=add(anchor,p.offset),normal=n,h=h,
+            reflectivity=L.materials[p.material or 'concrete']}
     end
     for _,b in ipairs(contract.obstructions) do
         local lo,hi=add(anchor,b.min),add(anchor,b.max)
@@ -68,6 +79,8 @@ function L.targets(contract,anchor)
         end
         out[#out+1]=t
     end
+    -- Atmosphere along every beam (per metre); zero in clear weather.
+    out.extinction_per_m=contract.fog and contract.fog.extinction_per_m or 0
     return out
 end
 local function hitPanel(o,d,t)
@@ -153,22 +166,34 @@ function L.scan(pose,targets,rng,mount)
     end
     local returns={}
     if #near==0 then return returns end
+    local sigma=targets.extinction_per_m or 0
+    local clutter=rng and math.min(1,sigma*L.clutter_per_extinction) or 0
     for b=0,profile.beams-1 do
         local c,s=cosTable[b],sinTable[b]
         local d={left[1]*c+up[1]*s,left[2]*c+up[2]*s,left[3]*c+up[3]*s}
-        local best,incidence,kind
+        local best,incidence,hit
         for _,t in ipairs(near) do
             local dist,cos
             if t.kind=='panel' then dist,cos=hitPanel(origin,d,t)
             elseif t.kind=='ground' then dist,cos=hitGround(origin,d,t)
             else dist,cos=hitBox(origin,d,t) end
-            if dist and (not best or dist<best) then best,incidence,kind=dist,cos,t.kind end
+            if dist and (not best or dist<best) then best,incidence,hit=dist,cos,t end
         end
+        local echo
         if best and best>=profile.min_range_m and best<=profile.max_range_m and incidence>=profile.min_incidence_cos then
-            local measured=best+(rng and rng.normal()*profile.range_sigma_m or 0)
-            local i=255*L.reflectivity[kind]*incidence*math.min(1,(10/best)^2)
-            returns[#returns+1]={b,math.floor(measured*1000+0.5),math.max(1,math.min(255,math.floor(i+0.5))),1}
+            local rho=hit.reflectivity or L.reflectivity[hit.kind]
+            local signal=rho*incidence*math.min(1,(10/best)^2)*math.exp(-2*sigma*best)
+            if signal>=L.detection_min then
+                local measured=best+(rng and rng.normal()*profile.range_sigma_m or 0)
+                echo={b,math.floor(measured*1000+0.5),math.max(1,math.min(255,math.floor(255*signal+0.5))),1}
+            end
         end
+        -- A droplet echo is the first return when it comes before the target.
+        if clutter>0 and rng.uniform()<clutter then
+            local r=0.5+1.5*rng.uniform()
+            if not echo or r*1000<echo[2] then echo={b,math.floor(r*1000+0.5),1+math.floor(4*rng.uniform()),1} end
+        end
+        if echo then returns[#returns+1]=echo end
     end
     return returns
 end

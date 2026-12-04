@@ -58,10 +58,22 @@ local function choose()
     if not row then return end
     if row.kind=='contract' then request('accept',row.item.id) else request('buy',row.item.id) end
 end
+-- Contract weather: the engine fog follows the contract's visibility and is
+-- restored when the contract has none (or the resource stops).
+local fogged=false
+local function applyFog(fog)
+    if fog and fog.visibility_m then
+        setFogDistance(fog.visibility_m);fogged=true
+    elseif fogged then
+        resetFogDistance();fogged=false
+    end
+end
+addEventHandler('onClientResourceStop',resourceRoot,function() applyFog(nil) end)
 addEvent('gsa:surveySnapshot',true)
 addEventHandler('gsa:surveySnapshot',resourceRoot,function(view)
     if source==resourceRoot and type(view)=='table' then
         state=view
+        applyFog(view.fog)
         if board.cursor>#rows() then board.cursor=1 end
         updateBlip()
     end
@@ -368,6 +380,7 @@ addEventHandler('onClientRender',root,function()
         local rowY=y+(128+(i-1)*rowH)*scale
         local label=string.upper(t.id)..'  '..status
         if t.facing and t.facing~='S' then label=label..' | faces '..facingName[t.facing] end
+        if t.material=='dark' then label=label..' | dark' end
         if calib then label=label..string.format(' | %d returns',t.count or 0)
         elseif t.kind=='square' then
             label=label..(t.spacing and string.format(' | %d lines, %.2f m apart',t.lines or 0,t.spacing) or ' | no lines')
@@ -446,6 +459,8 @@ addEventHandler('onClientRender',root,function()
         elseif nav and nav.mode=='initializing' then guide='Hold still in open sky for a GNSS fix.'
         elseif nav and lidar.scanning and nav.sigma_m and nav.sigma_m>nav.limit_m then
             guide=string.format('Pose past %d cm: these returns are unusable. Keep moving.',math.floor(nav.limit_m*100+0.5))
+        elseif state.fog and not lidar.scanning and state.reason=='coverage_limit' and (lidar.returns or 0)>0 then
+            guide='Fog swallows echoes from dark walls: drive within 6 m of them.'
         elseif not lidar.scanning and state.reason=='coverage_limit' and (lidar.uncertain or 0)>0 then
             guide='Returns lost to pose drift: cross the outage without slowing.'
         elseif not lidar.scanning and state.reason=='overlap_limit' then

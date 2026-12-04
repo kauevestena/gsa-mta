@@ -574,6 +574,28 @@ local paveView=v
 assert(act('status').message:find('no defect',1,true))
 v=act('deliver');assert(v.settled and v.payment==paveView.quote.payment and v.stars==paveView.quote.stars)
 
+-- Fog and dark facades: the centre line misses the dark side; closer passes it.
+v=send('accept','sf-fog-warehouses')
+assert(v.contract.id=='sf-fog-warehouses' and v.site.name=='San Fierro docks')
+inCar=false;a.x,a.y,a.z=-1700,40,8
+v=act('start')
+assert(v.active and v.fog and v.fog.visibility_m==40 and #v.targets==10)
+local darkTargets=0
+for _,t in ipairs(v.targets) do if t.material=='dark' then darkTargets=darkTargets+1 end end
+assert(darkTargets==5)
+inCar=true;car.y,car.z=40,7.6
+v=pass('x',-1726,-1674,6,270)
+assert(v.status=='rejected' and v.reason=='coverage_limit',tostring(v.reason))
+for _,t in ipairs(v.targets) do assert((t.count==0)==(t.material=='dark'),t.id..' '..t.count) end
+local fogGap=v
+car.y=44
+v=pass('x',-1726,-1674,6,270)
+assert(v.status=='approved' and v.area_m2==40,tostring(v.reason)..' '..tostring(v.area_m2))
+local fogView=v
+v=act('deliver');assert(v.settled and v.payment==fogView.quote.payment)
+print(string.format('PASS fog handlers: centre line sees only the concrete side (%d m2), 4 m toward the dark side covers all 40 m2, %d stars',
+    fogGap.area_m2,v.stars))
+
 -- Exercise the actual client draw handler with the server snapshots above.
 -- A hollow cell has a 4x4 inset. Its position encodes west/east and lower/upper.
 localPlayer=a
@@ -601,6 +623,9 @@ function destroyElement(b) assert(blips[b]);blips[b]=nil end
 function outputChatBox(text) chat[#chat+1]=text end
 local sentArgs={}
 function triggerServerEvent(name,element,action,argument) sent[#sent+1]=action;sentArgs[#sent]=argument end
+local fogDistance
+function setFogDistance(d) fogDistance=d end
+function resetFogDistance() fogDistance='reset' end
 dofile(resource..'/client/main.lua')
 local function render(view)
     source=resourceRoot
@@ -788,6 +813,13 @@ thin.status,thin.reason,thin.quote='rejected','coverage_limit',nil
 assert(render(thin):find('Thin squares: drive over them below 18 km/h',1,true))
 thin.reason='false_defect'
 assert(render(thin):find('Calibrate the profiler first',1,true))
+-- Fog HUD: engine fog follows the contract, dark facades labelled, guidance.
+local fogText=render(fogGap)
+assert(fogDistance==40 and fogText:find('DOCK-N1  No returns | faces N',1,true)==nil and fogText:find('| dark',1,true))
+assert(fogText:find('Fog swallows echoes from dark walls',1,true))
+render(paveView);assert(fogDistance=='reset')
+render(fogView);assert(fogDistance==40)
+handlers.onClientResourceStop();assert(fogDistance=='reset')
 -- Underpass HUD: pose source and uncertainty, strip agreement, drift guidance.
 local stripText=render(stripView)
 assert(stripText:find('pose GNSS 0.0',1,true) and stripText:find('strips 0.0',1,true) and stripText:find('Deliver product',1,true))
@@ -804,4 +836,4 @@ assert(driftText:find('120 unusable',1,true) and driftText:find('cross the outag
 drift.lidar.scanning=true;drift.nav={mode='dead_reckoning',sigma_m=0.12,limit_m=0.09}
 driftText=render(drift)
 assert(driftText:find('pose OUTAGE 0.12 m',1,true) and driftText:find('Pose past 9 cm',1,true))
-print('PASS client board and world overlays: site blip, navigation, accept and buy requests, six-panel HUD, panel cells, obstruction boxes, outage zone, distance culling, LiDAR, calibration, underpass and pavement HUD, angled panels')
+print('PASS client board and world overlays: site blip, navigation, accept and buy requests, six-panel HUD, panel cells, obstruction boxes, outage zone, distance culling, LiDAR, calibration, underpass, pavement and fog HUD, angled panels')

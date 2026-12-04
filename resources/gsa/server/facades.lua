@@ -525,6 +525,7 @@ local function lidarView(p,session,profile,view)
         view.pavement={max_line_spacing=contract.max_line_spacing_m,min_returns=contract.min_square_returns,
             missed=q.missed and #q.missed or 0,false_defects=q.false_defects and #q.false_defects or 0}
     end
+    if contract.fog then view.fog={visibility_m=contract.fog.visibility_m} end
     view.wasted=isPedDead(p)==true
     local frame=platformFrame(p);view.platform=frame and frame.profile or 'unavailable'
     view.lidar={scanning=scans[p]~=nil,owned=C.may_use(profile,contract,'profiler'),
@@ -555,7 +556,7 @@ local function lidarView(p,session,profile,view)
         else
             local counts=q.cell_density and q.cell_density[panel.id] or {0,0,0,0}
             local cells=q.covered_cells and q.covered_cells[panel.id] or {}
-            view.targets[i]={id=panel.id,x=at[1],y=at[2],z=at[3],facing=panel.facing,
+            view.targets[i]={id=panel.id,x=at[1],y=at[2],z=at[3],facing=panel.facing,material=panel.material,
                 count=counts[1]+counts[2]+counts[3]+counts[4],complete=#cells==4,cells=cells,
                 density=math.min(counts[1],counts[2],counts[3],counts[4])}
         end

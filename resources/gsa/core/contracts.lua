@@ -7,7 +7,7 @@ GSA=GSA or {}
 local K={}
 GSA.contracts=K
 K.training='facade-training-01'
-local function panel(id,e,n,u,facing) return {id=id,offset={e,n,u},facing=facing} end
+local function panel(id,e,n,u,facing,material) return {id=id,offset={e,n,u},facing=facing,material=material} end
 local function box(e1,n1,u1,e2,n2,u2) return {min={e1,n1,u1},max={e2,n2,u2}} end
 -- A 1.6 m pavement square at east/north metres from the anchor, with an
 -- optional pit: offset from the square centre, size {east, north}, depth.
@@ -124,6 +124,19 @@ K.catalog={
             square('sq-7',15,1.75,{0.1,0},{0.7,0.9},0.025),square('sq-8',21,-1.75)},
         min_square_returns=80,max_line_spacing_m=0.25,min_defect_cells=3,defect_threshold_m=0.012,
         max_depth_rmse_m=0.01,min_coverage=1,max_speed_hint_mps=5},
+    -- Dense fog (visibility about 40 m, extinction 3.9/V) and dark, wet
+    -- facades: the received signal falls below detection at range.
+    {id='sf-fog-warehouses',title='SF docks warehouses in fog',payment=2800,requires={'lsia-apron-pavement'},
+        product='pointcloud',platform='car',
+        site={x=-1700,y=40,radius=40,name='San Fierro docks'},
+        brief='Dense fog and dark, wet warehouse fronts on the north side. Fog weakens every echo twice, out and back; dark walls return little to begin with. Drive close to the dark side.',
+        fog={extinction_per_m=0.1,visibility_m=40},
+        panels={panel('dock-n1',-16,10,2,'S','dark'),panel('dock-n2',-8,10,2,'S','dark'),panel('dock-n3',0,10,2,'S','dark'),
+            panel('dock-n4',8,10,2,'S','dark'),panel('dock-n5',16,10,2,'S','dark'),
+            panel('dock-s1',-16,-10,2,'N'),panel('dock-s2',-8,-10,2,'N'),panel('dock-s3',0,-10,2,'N'),
+            panel('dock-s4',8,-10,2,'N'),panel('dock-s5',16,-10,2,'N')},
+        obstructions={},
+        min_density_per_m2=8,max_plane_rmse_m=0.05,min_coverage=0.90,max_speed_hint_mps=8},
 }
 K.by_id={}
 for _,c in ipairs(K.catalog) do

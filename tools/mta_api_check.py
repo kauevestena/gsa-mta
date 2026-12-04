@@ -39,6 +39,7 @@ SERVER = SHARED | {
 CLIENT = SHARED | {
     "bindKey", "unbindKey", "getKeyBoundToCommand", "dxDrawLine3D", "dxDrawRectangle", "dxDrawText",
     "getCameraMatrix", "getScreenFromWorldPosition", "guiGetScreenSize", "tocolor",
+    "setFogDistance", "resetFogDistance",
     "triggerServerEvent", "localPlayer",
 }
 # The resource's own namespace; core modules create it.

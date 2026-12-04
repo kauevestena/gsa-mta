@@ -128,8 +128,9 @@ assert(header:find('map frame SAO_DATUM_LOCAL_V1 = world + (500000.000, 7400000.
 local n,usable,passes=0,0,{}
 for row in body:gmatch('[^\n]+') do
     n=n+1
-    local x,y,z,i,pass,t,sigma,ok=row:match('^(%S+) (%S+) (%S+) (%d+) (%d+) (%d+) (%S+) ([01])$')
     local p=product.points[n]
+    local x,y,z,i,pass,t,sigma,ok,ret=row:match('^(%S+) (%S+) (%S+) (%d+) (%d+) (%d+) (%S+) ([01]) ([12])$')
+    assert(tonumber(ret)==p.return_number)
     local e=S.to_engine(p.enu_m)
     assert(math.abs(tonumber(x)-e[1])<=0.00051 and math.abs(tonumber(y)-e[2])<=0.00051 and math.abs(tonumber(z)-e[3])<=0.00051)
     assert(tonumber(i)==p.intensity and tonumber(pass)==p.pass and tonumber(t)==p.t and math.abs(tonumber(sigma)-p.sigma_m)<=0.00051)

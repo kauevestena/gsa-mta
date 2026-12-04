@@ -188,10 +188,16 @@ function L.scan(pose,targets,rng,mount)
                 echo={b,math.floor(measured*1000+0.5),math.max(1,math.min(255,math.floor(255*signal+0.5))),1}
             end
         end
-        -- A droplet echo is the first return when it comes before the target.
+        -- A droplet echo before the target is return 1 and the target, still
+        -- reached by the rest of the pulse, return 2. Beyond the target the
+        -- beam is blocked, so there is no droplet echo.
         if clutter>0 and rng.uniform()<clutter then
-            local r=0.5+1.5*rng.uniform()
-            if not echo or r*1000<echo[2] then echo={b,math.floor(r*1000+0.5),1+math.floor(4*rng.uniform()),1} end
+            local r=math.floor((0.5+1.5*rng.uniform())*1000+0.5)
+            local intensity=1+math.floor(4*rng.uniform())
+            if not echo or r<echo[2] then
+                returns[#returns+1]={b,r,intensity,1}
+                if echo then echo[4]=2 end
+            end
         end
         if echo then returns[#returns+1]=echo end
     end
@@ -305,7 +311,7 @@ function L.process(s,calibration)
             for _,r in ipairs(line.r) do
                 input.sensor_point_m=scale(L.direction(r[1]),r[2]/1000)
                 points[#points+1]={enu_m=S.transform(input,line.t/1000),intensity=r[3],t=line.t,
-                    beam=r[1],sigma_m=sigma,pass=line.p}
+                    beam=r[1],sigma_m=sigma,pass=line.p,return_number=r[4]}
             end
         end
     end
@@ -417,11 +423,11 @@ function L.ply(product,max_sigma_m)
         'element vertex '..#product.points,
         'property double x','property double y','property double z',
         'property uchar intensity','property ushort pass','property uint time_ms',
-        'property float sigma_m','property uchar usable','end_header'}
+        'property float sigma_m','property uchar usable','property uchar return_number','end_header'}
     for _,p in ipairs(product.points) do
         local e=S.to_engine(p.enu_m)
-        out[#out+1]=string.format('%.3f %.3f %.3f %d %d %d %.3f %d',e[1],e[2],e[3],p.intensity,p.pass or 1,
-            p.t%4294967296,p.sigma_m,p.sigma_m<=limit and 1 or 0)
+        out[#out+1]=string.format('%.3f %.3f %.3f %d %d %d %.3f %d %d',e[1],e[2],e[3],p.intensity,p.pass or 1,
+            p.t%4294967296,p.sigma_m,p.sigma_m<=limit and 1 or 0,p.return_number or 1)
     end
     return table.concat(out,'\n')..'\n'
 end
@@ -461,10 +467,13 @@ function L.restore(raw)
         local p=line.p==nil and 1 or line.p
         assert(int(p) and p>=lastPass and p<=math.max(1,passes),'invalid pass')
         lastPass=p
-        for _,r in ipairs(line.r) do
+        for i,r in ipairs(line.r) do
             assert(type(r)=='table' and #r==4 and int(r[1]) and r[1]>=0 and r[1]<L.profiler.beams
                 and int(r[2]) and r[2]>0 and r[2]<=L.profiler.max_range_m*1000+100
-                and int(r[3]) and r[3]>=1 and r[3]<=255 and r[4]==1,'invalid return')
+                and int(r[3]) and r[3]>=1 and r[3]<=255 and (r[4]==1 or r[4]==2),'invalid return')
+            -- A second return follows the first return of the same beam, farther out.
+            local prev=line.r[i-1]
+            assert(r[4]==1 or (prev and prev[1]==r[1] and prev[4]==1 and prev[2]<r[2]),'invalid return number')
         end
         assert(L.record(s,line.t,line.r),'invalid line order or storage')
         s.lines[#s.lines].p=p

@@ -60,6 +60,44 @@ assert(droplets>0.6*expected and droplets<1.4*expected,droplets)
 print(string.format('PASS fog clutter: %d droplet echoes in 40 lines (expected about %d), none dry or without noise',
     droplets,math.floor(expected+0.5)))
 
+-- Multiple returns: a droplet in front of a facade is return 1, the facade
+-- return 2 on the same beam; nothing is lost behind the droplet. Saves keep
+-- the return numbers, and a second return without a first is refused.
+local J=GSA.codec
+local close={position=S.add(anchor,{0,6,0.6}),body_to_map_xyzw=q}
+local rng=N.rng(11)
+local s=L.new(c.id)
+L.record_pose(s,0,close.position,q,0,'ideal')
+local firsts,seconds,t=0,0,0
+while seconds<5 do
+    t=t+50
+    local line=L.scan(close,fogged,rng)
+    for i,r in ipairs(line) do
+        if r[4]==2 then
+            local prev=line[i-1]
+            assert(prev[1]==r[1] and prev[4]==1 and prev[2]<r[2] and prev[2]<=2000 and r[2]>2000)
+            seconds=seconds+1
+        elseif r[2]<=2000 then firsts=firsts+1 end
+    end
+    L.record_pose(s,t,close.position,q,0,'ideal')
+    assert(L.record(s,t,line))
+end
+local product=L.process(s)
+local numbered=0
+for _,p in ipairs(product.points) do if p.return_number==2 then numbered=numbered+1 end end
+assert(numbered==seconds)
+local raw=J.encode(s)
+local again=L.process(L.restore(raw))
+assert(#again.points==#product.points and again.points[#again.points].return_number==product.points[#product.points].return_number)
+local d=J.decode(raw)
+for _,line in ipairs(d.lines) do
+    for _,r in ipairs(line.r) do if r[4]==2 then r[4]=1 end end
+    for _,r in ipairs(line.r) do if r[2]<=2000 then r[4]=2;break end end
+end
+assert(not pcall(L.restore,J.encode(d)))
+print(string.format('PASS multiple returns: %d droplet echoes, %d of them in front of a facade that is kept as return 2; reload keeps return numbers',
+    firsts,seconds))
+
 -- The contract: a pass down the middle of the street sees the concrete side
 -- but loses every dark facade; a pass a few metres toward the dark side
 -- covers both. Speed does not rescue the centre line.

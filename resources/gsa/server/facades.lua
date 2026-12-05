@@ -99,6 +99,7 @@ local function capture(p,quiet,frame)
     local pose=frame.pose
     local origin=pose.origin
     local targets=refs(s);local count=0
+    local committedCount=#s.data.observations
     local vx,vy,vz=getElementVelocity(frame.key)
     if type(vx)~='number' or type(vy)~='number' or type(vz)~='number' then
         if not quiet then tell(p,'Velocity unavailable; no exposure.') end;return
@@ -120,7 +121,16 @@ local function capture(p,quiet,frame)
             local ok,why=F.acquire(s.data,o);if ok then count=count+1 else rejected[why]=true end
         else rejected[reason or 'invalid_exposure']=true end
     end
-    if count>0 then persist(p,s) end
+    -- Authenticated captures are committed as one exposure. A rejected write
+    -- must not appear in the HUD, QC product or a later settlement.
+    if count>0 and accountKey(p) and not persist(p,s) then
+        for i=#s.data.observations,committedCount+1,-1 do s.data.observations[i]=nil end
+        local wasAutomatic=auto[p]~=nil
+        auto[p]=nil
+        tell(p,wasAutomatic and 'Save failed; exposure discarded and automatic capture stopped.'
+            or 'Save failed; exposure discarded. Retry capture.')
+        return
+    end
     local reasons={};for reason in pairs(rejected) do reasons[#reasons+1]=reason end;table.sort(reasons)
     local message=string.format('%s: %d accepted. %s',frame.profile,count,table.concat(reasons,', '))
     if quiet then feedback[p]=message else tell(p,message) end

@@ -97,16 +97,28 @@ end
 local restored=reconnect()
 assert(restored.total==gap.total and restored.reason=='coverage_limit' and restored.area_m2==6)
 
--- A second, wider pass triggers a new observation at a 3 m sampling interval.
-car.x,car.y=-3,0
-assert(act('auto').auto)
-timer()
-for i=1,5 do
-    clock=clock+200
-    car.x=-3+0.6*i
+-- A second, wider pass triggers an exposure at a 3 m sampling interval.
+local function runWidePass()
+    car.x,car.y=-3,0
+    assert(act('auto').auto)
     timer()
+    for i=1,5 do
+        clock=clock+200
+        car.x=-3+0.6*i
+        timer()
+    end
+    return snapshots[#snapshots].view
 end
-local full=act('status')
+local closePassSave=account['gsa.facade.training.v1']
+failSave=true
+local rejected=runWidePass()
+assert(rejected.message:find('Save failed',1,true),'auto exposure did not report the rejected save')
+assert(not rejected.auto and rejected.total==gap.total and rejected.area_m2==6)
+assert(rejected.reason=='coverage_limit' and account['gsa.facade.training.v1']==closePassSave)
+local recovered=reconnect()
+assert(recovered.total==gap.total and recovered.area_m2==6 and not recovered.auto)
+failSave=false
+local full=runWidePass()
 assert(full.auto and full.total==gap.total+3 and full.area_m2==12 and full.status=='approved')
 for _,target in ipairs(full.targets) do assert(table.concat(target.cells,',')=='1,2,3,4') end
 
@@ -182,6 +194,11 @@ a.account={}
 source=a;handlers.onPlayerLogin();source=nil
 act('start')
 car.x,car.y,pitch,roll=-3,0,0,0
+failSave=true
+local refused=act('capture')
+assert(refused.total==0 and refused.message:find('Save failed',1,true))
+assert(a.account['gsa.facade.training.v1']==nil)
+failSave=false
 assert(act('capture').total==3)
 assert(act('auto').auto)
 a.dead=true

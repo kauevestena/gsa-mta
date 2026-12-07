@@ -68,7 +68,8 @@ function getVehicleOccupant(v,seat) assert(v==car and seat==0);return a end
 function getVehicleType(v) assert(v==car);return 'Automobile' end
 local pitch,roll=0,0
 function getElementRotation(v,order) assert(v==car and order=='ZXY');return pitch,roll,270 end
-function getElementVelocity(v) assert(v==car);return 3/50,0,0 end
+local speed=3
+function getElementVelocity(v) assert(v==car);return speed/50,0,0 end
 function getAccountData(ac,key) return ac[key] end
 local failSave=false
 function setAccountData(ac,key,value)
@@ -264,6 +265,26 @@ assert(act('deliver').payment==400)
 local paidSave=a.account[accountKey]
 assert(recollect('confirm').settled and a.account[accountKey]==paidSave)
 print('PASS recollection: full log, explicit confirmation, save rollback, restored fresh pass and protected settlement')
+
+-- Capture guidance comes from the actual projection and blur results.
+a.account={}
+source=a;handlers.onPlayerLogin();source=nil
+act('start')
+car.x,car.y=0,14
+local behind=act('capture')
+assert(behind.total==0 and behind.message:find('left of the vehicle',1,true))
+car.x,car.y=18,0
+local clipped=act('capture')
+assert(clipped.total==0 and clipped.message:find('try the Wide lens',1,true))
+speed=30
+local fast=runWidePass()
+assert(fast.total==0 and fast.auto and fast.message:find('Slow down',1,true))
+assert(a.account[accountKey]==nil)
+speed=3
+car.x=0
+local sharp=act('capture')
+assert(sharp.total==3 and sharp.message=='car: 3 accepted.')
+print('PASS capture guidance: panels behind camera or outside frame, automatic blur rejection and slower retry')
 
 -- Exercise the actual client draw handler with the server snapshots above.
 -- A hollow cell has a 4x4 inset. Its position encodes west/east and lower/upper.

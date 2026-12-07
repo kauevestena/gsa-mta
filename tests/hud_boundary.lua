@@ -365,12 +365,15 @@ localPlayer=a
 function guiGetScreenSize() return 1280,720 end
 function getScreenFromWorldPosition() return nil end
 function tocolor(r,g,b,alpha) return {r,g,b,alpha} end
-local holes,cells,labels
+local holes,cells,labels,lines
 function dxDrawRectangle(x,y,w,h)
     if w==8 and h==8 then cells[#cells+1]={x=x,y=y} end
     if w==4 and h==4 then holes[#holes+1]={x=x,y=y} end
 end
 function dxDrawText(label) labels[#labels+1]=label end
+function dxDrawLine(x1,y1,x2,y2,color,width)
+    lines[#lines+1]={x1=x1,y1=y1,x2=x2,y2=y2,color=color,width=width}
+end
 local binds,chat,sent={}, {}, {}
 function getKeyBoundToCommand(command) return binds[command] end
 function bindKey(k,state,command) assert(state=='down' and type(command)=='string');binds[command]=k end
@@ -393,7 +396,7 @@ local function render(view)
     source=resourceRoot
     handlers['gsa:surveySnapshot'](view)
     source=nil
-    holes,cells,labels={},{},{}
+    holes,cells,labels,lines={},{},{},{}
     handlers.onClientRender()
     return table.concat(labels,'\n')
 end
@@ -489,3 +492,30 @@ assert(blip)
 render({active=false})
 assert(not blip)
 print('PASS training waypoint: restored anchor, square boundary, live distance, HUD and world transitions')
+
+-- Project 2x2 m panel cell outlines (covered vs hollow) and the virtual obstruction box.
+assert(#gap.occluders==1 and gap.occluders[1].min[1]==5.5 and gap.occluders[1].max[1]==6.5)
+a.x,a.y,a.z=0,-2,2
+a.dimension,a.interior=0,0
+function getScreenFromWorldPosition(wx,wy,wz)
+    local dy=wy-a.y
+    if dy<=0.1 then return nil end
+    return 640+500*(wx-a.x)/dy,360-500*(wz-a.z)/dy
+end
+local worldText=render(gap)
+assert(worldText:find('virtual obstruction',1,true))
+assert(#lines==60)
+local greenLines,amberLines=0,0
+for _,line in ipairs(lines) do
+    if line.color[2]==230 then greenLines=greenLines+1
+    elseif line.color[2]==190 then amberLines=amberLines+1 end
+end
+assert(greenLines==24 and amberLines==36)
+render(delivered)
+assert(#lines==48)
+a.dimension=7
+render(gap)
+assert(#lines==0)
+a.dimension=0
+function getScreenFromWorldPosition() return nil end
+print('PASS world overlay: 12 panel cell outlines (covered/gap) and virtual obstruction wireframe')

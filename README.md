@@ -53,7 +53,7 @@ Dying interrupts acquisition. Automatic capture stops, new manual or automatic e
 
 ### Facade recollection in the training HUD
 
-Each target has a 2 × 2 panel diagram. Facing the panels from the south, west is left and height increases upward. Solid squares have qualified observations. Hollow squares still need coverage. Per-panel labels diagnose triangulation status (`Need 2nd view`, `Move 1+ m apart`, `More parallax`, `Ray mismatch`, or `3D ready`), and `/gsastatus` includes each missing feature's diagnostic. The coverage gate uses the combined area across the three panels.
+Each target has a 2 × 2 panel diagram. Facing the panels from the south, west is left and height increases upward. Solid squares have qualified observations. Hollow squares still need coverage. In the 3D view, projected panel cell outlines match covered (green) vs gap (amber) cells and an amber wireframe marks the server-defined virtual obstruction. Per-panel labels diagnose triangulation status (`Need 2nd view`, `Move 1+ m apart`, `More parallax`, `Ray mismatch`, or `3D ready`), and `/gsastatus` includes each missing feature's diagnostic. The coverage gate uses the combined area across the three panels.
 
 QC uses separate synthetic checkpoints 0.03 m above the three panel centers, following the Gate B replay. Correct reconstruction of the ideal centers gives a 0.030 m 3D RMSE against those check observations. The acceptance limit is 0.10 m.
 

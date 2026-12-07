@@ -84,6 +84,19 @@ local function rgba(r,g,b,a) return tocolor(r,g,b,a or 255) end
 local function distance(x,y,z,tx,ty,tz)
     return math.sqrt((x-tx)^2+(y-ty)^2+(z-tz)^2)
 end
+local function drawWorldSegment(ax,ay,az,bx,by,bz,color,width)
+    local sx1,sy1=getScreenFromWorldPosition(ax,ay,az)
+    local sx2,sy2=getScreenFromWorldPosition(bx,by,bz)
+    if sx1 and sy1 and sx2 and sy2 then
+        dxDrawLine(sx1,sy1,sx2,sy2,color,width)
+    end
+end
+local function drawWorldLoop(pts,color,width)
+    for i=1,#pts do
+        local a,b=pts[i],pts[i%#pts+1]
+        drawWorldSegment(a[1],a[2],a[3],b[1],b[2],b[3],color,width)
+    end
+end
 addEventHandler('onClientRender',root,function()
     if not show then return end
     local sw,sh=guiGetScreenSize()
@@ -130,8 +143,8 @@ addEventHandler('onClientRender',root,function()
         if not t.complete and t.diagnostic=='insufficient_parallax' then needsParallax=true end
         local rowY=y+(108+i*20)*scale
         local label=string.upper(t.id)..'  '..status
+        local covered={}
         if state.coverage_required then
-            local covered={}
             for _,id in ipairs(t.cells) do covered[id]=true end
             -- IDs 1/2 are lower west/east; IDs 3/4 are upper west/east.
             for id=1,4 do
@@ -149,12 +162,44 @@ addEventHandler('onClientRender',root,function()
         end
         if same and distance(px,py,pz,t.x,t.y,t.z)<=60 then
             -- Screen projection is a virtual navigation overlay, not a visibility test.
+            local lineW=math.max(1,1.5*scale)
+            if state.coverage_required then
+                for id=1,4 do
+                    local cx=t.x+((id-1)%2-0.5)
+                    local cz=t.z+(math.floor((id-1)/2)-0.5)
+                    local cellColor=covered[id] and green or amber
+                    drawWorldLoop({
+                        {cx-0.5,t.y,cz-0.5},{cx+0.5,t.y,cz-0.5},
+                        {cx+0.5,t.y,cz+0.5},{cx-0.5,t.y,cz+0.5}
+                    },cellColor,lineW)
+                end
+            end
             local sx,sy=getScreenFromWorldPosition(t.x,t.y,t.z)
             if sx and sy then
                 dxDrawRectangle(sx-5*scale,sy-5*scale,10*scale,10*scale,color)
                 local blocked=sight[t.id]==false and ' | view blocked' or ''
                 dxDrawText(string.format('%s | %.0f m%s',t.id,distance(px,py,pz,t.x,t.y,t.z),blocked),
                     sx-115*scale,sy+8*scale,sx+115*scale,sy+28*scale,color,scale,'default-bold','center')
+            end
+        end
+    end
+    if same and not state.settled then
+        local lineW=math.max(1,1.5*scale)
+        for _,box in ipairs(state.occluders or {}) do
+            local lo,hi=box.min,box.max
+            local mx,my,mz=(lo[1]+hi[1])/2,(lo[2]+hi[2])/2,(lo[3]+hi[3])/2
+            if distance(px,py,pz,mx,my,mz)<=60 then
+                local bottom={{lo[1],lo[2],lo[3]},{hi[1],lo[2],lo[3]},{hi[1],hi[2],lo[3]},{lo[1],hi[2],lo[3]}}
+                local top={{lo[1],lo[2],hi[3]},{hi[1],lo[2],hi[3]},{hi[1],hi[2],hi[3]},{lo[1],hi[2],hi[3]}}
+                drawWorldLoop(bottom,amber,lineW)
+                drawWorldLoop(top,amber,lineW)
+                for i=1,4 do
+                    drawWorldSegment(bottom[i][1],bottom[i][2],bottom[i][3],top[i][1],top[i][2],top[i][3],amber,lineW)
+                end
+                local ox,oy=getScreenFromWorldPosition(mx,my,hi[3])
+                if ox and oy then
+                    dxDrawText('virtual obstruction',ox-90*scale,oy-20*scale,ox+90*scale,oy,amber,0.85*scale,'default-bold','center')
+                end
             end
         end
     end

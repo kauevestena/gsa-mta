@@ -45,8 +45,10 @@ assert(snapshots[1].view.observations==nil and snapshots[1].view.account==nil)
 event(a,resourceRoot,'capture');assert(#snapshots==1)
 clock=clock+500;commands.gsacapture(a)
 assert(snapshots[#snapshots].view.total==3)
+for _,t in ipairs(snapshots[#snapshots].view.targets) do assert(t.diagnostic=='single_view') end
 a.x=4;clock=clock+500;event(a,resourceRoot,'capture')
 assert(snapshots[#snapshots].view.reconstructed==3)
+for _,t in ipairs(snapshots[#snapshots].view.targets) do assert(t.diagnostic=='reconstructed') end
 assert(checkpointRMSE(snapshots[#snapshots].view))
 assert(snapshots[#snapshots].view.coverage_required and snapshots[#snapshots].view.coverage==1)
 event(b,resourceRoot,'sync')
@@ -361,6 +363,18 @@ for index,cell in ipairs(cells) do
     end
     assert(inset==((index-1)%4<2),'only the upper row of each panel should be hollow')
 end
+local singleSnap={active=true,dimension=0,interior=0,total=3,reconstructed=0,targets={
+    {id='facade-a',x=-3,y=12,z=2,count=1,complete=false,diagnostic='single_view',cells={}},
+    {id='facade-b',x=0,y=12,z=2,count=1,complete=false,diagnostic='insufficient_parallax',cells={}},
+    {id='facade-c',x=3,y=12,z=2,count=0,complete=false,diagnostic='no_views',cells={}}
+}}
+local singleHud=render(singleSnap)
+assert(singleHud:find('FACADE-A  Need 2nd view',1,true))
+assert(singleHud:find('FACADE-B  More parallax',1,true))
+assert(singleHud:find('FACADE-C  Not captured',1,true))
+assert(singleHud:find('Move sideways across the panels for parallax.',1,true))
+assert(render(capped):find('Move 1+ m apart',1,true))
+assert(render(full):find('3D ready',1,true))
 assert(render(full):find('Deliver product',1,true) and #cells==12 and #holes==0)
 assert(render(capped):find('Log full. Type /gsarecollect.',1,true))
 assert(render(widePass):find('Wide (L)',1,true))

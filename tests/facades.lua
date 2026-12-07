@@ -83,3 +83,32 @@ bad.heading=nil
 bad.camera_to_enu_xyzw={0,0,0,0}
 assert(select(2,F.acquire(oldLens,bad))=='invalid_camera_attitude')
 print('PASS v2 heading and lens replay; invalid or ambiguous attitude rejected')
+
+-- Per-feature triangulation diagnostics distinguish missing views, short baseline,
+-- low convergence angle, ray misclosure, behind-ray, and reconstructed features.
+local diag=F.new()
+local emptyDiag=F.process(diag).diagnostics
+assert(emptyDiag['facade-a']=='no_views' and emptyDiag['facade-b']=='no_views' and emptyDiag['facade-c']=='no_views')
+local function acquireSingle(session,id,origin,pixelOffset)
+    local d=S.sub(refs[id],origin)
+    local px=assert(GSA.camera.project(F.intrinsics,{d[1],-d[3],d[2]}))
+    if pixelOffset then px={px[1]+pixelOffset[1],px[2]+pixelOffset[2]} end
+    assert(F.acquire(session,{id='d'..(#session.observations+1),feature_id=id,pixel=px,origin=origin,tick=#session.observations+1,qualified=true}))
+end
+acquireSingle(diag,'facade-a',{500000,7400000,101})
+assert(F.process(diag).diagnostics['facade-a']=='single_view')
+acquireSingle(diag,'facade-a',{500000.5,7400000,101}) -- 0.5 m baseline < 1 m
+assert(F.process(diag).diagnostics['facade-a']=='short_baseline')
+-- Collinear approach along north has >=1 m baseline but 0 deg convergence on facade-a.
+local col=F.new()
+acquireSingle(col,'facade-a',{500000,7400000,101})
+acquireSingle(col,'facade-a',{500000,7400006,101})
+assert(F.process(col).diagnostics['facade-a']=='insufficient_parallax')
+-- Vertical pixel perturbation creates skew rays with >0.10 m ray separation.
+local skew=F.new()
+acquireSingle(skew,'facade-b',{500000,7400000,101})
+acquireSingle(skew,'facade-b',{500004,7400000,101},{0,8})
+assert(F.process(skew).diagnostics['facade-b']=='ray_separation')
+acquireSingle(skew,'facade-b',{500006,7400000,101})
+assert(F.process(skew).diagnostics['facade-b']=='reconstructed')
+print('PASS per-feature triangulation diagnostics: no_views, single_view, short_baseline, insufficient_parallax, ray_separation, reconstructed')

@@ -90,6 +90,27 @@ local function map_ray(o)
     local lens=F.lenses[o.camera and o.camera.calibration_id or F.standard]
     return GSA.platform.ray(lens.intrinsics,o,o.pixel)
 end
+local diagnosticOrder={'ray_separation','insufficient_parallax','behind_ray','short_baseline','invalid_triangulation'}
+local function featureDiagnostic(observations,best)
+    if best then return 'reconstructed' end
+    if #observations==0 then return 'no_views' end
+    if #observations==1 then return 'single_view' end
+    local reasons={}
+    for i=1,#observations do for j=i+1,#observations do
+        local a,b=observations[i],observations[j]
+        if norm(S.sub(a.origin,b.origin))<1 then
+            reasons.short_baseline=true
+        else
+            local p,reason=C.triangulate(a,b)
+            if p then reasons.ray_separation=true
+            else reasons[reason or 'invalid_triangulation']=true end
+        end
+    end end
+    for _,reason in ipairs(diagnosticOrder) do
+        if reasons[reason] then return reason end
+    end
+    return 'invalid_triangulation'
+end
 function F.process(s)
     local by={}
     local valid=0
@@ -103,7 +124,7 @@ function F.process(s)
             by[o.feature_id][#by[o.feature_id]+1]=map_ray(o)
         end
     end
-    local points,missing={},{}
+    local points,missing,diagnostics={}, {}, {}
     for _,id in ipairs(F.ids) do
         local observations=by[id] or {}
         local best
@@ -116,6 +137,7 @@ function F.process(s)
                     (not best or p.convergence_rad>best.convergence_rad) then best=p end
             end
         end end
+        diagnostics[id]=featureDiagnostic(observations,best)
         if best then points[#points+1]={feature_id=id,enu_m=best.enu_m,
             ray_separation_m=best.ray_separation_m}
         else missing[#missing+1]=id end
@@ -128,7 +150,7 @@ function F.process(s)
         end
         by_panel[id]=cells
     end
-    return {points=points,missing=missing,feature_completeness=#points/#F.ids,
+    return {points=points,missing=missing,diagnostics=diagnostics,feature_completeness=#points/#F.ids,
         valid_fraction=#s.observations>0 and valid/#s.observations or 0,
         coverage_required=s.coverage_required,area_coverage=count/(4*#F.ids),
         covered_area_m2=count,required_area_m2=4*#F.ids,covered_cells=by_panel}

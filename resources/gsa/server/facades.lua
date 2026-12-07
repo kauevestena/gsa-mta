@@ -194,7 +194,13 @@ local function status(p)
     if not valid(p) then return end
     local s=sessions[p];if not s then tell(p,'Use /gsastart.');return end
     local product=F.process(s.data);local q=F.evaluate(product,sceneENU(s,checkpoints))
-    tell(p,string.format('Reconstructed %d/3 features; QC %s; missing: %s',#product.points,q.status,table.concat(product.missing,', ')))
+    local missingLabels={}
+    for _,id in ipairs(product.missing) do
+        local reason=product.diagnostics and product.diagnostics[id]
+        missingLabels[#missingLabels+1]=reason and (id..' ('..reason..')') or id
+    end
+    local missingText=#missingLabels>0 and table.concat(missingLabels,', ') or 'none'
+    tell(p,string.format('Reconstructed %d/3 features; QC %s; missing: %s',#product.points,q.status,missingText))
     if q.rmse_m then tell(p,string.format('Independent synthetic RMSE %.3f m',q.rmse_m)) end
     if product.coverage_required then tell(p,string.format('Sampled area: %d/%d m2 (%.0f%%)',product.covered_area_m2,product.required_area_m2,100*product.area_coverage)) end
     tell(p,string.format('Training anchor: %.1f %.1f %.1f; ledger: %d Coords',s.anchor[1],s.anchor[2],s.anchor[3],s.data.payment))
@@ -241,6 +247,7 @@ local function snapshot(p)
             local position=S.add(session.anchor,panelCenters[id])
             view.targets[i]={id=id,x=position[1],y=position[2],z=position[3],
                 count=counts[id] or 0,complete=complete[id]==true,
+                diagnostic=product.diagnostics and product.diagnostics[id] or nil,
                 cells=product.covered_cells[id]}
         end
     end

@@ -116,9 +116,18 @@ addEventHandler('onClientRender',root,function()
     if state.coverage_required then
         text('Hollow = gap  |  west left, upper cells on top',x+12*scale,y+108*scale)
     end
+    local diagnosticLabels={
+        single_view='Need 2nd view',
+        short_baseline='Move 1+ m apart',
+        ray_separation='Ray mismatch',
+        behind_ray='Invalid ray pair',
+        insufficient_parallax='More parallax'
+    }
+    local needsParallax=false
     for i,t in ipairs(state.targets or {}) do
         local color=t.complete and green or (t.count>0 and amber or white)
-        local status=t.complete and '3D ready' or (t.count>0 and 'More parallax' or 'Not captured')
+        local status=t.complete and '3D ready' or (diagnosticLabels[t.diagnostic] or (t.count>0 and 'More parallax' or 'Not captured'))
+        if not t.complete and t.diagnostic=='insufficient_parallax' then needsParallax=true end
         local rowY=y+(108+i*20)*scale
         local label=string.upper(t.id)..'  '..status
         if state.coverage_required then
@@ -173,6 +182,7 @@ addEventHandler('onClientRender',root,function()
     elseif state.reason=='image_quality' then guide='Image quality too low. Recollect clear views.'
     elseif state.status=='approved' then guide=state.can_save and key('gsa_deliver')..'  Deliver product' or 'Log in to deliver durably.'
     elseif (state.total or 0)==0 then guide=key('gsa_capture')..'  Capture from the starting area'
+    elseif needsParallax then guide='Move sideways across the panels for parallax.'
     else guide='Move east/west 2+ m and capture again.' end
     text(guide,x+12*scale,y+216*scale,cyan,true)
     if outside then

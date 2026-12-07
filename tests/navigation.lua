@@ -123,3 +123,42 @@ assert(up_after[3] > math.cos(tilt), 'gravity correction should reduce tilt erro
 local fwd_after = S.rotate(st_z.body_to_enu_xyzw, {0, 1, 0})
 near(math.atan2(fwd_after[1], fwd_after[2]), 0, 1e-4)
 print('PASS navigation: DMI dry/wet covariance, 2 s ZUPT eligibility and gravity tilt damping')
+
+-- PPK RTS smoother: GNSS outage bracketed by fixes, constant-velocity truck eastbound at 5 m/s.
+do
+    local rng = N.rng(7)
+    local st, hist = N.new('mems'), N.new_history()
+    local truth = function(t) return {1000 + 5 * t, 2000, 50} end
+    local sig = 0.05
+    local function gnssAt(t, avail)
+        local p = truth(t)
+        return {time_s = t, position_enu_m = {p[1] + sig * rng:normal(), p[2] + sig * rng:normal(), p[3] + sig * rng:normal()},
+            sigma_m = sig, solution = avail and 'rtk_fix' or 'unavailable'}
+    end
+    assert(N.update_gnss(st, gnssAt(0, true)))
+    assert(N.record_predicted(hist, st) and N.record_filtered(hist, st))
+    for k = 1, 150 do
+        local t = k * 0.2
+        assert(N.predict_imu(st, {time_s = t, specific_force_body_mps2 = {0, 0, N.gravity_mps2 + 0.1 * rng:normal()},
+            angular_rate_body_rps = {0, 0, 0}, dmi_speed_mps = 5}))
+        assert(N.record_predicted(hist, st))
+        local outage = t > 10 and t <= 20
+        N.update_gnss(st, gnssAt(t, not outage))
+        assert(N.record_filtered(hist, st))
+    end
+    local sm = N.smooth_rts(hist)
+    assert(#sm == 151)
+    local sf, ss = 0, 0
+    for k, e in ipairs(sm) do
+        assert(e.sigma_m <= e.filtered_sigma_m + 1e-9, 'smoothed sigma exceeds filtered at ' .. k)
+        local tp = truth(e.time_s)
+        local f = hist.entries[k].filt.x
+        sf = sf + (f[1] - tp[1])^2 + (f[2] - tp[2])^2
+        ss = ss + (e.position_enu_m[1] - tp[1])^2 + (e.position_enu_m[2] - tp[2])^2
+    end
+    local mid = sm[76] -- t = 15 s, middle of outage
+    assert(mid.sigma_m < 0.7 * mid.filtered_sigma_m, 'outage midpoint should tighten substantially')
+    assert(ss < sf, 'smoothed horizontal error must be lower than filtered: ' .. ss .. ' vs ' .. sf)
+    near(sm[151].sigma_m, sm[151].filtered_sigma_m, 1e-12)
+    print('PASS navigation: RTS smoother tightens outage covariance and reduces error versus forward filter')
+end

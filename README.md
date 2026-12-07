@@ -45,7 +45,7 @@ Run lua5.1 tests/camera.lua resources/gsa and lua5.1 tests/facades.lua resources
 
 ### Leaving before the first exposure
 
-For a logged-in player, starting the training contract saves its location immediately. Reconnect and press F5 to restore the same training area even if the observation log is empty.
+For a logged-in player, starting the training contract saves its location immediately. Reconnect and press F5 to restore the same training area even if the observation log is empty. A cyan marker on the radar and F11 map guides you to the survey start in its original interior and dimension. Outside the capture area, the HUD shows the horizontal distance back to the start.
 
 ### Interruption
 

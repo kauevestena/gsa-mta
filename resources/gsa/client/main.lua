@@ -2,11 +2,34 @@
 local state={active=false}
 local show=true
 local sight={}
+local trainingBlip
+local function inTrainingWorld()
+    return getElementDimension(localPlayer)==state.dimension
+        and getElementInterior(localPlayer)==state.interior
+end
+local function updateTrainingBlip()
+    if not show or not state.active or state.settled or not state.anchor or not inTrainingWorld() then
+        if isElement(trainingBlip) then destroyElement(trainingBlip) end
+        trainingBlip=nil
+        return
+    end
+    local x,y,z=state.anchor[1],state.anchor[2],state.anchor[3]
+    if isElement(trainingBlip) then
+        setElementPosition(trainingBlip,x,y,z)
+    else
+        trainingBlip=createBlip(x,y,z,0,2,105,215,245)
+    end
+    if isElement(trainingBlip) then
+        setElementDimension(trainingBlip,state.dimension)
+        setElementInterior(trainingBlip,state.interior)
+    end
+end
+addEventHandler('onClientElementDimensionChange',localPlayer,updateTrainingBlip,false)
+addEventHandler('onClientElementInteriorChange',localPlayer,updateTrainingBlip,false)
 -- Client view obstruction is advisory only; never transmitted to server.
 setTimer(function()
     sight={}
-    if not show or not state.active or getElementDimension(localPlayer)~=state.dimension
-        or getElementInterior(localPlayer)~=state.interior then return end
+    if not show or not state.active or not inTrainingWorld() then return end
     local x,y,z=getCameraMatrix()
     local ignored=getPedOccupiedVehicle(localPlayer) or localPlayer
     for _,t in ipairs(state.targets or {}) do
@@ -20,7 +43,10 @@ local function request(action)
 end
 addEvent('gsa:surveySnapshot',true)
 addEventHandler('gsa:surveySnapshot',resourceRoot,function(view)
-    if source==resourceRoot and type(view)=='table' then state=view end
+    if source==resourceRoot and type(view)=='table' then
+        state=view
+        updateTrainingBlip()
+    end
 end,false)
 -- Named commands let players rebind keys in MTA Settings > Binds. Defaults avoid
 -- MTA's console (F8) and the stock play gamemode: freeroam F1/F2/J, radio F3,
@@ -32,7 +58,7 @@ local controls={
     {command='gsa_qc',key='F6',label='QC',action=function() request('status') end},
     {command='gsa_deliver',key='F10',label='Deliver',action=function() if state.active then request('deliver') end end},
     {command='gsa_auto',key='k',label='Auto',action=function() if state.active then request('auto') end end},
-    {command='gsa_hud',key='F4',label='HUD',action=function() show=not show end}
+    {command='gsa_hud',key='F4',label='HUD',action=function() show=not show;updateTrainingBlip() end}
 }
 local byCommand={}
 for _,c in ipairs(controls) do byCommand[c.command]=c;addCommandHandler(c.command,c.action) end
@@ -85,7 +111,7 @@ addEventHandler('onClientRender',root,function()
     if state.coverage_required then
         text(string.format('Area: %.0f%% (%d/%d m2) | need 90%%',(state.coverage or 0)*100,state.area_m2 or 0,state.required_area_m2 or 12),x+12*scale,y+90*scale,cyan,true)
     else text('Legacy training: feature-only QC',x+12*scale,y+90*scale) end
-    local same=getElementDimension(localPlayer)==state.dimension and getElementInterior(localPlayer)==state.interior
+    local same=inTrainingWorld()
     local px,py,pz=getElementPosition(localPlayer)
     if state.coverage_required then
         text('Hollow = gap  |  west left, upper cells on top',x+12*scale,y+108*scale)
@@ -126,11 +152,21 @@ addEventHandler('onClientRender',root,function()
     local qc=state.settled and 'Delivered' or (state.status or 'pending')
     local metric=state.rmse and string.format(' | RMSE %.3f m',state.rmse) or ''
     text('QC: '..qc..metric,x+12*scale,y+194*scale,(state.status=='approved' or state.settled) and green or amber,true)
+    local east,north,outside
+    if same and state.anchor and not state.settled then
+        local x,y=px,py
+        local vehicle=getPedOccupiedVehicle(localPlayer)
+        if vehicle then x,y=getElementPosition(vehicle) end
+        east,north=x-state.anchor[1],y-state.anchor[2]
+        local halfWidth=state.training_half_width_m
+        outside=halfWidth and (math.abs(east)>halfWidth or math.abs(north)>halfWidth)
+    end
     local guide
     if not same then guide='Return to original interior / dimension.'
     elseif state.settled then guide='Training ledger: '..tostring(state.payment or 0)..' Coords'
     elseif state.wasted then guide='Respawn to resume acquisition.'
     elseif state.limit_reached and state.status~='approved' then guide='Log full. Type /gsarecollect.'
+    elseif outside and state.status~='approved' then guide='Return to the training area.'
     elseif state.reason=='coverage_limit' then
         guide=state.lens=='Standard' and 'Make a wider pass or try the wide lens ('..key('gsa_lens')..').' or 'Make a wider pass facing the hollow cells.'
     elseif state.reason=='rmse_limit' then guide='Position error too high. Recheck viewpoints.'
@@ -139,9 +175,11 @@ addEventHandler('onClientRender',root,function()
     elseif (state.total or 0)==0 then guide=key('gsa_capture')..'  Capture from the starting area'
     else guide='Move east/west 2+ m and capture again.' end
     text(guide,x+12*scale,y+216*scale,cyan,true)
-    if same and state.anchor and not state.settled then
-        local ax,ay=state.anchor[1],state.anchor[2]
-        text(string.format('Offset: E %+.1f m  N %+.1f m',px-ax,py-ay),x+12*scale,y+238*scale)
+    if outside then
+        local hint=isElement(trainingBlip) and ' | cyan map marker' or ''
+        text(string.format('Anchor: %.0f m away',math.sqrt(east^2+north^2))..hint,x+12*scale,y+238*scale)
+    elseif east then
+        text(string.format('Offset: E %+.1f m  N %+.1f m',east,north),x+12*scale,y+238*scale)
     end
     text(string.format('%s | %s (%s) | AUTO %s (%s)',state.platform or 'handheld',state.lens or 'Standard',key('gsa_lens'),state.auto and 'ON' or 'OFF',key('gsa_auto')),x+12*scale,y+258*scale,cyan,true)
     text(key('gsa_capture')..' Capture | '..key('gsa_qc')..' QC | '..key('gsa_deliver')..' Deliver',x+12*scale,y+278*scale)

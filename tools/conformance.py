@@ -56,6 +56,7 @@ def main():
         facade_output, rev, facade_digest)
     run(sys.executable, facade_checker, "--results", facade_output)
     run(args.lua, str(ROOT / "tests/camera.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/calibration.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/facades.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/hud_boundary.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/navigation.lua"), str(resource))

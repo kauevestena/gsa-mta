@@ -67,6 +67,8 @@ The automated resource test drives the server handlers with simulated positions,
 
 If the 120-observation log fills before QC passes, type `/gsarecollect` in chat for the reset prompt. `/gsarecollect confirm` clears observations from the unfinished survey and stops automatic capture. The training area and selected lens carry over to the new pass.
 
+To move the training targets to your current location (or start a fresh practice pass after delivery), type `/gsanew confirm` in chat. Your selected lens and 400-Coords training ledger carry over, and the ledger pays 400 Coords at most once per account.
+
 ### Choosing a lens on a facade pass
 
 Press **L** (default binding) or use `/gsalens` during an active contract to switch between two synthetic pinhole calibrations. Manual and automatic exposures use the selected lens. You can change lenses between viewpoints and process both sets of observations together.

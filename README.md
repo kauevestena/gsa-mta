@@ -43,6 +43,10 @@ This is an interactive HUD teaching increment using three virtual features north
 
 Run lua5.1 tests/camera.lua resources/gsa and lua5.1 tests/facades.lua resources/gsa (also Lua 5.4). The HUD boundary test runs with mocked MTA APIs and checks per-player snapshots, rejected spoofed requests, command/event throttling and lifecycle reset. Local facade and HUD tests supplement the shared suites.
 
+### Leaving before the first exposure
+
+For a logged-in player, starting the training contract saves its location immediately. Reconnect and press F5 to restore the same training area even if the observation log is empty.
+
 ### Interruption
 
 Dying interrupts acquisition. Automatic capture stops, new manual or automatic exposures are refused until the player respawns, and the HUD asks for a respawn. Observations committed before the interruption, the contract, lens selection and any settlement are kept. Calm and hazardous contract variants are not implemented yet; this rule is the shared interruption behaviour both will use.

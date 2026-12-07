@@ -22,8 +22,8 @@ function isPedDead(p) return p.dead==true end
 function getElementVelocity() return 0,0,0 end
 function setTimer(fn) timer=fn end
 function getElementPosition(p) return p.x,p.y,p.z end
-function getElementDimension() return 0 end
-function getElementInterior() return 0 end
+function getElementDimension(p) return p.dimension or 0 end
+function getElementInterior(p) return p.interior or 0 end
 function getTickCount() return clock end
 function outputChatBox() end
 function triggerClientEvent(p,name,element,view)
@@ -61,6 +61,7 @@ print('PASS HUD boundary: private state, spoof rejection, action whitelist, shar
 -- which cells are visible. Only MTA movement, clock and account I/O are doubles.
 local car={x=0,y=0,z=0}
 local account={}
+local accountKey='gsa.facade.training.v1'
 a.x,a.y,a.z=0,0,0
 a.account=account
 function getPedOccupiedVehicle(p) return p==a and car or false end
@@ -87,7 +88,21 @@ local function reconnect()
     assert(not act('sync').active)
     return act('start')
 end
-act('start')
+failSave=true
+local refusedStart=act('start')
+assert(not refusedStart.active and refusedStart.message:find('Save failed',1,true))
+assert(account[accountKey]==nil)
+failSave=false
+local started=act('start')
+assert(started.active and started.total==0 and account[accountKey])
+a.x,a.y,a.z=50,60,7
+a.dimension,a.interior=7,5
+local resumedStart=reconnect()
+assert(resumedStart.total==0 and table.concat(resumedStart.anchor,',')==table.concat(started.anchor,','))
+assert(resumedStart.dimension==started.dimension and resumedStart.interior==started.interior)
+a.x,a.y,a.z=0,0,0
+a.dimension,a.interior=0,0
+print('PASS contract start: failed save can be retried; empty log restores the original world and anchor')
 car.y=10
 for x=-9,9,1.5 do
     car.x=x
@@ -198,11 +213,12 @@ print('PASS two differently tilted vehicle captures, unavailable attitude, reloa
 a.account={}
 source=a;handlers.onPlayerLogin();source=nil
 act('start')
+local emptySave=a.account[accountKey]
 car.x,car.y,pitch,roll=-3,0,0,0
 failSave=true
 local refused=act('capture')
 assert(refused.total==0 and refused.message:find('Save failed',1,true))
-assert(a.account['gsa.facade.training.v1']==nil)
+assert(a.account[accountKey]==emptySave)
 failSave=false
 assert(act('capture').total==3)
 assert(act('auto').auto)
@@ -235,7 +251,6 @@ local capped=act('capture')
 assert(capped.total==120 and capped.limit_reached and capped.reconstructed==0 and not capped.auto)
 assert(act('capture').message:find('Observation log full',1,true))
 assert(not act('auto').auto)
-local accountKey='gsa.facade.training.v1'
 local cappedSave=a.account[accountKey]
 
 local function recollect(...)
@@ -270,6 +285,7 @@ print('PASS recollection: full log, explicit confirmation, save rollback, restor
 a.account={}
 source=a;handlers.onPlayerLogin();source=nil
 act('start')
+local beforeBadViews=a.account[accountKey]
 car.x,car.y=0,14
 local behind=act('capture')
 assert(behind.total==0 and behind.message:find('left of the vehicle',1,true))
@@ -279,7 +295,7 @@ assert(clipped.total==0 and clipped.message:find('try the Wide lens',1,true))
 speed=30
 local fast=runWidePass()
 assert(fast.total==0 and fast.auto and fast.message:find('Slow down',1,true))
-assert(a.account[accountKey]==nil)
+assert(a.account[accountKey]==beforeBadViews)
 speed=3
 car.x=0
 local sharp=act('capture')

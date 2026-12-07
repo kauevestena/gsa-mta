@@ -49,6 +49,8 @@ Dying interrupts acquisition. Automatic capture stops, new manual or automatic e
 
 Each target has a 2 × 2 panel diagram. Facing the panels from the south, west is left and height increases upward. Solid squares have qualified observations. Hollow squares still need coverage. “3D ready” describes reconstruction of the feature at the center. The coverage gate uses the combined area across the three panels.
 
+QC uses separate synthetic checkpoints 0.03 m above the three panel centers, following the Gate B replay. Correct reconstruction of the ideal centers gives a 0.030 m 3D RMSE against those check observations. The acceptance limit is 0.10 m.
+
 To exercise the field sequence in a client, start a **new** training contract while logged in, on flat open ground with room to drive east. Use the anchor offsets in the HUD. The target centers are 12 m north of the anchor.
 
 1. Drive an automobile east about 10 m north of the anchor, with its left-mounted camera facing the panels. Use the standard lens and make a slow pass from 9 m west to 9 m east, taking manual captures about every 1.5 m. In the flat synthetic test, this reconstructs all three centers while leaving both upper cells on each panel hollow. F6 shows 6/12 m² and F10 refuses delivery.

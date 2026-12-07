@@ -5,6 +5,9 @@ local handlers,commands,snapshots={}, {}, {}
 root={};resourceRoot={}
 local a,b={player=true,x=0,y=0,z=0},{player=true,x=50,y=50,z=0}
 local clock=1000
+local function checkpointRMSE(view)
+    return view.rmse and math.abs(view.rmse-0.03)<1e-6
+end
 function addCommandHandler(name,fn) commands[name]=fn end
 function addEvent() end
 function addEventHandler(name,element,fn) handlers[name]=fn end
@@ -44,6 +47,7 @@ clock=clock+500;commands.gsacapture(a)
 assert(snapshots[#snapshots].view.total==3)
 a.x=4;clock=clock+500;event(a,resourceRoot,'capture')
 assert(snapshots[#snapshots].view.reconstructed==3)
+assert(checkpointRMSE(snapshots[#snapshots].view))
 assert(snapshots[#snapshots].view.coverage_required and snapshots[#snapshots].view.coverage==1)
 event(b,resourceRoot,'sync')
 assert(snapshots[#snapshots].p==b and not snapshots[#snapshots].view.active)
@@ -155,7 +159,7 @@ local switched=act('lens')
 assert(switched.lens=='Wide' and switched.total==standard.total and switched.area_m2==6)
 assert(reconnect().lens=='Wide')
 local widePass=closePass()
-assert(widePass.area_m2==12 and widePass.status=='approved' and widePass.rmse<1e-6)
+assert(widePass.area_m2==12 and widePass.status=='approved' and checkpointRMSE(widePass))
 local data=GSA.codec.decode(a.account['gsa.facade.training.v1']).data
 assert(data.schema_version==3)
 for i,o in ipairs(data.observations) do
@@ -179,13 +183,13 @@ pitch,roll=12,8
 assert(act('capture').total==3)
 car.x,pitch,roll=4,-7,-10
 local inclined=act('capture')
-assert(inclined.reconstructed==3 and inclined.rmse<1e-6 and inclined.status=='approved')
+assert(inclined.reconstructed==3 and checkpointRMSE(inclined) and inclined.status=='approved')
 local inclinedSave=GSA.codec.decode(a.account['gsa.facade.training.v1'])
 for _,o in ipairs(inclinedSave.data.observations) do
     assert(#o.camera_to_enu_xyzw==4 and o.heading==nil)
 end
 local restoredInclined=reconnect()
-assert(restoredInclined.reconstructed==3 and restoredInclined.rmse<1e-6)
+assert(restoredInclined.reconstructed==3 and checkpointRMSE(restoredInclined))
 assert(act('deliver').payment==400)
 print('PASS two differently tilted vehicle captures, unavailable attitude, reload and delivery')
 

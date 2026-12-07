@@ -367,6 +367,133 @@ function N.gnss_age_s(state)
     return state.time_s - state.last_gnss_time_s
 end
 
+-- Post-processing (PPK) Rauch-Tung-Striebel smoother over position/velocity.
+-- history = N.new_history(); after predict_imu call N.record_predicted, after all updates N.record_filtered.
+function N.new_history() return {entries = {}} end
+
+local function snapshot(state)
+    local P = {}
+    for i = 1, 6 do P[i] = {}; for j = 1, 6 do P[i][j] = state.P[i][j] end end
+    return {
+        x = {state.position_enu_m[1], state.position_enu_m[2], state.position_enu_m[3],
+            state.velocity_enu_mps[1], state.velocity_enu_mps[2], state.velocity_enu_mps[3]},
+        P = P
+    }
+end
+
+function N.record_predicted(history, state)
+    if not state.initialized then return false, 'uninitialized' end
+    local last = history.entries[#history.entries]
+    if last and state.time_s < last.time_s then return false, 'nonmonotone_time' end
+    local snap = snapshot(state)
+    history.entries[#history.entries + 1] = {time_s = state.time_s, pred = snap}
+    return true
+end
+
+function N.record_filtered(history, state)
+    local e = history.entries[#history.entries]
+    if not e or not state.initialized then return false, 'no_epoch' end
+    e.filt = snapshot(state)
+    return true
+end
+
+local function inv6(m)
+    local n = 6
+    local a = {}
+    for i = 1, n do
+        a[i] = {}
+        for j = 1, n do a[i][j] = m[i][j]; a[i][n + j] = (i == j) and 1 or 0 end
+    end
+    for c = 1, n do
+        local piv = c
+        for r = c + 1, n do if math.abs(a[r][c]) > math.abs(a[piv][c]) then piv = r end end
+        if not finite(a[piv][c]) or math.abs(a[piv][c]) < 1e-14 then return nil end
+        a[c], a[piv] = a[piv], a[c]
+        local d = a[c][c]
+        for j = 1, 2 * n do a[c][j] = a[c][j] / d end
+        for r = 1, n do
+            if r ~= c then
+                local f = a[r][c]
+                if f ~= 0 then for j = 1, 2 * n do a[r][j] = a[r][j] - f * a[c][j] end end
+            end
+        end
+    end
+    local out = {}
+    for i = 1, n do out[i] = {}; for j = 1, n do out[i][j] = a[i][n + j] end end
+    return out
+end
+
+-- Returns an array of {time_s, position_enu_m, velocity_enu_mps, sigma_m, filtered_sigma_m} per epoch.
+function N.smooth_rts(history)
+    local E = history.entries
+    local n = #E
+    if n == 0 then return {} end
+    for k = 1, n do assert(E[k].filt, 'epoch ' .. k .. ' has no filtered state') end
+    local xs, Ps = {}, {}
+    xs[n] = E[n].filt.x
+    Ps[n] = E[n].filt.P
+    for k = n - 1, 1, -1 do
+        local f, nxt = E[k].filt, E[k + 1]
+        local dt = nxt.time_s - E[k].time_s
+        local Pp_inv = inv6(nxt.pred.P)
+        if not Pp_inv then
+            xs[k], Ps[k] = f.x, f.P
+        else
+            -- C = Pf * F^T * Ppred^-1 with F = [[I, dt I], [0, I]]
+            local FT = zeros(6, 6)
+            for i = 1, 6 do FT[i][i] = 1 end
+            for i = 1, 3 do FT[i + 3][i] = dt end
+            local PfFT = zeros(6, 6)
+            for i = 1, 6 do for j = 1, 6 do
+                local sum = 0
+                for m = 1, 6 do sum = sum + f.P[i][m] * FT[m][j] end
+                PfFT[i][j] = sum
+            end end
+            local C = zeros(6, 6)
+            for i = 1, 6 do for j = 1, 6 do
+                local sum = 0
+                for m = 1, 6 do sum = sum + PfFT[i][m] * Pp_inv[m][j] end
+                C[i][j] = sum
+            end end
+            local dx = {}
+            for i = 1, 6 do dx[i] = xs[k + 1][i] - nxt.pred.x[i] end
+            local x = {}
+            for i = 1, 6 do
+                local sum = f.x[i]
+                for j = 1, 6 do sum = sum + C[i][j] * dx[j] end
+                x[i] = sum
+            end
+            local dP = zeros(6, 6)
+            for i = 1, 6 do for j = 1, 6 do dP[i][j] = Ps[k + 1][i][j] - nxt.pred.P[i][j] end end
+            local CdP = zeros(6, 6)
+            for i = 1, 6 do for j = 1, 6 do
+                local sum = 0
+                for m = 1, 6 do sum = sum + C[i][m] * dP[m][j] end
+                CdP[i][j] = sum
+            end end
+            local P = zeros(6, 6)
+            for i = 1, 6 do for j = i, 6 do
+                local sum = f.P[i][j]
+                for m = 1, 6 do sum = sum + CdP[i][m] * C[j][m] end
+                P[i][j] = sum; P[j][i] = sum
+            end end
+            xs[k], Ps[k] = x, P
+        end
+    end
+    local out = {}
+    for k = 1, n do
+        local P, F = Ps[k], E[k].filt.P
+        out[k] = {
+            time_s = E[k].time_s,
+            position_enu_m = {xs[k][1], xs[k][2], xs[k][3]},
+            velocity_enu_mps = {xs[k][4], xs[k][5], xs[k][6]},
+            sigma_m = math.sqrt(math.max(0, P[1][1] + P[2][2] + P[3][3])),
+            filtered_sigma_m = math.sqrt(math.max(0, F[1][1] + F[2][2] + F[3][3]))
+        }
+    end
+    return out
+end
+
 -- Step a teaching GNSS/IMU/DMI/ZUPT tracker from a sampled trajectory state.
 -- Acquisition may supply true sample inputs; the returned estimate never copies true position directly.
 function N.track_sample(tracker, sample)

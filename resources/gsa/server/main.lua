@@ -1,6 +1,6 @@
 -- MTA boundary only. No client event can submit coordinates or award unlocks.
 addEventHandler("onResourceStart", resourceRoot, function()
-    outputDebugString("GSA survey core 0.1.0 loaded; gameplay integration pending.")
+    outputDebugString("GSA mobile mapping training loaded.")
 end)
 addCommandHandler("gsaenu", function(player)
     if not isElement(player) or getElementType(player)~="player" then return end

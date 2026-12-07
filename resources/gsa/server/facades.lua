@@ -93,6 +93,15 @@ local function persist(p,s)
     return setAccountData(a,key,J.encode(s))
 end
 local limitMessage='Observation log full. Use /gsarecollect to start a fresh pass.'
+-- Give one actionable hint when several panels fail in the same exposure.
+local captureHints={
+    {'observation_limit',limitMessage},
+    {'motion_blur','Slow down to reduce motion blur.'},
+    {'synthetic_occlusion','Move to clear the virtual obstruction.'},
+    {'grazing_view','Approach the panels from the south.'},
+    {'behind_camera','Keep panels north on foot or to the left of the vehicle.'},
+    {'outside_image','Back away or try the Wide lens.'}
+}
 local function capture(p,quiet,frame)
     if not valid(p) then return end
     local s=sessions[p]
@@ -146,8 +155,16 @@ local function capture(p,quiet,frame)
         return
     end
     if #s.data.observations>=F.observation_limit then auto[p]=nil end
-    local reasons={};for reason in pairs(rejected) do reasons[#reasons+1]=reason end;table.sort(reasons)
-    local message=string.format('%s: %d accepted. %s',frame.profile,count,table.concat(reasons,', '))
+    local message=string.format('%s: %d accepted.',frame.profile,count)
+    local hint
+    for _,option in ipairs(captureHints) do
+        if rejected[option[1]] then hint=option[2];break end
+    end
+    if hint then
+        message=message..' '..hint
+    elseif next(rejected) then
+        message=message..' Some observations could not be recorded. Try another position.'
+    end
     if quiet then feedback[p]=message else tell(p,message) end
 end
 local function recollect(p,confirmation)

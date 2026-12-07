@@ -1,6 +1,6 @@
 -- MTA API doubles: exercise event ownership, throttle, private snapshots and lifecycle.
 local resource=assert(arg[1])
-for _,p in ipairs({'codec','science','navigation','camera','platform','quality','facades'}) do dofile(resource..'/core/'..p..'.lua') end
+for _,p in ipairs({'codec','science','navigation','calibration','camera','platform','quality','facades'}) do dofile(resource..'/core/'..p..'.lua') end
 local handlers,commands,snapshots={}, {}, {}
 root={};resourceRoot={}
 local a,b={player=true,x=0,y=0,z=0},{player=true,x=50,y=50,z=0}
@@ -11,8 +11,8 @@ end
 function addCommandHandler(name,fn) commands[name]=fn end
 function addEvent() end
 function addEventHandler(name,element,fn) handlers[name]=fn end
-function isElement(p) return type(p)=='table' and p.player==true end
-function getElementType() return 'player' end
+function isElement(p) return type(p)=='table' and (p.player==true or p.vehicle==true) end
+function getElementType(el) return el and el.vehicle and 'vehicle' or 'player' end
 function getPlayerAccount(p) return p.account end
 function isGuestAccount() return false end
 function getAccountData() return false end
@@ -62,7 +62,7 @@ print('PASS HUD boundary: private state, spoof rejection, action whitelist, shar
 
 -- Drive a close pass past the three virtual panels. Real acquisition decides
 -- which cells are visible. Only MTA movement, clock and account I/O are doubles.
-local car={x=0,y=0,z=0}
+local car={vehicle=true,x=0,y=0,z=0}
 local account={}
 local accountKey='gsa.facade.training.v1'
 a.x,a.y,a.z=0,0,0
@@ -557,3 +557,35 @@ local imuHud=render(imuQc)
 assert(imuHud:find('GNSS/IMU pose ~',1,true) and imuHud:find('(P)',1,true))
 assert(render(full):find('ideal pose (P)',1,true))
 print('PASS pose mode toggle: GNSS/IMU noisy pose pass, non-exact RMSE, save/reload and HUD status')
+
+-- Vehicle collision disturbs the server-only physical mount; /gsacalibrate aligns estimated mount.
+a.account={}
+source=a;handlers.onPlayerLogin();source=nil
+car.x,car.y,pitch,roll=0,0,0,0
+speed=3
+assert(not act('start').mount_disturbed and snapshots[#snapshots].view.mount_revision==1)
+source=car;handlers.onVehicleDamage(30);source=nil -- below threshold
+assert(not snapshots[#snapshots].view.mount_disturbed)
+source=car;handlers.onVehicleDamage(140);source=nil
+local disturbed=snapshots[#snapshots].view
+assert(disturbed.mount_disturbed and disturbed.mount_revision==1 and disturbed.mount==nil)
+assert(render(disturbed):find('Mount disturbed. Stop and type /gsacalibrate.',1,true))
+
+clock=clock+500;commands.gsacalibrate(a)
+assert(snapshots[#snapshots].view.mount_disturbed,'must stop before calibrating')
+assert(snapshots[#snapshots].view.message:find('Stop the vehicle',1,true))
+speed=0
+clock=clock+500;commands.gsacalibrate(a)
+local cal=snapshots[#snapshots].view
+assert(not cal.mount_disturbed and cal.mount_revision==2)
+assert(cal.message:find('Mount calibrated (rev 2',1,true))
+local restoredCal=reconnect()
+assert(not restoredCal.mount_disturbed and restoredCal.mount_revision==2)
+
+car.x,car.y=0,0
+assert(act('capture').total==3)
+car.x=4
+local calQc=act('capture')
+assert(calQc.reconstructed==3 and calQc.status=='approved' and checkpointRMSE(calQc))
+assert(act('deliver').payment==400)
+print('PASS vehicle impact calibration: damage threshold, no truth leak, stopped /gsacalibrate, reload and delivery')

@@ -32,19 +32,36 @@ function P.body_rotation(rx,ry,rz)
     local qz={0,0,math.sin(z),math.cos(z)}
     return S.compose_rotation(qz,S.compose_rotation(qx,qy))
 end
-function P.pose_from_body(position,body,profile)
-    assert(vec(position) and profile and vec(profile.lever) and finite(profile.yaw),'invalid platform pose')
+local function rpyQuat(r,p,y)
+    local rx,py,yz=0.5*r,0.5*p,0.5*y
+    local qx={math.sin(rx),0,0,math.cos(rx)}
+    local qy={0,math.sin(py),0,math.cos(py)}
+    local qz={0,0,math.sin(yz),math.cos(yz)}
+    return S.compose_rotation(qz,S.compose_rotation(qy,qx))
+end
+function P.nominal_camera_to_body(profile)
     local yaw=profile.yaw/2
     local mountYaw={0,0,math.sin(yaw),math.cos(yaw)}
-    local cameraToBody=S.compose_rotation(mountYaw,{-math.sqrt(0.5),0,0,math.sqrt(0.5)})
+    return S.compose_rotation(mountYaw,{-math.sqrt(0.5),0,0,math.sqrt(0.5)})
+end
+function P.pose_from_body(position,body,profile,mount_adjustment)
+    assert(vec(position) and profile and vec(profile.lever) and finite(profile.yaw),'invalid platform pose')
+    local cameraToBody=P.nominal_camera_to_body(profile)
     local lever=profile.lever
-    return {origin=S.add(position,S.rotate(body,{-lever[2],lever[1],lever[3]})),
+    local bodyLever={-lever[2],lever[1],lever[3]}
+    if mount_adjustment then
+        local dl=mount_adjustment.lever_delta_m
+        if dl then bodyLever={bodyLever[1]+dl[1],bodyLever[2]+dl[2],bodyLever[3]+dl[3]} end
+        local br=mount_adjustment.boresight_rpy_rad
+        if br then cameraToBody=S.compose_rotation(rpyQuat(br[1],br[2],br[3]),cameraToBody) end
+    end
+    return {origin=S.add(position,S.rotate(body,bodyLever)),
         camera_to_enu_xyzw=S.compose_rotation(body,cameraToBody)}
 end
-function P.vehicle_pose(position,rx,ry,rz,profile)
+function P.vehicle_pose(position,rx,ry,rz,profile,mount_adjustment)
     local body,err=P.body_rotation(rx,ry,rz)
     if not body then return nil,err end
-    return P.pose_from_body(position,body,profile)
+    return P.pose_from_body(position,body,profile,mount_adjustment)
 end
 
 function P.to_camera(pose,v)

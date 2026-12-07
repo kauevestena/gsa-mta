@@ -225,6 +225,7 @@ addEventHandler('onClientRender',root,function()
     elseif state.wasted then guide='Respawn to resume acquisition.'
     elseif state.limit_reached and state.status~='approved' then guide='Log full. Type /gsarecollect.'
     elseif outside and state.status~='approved' then guide='Return to the training area.'
+    elseif state.mount_disturbed and state.platform~='handheld' then guide='Mount disturbed. Stop and type /gsacalibrate.'
     elseif state.reason=='coverage_limit' then
         guide=state.lens=='Standard' and 'Make a wider pass or try the wide lens ('..key('gsa_lens')..').' or 'Make a wider pass facing the hollow cells.'
     elseif state.reason=='rmse_limit' then guide='Position error too high. Recheck viewpoints.'

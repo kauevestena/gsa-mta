@@ -86,6 +86,8 @@ Each new observation references its versioned intrinsics and records the platfor
 
 The bicycle and car mounts follow the server-reported vehicle attitude. Pitch and bank rotate the camera offset as well as its viewing direction. Projection, coverage sampling and translational image blur use that orientation. Each vehicle observation saves its camera-to-ENU quaternion in xyzw order. Reconstruction uses the orientation saved at exposure time. Earlier observations replay with their recorded heading, or the original north-facing default.
 
+A hard vehicle collision (`onVehicleDamage` loss ≥ 60) shifts the server-only physical vehicle mount relative to the estimated calibration. The HUD warns `Mount disturbed. Stop and type /gsacalibrate.`; stopping the vehicle in the training area and running `/gsacalibrate` solves updated spatial extrinsics against synthetic check planes, increments the mount revision, and preserves calibration isolation from the client.
+
 The server requests the explicit Z-X-Y rotation order. At zero rotation the vehicle axes are right, forward and up. The sensor axes are right, down and forward, and the mount looks to the vehicle's left. The full attitude is still an ideal teaching pose. Integrated navigation and angular-rate blur remain future work.
 
 For an in-client check, start the facade contract near sloped ground, acquire one view on level ground and a second view on the slope with the left-mounted camera facing the same panels. Inspect coverage and reconstruction, reconnect and compare QC. Headless tests exercise fixed rotations and simulated vehicle poses; this field procedure still needs an actual MTA run.

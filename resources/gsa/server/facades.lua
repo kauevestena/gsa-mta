@@ -13,6 +13,7 @@ local function accountKey(p)
     return a
 end
 local key='gsa.facade.training.v1'
+local trainingHalfWidth=30
 local panelCenters={
     ['facade-a']={-3,12,2},
     ['facade-b']={0,12,2},
@@ -61,6 +62,10 @@ local function platformFrame(p)
 end
 local function eligible(p,s)
     return getElementDimension(p)==s.dimension and getElementInterior(p)==s.interior
+end
+local function inTrainingArea(position,s)
+    return math.abs(position[1]-s.anchor[1])<=trainingHalfWidth
+        and math.abs(position[2]-s.anchor[2])<=trainingHalfWidth
 end
 -- Save the anchor and world as well as the observation and settlement state.
 local function persist(p,s)
@@ -117,7 +122,7 @@ local function capture(p,quiet,frame)
         if not frame then if not quiet then tell(p,err) end;return end
     end
     local pos=S.to_engine(frame.position)
-    if math.abs(pos[1]-s.anchor[1])>30 or math.abs(pos[2]-s.anchor[2])>30 then
+    if not inTrainingArea(pos,s) then
         if not quiet then tell(p,'Return to the training area.') end;return
     end
     local pose=frame.pose
@@ -220,6 +225,7 @@ local function snapshot(p)
             if o.qualified then counts[o.feature_id]=(counts[o.feature_id] or 0)+1 end
         end
         view.anchor=session.anchor;view.dimension=session.dimension;view.interior=session.interior
+        view.training_half_width_m=trainingHalfWidth
         view.total=#session.data.observations;view.reconstructed=#product.points
         view.limit_reached=view.total>=F.observation_limit
         view.status=q.status;view.rmse=q.rmse_m;view.reason=q.reason
@@ -314,8 +320,7 @@ setTimer(function()
             if valid(p) then snapshot(p) end
         else
             local frame=eligible(p,session) and platformFrame(p) or nil
-            local pos=frame and S.to_engine(frame.position)
-            if not frame or math.abs(pos[1]-session.anchor[1])>30 or math.abs(pos[2]-session.anchor[2])>30 then
+            if not frame or not inTrainingArea(S.to_engine(frame.position),session) then
                 track.previous=nil;track.distance=0
             else
                 local trigger=P.step(track,{position=frame.position,time_ms=getTickCount(),key=frame.key},P.profiles[frame.profile].spacing)

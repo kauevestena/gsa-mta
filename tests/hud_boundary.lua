@@ -302,6 +302,14 @@ local sharp=act('capture')
 assert(sharp.total==3 and sharp.message=='car: 3 accepted.')
 print('PASS capture guidance: panels behind camera or outside frame, automatic blur rejection and slower retry')
 
+car.x,car.y=30,30
+local corner=act('capture')
+assert(corner.training_half_width_m==30 and not corner.message:find('Return to the training area',1,true))
+car.x=30.01
+local outsideCapture=act('capture')
+assert(outsideCapture.message=='Return to the training area.' and outsideCapture.total==corner.total)
+car.x,car.y=0,0
+
 -- Exercise the actual client draw handler with the server snapshots above.
 -- A hollow cell has a 4x4 inset. Its position encodes west/east and lower/upper.
 localPlayer=a
@@ -319,6 +327,18 @@ function getKeyBoundToCommand(command) return binds[command] end
 function bindKey(k,state,command) assert(state=='down' and type(command)=='string');binds[command]=k end
 function outputChatBox(text) chat[#chat+1]=text end
 function triggerServerEvent(name,element,action) sent[#sent+1]=action end
+local blip
+local playerIsElement=isElement
+function isElement(element) return playerIsElement(element) or (blip~=nil and element==blip) end
+function createBlip(x,y,z,icon,size,r,g,b)
+    assert(not blip and icon==0 and size==2 and r==105 and g==215 and b==245)
+    blip={x=x,y=y,z=z}
+    return blip
+end
+function destroyElement(element) assert(element==blip);blip=nil end
+function setElementPosition(element,x,y,z) element.x,element.y,element.z=x,y,z end
+function setElementDimension(element,dimension) element.dimension=dimension end
+function setElementInterior(element,interior) element.interior=interior end
 dofile(resource..'/client/main.lua')
 local function render(view)
     source=resourceRoot
@@ -373,3 +393,38 @@ for k,v in pairs(gap) do wastedView[k]=v end
 wastedView.wasted=true
 assert(render(wastedView):find('Respawn to resume',1,true))
 print('PASS client controls: rebindable commands, non-conflicting defaults, HUD shows bound keys')
+
+car.x,car.y=30,30
+assert(render(resumedStart):find('Offset: E +30.0 m  N +30.0 m',1,true))
+local anchorBlip=assert(blip)
+assert(anchorBlip.x==resumedStart.anchor[1] and anchorBlip.y==resumedStart.anchor[2]
+    and anchorBlip.z==resumedStart.anchor[3])
+car.x,car.y=30.01,40
+local distant=render(resumedStart)
+assert(distant:find('Return to the training area.',1,true))
+assert(distant:find('Anchor: 50 m away | cyan map marker',1,true) and blip==anchorBlip)
+assert(render(full):find('Deliver product',1,true), 'delivery is available from outside the capture area')
+
+a.dimension=7
+handlers.onClientElementDimensionChange(0,7)
+assert(not blip and render(resumedStart):find('Return to original interior',1,true))
+a.dimension=0
+handlers.onClientElementDimensionChange(7,0)
+assert(blip)
+a.interior=5
+handlers.onClientElementInteriorChange(0,5)
+assert(not blip)
+a.interior=0
+handlers.onClientElementInteriorChange(5,0)
+assert(blip)
+commands.gsa_hud()
+assert(not blip)
+commands.gsa_hud()
+assert(blip)
+render(delivered)
+assert(not blip)
+render(resumedStart)
+assert(blip)
+render({active=false})
+assert(not blip)
+print('PASS training waypoint: restored anchor, square boundary, live distance, HUD and world transitions')

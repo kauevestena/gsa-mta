@@ -92,11 +92,13 @@ local function persist(p,s)
     if not a then return false end
     return setAccountData(a,key,J.encode(s))
 end
+local limitMessage='Observation log full. Use /gsarecollect to start a fresh pass.'
 local function capture(p,quiet,frame)
     if not valid(p) then return end
     local s=sessions[p]
     if not s or not eligible(p,s) then tell(p,'Start training in the same interior/dimension.');return end
     if s.data.settled then tell(p,'Already delivered.');return end
+    if #s.data.observations>=F.observation_limit then tell(p,limitMessage);return end
     -- An interruption cancels new exposures only; committed observations stay.
     if isPedDead(p) then if not quiet then tell(p,'Acquisition interrupted. Respawn to continue.') end;return end
     if not frame then
@@ -143,9 +145,27 @@ local function capture(p,quiet,frame)
             or 'Save failed; exposure discarded. Retry capture.')
         return
     end
+    if #s.data.observations>=F.observation_limit then auto[p]=nil end
     local reasons={};for reason in pairs(rejected) do reasons[#reasons+1]=reason end;table.sort(reasons)
     local message=string.format('%s: %d accepted. %s',frame.profile,count,table.concat(reasons,', '))
     if quiet then feedback[p]=message else tell(p,message) end
+end
+local function recollect(p,confirmation)
+    local s=sessions[p]
+    if not s or s.data.settled then tell(p,'Start an unsettled contract first.');return end
+    if confirmation~='confirm' then
+        tell(p,'To clear all observations from this unfinished survey, type /gsarecollect confirm.')
+        return
+    end
+    local previous=s.data.observations
+    s.data.observations={}
+    if accountKey(p) and not persist(p,s) then
+        s.data.observations=previous
+        tell(p,'Save failed; observations kept.')
+        return
+    end
+    auto[p]=nil
+    tell(p,'Observation log cleared. Start a fresh pass from the same training area.')
 end
 local function status(p)
     if not valid(p) then return end
@@ -183,6 +203,7 @@ local function snapshot(p)
         end
         view.anchor=session.anchor;view.dimension=session.dimension;view.interior=session.interior
         view.total=#session.data.observations;view.reconstructed=#product.points
+        view.limit_reached=view.total>=F.observation_limit
         view.status=q.status;view.rmse=q.rmse_m;view.reason=q.reason
         view.coverage=product.area_coverage;view.coverage_required=product.coverage_required
         view.area_m2=product.covered_area_m2;view.required_area_m2=product.required_area_m2
@@ -205,6 +226,7 @@ local function toggleAuto(p)
     local session=sessions[p]
     if auto[p] then auto[p]=nil;tell(p,'Automatic acquisition stopped.');return end
     if not session or session.data.settled then tell(p,'Start an unsettled contract first.');return end
+    if #session.data.observations>=F.observation_limit then tell(p,limitMessage);return end
     if isPedDead(p) then tell(p,'Respawn before enabling automatic capture.');return end
     local frame,err=platformFrame(p)
     if not frame then tell(p,err);return end
@@ -224,27 +246,30 @@ local function switchLens(p)
     tell(p,F.lenses[nextLens].name..' lens equipped for subsequent exposures.')
 end
 local actions={lens=switchLens,start=start,capture=capture,status=status,deliver=deliver,auto=toggleAuto}
-local function dispatch(p,action)
-    if not valid(p) or type(action)~='string' then return end
-    if action~='sync' and not actions[action] then return end
+local function dispatch(p,handler,argument)
+    if not valid(p) then return end
     -- Shared throttle for command and remote actions; handle tick rollover.
     local now=getTickCount()
     local previous=actionTimes[p]
     if previous and now>=previous and now-previous<400 then return end
     actionTimes[p]=now
     feedback[p]=nil
-    if actions[action] then actions[action](p) end
+    if handler then handler(p,argument) end
     snapshot(p)
 end
 for _,action in ipairs({'start','capture','status','deliver','auto','lens'}) do
-    local name=action
-    addCommandHandler('gsa'..name,function(p) dispatch(p,name) end)
+    local handler=actions[action]
+    addCommandHandler('gsa'..action,function(p) dispatch(p,handler) end)
 end
+addCommandHandler('gsarecollect',function(p,_,confirmation,extra)
+    dispatch(p,recollect,extra==nil and confirmation or nil)
+end)
 addEvent('gsa:surveyAction',true)
 addEventHandler('gsa:surveyAction',resourceRoot,function(action)
     -- MTA's client is the authenticated sender, not an argument or source.
-    if source~=resourceRoot or not client then return end
-    dispatch(client,action)
+    if source~=resourceRoot or not client or type(action)~='string' then return end
+    local handler=actions[action]
+    if handler or action=='sync' then dispatch(client,handler) end
 end,false)
 local function reset(p,notify)
     sessions[p]=nil;actionTimes[p]=nil;feedback[p]=nil;auto[p]=nil
@@ -266,7 +291,7 @@ addEventHandler('onPlayerSpawn',root,function() if sessions[source] then snapsho
 setTimer(function()
     for p,track in pairs(auto) do
         local session=sessions[p]
-        if not valid(p) or not session or session.data.settled or #session.data.observations>=120 then
+        if not valid(p) or not session or session.data.settled or #session.data.observations>=F.observation_limit then
             auto[p]=nil
             if valid(p) then snapshot(p) end
         else

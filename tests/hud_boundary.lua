@@ -222,6 +222,49 @@ assert(resumed.total==6 and resumed.reconstructed==3)
 assert(reconnect().total==6)
 print('PASS interruption: death stops automatic capture and blocks exposures, keeps committed observations, resumes after respawn')
 
+-- A full log of shots from one position can be cleared and recollected.
+a.account={}
+source=a;handlers.onPlayerLogin();source=nil
+act('start')
+assert(act('lens').lens=='Wide')
+car.x,car.y=0,0
+for _=1,39 do act('capture') end
+assert(act('auto').auto)
+local capped=act('capture')
+assert(capped.total==120 and capped.limit_reached and capped.reconstructed==0 and not capped.auto)
+assert(act('capture').message:find('Observation log full',1,true))
+assert(not act('auto').auto)
+local accountKey='gsa.facade.training.v1'
+local cappedSave=a.account[accountKey]
+
+local function recollect(...)
+    clock=clock+500
+    commands.gsarecollect(a,'gsarecollect',...)
+    return snapshots[#snapshots].view
+end
+local before=#snapshots
+event(a,resourceRoot,'recollect')
+assert(#snapshots==before,'recollection must be confirmed through the chat command')
+assert(recollect().message:find('/gsarecollect confirm',1,true))
+assert(recollect('confirm','extra').total==120 and a.account[accountKey]==cappedSave)
+failSave=true
+local failedReset=recollect('confirm')
+assert(failedReset.total==120 and failedReset.message:find('Save failed',1,true))
+assert(a.account[accountKey]==cappedSave)
+failSave=false
+local restarted=recollect('confirm')
+assert(restarted.total==0 and restarted.area_m2==0 and restarted.lens=='Wide')
+assert(not restarted.limit_reached and not restarted.auto)
+local restoredReset=reconnect()
+assert(restoredReset.total==0 and restoredReset.lens=='Wide' and restoredReset.anchor[1]==capped.anchor[1])
+assert(act('capture').total==3)
+car.x=4
+assert(act('capture').status=='approved')
+assert(act('deliver').payment==400)
+local paidSave=a.account[accountKey]
+assert(recollect('confirm').settled and a.account[accountKey]==paidSave)
+print('PASS recollection: full log, explicit confirmation, save rollback, restored fresh pass and protected settlement')
+
 -- Exercise the actual client draw handler with the server snapshots above.
 -- A hollow cell has a 4x4 inset. Its position encodes west/east and lower/upper.
 localPlayer=a
@@ -262,6 +305,7 @@ for index,cell in ipairs(cells) do
     assert(inset==((index-1)%4<2),'only the upper row of each panel should be hollow')
 end
 assert(render(full):find('Deliver product',1,true) and #cells==12 and #holes==0)
+assert(render(capped):find('Log full. Type /gsarecollect.',1,true))
 assert(render(widePass):find('Wide (L)',1,true))
 local oldView={}
 for k,v in pairs(full) do oldView[k]=v end

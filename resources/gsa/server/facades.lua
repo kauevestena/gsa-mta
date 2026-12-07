@@ -62,6 +62,12 @@ end
 local function eligible(p,s)
     return getElementDimension(p)==s.dimension and getElementInterior(p)==s.interior
 end
+-- Save the anchor and world as well as the observation and settlement state.
+local function persist(p,s)
+    local a=accountKey(p)
+    if not a then return false end
+    return setAccountData(a,key,J.encode(s))
+end
 local function start(p)
     if not valid(p) then return end
     if sessions[p] then tell(p,'Training already active.');return end
@@ -82,15 +88,10 @@ local function start(p)
     local pos=playerFrame(p)
     local s={anchor={pos[1],pos[2],pos[3]-1},dimension=getElementDimension(p),
         interior=getElementInterior(p),data=F.new(true)}
+    if a and not persist(p,s) then tell(p,'Save failed; training did not start. Retry starting.');return end
     sessions[p]=s
     tell(p,'Synthetic camera training: three virtual targets 12 m north. Move east/west at least 2 m between captures. /gsacapture, /gsastatus, /gsadeliver.')
     if not a then tell(p,'Guest session: no durable save or payment. Log in before starting for persistence.') end
-end
--- Save anchor along with observations, preserving the same reference scene across reload.
-local function persist(p,s)
-    local a=accountKey(p)
-    if not a then return false end
-    return setAccountData(a,key,J.encode(s))
 end
 local limitMessage='Observation log full. Use /gsarecollect to start a fresh pass.'
 -- Give one actionable hint when several panels fail in the same exposure.

@@ -1,6 +1,6 @@
 -- MTA API doubles: exercise event ownership, throttle, private snapshots and lifecycle.
 local resource=assert(arg[1])
-for _,p in ipairs({'codec','science','camera','platform','quality','facades'}) do dofile(resource..'/core/'..p..'.lua') end
+for _,p in ipairs({'codec','science','navigation','camera','platform','quality','facades'}) do dofile(resource..'/core/'..p..'.lua') end
 local handlers,commands,snapshots={}, {}, {}
 root={};resourceRoot={}
 local a,b={player=true,x=0,y=0,z=0},{player=true,x=50,y=50,z=0}
@@ -20,7 +20,8 @@ function setAccountData() return true end
 function getPedOccupiedVehicle() return false end
 function isPedDead(p) return p.dead==true end
 function getElementVelocity() return 0,0,0 end
-function setTimer(fn) timer=fn end
+local timers={}
+function setTimer(fn,ms) if ms then timers[ms]=fn end; timer=fn end
 function getElementPosition(p) return p.x,p.y,p.z end
 function getElementDimension(p) return p.dimension or 0 end
 function getElementInterior(p) return p.interior or 0 end
@@ -445,7 +446,7 @@ for command,k in pairs(binds) do
     assert(not reserved[k],command..' uses reserved key '..k)
     assert(not used[k],'duplicate key '..k);used[k]=true
 end
-assert(binds.gsa_hud=='F4' and binds.gsa_deliver=='F10' and binds.gsa_auto=='k')
+assert(binds.gsa_hud=='F4' and binds.gsa_deliver=='F10' and binds.gsa_auto=='k' and binds.gsa_pose=='p')
 assert(chat[#chat]:find('MOUSE2 Capture',1,true) and chat[#chat]:find('F10 Deliver',1,true))
 local hud=render(full)
 assert(hud:find('MOUSE2 Capture | F6 QC | F10 Deliver',1,true) and hud:find('F10  Deliver product',1,true))
@@ -519,3 +520,40 @@ assert(#lines==0)
 a.dimension=0
 function getScreenFromWorldPosition() return nil end
 print('PASS world overlay: 12 panel cell outlines (covered/gap) and virtual obstruction wireframe')
+
+-- Toggle GNSS/IMU noisy pose provider via /gsapose or remote pose action.
+a.account={}
+source=a;handlers.onPlayerLogin();source=nil
+car.x,car.y,pitch,roll=0,0,0,0
+assert(act('start').pose_source=='ideal')
+failSave=true
+assert(act('pose').pose_source=='ideal')
+failSave=false
+local imuMode=act('pose')
+assert(imuMode.pose_source=='gnss_imu')
+assert(reconnect().pose_source=='gnss_imu')
+car.x,car.y=0,0
+speed=3
+assert(act('auto').auto)
+timers[200]()
+for i=1,12 do
+    clock=clock+200
+    car.x=car.x+0.6
+    timers[200]()
+end
+assert(snapshots[#snapshots].view.total==6)
+assert(act('status').pose_sigma_m~=nil)
+assert(not act('auto').auto)
+local imuQc=act('status')
+assert(imuQc.total==6 and imuQc.reconstructed==3 and imuQc.status=='approved')
+assert(imuQc.rmse<0.10 and math.abs(imuQc.rmse-0.03)>1e-6,'gnss_imu mode must use noisy estimated pose, not exact ideal pose')
+local imuSave=GSA.codec.decode(a.account[accountKey])
+for _,o in ipairs(imuSave.data.observations) do
+    assert(o.camera.pose_source=='gnss_imu')
+end
+assert(act('deliver').payment==400)
+assert(act('pose').pose_source=='gnss_imu') -- settled survey is read-only
+local imuHud=render(imuQc)
+assert(imuHud:find('GNSS/IMU pose ~',1,true) and imuHud:find('(P)',1,true))
+assert(render(full):find('ideal pose (P)',1,true))
+print('PASS pose mode toggle: GNSS/IMU noisy pose pass, non-exact RMSE, save/reload and HUD status')

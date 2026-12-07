@@ -112,3 +112,33 @@ assert(F.process(skew).diagnostics['facade-b']=='ray_separation')
 acquireSingle(skew,'facade-b',{500006,7400000,101})
 assert(F.process(skew).diagnostics['facade-b']=='reconstructed')
 print('PASS per-feature triangulation diagnostics: no_views, single_view, short_baseline, insufficient_parallax, ray_separation, reconstructed')
+
+-- gnss_imu pose source custody, mixed-mode triangulation, restore and unknown source rejection.
+local gnss=F.new(true)
+assert(gnss.pose_source=='ideal')
+gnss.pose_source='gnss_imu'
+local metaIdeal={calibration_id=F.standard,sample_ms=100,platform='car',pose_source='ideal',exposure_s=1/125}
+local metaImu={calibration_id=F.standard,sample_ms=600,platform='car',pose_source='gnss_imu',exposure_s=1/125}
+for i,origin in ipairs({{500000,7400000,101},{500004,7400000,101}}) do
+    for _,id in ipairs(F.ids) do
+        local d=S.sub(refs[id],origin)
+        local px=assert(GSA.camera.project(F.intrinsics,{d[1],-d[3],d[2]}))
+        assert(F.acquire(gnss,{
+            id='p'..i..id,feature_id=id,pixel=px,origin=origin,heading=0,
+            tick=i*30,qualified=true,cells={1,2,3,4},blur_px=0,
+            camera=(i==1 and metaIdeal or metaImu)
+        }))
+    end
+end
+local restoredGnss=F.restore(J.encode(gnss))
+assert(restoredGnss.pose_source=='gnss_imu')
+assert(restoredGnss.observations[1].camera.pose_source=='ideal')
+assert(restoredGnss.observations[4].camera.pose_source=='gnss_imu')
+assert(F.deliver(restoredGnss,refs).status=='approved')
+local badPose=J.decode(J.encode(restoredGnss.observations[4]))
+badPose.id='bad-pose'
+badPose.camera.pose_source='oracle_truth'
+assert(select(2,F.acquire(F.new(),badPose))=='invalid_camera_record')
+restoredGnss.pose_source='oracle_truth'
+assert(not pcall(F.restore,J.encode(restoredGnss)))
+print('PASS pose_source custody: ideal/gnss_imu persistence, mixed triangulation and invalid source rejection')

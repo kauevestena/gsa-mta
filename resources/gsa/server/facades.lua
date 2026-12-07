@@ -1,10 +1,11 @@
 -- Server-owned synthetic MMS training. No remotely triggered coordinates or rewards.
 -- Existing world geometry is not queried: this increment uses virtual targets.
-local F,S,J,P,Q=GSA.facades,GSA.science,GSA.codec,GSA.platform,GSA.quality
+local F,S,J,P,Q,N=GSA.facades,GSA.science,GSA.codec,GSA.platform,GSA.quality,GSA.navigation
 local sessions={}
 local actionTimes={}
 local feedback={}
 local auto={}
+local navTrackers={}
 local function tell(p,msg) feedback[p]=msg;outputChatBox('[GSA MMS] '..msg,p,180,230,255) end
 local function valid(p) return isElement(p) and getElementType(p)=='player' end
 local function accountKey(p)
@@ -57,13 +58,14 @@ local function platformFrame(p)
         local x,y,z=getElementPosition(vehicle)
         local rx,ry,rz=getElementRotation(vehicle,'ZXY')
         local position=S.from_engine({x,y,z})
-        local pose,err=P.vehicle_pose(position,rx,ry,rz,P.profiles[profile])
-        if not pose then return nil,err end
-        return {position=position,pose=pose,profile=profile,key=vehicle}
+        local body,err=P.body_rotation(rx,ry,rz)
+        if not body then return nil,err end
+        local pose=P.pose_from_body(position,body,P.profiles[profile])
+        return {position=position,pose=pose,body_to_enu_xyzw=body,profile=profile,key=vehicle}
     end
     local x,y,z=getElementPosition(p)
     local position=S.from_engine({x,y,z})
-    return {position=position,pose=P.pose(position,0,P.profiles.handheld),profile='handheld',key=p}
+    return {position=position,pose=P.pose(position,0,P.profiles.handheld),body_to_enu_xyzw={0,0,0,1},profile='handheld',key=p}
 end
 local function eligible(p,s)
     return getElementDimension(p)==s.dimension and getElementInterior(p)==s.interior
@@ -117,6 +119,28 @@ local captureHints={
     {'behind_camera','Keep panels north on foot or to the left of the vehicle.'},
     {'outside_image','Back away or try the Wide lens.'}
 }
+local function stepTracker(p,session,frame,velocity,sampleMs)
+    local tracker=navTrackers[p]
+    if tracker and tracker.last_sample_ms then
+        if sampleMs==tracker.last_sample_ms and tracker.last_est then return tracker.last_est end
+        if sampleMs<tracker.last_sample_ms then tracker=nil end
+    end
+    if not tracker then
+        tracker={seed=1009+#session.data.observations*37}
+        navTrackers[p]=tracker
+    end
+    tracker.last_sample_ms=sampleMs
+    local est=N.track_sample(tracker,{
+        time_s=sampleMs/1000,
+        position_enu_m=frame.position,
+        velocity_enu_mps=velocity,
+        body_to_enu_xyzw=frame.body_to_enu_xyzw,
+        heading_rad=(frame.profile=='handheld') and 0 or nil,
+        key=frame.key
+    })
+    tracker.last_est=est
+    return est
+end
 local function capture(p,quiet,frame)
     if not valid(p) then return end
     local s=sessions[p]
@@ -135,7 +159,6 @@ local function capture(p,quiet,frame)
         if not quiet then tell(p,'Return to the training area.') end;return
     end
     local pose=frame.pose
-    local origin=pose.origin
     local targets=sceneENU(s,panelCenters);local count=0
     local committedCount=#s.data.observations
     local vx,vy,vz=getElementVelocity(frame.key)
@@ -145,15 +168,24 @@ local function capture(p,quiet,frame)
     local velocity={vx*50,vy*50,vz*50}
     local boxes=occluders(s);local rejected={}
     local sampleMs=getTickCount()%4294967296
+    local poseSource=s.data.pose_source or 'ideal'
+    local obsPose=pose
+    if poseSource=='gnss_imu' then
+        local est=stepTracker(p,s,frame,velocity,sampleMs)
+        obsPose=(frame.profile=='handheld')
+            and P.pose(est.position_enu_m,est.heading_rad,P.profiles.handheld)
+            or P.pose_from_body(est.position_enu_m,est.body_to_enu_xyzw,P.profiles[frame.profile])
+    end
+    local origin=obsPose.origin
     local lens=F.lenses[s.data.lens]
     local camera={calibration_id=s.data.lens,sample_ms=sampleMs,exposure_s=Q.exposure_s,
-        platform=frame.profile,pose_source='ideal'}
-    -- Synthetic acquisition projects truth only here. Ideal estimated pose is explicitly labelled.
+        platform=frame.profile,pose_source=poseSource}
+    -- Synthetic acquisition projects true scene geometry; stored observations use the active pose provider.
     for _,id in ipairs(F.ids) do
         local image,reason=Q.capture(lens.intrinsics,pose,targets[id],velocity,boxes)
         if image then
             local o={id='capture-'..(#s.data.observations+1),feature_id=id,pixel=image.pixel,
-                origin=origin,heading=pose.heading,camera_to_enu_xyzw=pose.camera_to_enu_xyzw,
+                origin=origin,heading=obsPose.heading,camera_to_enu_xyzw=obsPose.camera_to_enu_xyzw,
                 tick=math.floor(sampleMs%2147483648*0.06),camera=camera,
                 qualified=true,cells=image.cells,blur_px=image.blur_px}
             local ok,why=F.acquire(s.data,o);if ok then count=count+1 else rejected[why]=true end
@@ -196,7 +228,7 @@ local function recollect(p,confirmation)
         tell(p,'Save failed; observations kept.')
         return
     end
-    auto[p]=nil
+    auto[p]=nil;navTrackers[p]=nil
     tell(p,'Observation log cleared. Start a fresh pass from the same training area.')
 end
 local function newSurvey(p,confirmation)
@@ -216,7 +248,7 @@ local function newSurvey(p,confirmation)
         return
     end
     sessions[p]=nextSession
-    auto[p]=nil
+    auto[p]=nil;navTrackers[p]=nil
     tell(p,'New training area set 12 m north. Previous observations cleared.')
 end
 local function status(p)
@@ -273,6 +305,8 @@ local function snapshot(p)
         view.settled=session.data.settled;view.payment=ledgerCoords(session)
         view.paid=view.payment>0
         view.lens=F.lenses[session.data.lens].name
+        view.pose_source=session.data.pose_source or 'ideal'
+        view.pose_sigma_m=(view.pose_source=='gnss_imu' and navTrackers[p] and N.position_sigma_m(navTrackers[p].nav)) or nil
         view.auto=auto[p]~=nil
         view.wasted=isPedDead(p)==true
         local frame=platformFrame(p);view.platform=frame and frame.profile or 'unavailable'
@@ -314,7 +348,23 @@ local function switchLens(p)
     end
     tell(p,F.lenses[nextLens].name..' lens equipped for subsequent exposures.')
 end
-local actions={lens=switchLens,start=start,capture=capture,status=status,deliver=deliver,auto=toggleAuto}
+local function switchPose(p)
+    local session=sessions[p]
+    if not session or session.data.settled then tell(p,'Start an unsettled contract first.');return end
+    local previous=session.data.pose_source or 'ideal'
+    local nextMode=previous=='ideal' and 'gnss_imu' or 'ideal'
+    session.data.pose_source=nextMode
+    if accountKey(p) and not persist(p,session) then
+        session.data.pose_source=previous
+        tell(p,'Could not save pose mode.')
+        return
+    end
+    navTrackers[p]=nil
+    tell(p,nextMode=='gnss_imu'
+        and 'GNSS/IMU noisy pose enabled for subsequent exposures.'
+        or 'Ideal teaching pose enabled for subsequent exposures.')
+end
+local actions={lens=switchLens,pose=switchPose,start=start,capture=capture,status=status,deliver=deliver,auto=toggleAuto}
 local function dispatch(p,handler,argument)
     if not valid(p) then return end
     -- Shared throttle for command and remote actions; handle tick rollover.
@@ -326,7 +376,7 @@ local function dispatch(p,handler,argument)
     if handler then handler(p,argument) end
     snapshot(p)
 end
-for _,action in ipairs({'start','capture','status','deliver','auto','lens'}) do
+for _,action in ipairs({'start','capture','status','deliver','auto','lens','pose'}) do
     local handler=actions[action]
     addCommandHandler('gsa'..action,function(p) dispatch(p,handler) end)
 end
@@ -344,7 +394,7 @@ addEventHandler('gsa:surveyAction',resourceRoot,function(action)
     if handler or action=='sync' then dispatch(client,handler) end
 end,false)
 local function reset(p,notify)
-    sessions[p]=nil;actionTimes[p]=nil;feedback[p]=nil;auto[p]=nil
+    sessions[p]=nil;actionTimes[p]=nil;feedback[p]=nil;auto[p]=nil;navTrackers[p]=nil
     if notify and valid(p) then snapshot(p) end
 end
 addEventHandler('onPlayerQuit',root,function() reset(source,false) end)
@@ -361,6 +411,19 @@ addEventHandler('onPlayerSpawn',root,function() if sessions[source] then snapsho
 
 -- Sample current platform at 5 Hz; never recreate a missed image at an old pose.
 setTimer(function()
+    local sampleMs=getTickCount()%4294967296
+    for p,session in pairs(sessions) do
+        if valid(p) and not session.data.settled and session.data.pose_source=='gnss_imu'
+            and not isPedDead(p) and eligible(p,session) then
+            local frame=platformFrame(p)
+            if frame and inTrainingArea(S.to_engine(frame.position),session) then
+                local vx,vy,vz=getElementVelocity(frame.key)
+                if type(vx)=='number' and type(vy)=='number' and type(vz)=='number' then
+                    stepTracker(p,session,frame,{vx*50,vy*50,vz*50},sampleMs)
+                end
+            end
+        end
+    end
     for p,track in pairs(auto) do
         local session=sessions[p]
         if not valid(p) or not session or session.data.settled or #session.data.observations>=F.observation_limit then

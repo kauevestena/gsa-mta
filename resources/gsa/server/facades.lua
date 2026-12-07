@@ -1,11 +1,24 @@
 -- Server-owned synthetic MMS training. No remotely triggered coordinates or rewards.
 -- Existing world geometry is not queried: this increment uses virtual targets.
-local F,S,J,P,Q,N=GSA.facades,GSA.science,GSA.codec,GSA.platform,GSA.quality,GSA.navigation
+local F,S,J,P,Q,N,K=GSA.facades,GSA.science,GSA.codec,GSA.platform,GSA.quality,GSA.navigation,GSA.calibration
 local sessions={}
 local actionTimes={}
 local feedback={}
 local auto={}
 local navTrackers={}
+local function newMount(seed)
+    return {
+        revision=1,disturbed=false,seed=seed or 4099,impact_count=0,
+        physical={lever_delta_m={0,0,0},boresight_rpy_rad={0,0,0}},
+        estimated={lever_delta_m={0,0,0},boresight_rpy_rad={0,0,0}}
+    }
+end
+local function copyMountAdj(m)
+    return {
+        lever_delta_m={m.lever_delta_m[1],m.lever_delta_m[2],m.lever_delta_m[3]},
+        boresight_rpy_rad={m.boresight_rpy_rad[1],m.boresight_rpy_rad[2],m.boresight_rpy_rad[3]}
+    }
+end
 local function tell(p,msg) feedback[p]=msg;outputChatBox('[GSA MMS] '..msg,p,180,230,255) end
 local function valid(p) return isElement(p) and getElementType(p)=='player' end
 local function accountKey(p)
@@ -48,12 +61,15 @@ local function playerFrame(p)
     local x,y,z=getElementPosition(p)
     return {x,y,z+1}
 end
+local function vehicleProfile(vehicle)
+    local kind=getVehicleType(vehicle)
+    return kind=='BMX' and 'bicycle' or (kind=='Automobile' and 'car' or nil)
+end
 local function platformFrame(p)
     local vehicle=getPedOccupiedVehicle(p)
     if vehicle then
         if getVehicleOccupant(vehicle,0)~=p then return nil,'driver_required' end
-        local kind=getVehicleType(vehicle)
-        local profile=kind=='BMX' and 'bicycle' or (kind=='Automobile' and 'car' or nil)
+        local profile=vehicleProfile(vehicle)
         if not profile then return nil,'unsupported_vehicle' end
         local x,y,z=getElementPosition(vehicle)
         local rx,ry,rz=getElementRotation(vehicle,'ZXY')
@@ -98,12 +114,13 @@ local function start(p)
         local loaded,data=pcall(function() return F.restore(J.encode(stored.data)) end)
         if not loaded then tell(p,'Saved observations invalid; not overwritten.');return end
         stored.data=data;stored.paid=(stored.paid==true) or (stored.data.settled==true)
+        stored.mount=stored.mount or newMount()
         sessions[p]=stored
         tell(p,'Restored training. /gsastatus shows progress.');return
     end
     local pos=playerFrame(p)
     local s={anchor={pos[1],pos[2],pos[3]-1},dimension=getElementDimension(p),
-        interior=getElementInterior(p),paid=false,data=F.new(true)}
+        interior=getElementInterior(p),paid=false,mount=newMount(),data=F.new(true)}
     if a and not persist(p,s) then tell(p,'Save failed; training did not start. Retry starting.');return end
     sessions[p]=s
     tell(p,'Synthetic camera training: three virtual targets 12 m north. Move east/west at least 2 m between captures. /gsacapture, /gsastatus, /gsadeliver.')
@@ -159,6 +176,9 @@ local function capture(p,quiet,frame)
         if not quiet then tell(p,'Return to the training area.') end;return
     end
     local pose=frame.pose
+    if frame.profile~='handheld' and s.mount then
+        pose=P.pose_from_body(frame.position,frame.body_to_enu_xyzw,P.profiles[frame.profile],s.mount.physical)
+    end
     local targets=sceneENU(s,panelCenters);local count=0
     local committedCount=#s.data.observations
     local vx,vy,vz=getElementVelocity(frame.key)
@@ -169,12 +189,14 @@ local function capture(p,quiet,frame)
     local boxes=occluders(s);local rejected={}
     local sampleMs=getTickCount()%4294967296
     local poseSource=s.data.pose_source or 'ideal'
-    local obsPose=pose
+    local estAdj=(frame.profile~='handheld' and s.mount) and s.mount.estimated or nil
+    local obsPose=(frame.profile=='handheld') and frame.pose
+        or P.pose_from_body(frame.position,frame.body_to_enu_xyzw,P.profiles[frame.profile],estAdj)
     if poseSource=='gnss_imu' then
         local est=stepTracker(p,s,frame,velocity,sampleMs)
         obsPose=(frame.profile=='handheld')
             and P.pose(est.position_enu_m,est.heading_rad,P.profiles.handheld)
-            or P.pose_from_body(est.position_enu_m,est.body_to_enu_xyzw,P.profiles[frame.profile])
+            or P.pose_from_body(est.position_enu_m,est.body_to_enu_xyzw,P.profiles[frame.profile],estAdj)
     end
     local origin=obsPose.origin
     local lens=F.lenses[s.data.lens]
@@ -241,7 +263,7 @@ local function newSurvey(p,confirmation)
     end
     local pos=playerFrame(p)
     local nextSession={anchor={pos[1],pos[2],pos[3]-1},dimension=getElementDimension(p),
-        interior=getElementInterior(p),paid=(s.paid==true or s.data.settled==true),data=F.new(true)}
+        interior=getElementInterior(p),paid=(s.paid==true or s.data.settled==true),mount=newMount(),data=F.new(true)}
     nextSession.data.lens=s.data.lens
     if accountKey(p) and not persist(p,nextSession) then
         tell(p,'Save failed; previous survey kept.')
@@ -307,6 +329,8 @@ local function snapshot(p)
         view.lens=F.lenses[session.data.lens].name
         view.pose_source=session.data.pose_source or 'ideal'
         view.pose_sigma_m=(view.pose_source=='gnss_imu' and navTrackers[p] and N.position_sigma_m(navTrackers[p].nav)) or nil
+        view.mount_disturbed=(session.mount and session.mount.disturbed==true) or false
+        view.mount_revision=(session.mount and session.mount.revision) or 1
         view.auto=auto[p]~=nil
         view.wasted=isPedDead(p)==true
         local frame=platformFrame(p);view.platform=frame and frame.profile or 'unavailable'
@@ -364,6 +388,73 @@ local function switchPose(p)
         and 'GNSS/IMU noisy pose enabled for subsequent exposures.'
         or 'Ideal teaching pose enabled for subsequent exposures.')
 end
+local function calibrateMount(p)
+    if not valid(p) then return end
+    local s=sessions[p]
+    if not s or s.data.settled or not eligible(p,s) then tell(p,'Start an unsettled contract in the training area.');return end
+    if isPedDead(p) then tell(p,'Respawn before calibrating.');return end
+    local frame,err=platformFrame(p)
+    if not frame then tell(p,err);return end
+    if frame.profile=='handheld' then tell(p,'Enter a bicycle or car to calibrate the vehicle mount.');return end
+    if not inTrainingArea(S.to_engine(frame.position),s) then tell(p,'Return to the training area.');return end
+    local vx,vy,vz=getElementVelocity(frame.key)
+    if type(vx)~='number' or type(vy)~='number' or type(vz)~='number' then tell(p,'Velocity unavailable.');return end
+    local speed=math.sqrt(vx*vx+vy*vy+vz*vz)*50
+    if speed>=0.05 then tell(p,'Stop the vehicle before calibrating the mount.');return end
+
+    s.mount=s.mount or newMount()
+    local prof=P.profiles[frame.profile]
+    local nomLever={-prof.lever[2],prof.lever[1],prof.lever[3]}
+    local nomCam=P.nominal_camera_to_body(prof)
+    local physMount=K.mount_params(S.add(nomLever,s.mount.physical.lever_delta_m),
+        s.mount.physical.boresight_rpy_rad,0,nomCam)
+    local estMount=K.mount_params(S.add(nomLever,s.mount.estimated.lever_delta_m),
+        s.mount.estimated.boresight_rpy_rad,0,nomCam)
+    local benchTraj={
+        {time_s=0,position_enu_m=frame.position,body_to_map_xyzw=frame.body_to_enu_xyzw},
+        {time_s=1,position_enu_m=frame.position,body_to_map_xyzw=frame.body_to_enu_xyzw}
+    }
+    local normals={{1,0,0},{0,1,0},{0,0,1}}
+    local trainPoints={{2,1,8},{-2,2,10},{3,-2,12},{-3,-1,7}}
+    local valPoints={{1.5,-1.5,9},{-2.5,1.5,11}}
+    local trainSamples,valSamples={},{}
+    for _,n in ipairs(normals) do
+        for _,sp in ipairs(trainPoints) do
+            trainSamples[#trainSamples+1]={
+                trajectory=benchTraj,sensor_point_m=sp,sensor_time_s=0.5,
+                plane_point_enu_m=assert(K.georeference(benchTraj,physMount,sp,0.5)),
+                plane_normal_enu=n
+            }
+        end
+        for _,sp in ipairs(valPoints) do
+            valSamples[#valSamples+1]={
+                trajectory=benchTraj,sensor_point_m=sp,sensor_time_s=0.5,
+                plane_point_enu_m=assert(K.georeference(benchTraj,physMount,sp,0.5)),
+                plane_normal_enu=n
+            }
+        end
+    end
+    local result,reason=K.solve_extrinsics(trainSamples,valSamples,estMount,{true,true,true,true,true,true,false})
+    if not result or not result.approved then
+        tell(p,'Mount calibration failed: '..tostring(reason or 'check_threshold')..'.')
+        return
+    end
+    local prevEst=copyMountAdj(s.mount.estimated)
+    local prevRev,prevDisturbed=s.mount.revision,s.mount.disturbed
+    s.mount.estimated={
+        lever_delta_m=S.sub(result.mount.lever_arm_body_m,nomLever),
+        boresight_rpy_rad={result.mount.boresight_rpy_rad[1],result.mount.boresight_rpy_rad[2],result.mount.boresight_rpy_rad[3]}
+    }
+    s.mount.revision=prevRev+1
+    s.mount.disturbed=false
+    if accountKey(p) and not persist(p,s) then
+        s.mount.estimated=prevEst;s.mount.revision=prevRev;s.mount.disturbed=prevDisturbed
+        tell(p,'Save failed; calibration not committed.')
+        return
+    end
+    tell(p,string.format('Mount calibrated (rev %d, check RMSE %.3f m). Recollect affected views if needed.',
+        s.mount.revision,result.validation_rmse_m))
+end
 local actions={lens=switchLens,pose=switchPose,start=start,capture=capture,status=status,deliver=deliver,auto=toggleAuto}
 local function dispatch(p,handler,argument)
     if not valid(p) then return end
@@ -386,6 +477,7 @@ end)
 addCommandHandler('gsanew',function(p,_,confirmation,extra)
     dispatch(p,newSurvey,extra==nil and confirmation or nil)
 end)
+addCommandHandler('gsacalibrate',function(p) dispatch(p,calibrateMount) end)
 addEvent('gsa:surveyAction',true)
 addEventHandler('gsa:surveyAction',resourceRoot,function(action)
     -- MTA's client is the authenticated sender, not an argument or source.
@@ -408,6 +500,34 @@ addEventHandler('onPlayerWasted',root,function()
     snapshot(p)
 end)
 addEventHandler('onPlayerSpawn',root,function() if sessions[source] then snapshot(source) end end)
+addEventHandler('onVehicleDamage',root,function(loss)
+    if not isElement(source) or getElementType(source)~='vehicle' then return end
+    if type(loss)~='number' or loss<60 then return end
+    local p=getVehicleOccupant(source,0)
+    if not valid(p) or not vehicleProfile(source) then return end
+    local s=sessions[p]
+    if not s or s.data.settled or not eligible(p,s) then return end
+    s.mount=s.mount or newMount()
+    local prevPhysical=copyMountAdj(s.mount.physical)
+    local prevDisturbed,prevImpacts=s.mount.disturbed,s.mount.impact_count or 0
+    local rig=K.new_rig('vehicle',{0,0,0},{0,0,0,1})
+    rig.physical=K.mount_params(s.mount.physical.lever_delta_m,s.mount.physical.boresight_rpy_rad,0,{0,0,0,1})
+    local dv=3+math.min(6,(loss-60)/40)
+    if not K.apply_impact(rig,N.rng(s.mount.seed+prevImpacts+getTickCount()%10000),dv) then return end
+    s.mount.physical={
+        lever_delta_m={rig.physical.lever_arm_body_m[1],rig.physical.lever_arm_body_m[2],rig.physical.lever_arm_body_m[3]},
+        boresight_rpy_rad={rig.physical.boresight_rpy_rad[1],rig.physical.boresight_rpy_rad[2],rig.physical.boresight_rpy_rad[3]}
+    }
+    s.mount.disturbed=true
+    s.mount.impact_count=prevImpacts+1
+    if accountKey(p) and not persist(p,s) then
+        s.mount.physical=prevPhysical;s.mount.disturbed=prevDisturbed;s.mount.impact_count=prevImpacts
+        tell(p,'Save failed; impact mount shift discarded.')
+        return
+    end
+    tell(p,'Vehicle impact disturbed the camera mount. Stop in the survey area and run /gsacalibrate.')
+    snapshot(p)
+end)
 
 -- Sample current platform at 5 Hz; never recreate a missed image at an old pose.
 setTimer(function()

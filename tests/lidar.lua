@@ -1,0 +1,107 @@
+local root = assert(arg[1])
+for _, m in ipairs({'codec', 'science', 'navigation', 'calibration', 'lidar'}) do
+    dofile(root .. '/core/' .. m .. '.lua')
+end
+local L, K = GSA.lidar, GSA.calibration
+local function near(a, b, tol)
+    assert(math.abs(a - b) <= (tol or 1e-6), tostring(a) .. ' != ' .. tostring(b))
+end
+
+-- Analytical plane range & georeferencing within 1e-6 m.
+local mount = K.mount_params({0, 0, 1.5}, {0, 0, 0}, 0, {0, 0, 0, 1})
+local traj = {
+    {time_s = 0, position_enu_m = {0, 0, 0}, body_to_map_xyzw = {0, 0, 0, 1}},
+    {time_s = 2, position_enu_m = {12, 0, 0}, body_to_map_xyzw = {0, 0, 0, 1}}
+}
+local ground = {
+    {kind = 'plane', point = {0, 0, 0}, normal = {0, 0, 1}, material = 'asphalt'}
+}
+local singleRay = {{id = 'nadir-1', time_s = 1.0, channel = 1, direction_sensor = {0, 0, -1}}}
+local rawNadir = L.acquire('profiler_l4', traj, mount, ground, singleRay)
+assert(#rawNadir == 1 and rawNadir[1].enu_m == nil and rawNadir[1].normal == nil)
+near(rawNadir[1].range_m, 1.5, 1e-9)
+local ptsNadir = L.georeference(rawNadir, traj, mount)
+assert(#ptsNadir == 1 and ptsNadir[1].valid)
+near(ptsNadir[1].enu_m[1], 6.0, 1e-9)
+near(ptsNadir[1].enu_m[2], 0.0, 1e-9)
+near(ptsNadir[1].enu_m[3], 0.0, 1e-9)
+print('PASS lidar analytical plane range, raw return isolation and georeferencing')
+
+-- FPS-independent scheduling: 60 Hz vs 12 Hz vs single chunk produce identical rays.
+local whole = L.schedule('profiler_l4', 0, 1.0)
+assert(#whole == 1000)
+local function chunked(hz)
+    local out = {}
+    local step = 1 / hz
+    for i = 0, hz - 1 do
+        local sub = L.schedule('profiler_l4', i * step, (i + 1) * step)
+        for _, r in ipairs(sub) do out[#out + 1] = r end
+    end
+    return out
+end
+local r60, r12 = chunked(60), chunked(12)
+assert(#r60 == #whole and #r12 == #whole)
+for i = 1, #whole do
+    assert(r60[i].id == whole[i].id and r12[i].id == whole[i].id)
+    near(r60[i].time_s, whole[i].time_s, 1e-12)
+end
+local multi = L.schedule('multichannel_l5', 0, 0.2)
+assert(#multi == 800 and multi[1].channel == 1 and multi[8].channel == 8)
+print('PASS lidar scheduler: 60 Hz, 12 Hz, 1 s chunk partitions and multichannel L5 schedule')
+
+-- Faster traverse reduces support-cell density proportionally; duplicate returns do not inflate QC.
+local patch = {
+    {kind = 'plane', point = {0, 0, 0}, normal = {0, 0, 1}, bounds = {min = {0, -4, -1}, max = {6, 4, 1}}, material = 'concrete'}
+}
+local gridSpec = {origin_e = 0, origin_n = -1, cols = 6, rows = 2, cell_size_m = 1, target_density_pts_m2 = 1}
+local function runPass(speed_mps)
+    local duration = 6 / speed_mps
+    local tr = {
+        {time_s = 0, position_enu_m = {0, 0, 0}, body_to_map_xyzw = {0, 0, 0, 1}},
+        {time_s = duration, position_enu_m = {6, 0, 0}, body_to_map_xyzw = {0, 0, 0, 1}}
+    }
+    local rays = L.schedule('profiler_l4', 0, duration)
+    local ret = L.acquire('profiler_l4', tr, mount, patch, rays)
+    return L.georeference(ret, tr, mount)
+end
+local slowPts = runPass(6)
+local fastPts = runPass(12)
+local slowGrid = L.evaluate_grid(slowPts, gridSpec)
+local fastGrid = L.evaluate_grid(fastPts, gridSpec)
+assert(slowGrid.distinct_points > fastGrid.distinct_points * 1.8)
+-- Duplicate points with identical IDs do not inflate density.
+local dupPts = {}
+for _, p in ipairs(fastPts) do dupPts[#dupPts + 1] = p; dupPts[#dupPts + 1] = p end
+assert(L.evaluate_grid(dupPts, gridSpec).distinct_points == fastGrid.distinct_points)
+-- LOD preview decimates presentation without changing QC.
+assert(#L.lod_preview(slowPts, 5) < #slowPts)
+assert(L.evaluate_grid(slowPts, gridSpec).distinct_points == slowGrid.distinct_points)
+print('PASS lidar speed-vs-density, duplicate ID isolation and LOD invariance')
+
+-- Occlusion, rain 20% range reduction, pose gap drop, multi-return vegetation, and mount reprocessing.
+local highMount = K.mount_params({0, 0, 45}, {0, 0, 0}, 0, {0, 0, 0, 1})
+local dryHit = L.acquire('profiler_l4', traj, highMount, ground, singleRay)
+local rainHit = L.acquire('profiler_l4', traj, highMount, ground, singleRay, {rain = true})
+assert(#dryHit == 1 and #rainHit == 0) -- 45 m inside dry 50 m limit, outside rain 40 m limit
+
+local gapRay = {{id = 'gap-1', time_s = 3.5, channel = 1, direction_sensor = {0, 0, -1}}}
+local dropped = L.acquire('profiler_l4', traj, mount, ground, gapRay)
+assert(#dropped == 1 and dropped[1].dropped and dropped[1].reason == 'pose_unavailable')
+
+local vegGround = {
+    {kind = 'box', min = {5, -1, 0.8}, max = {7, 1, 1.0}, material = 'vegetation'},
+    {kind = 'plane', point = {0, 0, 0}, normal = {0, 0, 1}, material = 'asphalt'}
+}
+local vegMount = K.mount_params({0, 0, 3}, {0, 0, 0}, 0, {0, 0, 0, 1})
+local vegRet = L.acquire('profiler_l4', traj, vegMount, vegGround, singleRay)
+assert(#vegRet == 2 and vegRet[1].return_number == 1 and vegRet[2].return_number == 2)
+near(vegRet[1].range_m, 2.0, 1e-6)
+near(vegRet[2].range_m, 3.0, 1e-6)
+
+-- Reprocessing same raw returns with a corrected mount updates ENU coordinates cleanly.
+local badMount = K.mount_params({0.25, 0, 1.5}, {0, 0, 0}, 0, {0, 0, 0, 1})
+local wrongGeo = L.georeference(rawNadir, traj, badMount)
+local fixedGeo = L.georeference(rawNadir, traj, mount)
+near(wrongGeo[1].enu_m[1], 6.25, 1e-9)
+near(fixedGeo[1].enu_m[1], 6.00, 1e-9)
+print('PASS lidar occlusion, rain range, pose gap drops, vegetation multi-return and mount reprocessing')

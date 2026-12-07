@@ -59,6 +59,7 @@ def main():
     run(args.lua, str(ROOT / "tests/calibration.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/facades.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/hud_boundary.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/lidar.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/navigation.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/platform.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/quality.lua"), str(resource))

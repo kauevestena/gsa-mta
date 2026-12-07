@@ -4,6 +4,7 @@
     <script src="core/science.lua" type="server" />
     <script src="core/navigation.lua" type="server" />
     <script src="core/calibration.lua" type="server" />
+    <script src="core/lidar.lua" type="server" />
     <script src="core/camera.lua" type="server" />
     <script src="core/platform.lua" type="server" />
     <script src="core/quality.lua" type="server" />

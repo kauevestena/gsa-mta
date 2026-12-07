@@ -10,7 +10,7 @@ A step-by-step installation and first-playtest tutorial for Windows and Debian-b
 
 ## Layout
 
-- resources/gsa/core: pure Lua 5.1-compatible services, used by the headless runner and MTA server.
+- resources/gsa/core: pure Lua 5.1-compatible services (control survey, camera kernel, facade contract, platform geometry, quality sampling, integrated navigation, mount calibration and LiDAR), used by the headless runner and MTA server.
 - resources/gsa/server: MTA integration boundary, resource startup and position diagnostic.
 - resources/gsa/client: client entry point (presentation only).
 - tests: deterministic adapter, including file-backed save/reload.

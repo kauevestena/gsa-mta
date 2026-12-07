@@ -20,9 +20,10 @@ def main():
     parser.add_argument("--lua", default="lua5.1")
     parser.add_argument("--output", type=Path, default=Path("results.json"))
     parser.add_argument("--camera-output", type=Path, default=Path("camera-results.json"))
+    parser.add_argument("--facade-output", type=Path, default=Path("facade-results.json"))
     args = parser.parse_args()
-    if args.camera_output.resolve() == args.output.resolve():
-        parser.error("Control and camera evidence require distinct output paths")
+    if len({path.resolve() for path in (args.output, args.camera_output, args.facade_output)}) != 3:
+        parser.error("Control, camera and facade evidence require distinct output paths")
     spec = args.spec.resolve()
     pinned = (ROOT / "SPEC_REVISION").read_text().strip()
     sha = run("git", "-C", str(spec), "rev-parse", "HEAD", capture_output=True).stdout.strip()
@@ -45,6 +46,15 @@ def main():
     run(args.lua, str(ROOT / "tests/camera_conformance.lua"), str(resource),
         str(camera_input), camera_output, rev, sha256(camera_input.read_bytes()).hexdigest())
     run(sys.executable, str(spec / "tools/check_camera.py"), "--results", camera_output)
+    facade_checker = str(spec / "tools/check_facade.py")
+    facade_suite = spec / "fixtures/mms-facade/0.3.0"
+    facade_output = str(args.facade_output.resolve())
+    run(sys.executable, facade_checker)
+    facade_digest = run(sys.executable, facade_checker, "--input-digest", capture_output=True).stdout.strip()
+    run(args.lua, str(ROOT / "tests/facade_conformance.lua"), str(resource),
+        str(facade_suite / "inputs.json"), str(facade_suite / "evaluation.json"),
+        facade_output, rev, facade_digest)
+    run(sys.executable, facade_checker, "--results", facade_output)
     run(args.lua, str(ROOT / "tests/camera.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/facades.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/hud_boundary.lua"), str(resource))

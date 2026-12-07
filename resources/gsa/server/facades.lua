@@ -34,9 +34,14 @@ local function sceneENU(session,offsets)
     return out
 end
 -- Virtual obstruction, separate from GTA collision data.
+local localOccluders={{min={5.5,5,0},max={6.5,6,4}}}
 local function occluders(session)
     local a=S.from_engine(session.anchor)
-    return {{min=S.add(a,{5.5,5,0}),max=S.add(a,{6.5,6,4})}}
+    local out={}
+    for i,box in ipairs(localOccluders) do
+        out[i]={min=S.add(a,box.min),max=S.add(a,box.max)}
+    end
+    return out
 end
 local function playerFrame(p)
     local x,y,z=getElementPosition(p)
@@ -278,6 +283,10 @@ local function snapshot(p)
                 count=counts[id] or 0,complete=complete[id]==true,
                 diagnostic=product.diagnostics and product.diagnostics[id] or nil,
                 cells=product.covered_cells[id]}
+        end
+        view.occluders={}
+        for i,box in ipairs(localOccluders) do
+            view.occluders[i]={min=S.add(session.anchor,box.min),max=S.add(session.anchor,box.max)}
         end
     end
     triggerClientEvent(p,'gsa:surveySnapshot',resourceRoot,view)

@@ -5,6 +5,7 @@ local F={}
 GSA.facades=F
 F.id='facade-training-01'
 F.ids={'facade-a','facade-b','facade-c'}
+F.observation_limit=120
 -- These revision IDs are persisted. Assign a new ID when changing intrinsics.
 F.standard='standard-v1'
 F.wide='wide-v1'
@@ -81,7 +82,7 @@ function F.acquire(s,o)
             return false,'conflicting_id'
         end
     end
-    if #s.observations>=120 then return false,'observation_limit' end
+    if #s.observations>=F.observation_limit then return false,'observation_limit' end
     s.observations[#s.observations+1]=record
     return true
 end

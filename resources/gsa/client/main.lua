@@ -130,6 +130,7 @@ addEventHandler('onClientRender',root,function()
     if not same then guide='Return to original interior / dimension.'
     elseif state.settled then guide='Training ledger: '..tostring(state.payment or 0)..' Coords'
     elseif state.wasted then guide='Respawn to resume acquisition.'
+    elseif state.limit_reached and state.status~='approved' then guide='Log full. Type /gsarecollect.'
     elseif state.reason=='coverage_limit' then
         guide=state.lens=='Standard' and 'Make a wider pass or try the wide lens ('..key('gsa_lens')..').' or 'Make a wider pass facing the hollow cells.'
     elseif state.reason=='rmse_limit' then guide='Position error too high. Recheck viewpoints.'

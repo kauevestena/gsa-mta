@@ -59,6 +59,8 @@ To exercise the field sequence in a client, start a **new** training contract wh
 
 The automated resource test drives the server handlers with simulated positions, a clock and an in-memory MTA account. It also checks client drawing calls for the missing upper cells. The route and expected results above still need confirmation in an MTA client, where vehicle attitude, road height, input timing and account storage can affect the experience.
 
+If the 120-observation log fills before QC passes, type `/gsarecollect` in chat for the reset prompt. `/gsarecollect confirm` clears observations from the unfinished survey and stops automatic capture. The training area and selected lens carry over to the new pass.
+
 ### Choosing a lens on a facade pass
 
 Press **L** (default binding) or use `/gsalens` during an active contract to switch between two synthetic pinhole calibrations. Manual and automatic exposures use the selected lens. You can change lenses between viewpoints and process both sets of observations together.

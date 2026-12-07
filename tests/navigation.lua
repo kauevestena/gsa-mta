@@ -1,0 +1,125 @@
+local root = assert(arg[1])
+for _, m in ipairs({'codec', 'science', 'navigation'}) do
+    dofile(root .. '/core/' .. m .. '.lua')
+end
+local N, S = GSA.navigation, GSA.science
+local function near(a, b, tol)
+    assert(math.abs(a - b) <= (tol or 1e-6), tostring(a) .. ' != ' .. tostring(b))
+end
+
+-- Deterministic Park-Miller + Box-Muller RNG across Lua 5.1 and 5.4.
+local r1, r2 = N.rng(42), N.rng(42)
+for i = 1, 5 do
+    near(r1:uniform(), r2:uniform(), 1e-12)
+    near(r1:normal(), r2:normal(), 1e-12)
+end
+local check = N.rng(1)
+near(check:uniform(), 16807 / 2147483647, 1e-12)
+
+-- Uninitialized state rejects DMI/ZUPT and returns nil position uncertainty.
+local uninit = N.new('mems')
+assert(N.position_sigma_m(uninit) == nil)
+assert(select(2, N.update_dmi(uninit, {speed_mps = 0, sigma_mps = 0.02})) == 'uninitialized')
+assert(select(2, N.update_zupt(uninit)) == 'zupt_ineligible')
+
+-- Analytical constant-acceleration eastbound climb with ideal IMU.
+local nav = N.new('navigation')
+local ax, az = 1.2, 0.4
+local yaw_rad = math.pi / 2 -- facing east (CW from north)
+local q_east = {0, 0, math.sin(-yaw_rad / 2), math.cos(-yaw_rad / 2)}
+assert(N.update_gnss(nav, {time_s = 0, position_enu_m = {500000, 7400000, 100}, sigma_m = 0.01, solution = 'rtk_fix'}))
+assert(N.update_heading(nav, yaw_rad, 0.1))
+-- Specific force in ENU is {ax, 0, g + az}; rotate into east-facing body frame.
+local f_body = S.rotate({-q_east[1], -q_east[2], -q_east[3], q_east[4]}, {ax, 0, N.gravity_mps2 + az})
+local dt = 0.02
+for step = 1, 100 do
+    assert(N.predict_imu(nav, {
+        time_s = step * dt,
+        specific_force_body_mps2 = f_body,
+        angular_rate_body_rps = {0, 0, 0},
+        dmi_speed_mps = ax * step * dt
+    }))
+end
+local T = 2.0
+near(nav.position_enu_m[1], 500000 + 0.5 * ax * T * T, 1e-6)
+near(nav.position_enu_m[2], 7400000, 1e-6)
+near(nav.position_enu_m[3], 100 + 0.5 * az * T * T, 1e-6)
+near(nav.velocity_enu_mps[1], ax * T, 1e-6)
+near(nav.velocity_enu_mps[3], az * T, 1e-6)
+print('PASS navigation: deterministic RNG, uninitialized guards, analytical IMU integration')
+
+-- GNSS blackout: covariance grows monotonically; navigation grade drifts less uncertainty than MEMS.
+local function runOutage(grade)
+    local st = N.new(grade)
+    assert(N.update_gnss(st, {time_s = 0, position_enu_m = {0, 0, 0}, sigma_m = 0.03, solution = 'rtk_fix'}))
+    local s0 = N.position_sigma_m(st)
+    for k = 1, 25 do
+        assert(N.predict_imu(st, {
+            time_s = k * 0.2,
+            specific_force_body_mps2 = {0, 0, N.gravity_mps2},
+            angular_rate_body_rps = {0, 0, 0},
+            dmi_speed_mps = 5
+        }))
+        local ok, reason = N.update_gnss(st, {time_s = k * 0.2, solution = 'unavailable'})
+        assert(not ok and reason == 'gnss_unavailable')
+    end
+    local s_mid = N.position_sigma_m(st)
+    assert(s_mid > s0)
+    near(N.gnss_age_s(st), 5.0, 1e-9)
+    return st, s_mid
+end
+local st_mems, sig_mems = runOutage('mems')
+local st_nav, sig_nav = runOutage('navigation')
+assert(sig_nav < sig_mems)
+assert(N.update_gnss(st_mems, {time_s = 5.2, position_enu_m = {0, 0, 0}, sigma_m = 0.03, solution = 'rtk_fix'}))
+assert(N.position_sigma_m(st_mems) < 0.06 and N.gnss_age_s(st_mems) == 0)
+print('PASS navigation: GNSS blackout covariance growth, grade comparison and fix recovery')
+
+-- DMI dry vs wet variance and heading coupling (facing 60 deg CW from north).
+local function runDmi(wet)
+    local st = N.new('tactical')
+    assert(N.update_gnss(st, {time_s = 0, position_enu_m = {0, 0, 0}, sigma_m = 0.03, solution = 'rtk_fix'}))
+    assert(N.update_heading(st, math.pi / 3, 0.1))
+    assert(N.update_dmi(st, {speed_mps = 10, sigma_mps = 0.05, wet = wet}))
+    local dir = S.rotate(st.body_to_enu_xyzw, {0, 1, 0})
+    near(dir[1], math.sin(math.pi / 3), 1e-6)
+    near(dir[2], math.cos(math.pi / 3), 1e-6)
+    -- Longitudinal velocity variance v^T P_vv v along heading.
+    local P = st.P
+    local var = 0
+    for i = 1, 3 do for j = 1, 3 do var = var + dir[i] * P[i + 3][j + 3] * dir[j] end end
+    return st.velocity_enu_mps, var
+end
+local v_dry, var_dry = runDmi(false)
+local v_wet, var_wet = runDmi(true)
+assert(v_dry[1] > 8.0 and v_dry[2] > 4.0)
+assert(var_wet > var_dry * 5)
+
+-- Stationary ZUPT eligibility (2.0 s dwell) and gravity tilt damping without yaw drift.
+local st_z = N.new('tactical')
+local tilt = 2 * math.pi / 180
+st_z.body_to_enu_xyzw = {math.sin(tilt / 2), 0, 0, math.cos(tilt / 2)} -- 2 deg pitch error, yaw=0
+assert(N.update_gnss(st_z, {time_s = 0, position_enu_m = {0, 0, 0}, sigma_m = 0.03, solution = 'rtk_fix'}))
+st_z.velocity_enu_mps = {0.8, -0.4, 0.2}
+for step = 1, 9 do
+    assert(N.predict_imu(st_z, {
+        time_s = step * 0.2,
+        specific_force_body_mps2 = {0, 0, N.gravity_mps2},
+        angular_rate_body_rps = {0, 0, 0},
+        dmi_speed_mps = 0
+    }))
+end
+assert(select(2, N.update_zupt(st_z)) == 'zupt_ineligible') -- 1.8 s < 2.0 s
+assert(N.predict_imu(st_z, {
+    time_s = 2.0,
+    specific_force_body_mps2 = {0, 0, N.gravity_mps2},
+    angular_rate_body_rps = {0, 0, 0},
+    dmi_speed_mps = 0
+}))
+assert(N.update_zupt(st_z))
+assert(math.sqrt(st_z.velocity_enu_mps[1]^2 + st_z.velocity_enu_mps[2]^2 + st_z.velocity_enu_mps[3]^2) < 0.01)
+local up_after = S.rotate(st_z.body_to_enu_xyzw, {0, 0, 1})
+assert(up_after[3] > math.cos(tilt), 'gravity correction should reduce tilt error')
+local fwd_after = S.rotate(st_z.body_to_enu_xyzw, {0, 1, 0})
+near(math.atan2(fwd_after[1], fwd_after[2]), 0, 1e-4)
+print('PASS navigation: DMI dry/wet covariance, 2 s ZUPT eligibility and gravity tilt damping')

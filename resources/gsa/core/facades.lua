@@ -6,6 +6,7 @@ GSA.facades=F
 F.id='facade-training-01'
 F.ids={'facade-a','facade-b','facade-c'}
 F.observation_limit=120
+F.pose_sources={ideal=true,gnss_imu=true}
 -- These revision IDs are persisted. Assign a new ID when changing intrinsics.
 F.standard='standard-v1'
 F.wide='wide-v1'
@@ -24,7 +25,7 @@ local function vec(v,n)
 end
 local function norm(v) return math.sqrt(v[1]^2+v[2]^2+v[3]^2) end
 function F.new(coverage_required)
-    return {schema_version=3,lens=F.standard,contract_id=F.id,observations={},settled=false,payment=0,coverage_required=coverage_required==true}
+    return {schema_version=3,lens=F.standard,pose_source='ideal',contract_id=F.id,observations={},settled=false,payment=0,coverage_required=coverage_required==true}
 end
 -- Records contain measured pixels and estimated pose only, never target coordinates.
 -- Legacy observations without heading retain their original north-facing pose.
@@ -49,7 +50,7 @@ function F.acquire(s,o)
         local c=o.camera
         if type(c)~='table' or not F.lenses[c.calibration_id]
             or not finite(c.sample_ms) or c.sample_ms<0 or c.sample_ms>=4294967296 or c.sample_ms%1~=0
-            or not finite(c.exposure_s) or c.exposure_s<=0 or c.pose_source~='ideal'
+            or not finite(c.exposure_s) or c.exposure_s<=0 or not F.pose_sources[c.pose_source]
             or not GSA.platform.profiles[c.platform] or (o.heading==nil and q==nil) then
             return false,'invalid_camera_record'
         end
@@ -188,6 +189,10 @@ function F.restore(raw)
     if data.schema_version>=2 then
         assert(F.lenses[data.lens],'unknown saved lens')
         s.lens=data.lens
+    end
+    if data.pose_source~=nil then
+        assert(F.pose_sources[data.pose_source],'unknown saved pose source')
+        s.pose_source=data.pose_source
     end
     for _,o in ipairs(data.observations) do
         local ok,reason=F.acquire(s,o);assert(ok and reason~='duplicate','invalid saved observation')

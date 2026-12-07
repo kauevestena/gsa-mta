@@ -55,6 +55,7 @@ local controls={
     {command='gsa_start',key='F5',label='Start',action=function() request('start') end},
     {command='gsa_capture',key='c',label='Capture',action=function() if state.active then request('capture') end end},
     {command='gsa_lens',key='l',label='Lens',action=function() if state.active then request('lens') end end},
+    {command='gsa_pose',key='p',label='Pose',action=function() if state.active then request('pose') end end},
     {command='gsa_qc',key='F6',label='QC',action=function() request('status') end},
     {command='gsa_deliver',key='F10',label='Deliver',action=function() if state.active then request('deliver') end end},
     {command='gsa_auto',key='k',label='Auto',action=function() if state.active then request('auto') end end},
@@ -116,7 +117,10 @@ addEventHandler('onClientRender',root,function()
     dxDrawRectangle(x,y,w,340*scale,bg)
     dxDrawRectangle(x,y,w,3*scale,cyan)
     text('MMS / FACADE TRAINING',x+12*scale,y+10*scale,cyan,true)
-    text('Synthetic targets | ideal platform pose',x+12*scale,y+30*scale)
+    local poseText=state.pose_source=='gnss_imu'
+        and string.format('Synthetic targets | GNSS/IMU pose%s (%s)',state.pose_sigma_m and string.format(' ~%.2fm',state.pose_sigma_m) or '',key('gsa_pose'))
+        or string.format('Synthetic targets | ideal pose (%s)',key('gsa_pose'))
+    text(poseText,x+12*scale,y+30*scale)
     local reconstructed=state.reconstructed or 0
     dxDrawRectangle(x+12*scale,y+55*scale,w-24*scale,8*scale,rgba(50,67,76))
     dxDrawRectangle(x+12*scale,y+55*scale,(w-24*scale)*reconstructed/3,8*scale,green)

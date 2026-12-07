@@ -366,3 +366,97 @@ function N.gnss_age_s(state)
     if not state.time_s or not state.last_gnss_time_s then return nil end
     return state.time_s - state.last_gnss_time_s
 end
+
+-- Step a teaching GNSS/IMU/DMI/ZUPT tracker from a sampled trajectory state.
+-- Acquisition may supply true sample inputs; the returned estimate never copies true position directly.
+function N.track_sample(tracker, sample)
+    assert(type(tracker) == 'table' and type(sample) == 'table', 'invalid tracker sample')
+    tracker.rng = tracker.rng or N.rng(tracker.seed or 2026)
+    tracker.nav = tracker.nav or N.new('tactical')
+    local rng = tracker.rng
+    local prev = tracker.previous
+    local t = assert(sample.time_s)
+    local pos = assert(sample.position_enu_m)
+    local vel = sample.velocity_enu_mps or {0, 0, 0}
+    local q_sample = sample.body_to_enu_xyzw
+    if not q_sample then
+        local h = sample.heading_rad or 0
+        q_sample = {0, 0, math.sin(-0.5 * h), math.cos(-0.5 * h)}
+    end
+    q_sample = unitq(q_sample)
+    local heading = sample.heading_rad
+    if not finite(heading) then
+        local fwd = S.rotate(q_sample, {0, 1, 0})
+        heading = math.atan2(fwd[1], fwd[2])
+    end
+
+    if prev and (prev.key ~= sample.key or t <= prev.time_s or t - prev.time_s > 1.0
+        or norm3(S.sub(pos, prev.position_enu_m)) > 20) then
+        tracker.nav = N.new('tactical')
+        prev = nil
+    end
+
+    local nav = tracker.nav
+    local dt = 0.2
+    if prev then
+        dt = math.max(0.02, math.min(1.0, t - prev.time_s))
+        local a_enu = S.scale(S.sub(vel, prev.velocity_enu_mps), 1 / dt)
+        local f_enu = S.add(a_enu, {0, 0, N.gravity_mps2})
+        local q_conj = {-q_sample[1], -q_sample[2], -q_sample[3], q_sample[4]}
+        local f_body = S.rotate(q_conj, f_enu)
+        local grade = nav.grade
+        local f_meas = {
+            f_body[1] + grade.accel_sigma * rng:normal(),
+            f_body[2] + grade.accel_sigma * rng:normal(),
+            f_body[3] + grade.accel_sigma * rng:normal()
+        }
+        local prev_conj = {-prev.body_to_enu_xyzw[1], -prev.body_to_enu_xyzw[2], -prev.body_to_enu_xyzw[3], prev.body_to_enu_xyzw[4]}
+        local dq = S.compose_rotation(prev_conj, q_sample)
+        local v_norm = math.sqrt(dq[1]^2 + dq[2]^2 + dq[3]^2)
+        local omega = {0, 0, 0}
+        if v_norm > 1e-12 then
+            local ang = 2 * math.atan2(v_norm, math.abs(dq[4]))
+            if dq[4] < 0 then ang = -ang end
+            local scale_w = (ang / dt) / v_norm
+            omega = {dq[1] * scale_w, dq[2] * scale_w, dq[3] * scale_w}
+        end
+        local w_meas = {
+            omega[1] + grade.gyro_sigma * rng:normal(),
+            omega[2] + grade.gyro_sigma * rng:normal(),
+            omega[3] + grade.gyro_sigma * rng:normal()
+        }
+        N.predict_imu(nav, {
+            time_s = t,
+            specific_force_body_mps2 = f_meas,
+            angular_rate_body_rps = w_meas,
+            dmi_speed_mps = norm3(vel)
+        })
+    end
+
+    local sigma_m = sample.sigma_m or 0.025
+    local gnss_pos = {
+        pos[1] + sigma_m * rng:normal(),
+        pos[2] + sigma_m * rng:normal(),
+        pos[3] + sigma_m * rng:normal()
+    }
+    N.update_gnss(nav, {time_s = t, position_enu_m = gnss_pos, sigma_m = sigma_m, solution = 'rtk_fix'})
+    N.update_heading(nav, heading + 0.004 * rng:normal(), dt)
+    local v_body = S.rotate({-q_sample[1], -q_sample[2], -q_sample[3], q_sample[4]}, vel)
+    N.update_dmi(nav, {speed_mps = v_body[2] + 0.02 * rng:normal(), sigma_mps = 0.02})
+    if nav.zupt_dwell_s >= 2.0 then N.update_zupt(nav) end
+
+    tracker.previous = {
+        time_s = t,
+        position_enu_m = copy3(pos),
+        velocity_enu_mps = copy3(vel),
+        body_to_enu_xyzw = q_sample,
+        key = sample.key
+    }
+    local est_fwd = S.rotate(nav.body_to_enu_xyzw, {0, 1, 0})
+    return {
+        position_enu_m = copy3(nav.position_enu_m),
+        body_to_enu_xyzw = {nav.body_to_enu_xyzw[1], nav.body_to_enu_xyzw[2], nav.body_to_enu_xyzw[3], nav.body_to_enu_xyzw[4]},
+        heading_rad = math.atan2(est_fwd[1], est_fwd[2]),
+        sigma_m = N.position_sigma_m(nav)
+    }
+end

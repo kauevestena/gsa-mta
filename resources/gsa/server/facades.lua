@@ -13,10 +13,22 @@ local function accountKey(p)
     return a
 end
 local key='gsa.facade.training.v1'
-local function refs(s)
+local panelCenters={
+    ['facade-a']={-3,12,2},
+    ['facade-b']={0,12,2},
+    ['facade-c']={3,12,2}
+}
+-- Independent synthetic check observations from the Gate B scene. Keep them
+-- out of acquisition and reconstruction so QC can measure a known discrepancy.
+local checkpoints={
+    ['facade-a']={-3,12,2.03},
+    ['facade-b']={0,12,2.03},
+    ['facade-c']={3,12,2.03}
+}
+local function sceneENU(session,offsets)
     local out={}
-    for i,id in ipairs(F.ids) do
-        out[id]=S.from_engine({s.anchor[1]+(i-2)*3,s.anchor[2]+12,s.anchor[3]+2})
+    for _,id in ipairs(F.ids) do
+        out[id]=S.from_engine(S.add(session.anchor,offsets[id]))
     end
     return out
 end
@@ -98,7 +110,7 @@ local function capture(p,quiet,frame)
     end
     local pose=frame.pose
     local origin=pose.origin
-    local targets=refs(s);local count=0
+    local targets=sceneENU(s,panelCenters);local count=0
     local committedCount=#s.data.observations
     local vx,vy,vz=getElementVelocity(frame.key)
     if type(vx)~='number' or type(vy)~='number' or type(vz)~='number' then
@@ -138,7 +150,7 @@ end
 local function status(p)
     if not valid(p) then return end
     local s=sessions[p];if not s then tell(p,'Use /gsastart.');return end
-    local product=F.process(s.data);local q=F.evaluate(product,refs(s))
+    local product=F.process(s.data);local q=F.evaluate(product,sceneENU(s,checkpoints))
     tell(p,string.format('Reconstructed %d/3 features; QC %s; missing: %s',#product.points,q.status,table.concat(product.missing,', ')))
     if q.rmse_m then tell(p,string.format('Independent synthetic RMSE %.3f m',q.rmse_m)) end
     if product.coverage_required then tell(p,string.format('Sampled area: %d/%d m2 (%.0f%%)',product.covered_area_m2,product.required_area_m2,100*product.area_coverage)) end
@@ -148,7 +160,7 @@ local function deliver(p)
     if not valid(p) then return end
     local s=sessions[p];if not s or not eligible(p,s) then tell(p,'Use /gsastart in the training area.');return end
     if not accountKey(p) then tell(p,'Log in and restart training to settle durably.');return end
-    local q=F.deliver(s.data,refs(s))
+    local q=F.deliver(s.data,sceneENU(s,checkpoints))
     if q.status=='approved' then
         if not persist(p,s) then
             s.data.settled=false;s.data.payment=0;tell(p,'Save failed; no payment committed.');return
@@ -163,7 +175,7 @@ local function snapshot(p)
     local view={active=session~=nil,message=feedback[p] or '',can_save=accountKey(p)~=nil}
     if session then
         local product=F.process(session.data)
-        local q=F.evaluate(product,refs(session))
+        local q=F.evaluate(product,sceneENU(session,checkpoints))
         local complete,counts={},{}
         for _,point in ipairs(product.points) do complete[point.feature_id]=true end
         for _,o in ipairs(session.data.observations) do
@@ -181,8 +193,9 @@ local function snapshot(p)
         local frame=platformFrame(p);view.platform=frame and frame.profile or 'unavailable'
         view.targets={}
         for i,id in ipairs(F.ids) do
-            view.targets[i]={id=id,x=session.anchor[1]+(i-2)*3,y=session.anchor[2]+12,
-                z=session.anchor[3]+2,count=counts[id] or 0,complete=complete[id]==true,
+            local position=S.add(session.anchor,panelCenters[id])
+            view.targets[i]={id=id,x=position[1],y=position[2],z=position[3],
+                count=counts[id] or 0,complete=complete[id]==true,
                 cells=product.covered_cells[id]}
         end
     end

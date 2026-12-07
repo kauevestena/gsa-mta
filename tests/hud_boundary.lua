@@ -283,6 +283,53 @@ local paidSave=a.account[accountKey]
 assert(recollect('confirm').settled and a.account[accountKey]==paidSave)
 print('PASS recollection: full log, explicit confirmation, save rollback, restored fresh pass and protected settlement')
 
+-- Players can relocate or start a fresh practice survey with /gsanew confirm
+-- without erasing or duplicating the 400-Coords training ledger.
+local function newSurvey(...)
+    clock=clock+500
+    commands.gsanew(a,'gsanew',...)
+    return snapshots[#snapshots].view
+end
+local beforeNew=#snapshots
+event(a,resourceRoot,'new')
+assert(#snapshots==beforeNew,'relocating survey must be confirmed through the chat command')
+assert(newSurvey().message:find('/gsanew confirm',1,true))
+assert(newSurvey('confirm','extra').settled and a.account[accountKey]==paidSave)
+a.x,a.y,a.z=25,-15,0
+failSave=true
+local failedNew=newSurvey('confirm')
+assert(failedNew.settled and failedNew.anchor[1]==capped.anchor[1] and failedNew.message:find('Save failed',1,true))
+assert(a.account[accountKey]==paidSave)
+failSave=false
+local moved=newSurvey('confirm')
+assert(not moved.settled and moved.total==0 and moved.lens=='Wide' and moved.payment==400 and moved.paid)
+assert(moved.anchor[1]==25 and moved.anchor[2]==-15)
+assert(reconnect().anchor[1]==25 and snapshots[#snapshots].view.payment==400)
+car.x,car.y=25,-15
+assert(act('capture').total==3)
+car.x=29
+local practiceQc=act('capture')
+assert(practiceQc.status=='approved' and practiceQc.payment==400)
+local practiceDelivered=act('deliver')
+assert(practiceDelivered.settled and practiceDelivered.payment==400)
+assert(reconnect().payment==400 and act('deliver').payment==400)
+
+-- Relocating an unsettled first survey before any delivery keeps first-time payout eligible.
+a.account={}
+source=a;handlers.onPlayerLogin();source=nil
+a.x,a.y,a.z=0,0,0
+assert(act('start').payment==0)
+a.x,a.y,a.z=10,20,0
+local movedFresh=newSurvey('confirm')
+assert(movedFresh.anchor[1]==10 and movedFresh.anchor[2]==20 and movedFresh.payment==0)
+car.x,car.y=10,20
+assert(act('capture').total==3)
+car.x=14
+assert(act('capture').status=='approved')
+assert(act('deliver').payment==400)
+a.x,a.y,a.z=0,0,0
+print('PASS survey relocation: explicit confirmation, save rollback, practice replay and single 400-Coords payout')
+
 -- Capture guidance comes from the actual projection and blur results.
 a.account={}
 source=a;handlers.onPlayerLogin();source=nil

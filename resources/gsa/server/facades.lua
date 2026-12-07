@@ -68,6 +68,9 @@ local function inTrainingArea(position,s)
         and math.abs(position[2]-s.anchor[2])<=trainingHalfWidth
 end
 -- Save the anchor and world as well as the observation and settlement state.
+local function ledgerCoords(s)
+    return (s.paid or s.data.settled) and 400 or s.data.payment
+end
 local function persist(p,s)
     local a=accountKey(p)
     if not a then return false end
@@ -87,12 +90,13 @@ local function start(p)
         end
         local loaded,data=pcall(function() return F.restore(J.encode(stored.data)) end)
         if not loaded then tell(p,'Saved observations invalid; not overwritten.');return end
-        stored.data=data;sessions[p]=stored
+        stored.data=data;stored.paid=(stored.paid==true) or (stored.data.settled==true)
+        sessions[p]=stored
         tell(p,'Restored training. /gsastatus shows progress.');return
     end
     local pos=playerFrame(p)
     local s={anchor={pos[1],pos[2],pos[3]-1},dimension=getElementDimension(p),
-        interior=getElementInterior(p),data=F.new(true)}
+        interior=getElementInterior(p),paid=false,data=F.new(true)}
     if a and not persist(p,s) then tell(p,'Save failed; training did not start. Retry starting.');return end
     sessions[p]=s
     tell(p,'Synthetic camera training: three virtual targets 12 m north. Move east/west at least 2 m between captures. /gsacapture, /gsastatus, /gsadeliver.')
@@ -190,6 +194,26 @@ local function recollect(p,confirmation)
     auto[p]=nil
     tell(p,'Observation log cleared. Start a fresh pass from the same training area.')
 end
+local function newSurvey(p,confirmation)
+    local s=sessions[p]
+    if not s then tell(p,'Use /gsastart first.');return end
+    if isPedDead(p) then tell(p,'Respawn before starting a new survey area.');return end
+    if confirmation~='confirm' then
+        tell(p,'To move the training area here and start a fresh survey (keeping your Coords ledger), type /gsanew confirm.')
+        return
+    end
+    local pos=playerFrame(p)
+    local nextSession={anchor={pos[1],pos[2],pos[3]-1},dimension=getElementDimension(p),
+        interior=getElementInterior(p),paid=(s.paid==true or s.data.settled==true),data=F.new(true)}
+    nextSession.data.lens=s.data.lens
+    if accountKey(p) and not persist(p,nextSession) then
+        tell(p,'Save failed; previous survey kept.')
+        return
+    end
+    sessions[p]=nextSession
+    auto[p]=nil
+    tell(p,'New training area set 12 m north. Previous observations cleared.')
+end
 local function status(p)
     if not valid(p) then return end
     local s=sessions[p];if not s then tell(p,'Use /gsastart.');return end
@@ -203,18 +227,22 @@ local function status(p)
     tell(p,string.format('Reconstructed %d/3 features; QC %s; missing: %s',#product.points,q.status,missingText))
     if q.rmse_m then tell(p,string.format('Independent synthetic RMSE %.3f m',q.rmse_m)) end
     if product.coverage_required then tell(p,string.format('Sampled area: %d/%d m2 (%.0f%%)',product.covered_area_m2,product.required_area_m2,100*product.area_coverage)) end
-    tell(p,string.format('Training anchor: %.1f %.1f %.1f; ledger: %d Coords',s.anchor[1],s.anchor[2],s.anchor[3],s.data.payment))
+    tell(p,string.format('Training anchor: %.1f %.1f %.1f; ledger: %d Coords',s.anchor[1],s.anchor[2],s.anchor[3],ledgerCoords(s)))
 end
 local function deliver(p)
     if not valid(p) then return end
     local s=sessions[p];if not s or not eligible(p,s) then tell(p,'Use /gsastart in the training area.');return end
     if not accountKey(p) then tell(p,'Log in and restart training to settle durably.');return end
+    local alreadyPaid=s.paid==true
     local q=F.deliver(s.data,sceneENU(s,checkpoints))
     if q.status=='approved' then
+        s.paid=true
         if not persist(p,s) then
-            s.data.settled=false;s.data.payment=0;tell(p,'Save failed; no payment committed.');return
+            s.data.settled=false;s.data.payment=0;s.paid=alreadyPaid
+            tell(p,'Save failed; no payment committed.');return
         end
-        tell(p,'Delivered. Training ledger: 400 Coords (not GTA cash).')
+        tell(p,alreadyPaid and 'Delivered practice replay. Training ledger remains 400 Coords (paid once).'
+            or 'Delivered. Training ledger: 400 Coords (not GTA cash).')
     else tell(p,q.status..(q.reason and ': '..q.reason or '')..'; use /gsastatus.') end
 end
 
@@ -237,7 +265,8 @@ local function snapshot(p)
         view.status=q.status;view.rmse=q.rmse_m;view.reason=q.reason
         view.coverage=product.area_coverage;view.coverage_required=product.coverage_required
         view.area_m2=product.covered_area_m2;view.required_area_m2=product.required_area_m2
-        view.settled=session.data.settled;view.payment=session.data.payment
+        view.settled=session.data.settled;view.payment=ledgerCoords(session)
+        view.paid=view.payment>0
         view.lens=F.lenses[session.data.lens].name
         view.auto=auto[p]~=nil
         view.wasted=isPedDead(p)==true
@@ -294,6 +323,9 @@ for _,action in ipairs({'start','capture','status','deliver','auto','lens'}) do
 end
 addCommandHandler('gsarecollect',function(p,_,confirmation,extra)
     dispatch(p,recollect,extra==nil and confirmation or nil)
+end)
+addCommandHandler('gsanew',function(p,_,confirmation,extra)
+    dispatch(p,newSurvey,extra==nil and confirmation or nil)
 end)
 addEvent('gsa:surveyAction',true)
 addEventHandler('gsa:surveyAction',resourceRoot,function(action)

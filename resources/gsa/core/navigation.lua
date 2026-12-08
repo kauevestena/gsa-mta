@@ -494,6 +494,49 @@ function N.smooth_rts(history)
     return out
 end
 
+-- PPK replay from a raw log. Rerunning is a pure function of the log (no random draws, no engine truth).
+-- log = {grade, base_known_enu_m, base = {{time_s, position_enu_m}}, pair_tolerance_s,
+--        epochs = {{time_s, imu = {specific_force_body_mps2, angular_rate_body_rps, dmi_speed_mps},
+--                   gnss = {position_enu_m, sigma_m}, heading_rad}}}
+-- A base epoch corrects a rover epoch only when their times match within pair_tolerance_s;
+-- unpaired epochs are treated as GNSS unavailable (never interpolated, extrapolated or taken from the future).
+function N.ppk_process(log)
+    assert(type(log) == 'table' and vec3(log.base_known_enu_m) and type(log.base) == 'table'
+        and type(log.epochs) == 'table', 'invalid ppk log')
+    local tol = log.pair_tolerance_s or 1e-3
+    local st, hist = N.new(log.grade or 'tactical'), N.new_history()
+    local stats = {paired = 0, unpaired = 0}
+    local bi = 1
+    local prev_t
+    for _, e in ipairs(log.epochs) do
+        local t = e.time_s
+        if prev_t and e.imu then
+            local ok, why = N.predict_imu(st, {time_s = t, specific_force_body_mps2 = e.imu.specific_force_body_mps2,
+                angular_rate_body_rps = e.imu.angular_rate_body_rps, dmi_speed_mps = e.imu.dmi_speed_mps})
+            assert(ok, why)
+        end
+        prev_t = t
+        while log.base[bi] and log.base[bi].time_s < t - tol do bi = bi + 1 end
+        local b = log.base[bi]
+        local gnss = {time_s = t, solution = 'unavailable'}
+        if e.gnss and b and math.abs(b.time_s - t) <= tol and vec3(b.position_enu_m) then
+            local c = S.sub(b.position_enu_m, log.base_known_enu_m)
+            gnss = {time_s = t, position_enu_m = S.sub(e.gnss.position_enu_m, c), sigma_m = e.gnss.sigma_m, solution = 'ppk_fix'}
+            stats.paired = stats.paired + 1
+        elseif e.gnss then
+            stats.unpaired = stats.unpaired + 1
+        end
+        N.update_gnss(st, gnss)
+        if st.initialized then
+            if finite(e.heading_rad) then N.update_heading(st, e.heading_rad, 0.2) end
+            if e.imu and finite(e.imu.dmi_speed_mps) then N.update_dmi(st, {speed_mps = e.imu.dmi_speed_mps, sigma_mps = 0.02}) end
+            N.record_predicted(hist, st)
+            N.record_filtered(hist, st)
+        end
+    end
+    return N.smooth_rts(hist), stats
+end
+
 -- Step a teaching GNSS/IMU/DMI/ZUPT tracker from a sampled trajectory state.
 -- Acquisition may supply true sample inputs; the returned estimate never copies true position directly.
 function N.track_sample(tracker, sample)

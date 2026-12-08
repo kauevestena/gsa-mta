@@ -1,6 +1,6 @@
 -- MTA API doubles: exercise event ownership, throttle, private snapshots and lifecycle.
 local resource=assert(arg[1])
-for _,p in ipairs({'codec','science','navigation','calibration','camera','platform','quality','facades'}) do dofile(resource..'/core/'..p..'.lua') end
+for _,p in ipairs({'codec','science','navigation','calibration','camera','platform','quality','fleet','facades'}) do dofile(resource..'/core/'..p..'.lua') end
 local handlers,commands,snapshots={}, {}, {}
 root={};resourceRoot={}
 local a,b={player=true,x=0,y=0,z=0},{player=true,x=50,y=50,z=0}
@@ -589,3 +589,31 @@ local calQc=act('capture')
 assert(calQc.reconstructed==3 and calQc.status=='approved' and checkpointRMSE(calQc))
 assert(act('deliver').payment==400)
 print('PASS vehicle impact calibration: damage threshold, no truth leak, stopped /gsacalibrate, reload and delivery')
+
+-- Fleet integration: facade delivery pays the fleet ledger once; purchases are gated and persisted.
+do
+    local fleetKey='gsa.fleet.v1'
+    local raw=assert(a.account[fleetKey],'delivery must persist fleet state')
+    local F=GSA.fleet.restore(raw)
+    assert(F.balance==400 and F.best_stars.facade==2)
+    clock=clock+500;commands.gsabuy(a,'gsabuy','vehicle_panoramic')
+    assert(a.account[fleetKey]==raw,'unaffordable purchase must not change the save')
+    clock=clock+500;commands.gsabuy(a,'gsabuy','nonsense')
+    assert(a.account[fleetKey]==raw)
+    -- Repeat delivery and reconnect never pay the fleet twice.
+    reconnect();act('deliver')
+    assert(GSA.fleet.restore(a.account[fleetKey]).balance==400)
+    -- Grant funds out of band, then buy; a failed save cancels the purchase.
+    local rich=GSA.fleet.restore(a.account[fleetKey]);rich.balance=1000
+    a.account[fleetKey]=GSA.fleet.encode(rich)
+    reconnect()
+    failSave=true
+    clock=clock+500;commands.gsabuy(a,'gsabuy','vehicle_panoramic')
+    failSave=false
+    assert(GSA.fleet.restore(a.account[fleetKey]).balance==1000 and not GSA.fleet.restore(a.account[fleetKey]).owned.vehicle_panoramic)
+    clock=clock+500;commands.gsabuy(a,'gsabuy','vehicle_panoramic')
+    local bought=GSA.fleet.restore(a.account[fleetKey])
+    assert(bought.owned.vehicle_panoramic and bought.balance==400)
+    clock=clock+500;commands.gsafleet(a,'gsafleet')
+    print('PASS fleet integration: delivery pays once, gated purchase, failed-save rollback and reload')
+end

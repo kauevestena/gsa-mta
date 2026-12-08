@@ -69,3 +69,26 @@ function F.feasible(state, contract)
     for _, need in ipairs(contract.requires or {}) do missing[#missing + 1] = need end
     return false, 'no_capable_platform', missing
 end
+
+-- Persistence: validated restore of an encoded state (see GSA.codec); rejects anything unknown.
+function F.encode(state) return GSA.codec.encode(state) end
+function F.restore(raw)
+    local d = GSA.codec.decode(raw)
+    assert(type(d) == 'table' and type(d.owned) == 'table' and type(d.best_stars) == 'table'
+        and type(d.deliveries) == 'table' and type(d.balance) == 'number' and d.balance >= 0, 'invalid fleet save')
+    local s = F.new()
+    for name, v in pairs(d.owned) do
+        assert(v == true and F.platforms[name], 'invalid owned platform')
+        s.owned[name] = true
+    end
+    for product, stars in pairs(d.best_stars) do
+        assert(type(product) == 'string' and type(stars) == 'number' and stars >= 0, 'invalid stars')
+        s.best_stars[product] = stars
+    end
+    for id, v in pairs(d.deliveries) do
+        assert(type(id) == 'string' and v == true, 'invalid delivery')
+        s.deliveries[id] = true
+    end
+    s.balance = d.balance
+    return s
+end

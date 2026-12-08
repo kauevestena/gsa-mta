@@ -6,6 +6,8 @@ local actionTimes={}
 local feedback={}
 local auto={}
 local navTrackers={}
+local fleets={}
+local fleetKey='gsa.fleet.v1'
 local function newMount(seed)
     return {
         revision=1,disturbed=false,seed=seed or 4099,impact_count=0,
@@ -288,6 +290,52 @@ local function status(p)
     if product.coverage_required then tell(p,string.format('Sampled area: %d/%d m2 (%.0f%%)',product.covered_area_m2,product.required_area_m2,100*product.area_coverage)) end
     tell(p,string.format('Training anchor: %.1f %.1f %.1f; ledger: %d Coords',s.anchor[1],s.anchor[2],s.anchor[3],ledgerCoords(s)))
 end
+local function fleetOf(p)
+    if fleets[p] then return fleets[p] end
+    local a=accountKey(p);if not a then return nil end
+    local raw=getAccountData(a,fleetKey)
+    local state=GSA.fleet.new()
+    if raw then
+        local ok,restored=pcall(GSA.fleet.restore,raw)
+        if not ok then return nil end -- corrupt save: refuse rather than reset progression
+        state=restored
+    end
+    fleets[p]=state
+    return state
+end
+local function saveFleet(p,state)
+    local a=accountKey(p)
+    return a~=nil and setAccountData(a,fleetKey,GSA.fleet.encode(state))
+end
+-- Teaching stars from QC: approved is 1 star; independent RMSE within 0.05 m earns a second.
+local function starsFor(q) return (q.rmse_m and q.rmse_m<=0.05) and 2 or 1 end
+local function recordFleetDelivery(p,q,alreadyPaid)
+    local f=fleetOf(p);if not f then return false end
+    local stars=starsFor(q)
+    local before=GSA.codec.encode(f)
+    local ok=GSA.fleet.record_delivery(f,{id='facade-training:stars'..stars,product='facade',stars=stars,
+        payment_coords=alreadyPaid and 0 or 400})
+    if ok and not saveFleet(p,f) then fleets[p]=GSA.fleet.restore(before);return false end
+    return ok
+end
+local function showFleet(p)
+    local f=fleetOf(p)
+    if not f then tell(p,'Log in to use your fleet.');return end
+    local names={}
+    for name in pairs(f.owned) do names[#names+1]=name end
+    table.sort(names)
+    tell(p,string.format('Fleet: %s; %d Coords; facade stars %d',table.concat(names,', '),f.balance,f.best_stars.facade or 0))
+end
+local function buyPlatform(p,name)
+    local f=fleetOf(p)
+    if not f then tell(p,'Log in to use your fleet.');return end
+    if type(name)~='string' then tell(p,'Usage: /gsabuy <platform>');return end
+    local before=GSA.fleet.encode(f)
+    local ok,why=GSA.fleet.buy(f,name)
+    if not ok then tell(p,'Cannot buy '..name..': '..why);return end
+    if not saveFleet(p,f) then fleets[p]=GSA.fleet.restore(before);tell(p,'Save failed; purchase cancelled.');return end
+    tell(p,'Purchased '..name..'. Balance: '..f.balance..' Coords.')
+end
 local function deliver(p)
     if not valid(p) then return end
     local s=sessions[p];if not s or not eligible(p,s) then tell(p,'Use /gsastart in the training area.');return end
@@ -300,6 +348,7 @@ local function deliver(p)
             s.data.settled=false;s.data.payment=0;s.paid=alreadyPaid
             tell(p,'Save failed; no payment committed.');return
         end
+        recordFleetDelivery(p,q,alreadyPaid)
         tell(p,alreadyPaid and 'Delivered practice replay. Training ledger remains 400 Coords (paid once).'
             or 'Delivered. Training ledger: 400 Coords (not GTA cash).')
     else tell(p,q.status..(q.reason and ': '..q.reason or '')..'; use /gsastatus.') end
@@ -477,6 +526,8 @@ end)
 addCommandHandler('gsanew',function(p,_,confirmation,extra)
     dispatch(p,newSurvey,extra==nil and confirmation or nil)
 end)
+addCommandHandler('gsafleet',function(p) dispatch(p,showFleet) end)
+addCommandHandler('gsabuy',function(p,_,name,extra) dispatch(p,buyPlatform,extra==nil and name or nil) end)
 addCommandHandler('gsacalibrate',function(p) dispatch(p,calibrateMount) end)
 addEvent('gsa:surveyAction',true)
 addEventHandler('gsa:surveyAction',resourceRoot,function(action)
@@ -486,7 +537,7 @@ addEventHandler('gsa:surveyAction',resourceRoot,function(action)
     if handler or action=='sync' then dispatch(client,handler) end
 end,false)
 local function reset(p,notify)
-    sessions[p]=nil;actionTimes[p]=nil;feedback[p]=nil;auto[p]=nil;navTrackers[p]=nil
+    sessions[p]=nil;actionTimes[p]=nil;feedback[p]=nil;auto[p]=nil;navTrackers[p]=nil;fleets[p]=nil
     if notify and valid(p) then snapshot(p) end
 end
 addEventHandler('onPlayerQuit',root,function() reset(source,false) end)

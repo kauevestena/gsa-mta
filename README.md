@@ -91,3 +91,7 @@ A hard vehicle collision (`onVehicleDamage` loss ≥ 60) shifts the server-only 
 The server requests the explicit Z-X-Y rotation order. At zero rotation the vehicle axes are right, forward and up. The sensor axes are right, down and forward, and the mount looks to the vehicle's left. The full attitude is still an ideal teaching pose. Integrated navigation and angular-rate blur remain future work.
 
 For an in-client check, start the facade contract near sloped ground, acquire one view on level ground and a second view on the slope with the left-mounted camera facing the same panels. Inspect coverage and reconstruction, reconnect and compare QC. Headless tests exercise fixed rotations and simulated vehicle poses; this field procedure still needs an actual MTA run.
+
+### Fleet (Gate F groundwork)
+
+An approved facade delivery records stars (1 for approved, 2 when independent RMSE is within 0.05 m) and pays 400 Coords once into a per-account fleet ledger (`gsa.fleet.v1`). `/gsafleet` lists owned platforms, balance and best stars; `/gsabuy <platform>` buys a platform whose quality and funds requirements are met. Prices and tiers are engine-local teaching values. Platforms are not yet restricted in acquisition, and there are no non-facade products to unlock the later tiers.

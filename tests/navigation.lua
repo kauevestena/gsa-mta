@@ -162,3 +162,41 @@ do
     near(sm[151].sigma_m, sm[151].filtered_sigma_m, 1e-12)
     print('PASS navigation: RTS smoother tightens outage covariance and reduces error versus forward filter')
 end
+
+-- PPK replay: shared base error removed by time-matched pairs; unpaired epochs never use future/other corrections.
+do
+    local shared = {2, -1, 0.5}
+    local rng = N.rng(11)
+    local log = {grade = 'tactical', base_known_enu_m = {10, 20, 5}, base = {}, epochs = {}, pair_tolerance_s = 1e-3}
+    local truth = function(t) return {1000 + 5 * t, 2000, 50} end
+    for k = 0, 100 do
+        local t = k * 0.2
+        local p = truth(t)
+        local n = {0.02 * rng:normal(), 0.02 * rng:normal(), 0.02 * rng:normal()}
+        log.epochs[#log.epochs + 1] = {time_s = t,
+            imu = {specific_force_body_mps2 = {0, 0, N.gravity_mps2}, angular_rate_body_rps = {0, 0, 0}, dmi_speed_mps = 5},
+            gnss = {position_enu_m = {p[1] + shared[1] + n[1], p[2] + shared[2] + n[2], p[3] + shared[3] + n[3]}, sigma_m = 0.03},
+            heading_rad = math.pi / 2}
+        if k < 40 or k > 60 then -- 4 s base logging gap
+            log.base[#log.base + 1] = {time_s = t, position_enu_m = {10 + shared[1], 20 + shared[2], 5 + shared[3]}}
+        end
+    end
+    local sm, stats = N.ppk_process(log)
+    assert(stats.paired == 80 and stats.unpaired == 21, 'pairing ' .. stats.paired .. '/' .. stats.unpaired)
+    local sum = 0
+    for _, e in ipairs(sm) do
+        local tp = truth(e.time_s)
+        sum = sum + (e.position_enu_m[1] - tp[1])^2 + (e.position_enu_m[2] - tp[2])^2
+    end
+    assert(math.sqrt(sum / #sm) < 0.1, 'PPK RMSE ' .. math.sqrt(sum / #sm))
+    -- Deterministic rerun and no use of raw-uncorrected data.
+    local sm2 = N.ppk_process(log)
+    for k = 1, #sm do near(sm[k].position_enu_m[1], sm2[k].position_enu_m[1], 0) end
+    -- Base present only in the future of the rover epochs: nothing may be paired.
+    local fut = {grade = 'tactical', base_known_enu_m = {0, 0, 0}, pair_tolerance_s = 1e-3,
+        base = {{time_s = 5, position_enu_m = {2, -1, 0.5}}}, epochs = {}}
+    for k = 0, 10 do fut.epochs[#fut.epochs + 1] = {time_s = k * 0.2, gnss = {position_enu_m = {2, -1, 0.5}, sigma_m = 0.03}} end
+    local _, fs = N.ppk_process(fut)
+    assert(fs.paired == 0 and fs.unpaired == 11)
+    print('PASS navigation: PPK replay pairs base epochs by time, rejects unpaired/future corrections, deterministic rerun')
+end

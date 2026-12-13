@@ -1,8 +1,10 @@
 -- MTA API doubles for account ownership and write failures.
 local resource = assert(arg[1])
 dofile(resource .. '/core/codec.lua')
-dofile(resource .. '/core/progression.lua')
-dofile(resource .. '/core/story_images.lua')
+for _, module in ipairs({'science', 'camera', 'platform', 'quality', 'facades',
+    'progression', 'story_images', 'story_survey'}) do
+    dofile(resource .. '/core/' .. module .. '.lua')
+end
 local commands, chat = {}, {}
 local player = {account = {['gsa.facade.training.v1'] = 'training', ['gsa.fleet.v1'] = 'fleet'}}
 local guest = {account = {guest = true}}
@@ -31,6 +33,12 @@ end
 function outputChatBox(message, recipient)
     chat[#chat + 1] = {message = message, recipient = recipient}
 end
+function getElementPosition(element) return element.x or 0, element.y or 0, element.z or 0 end
+function getElementDimension(element) return element.dimension or 0 end
+function getElementInterior(element) return element.interior or 0 end
+function isPedDead(element) return element.dead end
+function getPedOccupiedVehicle(element) return element.vehicle end
+function getElementVelocity(element) return element.vx or 0, 0, 0 end
 
 dofile(resource .. '/server/story.lua')
 local Story, P = GSA.story, GSA.progression
@@ -78,7 +86,7 @@ assert(writes == 1)
 local reconnected = {account = player.account}
 assert(Story.start(reconnected) == 'already_started')
 commands.gsastory(reconnected)
-assert(chat[#chat].recipient == reconnected and chat[#chat].message:find('active (calm)', 1, true))
+assert(chat[#chat - 1].recipient == reconnected and chat[#chat - 1].message:find('active (calm)', 1, true))
 assert(Story.deliver(another, 'contract_hist_01', report) == 'not_started')
 fail_write = true
 assert(Story.deliver(reconnected, 'contract_hist_01', report) == 'save_failed')
@@ -96,3 +104,48 @@ assert(Story.start(another) == 'invalid_save')
 assert(Story.deliver(another, 'contract_hist_01', report) == 'invalid_save')
 assert(another.account[key] == 'invalid data' and writes == 2)
 print('PASS MTA story boundary: image QC, recollection, account isolation, retry, reconnect and duplicate delivery')
+
+local surveyor = {account = {}, x = 30, y = 40, z = 5}
+local survey_key = 'gsa.story.hist01.survey.v1'
+local function survey_report()
+    return GSA.story_survey.inspect(GSA.codec.decode(surveyor.account[survey_key]))
+end
+commands.gsastorysite(surveyor)
+assert(not surveyor.account[survey_key])
+assert(Story.start(surveyor) == 'started')
+commands.gsastorysite(surveyor)
+assert(survey_report().next_station[1] == 30)
+surveyor.dimension = 1
+commands.gsastorycapture(surveyor)
+assert(survey_report().images == 0)
+surveyor.dimension = 0
+surveyor.vx = 1
+commands.gsastorycapture(surveyor)
+assert(survey_report().images == 1 and survey_report().valid_images == 0)
+surveyor.vx = 0
+fail_write = true
+commands.gsastorycapture(surveyor)
+assert(survey_report().images == 1)
+fail_write = false
+commands.gsastorycapture(surveyor)
+commands.gsastorycapture(surveyor)
+assert(survey_report().images == 3 and survey_report().covered_cells == 1)
+
+local returning = {account = surveyor.account, y = 40, z = 5}
+local last = #GSA.story_images.facade_ids
+for index = 2, last - 1 do
+    returning.x = 30 + (index - 1) * 10
+    commands.gsastorycapture(returning)
+end
+local partial = survey_report()
+assert(#partial.feature_ids == 19 and partial.area_coverage == 0.95 and partial.next_station[1] == 220)
+returning.x = 220
+commands.gsastorycapture(returning)
+local complete = survey_report()
+assert(#complete.feature_ids == 20 and complete.area_coverage == 1 and complete.valid_image_fraction == 21 / 22)
+commands.gsastoryreset(returning)
+assert(survey_report().images == 22)
+commands.gsastoryreset(returning, 'gsastoryreset', 'confirm')
+local reset = survey_report()
+assert(reset.images == 0 and reset.next_station[1] == 30)
+print('PASS MTA story route: world binding, projected capture, blur, coverage deduplication, reconnect and reset')

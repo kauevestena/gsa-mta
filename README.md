@@ -39,9 +39,9 @@ The control-survey foundation is **not integrated into a playable RTK mission ye
 
 ## HIST-01 campaign entry
 
-Log in to an MTA account and run `/gsastory` to see the Commerce Street Facades offer. Run `/gsastorystart [ordinary|calm]` to accept it independently of RTK and facade training. `/gsastory` restores its status after reconnecting. The Lua boundary tests exercise durable transitions with simulated MTA account calls.
+Log in to an MTA account and run `/gsastory` to see the Commerce Street Facades offer. Run `/gsastorystart [ordinary|calm]` to accept it independently of RTK and facade training. On foot at the west end of a clear, level area with at least 190 m of space to the east, run `/gsastorysite`. Capture there with `/gsastorycapture`, then move east 10 m for each successive capture. The north-facing camera models motion blur, framing and incidence from the server pose. `/gsastory` reports the next incomplete station and counts after reconnecting. `/gsastoryreset confirm` clears exposures while keeping the site.
 
-Server-side story settlement checks the original image acceptance criteria on a report from the image pipeline. It requires all 20 named facades, at least 90% coverage on 2 m cells, at least 80% valid images, privacy redaction and a valid `gsa_bundle_v1` delivery. Placement of the story targets, acquisition, generation and validation of the image bundle, and playable delivery are pending.
+The portable synthetic route preserves the original Old Center facade IDs and 10 m spacing. It puts one 2 m × 2 m support cell on each virtual facade 12 m north of the survey line. Its coverage denominator is 80 m². Captures use ideal geometry and the standard lens. Real San Andreas facades, world occlusion, image bundle validation, privacy review and playable delivery remain pending. The Lua tests exercise the route and durable transitions with simulated MTA account calls.
 
 ## Synthetic MMS training (engine smoke pending)
 

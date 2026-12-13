@@ -48,6 +48,18 @@ function Q.sample(k,pose,target,velocity,boxes)
     if blur>Q.max_blur_px then return nil,'motion_blur',blur end
     return pixel,nil,blur
 end
+
+function Q.sample_cell(k, pose, center, size_m, velocity, boxes)
+    local half = size_m / 2
+    local pixels = {}
+    for _, offset in ipairs({{0,0,0},{-half,0,-half},{half,0,-half},{half,0,half},{-half,0,half}}) do
+        local pixel = Q.sample(k, pose, S.add(center, offset), velocity, boxes)
+        if not pixel then return nil end
+        pixels[#pixels + 1] = pixel
+    end
+    return pixels
+end
+
 -- Four 1 m2 cells per 2 x 2 m panel. Center and corners must qualify.
 -- This is sampled area, not exact continuous visibility.
 function Q.capture(k,pose,center,velocity,boxes)
@@ -56,11 +68,7 @@ function Q.capture(k,pose,center,velocity,boxes)
     local cells={}
     for id=1,4 do
         local c=Q.cell_center(center,id)
-        local valid=true
-        for _,offset in ipairs({{0,0,0},{-0.5,0,-0.5},{-0.5,0,0.5},{0.5,0,-0.5},{0.5,0,0.5}}) do
-            if not Q.sample(k,pose,S.add(c,offset),velocity,boxes) then valid=false;break end
-        end
-        if valid then cells[#cells+1]=id end
+        if Q.sample_cell(k,pose,c,1,velocity,boxes) then cells[#cells+1]=id end
     end
     return {pixel=pixel,cells=cells,blur_px=blur}
 end

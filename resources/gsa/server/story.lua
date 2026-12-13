@@ -1,9 +1,10 @@
 -- Account-backed campaign entry. Story delivery is callable only by server Lua.
-local P, J, Q = GSA.progression, GSA.codec, GSA.story_images
+local P, J, Q, A = GSA.progression, GSA.codec, GSA.story_images, GSA.story_survey
 local Story = {}
 GSA.story = Story
 
 local key = 'gsa.story.hist01.v1'
+local survey_key = 'gsa.story.hist01.survey.v1'
 
 local function loadCampaign(player, variant)
     if not isElement(player) or getElementType(player) ~= 'player' then
@@ -58,13 +59,122 @@ local function tell(player, message)
     outputChatBox('[GSA Story] ' .. message, player, 180, 230, 255)
 end
 
+local function loadSurvey(account)
+    local raw = getAccountData(account, survey_key)
+    if not raw then return nil, 'Set up the survey with /gsastorysite at the west end of a clear area.' end
+    local ok, survey = pcall(function() return A.restore(J.decode(raw)) end)
+    if not ok then return nil, 'Survey save could not be loaded.' end
+    return survey
+end
+
+local function activeAccount(player)
+    local campaign, account, reason = loadCampaign(player, 'ordinary')
+    if not campaign then
+        if reason ~= 'player_required' then tell(player, messages[reason]) end
+        return
+    end
+    if campaign.state ~= 'active' then
+        tell(player, campaign.state == 'completed' and messages.already_settled or 'Accept HIST-01 with /gsastorystart.')
+        return
+    end
+    return account
+end
+
+local function showSurvey(player, survey)
+    local report = A.inspect(survey)
+    tell(player, string.format('Facades %d/%d, covered cells %d/%d, usable images %d/%d.',
+        #report.feature_ids, #Q.facade_ids, report.covered_cells, #Q.facade_ids, report.valid_images, report.images))
+    if getElementDimension(player) ~= survey.dimension or getElementInterior(player) ~= survey.interior then
+        tell(player, 'Return to the interior and dimension where you set up the survey.')
+    elseif report.next_station then
+        local x, y = getElementPosition(player)
+        tell(player, string.format('Next incomplete station: east offset %.1f m, north offset %.1f m. Use /gsastorycapture on foot.',
+            report.next_station[1] - x, report.next_station[2] - y))
+    end
+end
+
+addCommandHandler('gsastorysite', function(player)
+    local account = activeAccount(player)
+    if not account then return end
+    if getAccountData(account, survey_key) then
+        tell(player, 'Survey site already set. Use /gsastory for progress.')
+        return
+    end
+    if isPedDead(player) or getPedOccupiedVehicle(player) then
+        tell(player, 'Set up the survey on foot.')
+        return
+    end
+    local survey = A.new({getElementPosition(player)}, getElementDimension(player), getElementInterior(player))
+    if not setAccountData(account, survey_key, J.encode(survey)) then
+        tell(player, 'Survey save failed. Retry setting up the site.')
+        return
+    end
+    tell(player, 'Synthetic Commerce Street is set up. Capture here, then move east 10 m between stations.')
+    showSurvey(player, survey)
+end)
+
+local capture_messages = {
+    outside_route = 'Return to the survey route along the starting east-west line.',
+    capture_limit = 'Image limit reached. Use /gsastoryreset confirm to clear exposures and keep the site.',
+    frame_unavailable = 'Camera position or motion unavailable.',
+    motion_blur = 'Image blurred. Stop or slow down and retry.'
+}
+
+addCommandHandler('gsastorycapture', function(player)
+    local account = activeAccount(player)
+    if not account then return end
+    local survey, reason = loadSurvey(account)
+    if not survey then tell(player, reason); return end
+    if getElementDimension(player) ~= survey.dimension or getElementInterior(player) ~= survey.interior then
+        tell(player, 'Return to the survey interior and dimension.')
+        return
+    end
+    if isPedDead(player) or getPedOccupiedVehicle(player) then
+        tell(player, 'Use the story camera on foot.')
+        return
+    end
+    local vx, vy, vz = getElementVelocity(player)
+    if type(vx) ~= 'number' or type(vy) ~= 'number' or type(vz) ~= 'number' then
+        tell(player, capture_messages.frame_unavailable)
+        return
+    end
+    local image, rejected = A.capture(survey, {getElementPosition(player)}, {vx * 50, vy * 50, vz * 50})
+    if not image then tell(player, capture_messages[rejected]); return end
+    if not setAccountData(account, survey_key, J.encode(survey)) then
+        tell(player, 'Survey save failed. Retry the exposure.')
+        return
+    end
+    if image.cell_pixels then
+        tell(player, image.feature_id .. ' photographed with full cell coverage.')
+    elseif image.pixel then
+        tell(player, image.feature_id .. ' visible. Reposition to cover its entire cell.')
+    else
+        tell(player, capture_messages[image.reason] or 'Image rejected. Reposition and retry.')
+    end
+end)
+
+addCommandHandler('gsastoryreset', function(player, _, confirmation)
+    local account = activeAccount(player)
+    if not account then return end
+    if confirmation ~= 'confirm' then
+        tell(player, 'Use /gsastoryreset confirm to clear exposures and keep the site.')
+        return
+    end
+    local survey, reason = loadSurvey(account)
+    if not survey then tell(player, reason); return end
+    if #survey.exposures == 0 then tell(player, 'No exposures to clear.'); return end
+    survey.exposures = {}
+    tell(player, setAccountData(account, survey_key, J.encode(survey))
+        and 'Exposures cleared. Survey site kept.' or 'Save failed. Exposures kept.')
+end)
+
 addCommandHandler('gsastorystart', function(player, _, variant)
     local outcome = Story.start(player, variant)
     if outcome ~= 'player_required' then tell(player, messages[outcome]) end
 end)
 
 addCommandHandler('gsastory', function(player)
-    local campaign, _, reason = loadCampaign(player, 'ordinary')
+    local campaign, account, reason = loadCampaign(player, 'ordinary')
     if not campaign then
         if reason ~= 'player_required' then tell(player, messages[reason]) end
         return
@@ -73,7 +183,9 @@ addCommandHandler('gsastory', function(player)
     if view.state == 'available' then
         tell(player, 'HIST-01: Commerce Street Facades is available. /gsastorystart [ordinary|calm]')
     elseif view.state == 'active' then
-        tell(player, 'HIST-01 is active (' .. campaign.variant .. '). Story facade delivery is pending implementation.')
+        tell(player, 'HIST-01 is active (' .. campaign.variant .. ').')
+        local survey, problem = loadSurvey(account)
+        if survey then showSurvey(player, survey) else tell(player, problem) end
     else
         tell(player, string.format('HIST-01 complete. %d Coords, %d XP, %d reputation. Unlocked %s.',
             view.story_coords, view.story_xp, view.story_reputation, view.unlocked[1]))

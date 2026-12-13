@@ -81,6 +81,9 @@ function A.restore(survey)
     assert(type(survey) == 'table' and survey.schema_version == 1 and vector(survey.anchor)
         and finite(survey.dimension) and finite(survey.interior)
         and type(survey.exposures) == 'table' and #survey.exposures <= A.capture_limit, 'Invalid story survey')
+    local redacted = survey.redacted_through or 0
+    assert(finite(redacted) and redacted % 1 == 0 and redacted >= 0
+        and redacted <= #survey.exposures, 'Invalid redaction revision')
     for index, exposure in pairs(survey.exposures) do
         assert(type(index) == 'number' and index >= 1 and index % 1 == 0 and index <= #survey.exposures
             and type(exposure) == 'table' and vector(exposure.position)

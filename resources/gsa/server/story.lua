@@ -1,5 +1,6 @@
 -- Account-backed campaign entry. Story delivery is callable only by server Lua.
 local P, J, Q, A = GSA.progression, GSA.codec, GSA.story_images, GSA.story_survey
+local B = GSA.story_bundle
 local Story = {}
 GSA.story = Story
 
@@ -90,14 +91,16 @@ local function showSurvey(player, survey)
         local x, y = getElementPosition(player)
         tell(player, string.format('Next incomplete station: east offset %.1f m, north offset %.1f m. Use /gsastorycapture on foot.',
             report.next_station[1] - x, report.next_station[2] - y))
+    else
+        tell(player, 'Review the images with /gsastoryredact, then submit them with /gsastorydeliver.')
     end
 end
 
-addCommandHandler('gsastorysite', function(player)
+addCommandHandler('gsastorysite', function(player, _, intent)
     local account = activeAccount(player)
     if not account then return end
-    if getAccountData(account, survey_key) then
-        tell(player, 'Survey site already set. Use /gsastory for progress.')
+    if getAccountData(account, survey_key) and intent ~= 'relocate' then
+        tell(player, 'Site already set. Use /gsastorysite relocate to move it here and discard exposures.')
         return
     end
     if isPedDead(player) or getPedOccupiedVehicle(player) then
@@ -164,8 +167,49 @@ addCommandHandler('gsastoryreset', function(player, _, confirmation)
     if not survey then tell(player, reason); return end
     if #survey.exposures == 0 then tell(player, 'No exposures to clear.'); return end
     survey.exposures = {}
+    survey.redacted_through = nil
     tell(player, setAccountData(account, survey_key, J.encode(survey))
         and 'Exposures cleared. Survey site kept.' or 'Save failed. Exposures kept.')
+end)
+
+addCommandHandler('gsastoryredact', function(player)
+    local account = activeAccount(player)
+    if not account then return end
+    local survey, reason = loadSurvey(account)
+    if not survey then tell(player, reason); return end
+    local count = #survey.exposures
+    if count == 0 then tell(player, 'Capture images before privacy review.'); return end
+    if survey.redacted_through == count then tell(player, 'Current exposures already reviewed.'); return end
+    survey.redacted_through = count
+    tell(player, setAccountData(account, survey_key, J.encode(survey))
+        and 'Privacy mask applied to the current synthetic thumbnails.' or 'Privacy review save failed. Retry.')
+end)
+
+local delivery_messages = {
+    format_invalid = 'No valid image bundle. Collect usable photographs.',
+    privacy_not_redacted = 'Some thumbnails are unmasked. Use /gsastoryredact and retry.',
+    coverage_limit = 'Cover at least 90% of the survey cells. Use /gsastory to locate the gaps.',
+    image_quality = 'At least 80% of images must be usable. Recollect from the marked route at lower speed.'
+}
+
+addCommandHandler('gsastorydeliver', function(player)
+    local account = activeAccount(player)
+    if not account then return end
+    local survey, reason = loadSurvey(account)
+    if not survey then tell(player, reason); return end
+    local report = B.report(survey, B.build(survey))
+    local outcome, qc = Story.deliver(player, B.contract_id, report)
+    if outcome == 'settled' then
+        tell(player, 'Delivered HIST-01. Use /gsastory for the reward and successor unlock.')
+    elseif outcome == 'save_failed' then
+        tell(player, 'Delivery save failed. Your survey is kept. Retry delivery.')
+    elseif qc and qc.reason == 'missing_features' then
+        tell(player, 'Missing facades: ' .. table.concat(qc.missing, ', ') .. '. Use /gsastory for the next station.')
+    elseif qc then
+        tell(player, delivery_messages[qc.reason] or 'Image bundle failed quality checks.')
+    else
+        tell(player, messages[outcome] or 'HIST-01 could not be delivered.')
+    end
 end)
 
 addCommandHandler('gsastorystart', function(player, _, variant)

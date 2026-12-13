@@ -42,6 +42,7 @@ function getElementVelocity(element) return element.vx or 0, 0, 0 end
 
 dofile(resource .. '/server/story.lua')
 dofile(resource .. '/server/drainage.lua')
+dofile(resource .. '/server/story_shop.lua')
 local Story, P = GSA.story, GSA.progression
 local drainage_key = 'gsa.story.hist02.v1'
 assert(commands.gsastory and commands.gsastorystart)
@@ -234,10 +235,15 @@ print('PASS MTA story route: capture, privacy mask, bundle validation, recollect
 local drainage_survey_key = 'gsa.story.hist02.survey.v1'
 local crew = {account = rejoined.account, x = 0}
 local facade_log = crew.account[survey_key]
+local Shop = GSA.story_shop
+assert(Shop.inspect(crew).balance == 400 and Shop.buy(crew) == 'locked')
+assert(Shop.buy(guest) == 'login_required')
 commands.gsadrainsite(crew)
 assert(not crew.account[drainage_survey_key])
 commands.gsastorystart(crew, 'gsastorystart', 'hist-02', 'ordinary')
 commands.gsadrainsite(crew)
+commands.gsastory(crew, 'gsastory', 'hist-02')
+assert(chat[#chat].message:find('Next west view', 1, true))
 crew.x = -2
 commands.gsadraincapture(crew)
 crew.x = 2
@@ -284,3 +290,22 @@ commands.gsadraindeliver(crew)
 assert(crew.account[drainage_key] == drainage_save and crew.account[key] == settled
     and crew.account[survey_key] == facade_log)
 print('PASS MTA HIST-02 route: rain failure, shorter exposure, recollection, reconnect and one-time unlocks')
+
+local shop_key = 'gsa.story.bicycle.v1'
+local training_balance = crew.account['gsa.fleet.v1']
+local before = Shop.inspect(crew)
+assert(before.eligible and not before.owned and before.balance == 800 and before.price == 398)
+fail_write = true
+assert(Shop.buy(crew) == 'save_failed' and not crew.account[shop_key] and Shop.inspect(crew).balance == 800)
+fail_write = false
+commands.gsastorybuy(crew, 'gsastorybuy', 'bicycle', '0')
+assert(chat[#chat].message:find('purchased for 398 Coords', 1, true))
+local receipt = crew.account[shop_key]
+local buyer = {account = crew.account}
+assert(Shop.inspect(buyer).owned and Shop.inspect(buyer).balance == 402)
+assert(Shop.buy(buyer) == 'owned' and buyer.account[shop_key] == receipt)
+assert(buyer.account['gsa.fleet.v1'] == training_balance and buyer.account[key] == settled
+    and buyer.account[drainage_key] == drainage_save)
+buyer.account[shop_key] = '{"schema_version":1,"platform":"bicycle","paid_coords":1}'
+assert(Shop.buy(buyer) == 'invalid_receipt' and not Shop.inspect(buyer))
+print('PASS campaign bike shop: gate, original discount, failed-write retry, durable ownership and single debit')

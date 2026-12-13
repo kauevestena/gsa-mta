@@ -55,7 +55,11 @@ In ordinary mode, simulated rain follows the first two exposures. A failed shot 
 
 Use `/gsadrainredact` to mask the synthetic thumbnails and `/gsadraindeliver` to submit the inventory. Approval requires at least 11 distinct drains, at least 80% usable images, 3D RMSE at or below 2 m with at least three check points, and valid reviewed images. Accepted delivery adds 400 Coords, 100 XP and 2 reputation and records bicycle purchase eligibility and the HIST-03 unlock. Both story ledgers and survey logs are separate. `/gsadrainreset confirm` clears exposures and `/gsadrainsite relocate` replaces the survey site.
 
-The route models synthetic observations and is covered by a simulated MTA account and movement walkthrough. A campaign bicycle shop, true map geometry and native MTA client acceptance remain pending.
+The route models synthetic observations and is covered by a simulated MTA account and movement walkthrough. True map geometry and native MTA client acceptance remain pending.
+
+## Campaign bicycle shop
+
+Use `/gsastoryshop` for the campaign balance and bicycle quote. Accepted HIST-02 delivery unlocks `/gsastorybuy bicycle`. The original catalog base price is 400 Coords. With four reputation from the first two missions, the two-Coord discount leaves a 398-Coord purchase and a 402-Coord balance. Ownership and the debit survive reconnects. Campaign purchases spend the story earnings from accepted deliveries. Facade training and its practice fleet use a separate ledger.
 
 ## Synthetic MMS training (engine smoke pending)
 

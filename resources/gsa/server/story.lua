@@ -254,7 +254,7 @@ end)
 
 addCommandHandler('gsastory', function(player, _, argument)
     if drainageRequested(argument) then
-        local campaign, _, reason = Story.load(player, 'HIST-02')
+        local campaign, account, reason = Story.load(player, 'HIST-02')
         if not campaign then
             if reason ~= 'player_required' then tell(player, messages[reason]) end
         elseif campaign.state == 'available' then
@@ -263,7 +263,7 @@ addCommandHandler('gsastory', function(player, _, argument)
             Story.showDrainage(player, campaign, account)
         else
             local view = P.view(campaign)
-            tell(player, string.format('HIST-02 complete. %d Coords, %d XP, %d reputation. Unlocked %s and bicycle purchase.',
+            tell(player, string.format('HIST-02 complete. %d Coords, %d XP, %d reputation. Unlocked %s and bicycle purchase. /gsastoryshop',
                 view.story_coords, view.story_xp, view.story_reputation, view.unlocked[1]))
         end
         return

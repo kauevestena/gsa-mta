@@ -42,9 +42,14 @@ function getElementVelocity(element) return element.vx or 0, 0, 0 end
 
 dofile(resource .. '/server/story.lua')
 local Story, P = GSA.story, GSA.progression
+local drainage_key = 'gsa.story.hist02.v1'
 assert(commands.gsastory and commands.gsastorystart)
 assert(Story.start(false) == 'player_required' and Story.start(guest) == 'login_required')
 assert(Story.start(player, 'invalid') == 'invalid_variant')
+commands.gsastory(player, 'gsastory', 'hist-02')
+assert(chat[#chat].message:find('Deliver HIST-01 to unlock HIST-02', 1, true))
+assert(Story.start(player, 'ordinary', 'HIST-02') == 'mission_locked' and not player.account[drainage_key])
+chat = {}
 commands.gsastory(player)
 assert(chat[1].recipient == player and chat[1].message:find('is available', 1, true))
 assert(Story.deliver(player, 'contract_hist_01', report) == 'not_started')
@@ -85,6 +90,7 @@ assert(writes == 1)
 -- A new player element reads the same committed account data.
 local reconnected = {account = player.account}
 assert(Story.start(reconnected) == 'already_started')
+assert(Story.start(reconnected, 'ordinary', 'HIST-02') == 'mission_locked')
 commands.gsastory(reconnected)
 assert(chat[#chat - 1].recipient == reconnected and chat[#chat - 1].message:find('active (calm)', 1, true))
 assert(Story.deliver(another, 'contract_hist_01', report) == 'not_started')
@@ -99,10 +105,30 @@ assert(chat[#chat].message:find('400 Coords, 100 XP, 2 reputation. Unlocked HIST
 assert(writes == 2 and another.account[key] == nil and guest.account[key] == nil)
 assert(player.account['gsa.facade.training.v1'] == 'training' and player.account['gsa.fleet.v1'] == 'fleet')
 
+commands.gsastory(reconnected, 'gsastory', 'hist-02')
+assert(chat[#chat].message:find('Lost storm drains is available', 1, true))
+fail_write = true
+assert(Story.start(reconnected, 'calm', 'HIST-02') == 'save_failed' and not player.account[drainage_key])
+fail_write = false
+local hist01_save = player.account[key]
+commands.gsastorystart(reconnected, 'gsastorystart', 'hist-02', 'calm')
+assert(chat[#chat].message:find('Accepted HIST-02', 1, true))
+local drainage = Story.load(player, 'HIST-02')
+assert(drainage.variant == 'calm' and drainage.state == 'active' and player.account[key] == hist01_save)
+assert(Story.start(player, 'ordinary', 'HIST-02') == 'already_started')
+assert(P.deliver(drainage, 'contract_hist_01', true) == 'wrong_contract')
+assert(P.deliver(drainage, 'contract_hist_02', false) == 'qc_failed')
+assert(#P.view(drainage).vehicle_unlocks == 0)
+assert(P.deliver(drainage, 'contract_hist_02', true) == 'settled')
+local drainage_view = P.view(P.restore(GSA.codec.encode(drainage)))
+assert(drainage_view.unlocked[1] == 'HIST-03' and drainage_view.vehicle_unlocks[1] == 'bicycle')
+assert(drainage_view.story_coords == 400 and drainage_view.story_xp == 100 and drainage_view.story_reputation == 2)
+assert(writes == 3)
+
 another.account[key] = 'invalid data'
 assert(Story.start(another) == 'invalid_save')
 assert(Story.deliver(another, 'contract_hist_01', report) == 'invalid_save')
-assert(another.account[key] == 'invalid data' and writes == 2)
+assert(another.account[key] == 'invalid data' and writes == 3)
 print('PASS MTA story boundary: image QC, recollection, account isolation, retry, reconnect and duplicate delivery')
 
 local surveyor = {account = {}, x = 30, y = 40, z = 5}

@@ -16,6 +16,7 @@
     <script src="core/story_survey.lua" type="server" />
     <script src="core/story_bundle.lua" type="server" />
     <script src="core/drainage.lua" type="server" />
+    <script src="core/sidewalk.lua" type="server" />
     <script src="server/main.lua" type="server" />
     <script src="server/facades.lua" type="server" />
     <script src="server/story.lua" type="server" />

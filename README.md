@@ -71,6 +71,14 @@ The model uses a level north-facing camera, known longitudinal planes and differ
 
 Accepted delivery adds 700 Coords, 125 XP and 2 reputation once and records scooter purchase eligibility and the HIST-04 unlock. `/gsasidewalkreset confirm` clears exposures. `/gsasidewalksite relocate` replaces the site. The command walkthrough uses simulated MTA account and vehicle calls. Actual street geometry and an interactive client ride are pending.
 
+## HIST-04 Avenue Traffic Signs
+
+After HIST-03 and the scooter purchase, use `/gsastorystart hist-04 [ordinary|calm]`. On foot in a clear, level area, use `/gsasignssite`. The portable synthetic route uses 18 m station spacing and extends from 3 m west to 237 m east of the chosen origin. Ride your campaign scooter. `/gsastory hist-04` points to the next west or east view and control station. Use `/gsasignscapture` to collect both views of each sign. Move farther sideways when glare obscures a near-head-on view.
+
+Observe both published corridor controls to adjust the synthetic camera scale error. Separate adjacent sign spacings are checked at delivery. Use `/gsasignsredact` and `/gsasignsdeliver`. Delivery requires all 12 signs, at least 85% usable sign images, relative spacing RMSE at most 0.15 m, and a valid, reviewed inventory. `/gsasignsreset confirm` clears exposures. `/gsasignssite relocate` replaces the site.
+
+Accepted delivery adds 900 Coords, 180 XP and 10 reputation once and records Act 1 completion, car purchase eligibility, and the Port and Waterfront unlocks. The car shop, sector travel, actual map geometry and a native MTA client ride remain pending.
+
 ## Synthetic MMS training (engine smoke pending)
 
 Start in an open flat area with a logged-in MTA account. Press F5 to start or restore, C to capture, move at least two metres east or west, and capture again. The survey HUD shows target markers, capture counts, reconstructed features, QC and position offset. F6 requests QC; F10 delivers; F4 toggles the HUD; P (or `/gsapose`) switches between ideal and noisy GNSS/IMU teaching poses; /gsahelp lists the keys currently bound. Every key is a named command (`gsa_start`, `gsa_capture`, `gsa_lens`, `gsa_pose`, `gsa_qc`, `gsa_deliver`, `gsa_auto`, `gsa_hud`) and can be rebound in MTA Settings > Binds; the HUD shows the bound key. The defaults avoid MTA's console (F8) and the stock `play` gamemode keys (freeroam F1/F2/J, radio F3, scoreboard settings F7, help manager F9, handling editor B). Chat commands remain available. /gsastatus reports reconstructed features, missing features, independent synthetic RMSE and the training ledger. /gsadeliver commits 400 Coords once if QC passes. Leave and reconnect, then /gsastart and /gsadeliver to check idempotency. Guests can experiment but cannot settle durably. The resource does not award GTA money.

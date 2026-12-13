@@ -2,7 +2,7 @@
 local resource = assert(arg[1])
 dofile(resource .. '/core/codec.lua')
 for _, module in ipairs({'science', 'camera', 'platform', 'quality', 'facades',
-    'progression', 'story_images', 'story_survey', 'story_bundle', 'drainage', 'sidewalk'}) do
+    'progression', 'story_images', 'story_survey', 'story_bundle', 'drainage', 'sidewalk', 'signs'}) do
     dofile(resource .. '/core/' .. module .. '.lua')
 end
 local commands, chat = {}, {}
@@ -341,6 +341,7 @@ function getVehicleOccupant(vehicle, seat) if seat == 0 then return vehicle.driv
 
 dofile(resource .. '/server/story_vehicles.lua')
 dofile(resource .. '/server/sidewalk.lua')
+dofile(resource .. '/server/signs.lua')
 local deploy = commands.gsastorybike
 deploy(guest)
 deploy({account = {}})
@@ -452,6 +453,8 @@ assert(returned.account[hist03_key] == sidewalk_save and returned.account[shop_k
 print('PASS HIST-03 ride: bicycle gate, failed QC, local adjustment, reconnect and durable scooter eligibility')
 
 local scooter_key = 'gsa.story.scooter.v1'
+assert(Story.start({account = {}}, 'ordinary', 'HIST-04') == 'mission_locked')
+assert(Story.start(returned, 'ordinary', 'HIST-04') == 'scooter_required')
 local quote = Shop.inspect(returned, 'scooter')
 assert(quote.eligible and not quote.owned and quote.price == 1193 and quote.balance == 1352)
 assert(Shop.inspect({account = {}}).balance == 250)
@@ -500,3 +503,67 @@ assert(isElement(scooter) and scooter.model == 462 and Shop.inspect(reconnected_
 handlers[resourceRoot].onResourceStop()
 assert(scooter.destroyed and reconnected_scooter_owner.account[scooter_key] == scooter_receipt)
 print('PASS scooter deployment: ownership, campaign vehicle switching, rider gate and reconnect')
+
+local avenue = reconnected_scooter_owner
+local hist04_key = 'gsa.story.hist04.v1'
+local signs_key = 'gsa.story.hist04.survey.v1'
+commands.gsastorystart(avenue, 'gsastorystart', 'hist-04', 'ordinary')
+assert(Story.load(avenue, 'HIST-04').state == 'active')
+commands.gsasignssite(avenue)
+assert(chat[#chat].message:find('sign_01 west view', 1, true))
+deploy(avenue)
+local campaign_bike = vehicles[#vehicles]
+campaign_bike.driver = avenue
+commands.gsasignscapture(avenue)
+assert(chat[#chat].message:find('Ride your purchased campaign scooter', 1, true))
+assert(#GSA.codec.decode(avenue.account[signs_key]).exposures == 0)
+deploy_scooter(avenue)
+local campaign_scooter = vehicles[#vehicles]
+campaign_scooter.driver = avenue
+campaign_scooter.z = 0
+campaign_scooter.x = 16.5
+commands.gsasignscapture(avenue)
+assert(chat[#chat].message:find('Glare obscured the sign', 1, true))
+
+local function sign_view(index, offset)
+    campaign_scooter.x = index * 18 + offset
+    commands.gsasignscapture(avenue)
+    assert(chat[#chat].message:find('view saved', 1, true))
+end
+for index = 1, 12 do
+    sign_view(index, -3)
+    sign_view(index, 3)
+end
+commands.gsasignsredact(avenue)
+commands.gsasignsdeliver(avenue)
+assert(chat[#chat].message:find('Sign spacing failed', 1, true))
+assert(Shop.inspect(avenue).balance == 159)
+local unfinished = P.view(P.restore(avenue.account[hist04_key]))
+assert(not unfinished.act_1_complete and #unfinished.sector_unlocks == 0 and #unfinished.vehicle_unlocks == 0)
+for _, index in ipairs({0, 13}) do
+    sign_view(index, -3)
+    sign_view(index, 3)
+end
+commands.gsasignsredact(avenue)
+source = avenue
+handlers[root].onPlayerQuit()
+source = nil
+assert(campaign_scooter.destroyed)
+avenue = {account = avenue.account}
+fail_write = true
+commands.gsasignsdeliver(avenue)
+assert(chat[#chat].message:find('Delivery save failed', 1, true) and Shop.inspect(avenue).balance == 159)
+fail_write = false
+commands.gsasignsdeliver(avenue)
+assert(chat[#chat].message:find('Act 1 complete', 1, true))
+local final_save = avenue.account[hist04_key]
+local act = P.view(P.restore(final_save))
+assert(act.story_coords == 900 and act.story_xp == 180 and act.story_reputation == 10 and act.act_1_complete)
+assert(act.vehicle_unlocks[1] == 'car' and act.sector_unlocks[1] == 'port'
+    and act.sector_unlocks[2] == 'waterfront' and #act.unlocked == 0)
+commands.gsastory(avenue, 'gsastory', 'hist-04')
+assert(chat[#chat].message:find('Port and Waterfront unlocked', 1, true))
+commands.gsasignsdeliver(avenue)
+assert(avenue.account[hist04_key] == final_save and Shop.inspect(avenue).balance == 1059
+    and avenue.account[scooter_key] == scooter_receipt and avenue.account[hist03_key] == sidewalk_save)
+print('PASS HIST-04 ride: scooter gate, glare recovery, relative controls, reconnect and one-time Act 1 closure')

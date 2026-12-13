@@ -31,8 +31,8 @@ local function loadPortfolio(player)
     local first = P.view(facades)
     local earned, reputation = starter_coords + first.story_coords, first.story_reputation
     local unlocks = {}
-    for _, entry in ipairs(catalog) do
-        local campaign, _, why = Story.load(player, entry.mission)
+    for _, mission in ipairs({'HIST-02', 'HIST-03', 'HIST-04'}) do
+        local campaign, _, why = Story.load(player, mission)
         if not campaign and why ~= 'mission_locked' then return nil, nil, why end
         if campaign then
             local view = P.view(campaign)

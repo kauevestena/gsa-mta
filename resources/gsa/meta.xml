@@ -12,6 +12,7 @@
     <script src="core/mission.lua" type="server" />
     <script src="core/fleet.lua" type="server" />
     <script src="core/progression.lua" type="server" />
+    <script src="core/story_images.lua" type="server" />
     <script src="server/main.lua" type="server" />
     <script src="server/facades.lua" type="server" />
     <script src="server/story.lua" type="server" />

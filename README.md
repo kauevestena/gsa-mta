@@ -39,7 +39,9 @@ The control-survey foundation is **not integrated into a playable RTK mission ye
 
 ## HIST-01 campaign entry
 
-Log in to an MTA account and run `/gsastory` to see the Commerce Street Facades offer. Run `/gsastorystart [ordinary|calm]` to accept it independently of RTK and facade training. `/gsastory` restores its status after reconnecting. Story targets, image QC and playable delivery are pending. The Lua boundary tests exercise durable transitions with simulated MTA account calls.
+Log in to an MTA account and run `/gsastory` to see the Commerce Street Facades offer. Run `/gsastorystart [ordinary|calm]` to accept it independently of RTK and facade training. `/gsastory` restores its status after reconnecting. The Lua boundary tests exercise durable transitions with simulated MTA account calls.
+
+Server-side story settlement checks the original image acceptance criteria on a report from the image pipeline. It requires all 20 named facades, at least 90% coverage on 2 m cells, at least 80% valid images, privacy redaction and a valid `gsa_bundle_v1` delivery. Placement of the story targets, acquisition, generation and validation of the image bundle, and playable delivery are pending.
 
 ## Synthetic MMS training (engine smoke pending)
 

@@ -21,9 +21,11 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("results.json"))
     parser.add_argument("--camera-output", type=Path, default=Path("camera-results.json"))
     parser.add_argument("--facade-output", type=Path, default=Path("facade-results.json"))
+    parser.add_argument("--progression-output", type=Path, default=Path("progression-results.json"))
     args = parser.parse_args()
-    if len({path.resolve() for path in (args.output, args.camera_output, args.facade_output)}) != 3:
-        parser.error("Control, camera and facade evidence require distinct output paths")
+    outputs = (args.output, args.camera_output, args.facade_output, args.progression_output)
+    if len({path.resolve() for path in outputs}) != len(outputs):
+        parser.error("Conformance evidence requires distinct output paths")
     spec = args.spec.resolve()
     pinned = (ROOT / "SPEC_REVISION").read_text().strip()
     sha = run("git", "-C", str(spec), "rev-parse", "HEAD", capture_output=True).stdout.strip()
@@ -55,6 +57,13 @@ def main():
         str(facade_suite / "inputs.json"), str(facade_suite / "evaluation.json"),
         facade_output, rev, facade_digest)
     run(sys.executable, facade_checker, "--results", facade_output)
+    progression_checker = str(spec / "tools/check_progression.py")
+    progression_input = spec / "fixtures/hist-01-progression/0.1.0/inputs.json"
+    progression_output = str(args.progression_output.resolve())
+    progression_digest = sha256(progression_input.read_bytes()).hexdigest()
+    run(args.lua, str(ROOT / "tests/progression_conformance.lua"), str(resource),
+        str(progression_input), progression_output, rev, progression_digest)
+    run(sys.executable, progression_checker, "--results", progression_output)
     run(args.lua, str(ROOT / "tests/camera.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/calibration.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/facades.lua"), str(resource))

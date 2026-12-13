@@ -57,11 +57,11 @@ Use `/gsadrainredact` to mask the synthetic thumbnails and `/gsadraindeliver` to
 
 The route models synthetic observations and is covered by a simulated MTA account and movement walkthrough. True map geometry and native MTA client acceptance remain pending.
 
-## Campaign bicycle shop
+## Campaign vehicle shop
 
-Use `/gsastoryshop` for the campaign balance and bicycle quote. Accepted HIST-02 delivery unlocks `/gsastorybuy bicycle`. The original catalog base price is 400 Coords. With four reputation from the first two missions, the two-Coord discount leaves a 398-Coord purchase and a 402-Coord balance. Ownership and the debit survive reconnects. Campaign purchases spend the story earnings from accepted deliveries. Facade training and its practice fleet use a separate ledger.
+Use `/gsastoryshop` for the campaign balance and quotes. The balance includes the original 250-Coord starting amount, accepted story rewards and any purchase receipts. This calculation applies to existing saves and preserves recorded prices. Accepted HIST-02 delivery unlocks `/gsastorybuy bicycle`. With four reputation from the first two missions, the bicycle costs 398 Coords and leaves 652. Accepted HIST-03 delivery unlocks `/gsastorybuy scooter`. At six reputation the scooter costs 1,193 Coords and leaves 159 after both purchases. Ownership and the debits survive reconnects. Facade training uses its separate ledger.
 
-After purchasing, stand outdoors on clear ground and run `/gsastorybike` to deploy your BMX two metres east. The command recalls your previous bicycle. Each deployment is restricted to its owner. Reconnect and run it again to deploy a new bicycle without a charge. Deployment and rider checks are covered by simulated MTA server calls. A native client ride test is pending.
+After purchasing, stand outdoors on clear ground. Use `/gsastorybike` to deploy the bicycle or `/gsastoryscooter` to deploy the scooter two metres east. Deploying a vehicle recalls the previous one, and entering is restricted to its owner. Reconnect and deploy again without another charge. HIST-03 acquisition still requires the bicycle. Automated tests cover deployment and rider checks. A native client ride test is pending.
 
 ## HIST-03 Accessible sidewalk
 
@@ -69,7 +69,7 @@ After HIST-02 and the bicycle purchase, use `/gsastorystart hist-03 [ordinary|ca
 
 The model uses a level north-facing camera, known longitudinal planes and different synthetic GNSS offsets in the two passes. The published controls adjust those offsets. Separate checkpoint pairs evaluate horizontal width and signed curb-height differences. Use `/gsasidewalkredact` and `/gsasidewalkdeliver`. The survey requires eight segments, 80% usable survey images, reviewed thumbnails, a valid inventory and relative RMSE at or below 0.20 m.
 
-Accepted delivery adds 700 Coords, 125 XP and 2 reputation once and records scooter purchase eligibility and the HIST-04 unlock. `/gsasidewalkreset confirm` clears exposures. `/gsasidewalksite relocate` replaces the site. The command walkthrough uses simulated MTA account and vehicle calls. Actual street geometry, an interactive client ride and scooter purchase are pending.
+Accepted delivery adds 700 Coords, 125 XP and 2 reputation once and records scooter purchase eligibility and the HIST-04 unlock. `/gsasidewalkreset confirm` clears exposures. `/gsasidewalksite relocate` replaces the site. The command walkthrough uses simulated MTA account and vehicle calls. Actual street geometry and an interactive client ride are pending.
 
 ## Synthetic MMS training (engine smoke pending)
 

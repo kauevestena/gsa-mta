@@ -2,7 +2,7 @@
 local resource = assert(arg[1])
 dofile(resource .. '/core/codec.lua')
 for _, module in ipairs({'science', 'camera', 'platform', 'quality', 'facades',
-    'progression', 'story_images', 'story_survey'}) do
+    'progression', 'story_images', 'story_survey', 'story_bundle'}) do
     dofile(resource .. '/core/' .. module .. '.lua')
 end
 local commands, chat = {}, {}
@@ -139,13 +139,67 @@ for index = 2, last - 1 do
 end
 local partial = survey_report()
 assert(#partial.feature_ids == 19 and partial.area_coverage == 0.95 and partial.next_station[1] == 220)
+commands.gsastoryredact(returning)
+commands.gsastorydeliver(returning)
+assert(chat[#chat].message:find('Missing facades: facade_20', 1, true))
+assert(P.restore(returning.account[key]).state == 'active')
 returning.x = 220
 commands.gsastorycapture(returning)
 local complete = survey_report()
 assert(#complete.feature_ids == 20 and complete.area_coverage == 1 and complete.valid_image_fraction == 21 / 22)
-commands.gsastoryreset(returning)
-assert(survey_report().images == 22)
-commands.gsastoryreset(returning, 'gsastoryreset', 'confirm')
-local reset = survey_report()
-assert(reset.images == 0 and reset.next_station[1] == 30)
-print('PASS MTA story route: world binding, projected capture, blur, coverage deduplication, reconnect and reset')
+commands.gsastorydeliver(returning, 'gsastorydeliver', 'privacy approved')
+assert(chat[#chat].message:find('Some thumbnails are unmasked', 1, true))
+assert(P.restore(returning.account[key]).state == 'active')
+
+fail_write = true
+commands.gsastoryredact(returning)
+assert(chat[#chat].message:find('Privacy review save failed', 1, true))
+commands.gsastorydeliver(returning)
+assert(chat[#chat].message:find('Some thumbnails are unmasked', 1, true))
+fail_write = false
+commands.gsastoryredact(returning)
+
+local B = GSA.story_bundle
+local survey = GSA.codec.decode(returning.account[survey_key])
+local bundle = B.build(survey)
+assert(B.report(survey, bundle).privacy_redacted and B.report(survey, bundle).format_valid)
+bundle.images[1].gray8_hex = '20'
+assert(not B.report(survey, bundle).format_valid)
+bundle = B.build(survey)
+bundle.images[1].exposure_index = bundle.images[2].exposure_index
+assert(not B.report(survey, bundle).format_valid)
+
+fail_write = true
+commands.gsastorydeliver(returning)
+assert(chat[#chat].message:find('Delivery save failed', 1, true))
+assert(P.restore(returning.account[key]).state == 'active')
+fail_write = false
+local rejoined = {account = returning.account}
+commands.gsastorydeliver(rejoined)
+assert(chat[#chat].message:find('Delivered HIST-01', 1, true))
+local settled = rejoined.account[key]
+local reward = P.view(P.restore(settled))
+assert(reward.story_coords == 400 and reward.story_xp == 100 and reward.story_reputation == 2
+    and reward.unlocked[1] == 'HIST-02' and #reward.vehicle_unlocks == 0)
+commands.gsastorydeliver(rejoined)
+assert(rejoined.account[key] == settled and chat[#chat].message:find('already been delivered', 1, true))
+
+local practice = {account = {}, x = 30}
+assert(Story.start(practice) == 'started')
+commands.gsastorysite(practice)
+commands.gsastorycapture(practice)
+commands.gsastoryredact(practice)
+commands.gsastoryreset(practice)
+local function practice_survey()
+    return GSA.codec.decode(practice.account[survey_key])
+end
+assert(#practice_survey().exposures == 1 and practice_survey().redacted_through == 1)
+commands.gsastoryreset(practice, 'gsastoryreset', 'confirm')
+assert(#practice_survey().exposures == 0 and practice_survey().redacted_through == nil
+    and practice_survey().anchor[1] == 30)
+practice.x = 40
+commands.gsastorysite(practice)
+assert(practice_survey().anchor[1] == 30)
+commands.gsastorysite(practice, 'gsastorysite', 'relocate')
+assert(practice_survey().anchor[1] == 40 and #practice_survey().exposures == 0)
+print('PASS MTA story route: capture, privacy mask, bundle validation, recollection and durable delivery')

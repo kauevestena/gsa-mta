@@ -39,9 +39,13 @@ The control-survey foundation is **not integrated into a playable RTK mission ye
 
 ## HIST-01 campaign entry
 
-Log in to an MTA account and run `/gsastory` to see the Commerce Street Facades offer. Run `/gsastorystart [ordinary|calm]` to accept it independently of RTK and facade training. On foot at the west end of a clear, level area with at least 190 m of space to the east, run `/gsastorysite`. Capture there with `/gsastorycapture`, then move east 10 m for each successive capture. The north-facing camera models motion blur, framing and incidence from the server pose. `/gsastory` reports the next incomplete station and counts after reconnecting. `/gsastoryreset confirm` clears exposures while keeping the site.
+Log in to an MTA account and run `/gsastory` to see the Commerce Street Facades offer. Run `/gsastorystart [ordinary|calm]` to accept it independently of RTK and facade training. On foot at the west end of a clear, level area with at least 190 m of space to the east, run `/gsastorysite`. Capture there with `/gsastorycapture`, then move east 10 m for each successive capture. The north-facing camera models motion blur, framing and incidence from the server pose. `/gsastory` reports the next incomplete station and counts after reconnecting. `/gsastoryreset confirm` clears exposures while keeping the site. `/gsastorysite relocate` places a new site at your current position and discards exposures.
 
-The portable synthetic route preserves the original Old Center facade IDs and 10 m spacing. It puts one 2 m × 2 m support cell on each virtual facade 12 m north of the survey line. Its coverage denominator is 80 m². Captures use ideal geometry and the standard lens. Real San Andreas facades, world occlusion, image bundle validation, privacy review and playable delivery remain pending. The Lua tests exercise the route and durable transitions with simulated MTA account calls.
+The portable synthetic route preserves the original Old Center facade IDs and 10 m spacing. It puts one 2 m × 2 m support cell on each virtual facade 12 m north of the survey line. Its coverage denominator is 80 m². Captures use ideal geometry and the standard lens.
+
+Run `/gsastoryredact` to mask the fictional sensitive patches in the current thumbnails, then submit with `/gsastorydeliver`. The server validates the internal image manifest and thumbnail contents against the saved captures. All 20 facades, at least 90% coverage and at least 80% usable images are required. Capture changes may require another privacy review. On acceptance, the story ledger records 400 Coords, 100 XP, 2 reputation and the HIST-02 unlock once.
+
+The internal bundle contains synthetic thumbnails, with no GTA screen or player data. Real San Andreas facades, world occlusion and interactive MTA client validation are pending. The Lua tests exercise the route and durable transitions with simulated MTA account calls.
 
 ## Synthetic MMS training (engine smoke pending)
 

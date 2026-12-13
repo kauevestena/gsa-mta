@@ -23,5 +23,6 @@
     <script src="server/drainage.lua" type="server" />
     <script src="server/story_shop.lua" type="server" />
     <script src="server/story_bicycle.lua" type="server" />
+    <script src="server/sidewalk.lua" type="server" />
     <script src="client/main.lua" type="client" />
 </meta>

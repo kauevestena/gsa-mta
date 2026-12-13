@@ -2,13 +2,23 @@
 local Shop = GSA.story_shop
 local bikes = {}
 local bmx_model = 481
+GSA.story_bicycle = {}
+
+function GSA.story_bicycle.riddenBy(player)
+    local deployment = bikes[player]
+    if deployment and getPlayerAccount(player) == deployment.account and isElement(deployment.vehicle)
+        and getVehicleOccupant(deployment.vehicle, 0) == player then
+        return deployment.vehicle
+    end
+end
 
 local function tell(player, message)
     outputChatBox('[GSA Shop] ' .. message, player, 180, 230, 255)
 end
 
 local function retire(player)
-    local bike = bikes[player]
+    local deployment = bikes[player]
+    local bike = deployment and deployment.vehicle
     if isElement(bike) and not destroyElement(bike) then return false end
     bikes[player] = nil
     return true
@@ -60,6 +70,6 @@ addCommandHandler('gsastorybike', function(player)
         tell(player, 'Could not deploy the bicycle. Retry in a clear area.')
         return
     end
-    bikes[player] = bike
+    bikes[player] = {vehicle = bike, account = account}
     tell(player, 'Campaign bicycle deployed two metres east.')
 end)

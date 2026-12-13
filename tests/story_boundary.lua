@@ -2,7 +2,7 @@
 local resource = assert(arg[1])
 dofile(resource .. '/core/codec.lua')
 for _, module in ipairs({'science', 'camera', 'platform', 'quality', 'facades',
-    'progression', 'story_images', 'story_survey', 'story_bundle', 'drainage'}) do
+    'progression', 'story_images', 'story_survey', 'story_bundle', 'drainage', 'sidewalk'}) do
     dofile(resource .. '/core/' .. module .. '.lua')
 end
 local commands, chat = {}, {}
@@ -295,6 +295,8 @@ local shop_key = 'gsa.story.bicycle.v1'
 local training_balance = crew.account['gsa.fleet.v1']
 local before = Shop.inspect(crew)
 assert(before.eligible and not before.owned and before.balance == 800 and before.price == 398)
+assert(Story.start(crew, 'ordinary', 'HIST-03') == 'bicycle_required')
+assert(Story.start(another, 'ordinary', 'HIST-03') == 'invalid_save')
 fail_write = true
 assert(Shop.buy(crew) == 'save_failed' and not crew.account[shop_key] and Shop.inspect(crew).balance == 800)
 fail_write = false
@@ -334,8 +336,10 @@ function setElementDimension(vehicle, dimension)
 end
 function destroyElement(element) element.destroyed = true; return true end
 function cancelEvent() cancelled = true end
+function getVehicleOccupant(vehicle, seat) if seat == 0 then return vehicle.driver end end
 
 dofile(resource .. '/server/story_bicycle.lua')
+dofile(resource .. '/server/sidewalk.lua')
 local deploy = commands.gsastorybike
 deploy(guest)
 deploy({account = {}})
@@ -382,3 +386,66 @@ assert(isElement(vehicles[4]) and Shop.inspect(rider).balance == 402)
 handlers[resourceRoot].onResourceStop()
 assert(vehicles[4].destroyed and rider.account[shop_key] == receipt)
 print('PASS campaign bicycle deployment: owner and dimension, failed spawn, recall, logout and restart')
+
+local hist03_key, sidewalk_key = 'gsa.story.hist03.v1', 'gsa.story.hist03.survey.v1'
+assert(Story.start({account = {}}, 'ordinary', 'HIST-03') == 'mission_locked')
+commands.gsastorystart(rider, 'gsastorystart', 'hist-03', 'calm')
+assert(Story.load(rider, 'HIST-03').variant == 'calm')
+commands.gsasidewalksite(rider)
+commands.gsastory(rider, 'gsastory', 'hist-03')
+assert(chat[#chat].message:find('Next segment pass 1: east offset 23.0', 1, true))
+commands.gsasidewalkcapture(rider)
+assert(chat[#chat].message:find('Ride your purchased campaign bicycle', 1, true))
+deploy(rider)
+local survey_bike = vehicles[#vehicles]
+survey_bike.driver = player
+commands.gsasidewalkcapture(rider)
+assert(#GSA.codec.decode(rider.account[sidewalk_key]).exposures == 0)
+survey_bike.driver = rider
+local riding_account = rider.account
+rider.account = player.account
+assert(not GSA.story_bicycle.riddenBy(rider))
+rider.account = riding_account
+for pass = 1, 2 do
+    survey_bike.y = (pass - 1) * 2
+    for index = 1, 8 do
+        survey_bike.x = index * 25 - 2
+        commands.gsasidewalkcapture(rider)
+        assert(chat[#chat].message:find('saved.', 1, true))
+    end
+end
+commands.gsasidewalkredact(rider)
+commands.gsasidewalkdeliver(rider)
+assert(chat[#chat].message:find('Independent relative checks failed', 1, true))
+assert(P.restore(rider.account[hist03_key]).state == 'active')
+survey_bike.x, survey_bike.y = -2, 0
+commands.gsasidewalkcapture(rider)
+survey_bike.y = 2
+commands.gsasidewalkcapture(rider)
+commands.gsasidewalkdeliver(rider)
+assert(chat[#chat].message:find('Review the current images', 1, true))
+commands.gsasidewalkredact(rider)
+
+source = rider
+handlers[root].onPlayerQuit()
+source = nil
+assert(survey_bike.destroyed)
+local returned = {account = rider.account}
+fail_write = true
+commands.gsasidewalkdeliver(returned)
+assert(chat[#chat].message:find('Delivery save failed', 1, true))
+assert(Shop.inspect(returned).balance == 402)
+fail_write = false
+commands.gsasidewalkdeliver(returned)
+assert(chat[#chat].message:find('HIST-04 unlocked', 1, true))
+local sidewalk_save = returned.account[hist03_key]
+local sidewalk_reward = P.view(P.restore(sidewalk_save))
+assert(sidewalk_reward.story_coords == 700 and sidewalk_reward.story_xp == 125
+    and sidewalk_reward.story_reputation == 2 and sidewalk_reward.unlocked[1] == 'HIST-04'
+    and sidewalk_reward.vehicle_unlocks[1] == 'scooter')
+assert(Shop.inspect(returned).balance == 1102)
+commands.gsasidewalkdeliver(returned)
+assert(returned.account[hist03_key] == sidewalk_save and returned.account[shop_key] == receipt
+    and returned.account[drainage_key] == drainage_save and returned.account[key] == settled
+    and returned.account['gsa.fleet.v1'] == training_balance and Shop.inspect(returned).balance == 1102)
+print('PASS HIST-03 ride: bicycle gate, failed QC, local adjustment, reconnect and durable scooter eligibility')

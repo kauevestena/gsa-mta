@@ -6,9 +6,11 @@ GSA.progression = P
 local missions = {
     ['HIST-01'] = {contract = 'contract_hist_01', successor = 'HIST-02'},
     ['HIST-02'] = {contract = 'contract_hist_02', successor = 'HIST-03',
-        prerequisite = 'HIST-01', vehicle = 'bicycle'}
+        prerequisite = 'HIST-01', vehicle = 'bicycle'},
+    ['HIST-03'] = {contract = 'contract_hist_03', successor = 'HIST-04',
+        prerequisite = 'HIST-02', vehicle = 'scooter', reward = {coords = 700, xp = 125, reputation = 2}}
 }
-local reward = {coords = 400, xp = 100, reputation = 2}
+local default_reward = {coords = 400, xp = 100, reputation = 2}
 local variants = {ordinary = true, calm = true}
 local states = {available = true, active = true, completed = true}
 
@@ -19,8 +21,12 @@ function P.new(variant, mission_id)
     return {schema_version = 1, mission_id = mission_id, variant = variant, state = 'available'}
 end
 
+function P.prerequisite(mission_id)
+    return missions[mission_id].prerequisite
+end
+
 function P.is_unlocked(mission_id, previous)
-    local prerequisite = missions[mission_id].prerequisite
+    local prerequisite = P.prerequisite(mission_id)
     return not prerequisite or (previous ~= nil and previous.mission_id == prerequisite and previous.state == 'completed')
 end
 
@@ -52,6 +58,7 @@ end
 
 function P.view(campaign)
     local mission = missions[campaign.mission_id]
+    local reward = mission.reward or default_reward
     local completed = campaign.state == 'completed'
     -- Derive rewards and the unlock from one committed state transition.
     return {

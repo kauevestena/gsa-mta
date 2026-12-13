@@ -1,0 +1,91 @@
+-- Local placement of the legacy east-west facade row for the MTA prototype.
+-- One 2 x 2 m synthetic support cell per named facade.
+local S, P, Q = GSA.science, GSA.platform, GSA.quality
+local ids, cell_size = GSA.story_images.facade_ids, GSA.story_images.cell_size_m
+local A = {capture_limit = 100}
+GSA.story_survey = A
+
+local lens = GSA.facades.lenses[GSA.facades.standard].intrinsics
+local spacing, setback = 10, 12
+
+local function finite(n)
+    return type(n) == 'number' and n == n and math.abs(n) < math.huge
+end
+
+local function vector(v)
+    return type(v) == 'table' and #v == 3 and finite(v[1]) and finite(v[2]) and finite(v[3])
+end
+
+function A.new(anchor, dimension, interior)
+    return {schema_version = 1, anchor = anchor, dimension = dimension, interior = interior, exposures = {}}
+end
+
+local function station(position)
+    local index = math.floor(position[1] / spacing + 0.5) + 1
+    if ids[index] and math.abs(position[2]) <= 5 and math.abs(position[3]) <= 3 then
+        return index
+    end
+end
+
+function A.capture(survey, xyz, velocity)
+    if not vector(xyz) or not vector(velocity) then return nil, 'frame_unavailable' end
+    local position = S.sub(xyz, survey.anchor)
+    if not station(position) then return nil, 'outside_route' end
+    if #survey.exposures >= A.capture_limit then return nil, 'capture_limit' end
+    local exposure = {position = position, velocity = velocity}
+    survey.exposures[#survey.exposures + 1] = exposure
+    return A.evaluate(exposure)
+end
+
+function A.evaluate(exposure)
+    local index = station(exposure.position)
+    local target = {(index - 1) * spacing, setback, 1}
+    local pose = P.pose(exposure.position, 0, P.profiles.handheld)
+    local pixel, reason, blur = Q.sample(lens, pose, target, exposure.velocity)
+    local result = {feature_id = ids[index], pixel = pixel, reason = reason, blur_px = blur}
+    if pixel then
+        result.cell_pixels = Q.sample_cell(lens, pose, target, cell_size, exposure.velocity)
+    end
+    return result
+end
+
+function A.inspect(survey)
+    local observed, covered = {}, {}
+    local valid = 0
+    for _, exposure in ipairs(survey.exposures) do
+        local result = A.evaluate(exposure)
+        if result.pixel then
+            valid = valid + 1
+            observed[result.feature_id] = true
+            if result.cell_pixels then covered[result.feature_id] = true end
+        end
+    end
+    local features, cells, next_station = {}, 0
+    for index, id in ipairs(ids) do
+        if observed[id] then features[#features + 1] = id end
+        if covered[id] then
+            cells = cells + 1
+        elseif not next_station then
+            next_station = S.add(survey.anchor, {(index - 1) * spacing, 0, 0})
+        end
+    end
+    local count = #survey.exposures
+    return {
+        feature_ids = features, cell_size_m = cell_size, area_coverage = cells / #ids,
+        valid_image_fraction = count > 0 and valid / count or 0,
+        images = count, valid_images = valid, covered_cells = cells, next_station = next_station
+    }
+end
+
+function A.restore(survey)
+    assert(type(survey) == 'table' and survey.schema_version == 1 and vector(survey.anchor)
+        and finite(survey.dimension) and finite(survey.interior)
+        and type(survey.exposures) == 'table' and #survey.exposures <= A.capture_limit, 'Invalid story survey')
+    for index, exposure in pairs(survey.exposures) do
+        assert(type(index) == 'number' and index >= 1 and index % 1 == 0 and index <= #survey.exposures
+            and type(exposure) == 'table' and vector(exposure.position)
+            and vector(exposure.velocity) and station(exposure.position), 'Invalid story exposure')
+    end
+    for index = 1, #survey.exposures do assert(survey.exposures[index], 'Missing story exposure') end
+    return survey
+end

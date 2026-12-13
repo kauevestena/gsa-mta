@@ -309,3 +309,76 @@ assert(buyer.account['gsa.fleet.v1'] == training_balance and buyer.account[key] 
 buyer.account[shop_key] = '{"schema_version":1,"platform":"bicycle","paid_coords":1}'
 assert(Shop.buy(buyer) == 'invalid_receipt' and not Shop.inspect(buyer))
 print('PASS campaign bike shop: gate, original discount, failed-write retry, durable ownership and single debit')
+
+buyer.account[shop_key] = receipt
+local handlers, vehicles = {}, {}
+local cancelled, spawn_failed, dimension_failed
+root, resourceRoot = {}, {}
+function addEventHandler(name, element, handler)
+    handlers[element] = handlers[element] or {}
+    handlers[element][name] = handler
+    return true
+end
+function isElement(element) return type(element) == 'table' and not element.destroyed end
+function isPedOnGround(element) return not element.airborne end
+function createVehicle(model, x, y, z)
+    if spawn_failed then return false end
+    local vehicle = {model = model, x = x, y = y, z = z}
+    vehicles[#vehicles + 1] = vehicle
+    return vehicle
+end
+function setElementDimension(vehicle, dimension)
+    if dimension_failed then return false end
+    vehicle.dimension = dimension
+    return true
+end
+function destroyElement(element) element.destroyed = true; return true end
+function cancelEvent() cancelled = true end
+
+dofile(resource .. '/server/story_bicycle.lua')
+local deploy = commands.gsastorybike
+deploy(guest)
+deploy({account = {}})
+buyer.interior = 1
+deploy(buyer)
+buyer.interior, buyer.airborne = 0, true
+deploy(buyer)
+assert(#vehicles == 0)
+buyer.airborne, buyer.x, buyer.dimension = false, 40, 7
+deploy(buyer)
+local bike = vehicles[1]
+assert(bike.model == 481 and bike.x == 42 and bike.dimension == 7 and isElement(bike))
+
+local enter = handlers[bike].onVehicleStartEnter
+cancelled = false
+enter(player)
+assert(cancelled)
+cancelled = false
+enter(buyer)
+assert(not cancelled)
+local actual_account = buyer.account
+buyer.account = player.account
+enter(buyer)
+assert(cancelled)
+buyer.account = actual_account
+
+spawn_failed = true
+deploy(buyer)
+assert(#vehicles == 1 and isElement(bike))
+spawn_failed, dimension_failed = false, true
+deploy(buyer)
+assert(isElement(bike) and vehicles[2].destroyed)
+dimension_failed = false
+deploy(buyer)
+assert(bike.destroyed and isElement(vehicles[3]))
+source = buyer
+handlers[root].onPlayerLogout()
+source = nil
+assert(vehicles[3].destroyed and buyer.account[shop_key] == receipt)
+
+local rider = {account = buyer.account}
+deploy(rider)
+assert(isElement(vehicles[4]) and Shop.inspect(rider).balance == 402)
+handlers[resourceRoot].onResourceStop()
+assert(vehicles[4].destroyed and rider.account[shop_key] == receipt)
+print('PASS campaign bicycle deployment: owner and dimension, failed spawn, recall, logout and restart')

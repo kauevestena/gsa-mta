@@ -34,21 +34,31 @@ local function thumbnails(result)
     return clear, table.concat(pixels)
 end
 
-function B.build(survey)
+function B.build_images(frames, redacted_through)
     local images = {}
-    for index, exposure in ipairs(survey.exposures) do
-        local result = A.evaluate(exposure)
+    for index, result in ipairs(frames) do
         if result.pixel then
             local clear, redacted = thumbnails(result)
             images[#images + 1] = {
                 exposure_index = index, feature_id = result.feature_id, width = width, height = height,
-                gray8_hex = index <= (survey.redacted_through or 0) and redacted or clear
+                gray8_hex = index <= (redacted_through or 0) and redacted or clear
             }
         end
     end
+    return images
+end
+
+local function frames(survey)
+    local out = {}
+    for index, exposure in ipairs(survey.exposures) do out[index] = A.evaluate(exposure) end
+    return out
+end
+
+function B.build(survey)
     return {
         schema_version = 1, delivery_format = format, contract_id = B.contract_id,
-        product = 'images', source = 'synthetic_facades', full_texture_persisted = false, images = images
+        product = 'images', source = 'synthetic_facades', full_texture_persisted = false,
+        images = B.build_images(frames(survey), survey.redacted_through)
     }
 end
 
@@ -62,24 +72,29 @@ function B.report(survey, bundle)
         return report
     end
     report.delivery_format = bundle.delivery_format
+    report.format_valid, report.privacy_redacted = B.review_images(frames(survey), bundle.images)
+    return report
+end
+
+function B.review_images(frames_to_review, images)
+    if type(images) ~= 'table' or #images == 0 then return false, false end
     local ordinal, all_redacted = 0, true
-    for index, exposure in ipairs(survey.exposures) do
-        local result = A.evaluate(exposure)
+    for index, result in ipairs(frames_to_review) do
         if result.pixel then
             ordinal = ordinal + 1
-            local image = bundle.images[ordinal]
+            local image = images[ordinal]
             if type(image) ~= 'table' or image.exposure_index ~= index or image.feature_id ~= result.feature_id
                 or image.width ~= width or image.height ~= height then
-                return report
+                return false, false
             end
             local clear, redacted = thumbnails(result)
             if image.gray8_hex == clear then
                 all_redacted = false
             elseif image.gray8_hex ~= redacted then
-                return report
+                return false, false
             end
         end
     end
-    report.format_valid, report.privacy_redacted = true, all_redacted
-    return report
+    if ordinal ~= #images then return false, false end
+    return true, all_redacted
 end

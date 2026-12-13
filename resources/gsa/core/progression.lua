@@ -3,19 +3,29 @@ local J = GSA.codec
 local P = {}
 GSA.progression = P
 
-local mission = 'HIST-01'
-local contract = 'contract_hist_01'
-local successor = 'HIST-02'
+local missions = {
+    ['HIST-01'] = {contract = 'contract_hist_01', successor = 'HIST-02'},
+    ['HIST-02'] = {contract = 'contract_hist_02', successor = 'HIST-03',
+        prerequisite = 'HIST-01', vehicle = 'bicycle'}
+}
 local reward = {coords = 400, xp = 100, reputation = 2}
 local variants = {ordinary = true, calm = true}
 local states = {available = true, active = true, completed = true}
 
-function P.new(variant)
+function P.new(variant, mission_id)
+    mission_id = mission_id or 'HIST-01'
     assert(variants[variant], 'Invalid campaign variant')
-    return {schema_version = 1, mission_id = mission, variant = variant, state = 'available'}
+    assert(missions[mission_id], 'Unknown campaign mission')
+    return {schema_version = 1, mission_id = mission_id, variant = variant, state = 'available'}
 end
 
-function P.start(campaign)
+function P.is_unlocked(mission_id, previous)
+    local prerequisite = missions[mission_id].prerequisite
+    return not prerequisite or (previous ~= nil and previous.mission_id == prerequisite and previous.state == 'completed')
+end
+
+function P.start(campaign, previous)
+    if not P.is_unlocked(campaign.mission_id, previous) then return 'mission_locked' end
     if campaign.state == 'completed' then return 'already_settled' end
     if campaign.state == 'active' then return 'already_started' end
     campaign.state = 'active'
@@ -32,7 +42,7 @@ function P.training_settled()
 end
 
 function P.deliver(campaign, contract_id, qc_pass)
-    if contract_id ~= contract then return 'wrong_contract' end
+    if contract_id ~= missions[campaign.mission_id].contract then return 'wrong_contract' end
     if campaign.state == 'completed' then return 'already_settled' end
     if campaign.state == 'available' then return 'not_started' end
     if qc_pass ~= true then return 'qc_failed' end
@@ -41,6 +51,7 @@ function P.deliver(campaign, contract_id, qc_pass)
 end
 
 function P.view(campaign)
+    local mission = missions[campaign.mission_id]
     local completed = campaign.state == 'completed'
     -- Derive rewards and the unlock from one committed state transition.
     return {
@@ -48,16 +59,16 @@ function P.view(campaign)
         story_coords = completed and reward.coords or 0,
         story_xp = completed and reward.xp or 0,
         story_reputation = completed and reward.reputation or 0,
-        unlocked = completed and {successor} or {},
-        vehicle_unlocks = {}
+        unlocked = completed and {mission.successor} or {},
+        vehicle_unlocks = completed and mission.vehicle and {mission.vehicle} or {}
     }
 end
 
 function P.restore(raw)
     local saved = J.decode(raw)
-    assert(type(saved) == 'table' and saved.schema_version == 1 and saved.mission_id == mission
+    assert(type(saved) == 'table' and saved.schema_version == 1 and missions[saved.mission_id]
         and variants[saved.variant] and states[saved.state], 'Invalid campaign save')
-    local campaign = P.new(saved.variant)
+    local campaign = P.new(saved.variant, saved.mission_id)
     campaign.state = saved.state
     return campaign
 end

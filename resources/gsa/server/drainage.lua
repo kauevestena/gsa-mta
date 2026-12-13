@@ -1,0 +1,179 @@
+-- Drainage gameplay accepts player actions and reads observations from server state.
+local Story, D, J = GSA.story, GSA.drainage, GSA.codec
+local survey_key = 'gsa.story.hist02.survey.v1'
+
+local function tell(player, message)
+    outputChatBox('[GSA Drainage] ' .. message, player, 180, 230, 255)
+end
+
+local access_messages = {
+    login_required = 'Log in to save the drainage survey.',
+    invalid_save = 'Campaign save could not be loaded.',
+    mission_locked = 'Deliver HIST-01 to unlock Lost storm drains.',
+    available = 'Accept Lost storm drains with /gsastorystart hist-02.',
+    completed = 'Lost storm drains has already been delivered.'
+}
+
+local function active(player)
+    local campaign, account, reason = Story.load(player, 'HIST-02')
+    if campaign and campaign.state == 'active' then return campaign, account end
+    if reason ~= 'player_required' then tell(player, access_messages[reason or campaign.state]) end
+end
+
+local function loadSurvey(account, variant)
+    local raw = getAccountData(account, survey_key)
+    if not raw then return nil, 'Set the route with /gsadrainsite in a clear, level area.' end
+    local ok, survey = pcall(function() return D.restore(J.decode(raw), variant) end)
+    if not ok then return nil, 'Drainage survey could not be loaded. Use /gsadrainsite relocate to start over.' end
+    return survey
+end
+
+local function activeSurvey(player)
+    local campaign, account = active(player)
+    if not campaign then return end
+    local survey, reason = loadSurvey(account, campaign.variant)
+    if not survey then tell(player, reason); return end
+    return survey, account
+end
+
+local function onFoot(player)
+    return not isPedDead(player) and not getPedOccupiedVehicle(player)
+end
+
+local function sameWorld(player, survey)
+    return getElementDimension(player) == survey.dimension and getElementInterior(player) == survey.interior
+end
+
+function Story.showDrainage(player, campaign, account)
+    local survey, reason = loadSurvey(account, campaign.variant)
+    if not survey then tell(player, reason); return end
+    local report = D.inspect(survey)
+    local weather = campaign.variant == 'calm' and 'calm and dry'
+        or (report.raining and 'raining' or 'rain forecast after the first two exposures')
+    tell(player, string.format('%d/%d drains, %d/%d usable views, %s, %s exposure.',
+        report.feature_count, D.target_count, report.usable_images, report.images, weather, survey.exposure))
+    if report.absolute_rmse_m then
+        tell(player, string.format('Independent 3D check RMSE %.3f m (%d checks).',
+            report.absolute_rmse_m, report.checkpoint_count))
+    end
+    if not sameWorld(player, survey) then
+        tell(player, 'Return to the dimension and interior where you set the route.')
+    elseif report.next_position then
+        local x, y = getElementPosition(player)
+        tell(player, string.format('Next %s view: east offset %.1f m, north offset %.1f m. /gsadraincapture',
+            report.next_side, report.next_position[1] - x, report.next_position[2] - y))
+    end
+    if report.feature_count >= math.ceil(D.target_count * 0.90) then
+        tell(player, 'Review images with /gsadrainredact, then submit with /gsadraindeliver.')
+    end
+end
+
+addCommandHandler('gsadrainsite', function(player, _, intent)
+    local campaign, account = active(player)
+    if not campaign then return end
+    if getAccountData(account, survey_key) and intent ~= 'relocate' then
+        tell(player, 'Site already set. Use /gsadrainsite relocate to move it here and discard exposures.')
+        return
+    end
+    if not onFoot(player) then tell(player, 'Set up the route on foot.'); return end
+    local survey = D.new({getElementPosition(player)}, getElementDimension(player),
+        getElementInterior(player), campaign.variant)
+    if not setAccountData(account, survey_key, J.encode(survey)) then
+        tell(player, 'Survey save failed. Retry setting the route.')
+        return
+    end
+    Story.showDrainage(player, campaign, account)
+end)
+
+addCommandHandler('gsadrainexposure', function(player, _, exposure)
+    local survey, account = activeSurvey(player)
+    if not survey then return end
+    if exposure ~= 'short' and exposure ~= 'standard' then
+        tell(player, 'Usage: /gsadrainexposure [standard|short]')
+        return
+    end
+    if survey.exposure == exposure then tell(player, 'Exposure is already set to ' .. exposure .. '.'); return end
+    survey.exposure = exposure
+    tell(player, setAccountData(account, survey_key, J.encode(survey))
+        and 'Camera exposure set to ' .. exposure .. '.' or 'Exposure setting could not be saved.')
+end)
+
+local capture_messages = {
+    outside_station = 'Move to the camera station shown by /gsastory hist-02.',
+    capture_limit = 'Exposure limit reached. Use /gsadrainreset confirm to start a fresh capture log.',
+    frame_unavailable = 'Camera position or motion unavailable.',
+    rain_blur = 'Rain blurred this view. Slow down or use /gsadrainexposure short and recollect.',
+    motion_blur = 'Motion blurred this view. Stop or slow down and retry.'
+}
+
+addCommandHandler('gsadraincapture', function(player)
+    local survey, account = activeSurvey(player)
+    if not survey then return end
+    if not sameWorld(player, survey) or not onFoot(player) then
+        tell(player, 'Use the camera on foot at the survey site.')
+        return
+    end
+    local vx, vy, vz = getElementVelocity(player)
+    if type(vx) ~= 'number' or type(vy) ~= 'number' or type(vz) ~= 'number' then
+        tell(player, capture_messages.frame_unavailable)
+        return
+    end
+    local frame, reason = D.capture(survey, {getElementPosition(player)}, {vx * 50, vy * 50, vz * 50})
+    if not frame then tell(player, capture_messages[reason]); return end
+    if not setAccountData(account, survey_key, J.encode(survey)) then
+        tell(player, 'Capture save failed. Retry the exposure.')
+        return
+    end
+    if frame.ray then
+        tell(player, frame.feature_id .. ' ' .. frame.side .. ' view saved.')
+    else
+        tell(player, capture_messages[frame.reason] or 'View rejected. Reposition and retry.')
+    end
+    if survey.variant == 'ordinary' and #survey.exposures == 2 then
+        tell(player, 'Rain is starting. Slow down or shorten exposure to keep images usable.')
+    end
+end)
+
+addCommandHandler('gsadrainreset', function(player, _, confirmation)
+    local survey, account = activeSurvey(player)
+    if not survey then return end
+    if confirmation ~= 'confirm' then tell(player, 'Use /gsadrainreset confirm to clear saved exposures.'); return end
+    if #survey.exposures == 0 then tell(player, 'No saved exposures to clear.'); return end
+    survey.exposures, survey.redacted_through = {}, nil
+    tell(player, setAccountData(account, survey_key, J.encode(survey))
+        and 'Exposures cleared. Survey site kept.' or 'Save failed. Exposures kept.')
+end)
+
+addCommandHandler('gsadrainredact', function(player)
+    local survey, account = activeSurvey(player)
+    if not survey then return end
+    local count = #survey.exposures
+    if count == 0 then tell(player, 'Capture views before privacy review.'); return end
+    if count == survey.redacted_through then tell(player, 'Current views already reviewed.'); return end
+    survey.redacted_through = count
+    tell(player, setAccountData(account, survey_key, J.encode(survey))
+        and 'Privacy mask applied to the current synthetic thumbnails.' or 'Privacy review save failed. Retry.')
+end)
+
+local delivery_messages = {
+    format_invalid = 'No valid inventory bundle. Collect usable views of the drains.',
+    privacy_not_redacted = 'Review the current thumbnails with /gsadrainredact before delivery.',
+    missing_features = 'Survey at least 11 of the 12 drains with paired views.',
+    absolute_rmse = 'At least three independent checks and 3D RMSE at or below 2 m are required.',
+    image_quality = 'At least 80% of views must be usable. Recollect at lower speed or with shorter exposure.'
+}
+
+addCommandHandler('gsadraindeliver', function(player)
+    local survey = activeSurvey(player)
+    if not survey then return end
+    local outcome, qc = Story.deliver(player, D.contract_id, D.report(survey, D.build(survey)))
+    if outcome == 'settled' then
+        tell(player, 'Delivered HIST-02. Bicycle purchase eligibility and HIST-03 unlocked.')
+    elseif outcome == 'save_failed' then
+        tell(player, 'Delivery save failed. The survey is kept. Retry delivery.')
+    elseif qc then
+        tell(player, delivery_messages[qc.reason] or 'Drainage bundle failed quality checks.')
+    else
+        tell(player, access_messages[outcome] or 'HIST-02 could not be delivered.')
+    end
+end)

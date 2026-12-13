@@ -51,9 +51,10 @@ function Story.start(player, variant, mission_id)
 end
 
 function Story.deliver(player, contract, report)
-    local campaign, account, reason = loadCampaign(player, 'ordinary')
+    local drainage = contract == GSA.drainage.contract_id
+    local campaign, account, reason = Story.load(player, drainage and 'HIST-02' or 'HIST-01')
     if not campaign then return reason end
-    local qc = Q.evaluate(report)
+    local qc = drainage and GSA.drainage.evaluate(report) or Q.evaluate(report)
     local outcome = P.deliver(campaign, contract, qc.status == 'approved')
     if outcome == 'qc_failed' then return outcome, qc end
     if outcome == 'settled' and not setAccountData(account, keys[campaign.mission_id], J.encode(campaign)) then
@@ -259,7 +260,7 @@ addCommandHandler('gsastory', function(player, _, argument)
         elseif campaign.state == 'available' then
             tell(player, 'HIST-02: Lost storm drains is available. /gsastorystart hist-02 [ordinary|calm]')
         elseif campaign.state == 'active' then
-            tell(player, 'HIST-02 is active (' .. campaign.variant .. '). The drainage survey is pending.')
+            Story.showDrainage(player, campaign, account)
         else
             local view = P.view(campaign)
             tell(player, string.format('HIST-02 complete. %d Coords, %d XP, %d reputation. Unlocked %s and bicycle purchase.',

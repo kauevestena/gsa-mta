@@ -1,5 +1,5 @@
 -- Account-backed campaign entry. Story delivery is callable only by server Lua.
-local P, J = GSA.progression, GSA.codec
+local P, J, Q = GSA.progression, GSA.codec, GSA.story_images
 local Story = {}
 GSA.story = Story
 
@@ -32,10 +32,12 @@ function Story.start(player, variant)
     return outcome
 end
 
-function Story.deliver(player, contract, qc_pass)
+function Story.deliver(player, contract, report)
     local campaign, account, reason = loadCampaign(player, 'ordinary')
     if not campaign then return reason end
-    local outcome = P.deliver(campaign, contract, qc_pass)
+    local qc = Q.evaluate(report)
+    local outcome = P.deliver(campaign, contract, qc.status == 'approved')
+    if outcome == 'qc_failed' then return outcome, qc end
     if outcome == 'settled' and not setAccountData(account, key, J.encode(campaign)) then
         return 'save_failed'
     end

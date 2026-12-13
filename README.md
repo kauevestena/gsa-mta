@@ -47,7 +47,15 @@ Run `/gsastoryredact` to mask the fictional sensitive patches in the current thu
 
 The internal bundle contains synthetic thumbnails, with no GTA screen or player data. Real San Andreas facades, world occlusion and interactive MTA client validation are pending. The Lua tests exercise the route and durable transitions with simulated MTA account calls.
 
-After accepted HIST-01 delivery, use `/gsastory hist-02` and `/gsastorystart hist-02 [ordinary|calm]` to check and accept Lost storm drains. Its campaign state is saved separately. The drainage survey and delivery are pending.
+## HIST-02 Lost storm drains
+
+After delivering HIST-01, use `/gsastorystart hist-02 [ordinary|calm]`. Use `/gsadrainsite` on foot in a clear, level area with room to walk 2 m west and 167 m east. The synthetic route keeps the original 12 drain IDs and 15 m spacing. `/gsastory hist-02` shows the next west or east camera station. Use `/gsadraincapture` at each side to reconstruct a drain from two views.
+
+In ordinary mode, simulated rain follows the first two exposures. A failed shot stays in the usable-image denominator. Slow down, use `/gsadrainexposure short` and recollect. Calm stays dry and uses the same acceptance rules. The teaching model uses a fixed GNSS bias and evaluates 3D residuals at separate check targets.
+
+Use `/gsadrainredact` to mask the synthetic thumbnails and `/gsadraindeliver` to submit the inventory. Approval requires at least 11 distinct drains, at least 80% usable images, 3D RMSE at or below 2 m with at least three check points, and valid reviewed images. Accepted delivery adds 400 Coords, 100 XP and 2 reputation and records bicycle purchase eligibility and the HIST-03 unlock. Both story ledgers and survey logs are separate. `/gsadrainreset confirm` clears exposures and `/gsadrainsite relocate` replaces the survey site.
+
+The route models synthetic observations and is covered by a simulated MTA account and movement walkthrough. A campaign bicycle shop, true map geometry and native MTA client acceptance remain pending.
 
 ## Synthetic MMS training (engine smoke pending)
 

@@ -2,7 +2,7 @@
 local resource = assert(arg[1])
 dofile(resource .. '/core/codec.lua')
 for _, module in ipairs({'science', 'camera', 'platform', 'quality', 'facades',
-    'progression', 'story_images', 'story_survey', 'story_bundle'}) do
+    'progression', 'story_images', 'story_survey', 'story_bundle', 'drainage'}) do
     dofile(resource .. '/core/' .. module .. '.lua')
 end
 local commands, chat = {}, {}
@@ -41,6 +41,7 @@ function getPedOccupiedVehicle(element) return element.vehicle end
 function getElementVelocity(element) return element.vx or 0, 0, 0 end
 
 dofile(resource .. '/server/story.lua')
+dofile(resource .. '/server/drainage.lua')
 local Story, P = GSA.story, GSA.progression
 local drainage_key = 'gsa.story.hist02.v1'
 assert(commands.gsastory and commands.gsastorystart)
@@ -229,3 +230,57 @@ assert(practice_survey().anchor[1] == 30)
 commands.gsastorysite(practice, 'gsastorysite', 'relocate')
 assert(practice_survey().anchor[1] == 40 and #practice_survey().exposures == 0)
 print('PASS MTA story route: capture, privacy mask, bundle validation, recollection and durable delivery')
+
+local drainage_survey_key = 'gsa.story.hist02.survey.v1'
+local crew = {account = rejoined.account, x = 0}
+local facade_log = crew.account[survey_key]
+commands.gsadrainsite(crew)
+assert(not crew.account[drainage_survey_key])
+commands.gsastorystart(crew, 'gsastorystart', 'hist-02', 'ordinary')
+commands.gsadrainsite(crew)
+crew.x = -2
+commands.gsadraincapture(crew)
+crew.x = 2
+commands.gsadraincapture(crew)
+assert(chat[#chat].message:find('Rain is starting', 1, true))
+
+crew.x, crew.vx = 13, 0.1
+for _ = 1, 6 do commands.gsadraincapture(crew) end
+assert(chat[#chat].message:find('Rain blurred', 1, true))
+fail_write = true
+commands.gsadrainexposure(crew, 'gsadrainexposure', 'short')
+assert(chat[#chat].message:find('could not be saved', 1, true))
+fail_write = false
+commands.gsadrainexposure(crew, 'gsadrainexposure', 'short')
+for index = 2, 11 do
+    crew.x = (index - 1) * 15 - 2
+    commands.gsadraincapture(crew)
+    crew.x = (index - 1) * 15 + 2
+    commands.gsadraincapture(crew)
+end
+commands.gsadrainredact(crew)
+commands.gsadraindeliver(crew)
+assert(chat[#chat].message:find('At least 80%% of views'))
+assert(P.restore(crew.account[drainage_key]).state == 'active')
+
+crew = {account = crew.account, x = 152}
+commands.gsadraincapture(crew)
+commands.gsadraincapture(crew)
+commands.gsadraindeliver(crew)
+assert(chat[#chat].message:find('Review the current thumbnails', 1, true))
+commands.gsadrainredact(crew)
+fail_write = true
+commands.gsadraindeliver(crew)
+assert(chat[#chat].message:find('Delivery save failed', 1, true))
+assert(P.restore(crew.account[drainage_key]).state == 'active')
+fail_write = false
+commands.gsadraindeliver(crew)
+assert(chat[#chat].message:find('HIST-03 unlocked', 1, true))
+local drainage_save = crew.account[drainage_key]
+local drainage_reward = P.view(P.restore(drainage_save))
+assert(drainage_reward.story_coords == 400 and drainage_reward.unlocked[1] == 'HIST-03'
+    and drainage_reward.vehicle_unlocks[1] == 'bicycle')
+commands.gsadraindeliver(crew)
+assert(crew.account[drainage_key] == drainage_save and crew.account[key] == settled
+    and crew.account[survey_key] == facade_log)
+print('PASS MTA HIST-02 route: rain failure, shorter exposure, recollection, reconnect and one-time unlocks')

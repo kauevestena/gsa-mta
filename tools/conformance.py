@@ -71,6 +71,7 @@ def main():
     run(args.lua, str(ROOT / "tests/story_boundary.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/drainage.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/sidewalk.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/signs.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/lidar.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/fleet.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/navigation.lua"), str(resource))

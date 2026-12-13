@@ -25,7 +25,9 @@ python3 -m pip install -r ../gsa-spec/requirements.txt
 python3 tools/conformance.py --spec ../gsa-spec --lua lua5.1 --output results.json
 ```
 
-The driver checks the spec commit and runs the actual Lua services against 13 control-survey fixtures (0.1.0), 17 shared camera cases (MMS Gate A, 0.2.0) and nine facade replay probes (MMS Gate B, 0.3.0). The replay checks coverage gaps, duplicate records, motion blur, recollection, QC and payment after save/reload. The shared checkers verify `results.json`, `camera-results.json` and `facade-results.json`. Use `--output`, `--camera-output` and `--facade-output` to select distinct destinations. CI archives all three per interpreter. Expected results stay outside the Lua runners. Evidence identifies the headless Lua interpreter. Playable Gate B acceptance requires a separate MTA run.
+The driver checks the spec commit and runs the actual Lua services against 13 control-survey fixtures (0.1.0), 17 shared camera cases (MMS Gate A, 0.2.0), nine facade replay probes (MMS Gate B, 0.3.0), and 22 HIST-01 progression probes across ordinary and calm (0.1.0). The shared checkers verify `results.json`, `camera-results.json`, `facade-results.json` and `progression-results.json`. Use `--output`, `--camera-output`, `--facade-output` and `--progression-output` to select distinct destinations. CI archives the evidence per interpreter. Expected results stay outside the Lua runners.
+
+The HIST-01 replay covers mission identity, failed and accepted deliveries, and settlement after serialization. It injects the story product QC outcome at the Lua service boundary. Playable Gate B and HIST-01 acceptance require separate MTA client runs.
 
 ## MTA server and client smoke tests
 

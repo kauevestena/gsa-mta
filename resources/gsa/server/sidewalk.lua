@@ -1,0 +1,157 @@
+local Story, W, Bicycle, J = GSA.story, GSA.sidewalk, GSA.story_bicycle, GSA.codec
+local key = 'gsa.story.hist03.survey.v1'
+
+local function tell(player, message)
+    outputChatBox('[GSA Sidewalk] ' .. message, player, 180, 230, 255)
+end
+
+local messages = {
+    login_required = 'Log in to use the sidewalk survey.',
+    invalid_save = 'Campaign save could not be loaded.',
+    mission_locked = 'Deliver HIST-02 to unlock HIST-03.',
+    available = 'Accept Accessible sidewalk with /gsastorystart hist-03.',
+    completed = 'Accessible sidewalk has already been delivered.',
+    format_invalid = 'Collect usable inventory images before delivery.',
+    privacy_not_redacted = 'Review the current images with /gsasidewalkredact.',
+    missing_features = 'Capture both passes for all eight sidewalk segments.',
+    relative_rmse = 'Independent relative checks failed. Capture the published controls and retry.',
+    image_quality = 'At least 80% of survey images must be usable. Slow down and recollect.'
+}
+
+local function activeAccount(player)
+    local campaign, account, reason = Story.load(player, 'HIST-03')
+    if campaign and campaign.state == 'active' then return account end
+    if reason ~= 'player_required' then tell(player, messages[reason or campaign.state]) end
+end
+
+local function readSurvey(account)
+    local raw = getAccountData(account, key)
+    if not raw then return nil, 'Set the route with /gsasidewalksite in a clear, level area.' end
+    local ok, survey = pcall(function() return W.restore(J.decode(raw)) end)
+    if not ok then return nil, 'Survey save could not be loaded. /gsasidewalksite relocate starts over.' end
+    return survey
+end
+
+local function activeSurvey(player)
+    local account = activeAccount(player)
+    if not account then return end
+    local survey, reason = readSurvey(account)
+    if not survey then tell(player, reason); return end
+    return survey, account
+end
+
+local function save(account, survey)
+    return setAccountData(account, key, J.encode(survey))
+end
+
+local function sameWorld(player, survey)
+    return getElementDimension(player) == survey.dimension and getElementInterior(player) == survey.interior
+end
+
+function Story.showSidewalk(player, _, account)
+    local survey, reason = readSurvey(account)
+    if not survey then tell(player, reason); return end
+    local report = W.inspect(survey)
+    tell(player, string.format('%d/%d sidewalk segments, %d/%d usable images, %d/2 published controls.',
+        report.feature_count, W.target_count, report.usable_images, report.images, report.control_count))
+    if report.relative_rmse_m then
+        tell(player, string.format('Independent relative RMSE %.3f m across %d width and height pairs (limit 0.20 m).',
+            report.relative_rmse_m, report.check_pairs))
+    end
+    if not sameWorld(player, survey) then
+        tell(player, 'Return to the dimension and interior where you set the route.')
+        return
+    end
+    local x, y = getElementPosition(Bicycle.riddenBy(player) or player)
+    local function guide(position, pass, label)
+        if position then
+            tell(player, string.format('%s pass %d: east offset %.1f m, north offset %.1f m. /gsasidewalkcapture',
+                label, pass, position[1] - x, position[2] - y))
+        end
+    end
+    guide(report.next_control, report.next_control_pass, 'Published control')
+    guide(report.next_position, report.next_pass, 'Next segment')
+    if report.feature_count == W.target_count then
+        tell(player, 'Review the images with /gsasidewalkredact and submit with /gsasidewalkdeliver.')
+    end
+end
+
+addCommandHandler('gsasidewalksite', function(player, _, intent)
+    local account = activeAccount(player)
+    if not account then return end
+    if getAccountData(account, key) and intent ~= 'relocate' then
+        tell(player, 'Site already set. /gsasidewalksite relocate moves it here and discards exposures.')
+        return
+    end
+    if getElementInterior(player) ~= 0 or isPedDead(player) or not isPedOnGround(player) then
+        tell(player, 'Stand outdoors on clear, level ground to set the route.')
+        return
+    end
+    local survey = W.new({getElementPosition(player)}, getElementDimension(player), getElementInterior(player))
+    if not save(account, survey) then tell(player, 'Site save failed. Retry setting the route.'); return end
+    Story.showSidewalk(player, nil, account)
+end)
+
+local capture_messages = {
+    outside_station = 'Move to a camera station shown by /gsastory hist-03.',
+    capture_limit = 'Exposure limit reached. /gsasidewalkreset confirm clears the capture log.',
+    frame_unavailable = 'Camera position or motion unavailable.',
+    motion_blur = 'Motion blurred this image. Slow down and try again.'
+}
+
+addCommandHandler('gsasidewalkcapture', function(player)
+    local survey, account = activeSurvey(player)
+    if not survey then return end
+    local bike = Bicycle.riddenBy(player)
+    if not bike or isPedDead(player) or not sameWorld(player, survey) or not sameWorld(bike, survey) then
+        tell(player, 'Ride your purchased campaign bicycle at the survey site. /gsastorybike')
+        return
+    end
+    local vx, vy, vz = getElementVelocity(bike)
+    if type(vx) ~= 'number' or type(vy) ~= 'number' or type(vz) ~= 'number' then
+        tell(player, capture_messages.frame_unavailable)
+        return
+    end
+    local frame, reason = W.capture(survey, {getElementPosition(bike)}, {vx * 50, vy * 50, vz * 50})
+    if not frame then tell(player, capture_messages[reason]); return end
+    if not save(account, survey) then tell(player, 'Capture save failed. Retry the exposure.'); return end
+    if frame.pixel then
+        tell(player, string.format('%s pass %d saved.', frame.feature_id, frame.pass))
+    else
+        tell(player, capture_messages[frame.reason] or 'Image rejected. Reposition and retry.')
+    end
+end)
+
+addCommandHandler('gsasidewalkreset', function(player, _, confirmation)
+    local survey, account = activeSurvey(player)
+    if not survey then return end
+    if confirmation ~= 'confirm' then tell(player, 'Use /gsasidewalkreset confirm to clear exposures.'); return end
+    if #survey.exposures == 0 then tell(player, 'No exposures to clear.'); return end
+    survey.exposures, survey.redacted_through = {}, nil
+    tell(player, save(account, survey) and 'Exposures cleared. Site kept.' or 'Save failed. Exposures kept.')
+end)
+
+addCommandHandler('gsasidewalkredact', function(player)
+    local survey, account = activeSurvey(player)
+    if not survey then return end
+    local count = #survey.exposures
+    if count == 0 then tell(player, 'Capture images before privacy review.'); return end
+    if count == survey.redacted_through then tell(player, 'Current images already reviewed.'); return end
+    survey.redacted_through = count
+    tell(player, save(account, survey) and 'Privacy mask applied to the current synthetic images.' or 'Review save failed. Retry.')
+end)
+
+addCommandHandler('gsasidewalkdeliver', function(player)
+    local survey = activeSurvey(player)
+    if not survey then return end
+    local outcome, qc = Story.deliver(player, W.contract_id, W.report(survey, W.build(survey)))
+    if outcome == 'settled' then
+        tell(player, 'Delivered HIST-03. Scooter purchase eligibility and HIST-04 unlocked.')
+    elseif outcome == 'save_failed' then
+        tell(player, 'Delivery save failed. The survey is kept. Retry delivery.')
+    elseif qc then
+        tell(player, messages[qc.reason])
+    else
+        tell(player, messages[outcome] or 'HIST-03 could not be delivered.')
+    end
+end)

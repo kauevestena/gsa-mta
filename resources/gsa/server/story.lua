@@ -4,7 +4,12 @@ local B = GSA.story_bundle
 local Story = {}
 GSA.story = Story
 
-local keys = {['HIST-01'] = 'gsa.story.hist01.v1', ['HIST-02'] = 'gsa.story.hist02.v1'}
+local keys = {['HIST-01'] = 'gsa.story.hist01.v1', ['HIST-02'] = 'gsa.story.hist02.v1',
+    ['HIST-03'] = 'gsa.story.hist03.v1'}
+local products = {
+    [GSA.drainage.contract_id] = {mission = 'HIST-02', evaluate = GSA.drainage.evaluate},
+    [GSA.sidewalk.contract_id] = {mission = 'HIST-03', evaluate = GSA.sidewalk.evaluate}
+}
 local survey_key = 'gsa.story.hist01.survey.v1'
 
 local function readCampaign(account, mission_id, variant)
@@ -23,10 +28,11 @@ function Story.load(player, mission_id, variant)
     if not account or isGuestAccount(account) then
         return nil, nil, 'login_required'
     end
-    local previous
-    if mission_id == 'HIST-02' then
-        previous = readCampaign(account, 'HIST-01', 'ordinary')
-        if not previous then return nil, nil, 'invalid_save' end
+    local previous, prerequisite = nil, P.prerequisite(mission_id)
+    if prerequisite then
+        local predecessor, _, reason = Story.load(player, prerequisite)
+        if not predecessor then return nil, nil, reason end
+        previous = predecessor
         if not P.is_unlocked(mission_id, previous) then return nil, nil, 'mission_locked' end
     end
     local campaign = readCampaign(account, mission_id, variant)
@@ -43,6 +49,11 @@ function Story.start(player, variant, mission_id)
     if variant ~= 'ordinary' and variant ~= 'calm' then return 'invalid_variant' end
     local campaign, account, reason, previous = Story.load(player, mission_id, variant)
     if not campaign then return reason end
+    if campaign.mission_id == 'HIST-03' then
+        local shop, _, shop_reason = GSA.story_shop.inspect(player)
+        if not shop then return shop_reason end
+        if not shop.owned then return 'bicycle_required' end
+    end
     local outcome = P.start(campaign, previous)
     if outcome == 'started' and not setAccountData(account, keys[campaign.mission_id], J.encode(campaign)) then
         return 'save_failed'
@@ -51,10 +62,11 @@ function Story.start(player, variant, mission_id)
 end
 
 function Story.deliver(player, contract, report)
-    local drainage = contract == GSA.drainage.contract_id
-    local campaign, account, reason = Story.load(player, drainage and 'HIST-02' or 'HIST-01')
+    local product = products[contract]
+    local campaign, account, reason = Story.load(player, product and product.mission or 'HIST-01')
     if not campaign then return reason end
-    local qc = drainage and GSA.drainage.evaluate(report) or Q.evaluate(report)
+    local evaluate = product and product.evaluate or Q.evaluate
+    local qc = evaluate(report)
     local outcome = P.deliver(campaign, contract, qc.status == 'approved')
     if outcome == 'qc_failed' then return outcome, qc end
     if outcome == 'settled' and not setAccountData(account, keys[campaign.mission_id], J.encode(campaign)) then
@@ -238,14 +250,30 @@ local drainage_messages = {
     invalid_variant = 'Usage: /gsastorystart hist-02 [ordinary|calm]'
 }
 
-local function drainageRequested(argument)
-    return argument and argument:upper() == 'HIST-02'
-end
+local sidewalk_messages = {
+    started = 'Accepted HIST-03: Accessible sidewalk. /gsastory hist-03',
+    mission_locked = 'Deliver HIST-02 to unlock Accessible sidewalk.',
+    bicycle_required = 'Buy the campaign bicycle before accepting HIST-03. /gsastoryshop',
+    invalid_receipt = 'The bicycle purchase receipt could not be loaded.',
+    already_started = 'HIST-03 is already active.',
+    already_settled = 'HIST-03 has already been delivered.',
+    save_failed = 'Campaign save failed. Retry accepting HIST-03.',
+    invalid_variant = 'Usage: /gsastorystart hist-03 [ordinary|calm]'
+}
+
+local followups = {
+    ['HIST-02'] = {messages = drainage_messages, title = 'Lost storm drains', show = 'showDrainage',
+        vehicle = 'bicycle', next_command = '/gsastoryshop'},
+    ['HIST-03'] = {messages = sidewalk_messages, title = 'Accessible sidewalk', show = 'showSidewalk',
+        vehicle = 'scooter'}
+}
 
 addCommandHandler('gsastorystart', function(player, _, argument, variant)
-    if drainageRequested(argument) then
-        local outcome = Story.start(player, variant, 'HIST-02')
-        if outcome ~= 'player_required' then tell(player, drainage_messages[outcome] or messages[outcome]) end
+    local mission = argument and argument:upper()
+    local followup = followups[mission]
+    if followup then
+        local outcome = Story.start(player, variant, mission)
+        if outcome ~= 'player_required' then tell(player, followup.messages[outcome] or messages[outcome]) end
     else
         local outcome = Story.start(player, argument)
         if outcome ~= 'player_required' then tell(player, messages[outcome]) end
@@ -253,18 +281,22 @@ addCommandHandler('gsastorystart', function(player, _, argument, variant)
 end)
 
 addCommandHandler('gsastory', function(player, _, argument)
-    if drainageRequested(argument) then
-        local campaign, account, reason = Story.load(player, 'HIST-02')
+    local mission = argument and argument:upper()
+    local followup = followups[mission]
+    if followup then
+        local campaign, account, reason = Story.load(player, mission)
         if not campaign then
-            if reason ~= 'player_required' then tell(player, messages[reason]) end
+            if reason ~= 'player_required' then tell(player, followup.messages[reason] or messages[reason]) end
         elseif campaign.state == 'available' then
-            tell(player, 'HIST-02: Lost storm drains is available. /gsastorystart hist-02 [ordinary|calm]')
+            tell(player, string.format('%s: %s is available. /gsastorystart %s [ordinary|calm]',
+                mission, followup.title, mission:lower()))
         elseif campaign.state == 'active' then
-            Story.showDrainage(player, campaign, account)
+            Story[followup.show](player, campaign, account)
         else
             local view = P.view(campaign)
-            tell(player, string.format('HIST-02 complete. %d Coords, %d XP, %d reputation. Unlocked %s and bicycle purchase. /gsastoryshop',
-                view.story_coords, view.story_xp, view.story_reputation, view.unlocked[1]))
+            local next_step = followup.next_command and (' ' .. followup.next_command) or ''
+            tell(player, string.format('%s complete. %d Coords, %d XP, %d reputation. Unlocked %s and %s purchase.%s',
+                mission, view.story_coords, view.story_xp, view.story_reputation, view.unlocked[1], followup.vehicle, next_step))
         end
         return
     end

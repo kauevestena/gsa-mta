@@ -28,6 +28,12 @@ function Shop.inspect(player)
     local eligible = second ~= nil and second.vehicle_unlocks[1] == 'bicycle'
     local earned = first.story_coords + (second and second.story_coords or 0)
     local reputation = first.story_reputation + (second and second.story_reputation or 0)
+    if eligible then
+        local sidewalk, _, sidewalk_reason = Story.load(player, 'HIST-03')
+        if not sidewalk then return nil, nil, sidewalk_reason end
+        local third = P.view(sidewalk)
+        earned, reputation = earned + third.story_coords, reputation + third.story_reputation
+    end
     local discount = math.floor(base_price * math.min(reputation / 1000, max_discount) + 0.5)
 
     local paid = 0

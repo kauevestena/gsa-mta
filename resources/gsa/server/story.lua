@@ -265,7 +265,7 @@ local followups = {
     ['HIST-02'] = {messages = drainage_messages, title = 'Lost storm drains', show = 'showDrainage',
         vehicle = 'bicycle', next_command = '/gsastoryshop'},
     ['HIST-03'] = {messages = sidewalk_messages, title = 'Accessible sidewalk', show = 'showSidewalk',
-        vehicle = 'scooter'}
+        vehicle = 'scooter', next_command = '/gsastoryshop'}
 }
 
 addCommandHandler('gsastorystart', function(player, _, argument, variant)

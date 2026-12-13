@@ -1,4 +1,4 @@
-local Story, W, Bicycle, J = GSA.story, GSA.sidewalk, GSA.story_bicycle, GSA.codec
+local Story, W, Vehicles, J = GSA.story, GSA.sidewalk, GSA.story_vehicles, GSA.codec
 local key = 'gsa.story.hist03.survey.v1'
 
 local function tell(player, message)
@@ -62,7 +62,7 @@ function Story.showSidewalk(player, _, account)
         tell(player, 'Return to the dimension and interior where you set the route.')
         return
     end
-    local x, y = getElementPosition(Bicycle.riddenBy(player) or player)
+    local x, y = getElementPosition(Vehicles.riddenBy(player, 'bicycle') or player)
     local function guide(position, pass, label)
         if position then
             tell(player, string.format('%s pass %d: east offset %.1f m, north offset %.1f m. /gsasidewalkcapture',
@@ -102,7 +102,7 @@ local capture_messages = {
 addCommandHandler('gsasidewalkcapture', function(player)
     local survey, account = activeSurvey(player)
     if not survey then return end
-    local bike = Bicycle.riddenBy(player)
+    local bike = Vehicles.riddenBy(player, 'bicycle')
     if not bike or isPedDead(player) or not sameWorld(player, survey) or not sameWorld(bike, survey) then
         tell(player, 'Ride your purchased campaign bicycle at the survey site. /gsastorybike')
         return

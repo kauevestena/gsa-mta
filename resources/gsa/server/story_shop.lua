@@ -3,65 +3,86 @@ local Story, P, J = GSA.story, GSA.progression, GSA.codec
 local Shop = {}
 GSA.story_shop = Shop
 
-local key = 'gsa.story.bicycle.v1'
-local base_price, max_discount = 400, 0.15
+local starter_coords, max_discount = 250, 0.15
+local catalog = {
+    {id = 'bicycle', title = 'Bicycle', price = 400, mission = 'HIST-02', deploy = '/gsastorybike'},
+    {id = 'scooter', title = 'Scooter', price = 1200, mission = 'HIST-03', deploy = '/gsastoryscooter'}
+}
 
-local function readPrice(raw)
+local function receiptKey(platform)
+    return 'gsa.story.' .. platform .. '.v1'
+end
+
+local function readPrice(raw, entry)
     local ok, receipt = pcall(J.decode, raw)
-    if not ok or type(receipt) ~= 'table' or receipt.schema_version ~= 1 or receipt.platform ~= 'bicycle' then
+    if not ok or type(receipt) ~= 'table' or receipt.schema_version ~= 1 or receipt.platform ~= entry.id then
         return nil
     end
     local paid = receipt.paid_coords
-    if type(paid) == 'number' and paid % 1 == 0 and paid >= base_price * (1 - max_discount)
-        and paid <= base_price then
+    local min_price = entry.price - math.floor(entry.price * max_discount + 0.5)
+    if type(paid) == 'number' and paid % 1 == 0 and paid >= min_price and paid <= entry.price then
         return paid
     end
 end
 
-function Shop.inspect(player)
+local function loadPortfolio(player)
     local facades, account, reason = Story.load(player, 'HIST-01')
     if not facades then return nil, nil, reason end
-    local drainage, _, drainage_reason = Story.load(player, 'HIST-02')
-    if not drainage and drainage_reason ~= 'mission_locked' then return nil, nil, drainage_reason end
     local first = P.view(facades)
-    local second = drainage and P.view(drainage)
-    local eligible = second ~= nil and second.vehicle_unlocks[1] == 'bicycle'
-    local earned = first.story_coords + (second and second.story_coords or 0)
-    local reputation = first.story_reputation + (second and second.story_reputation or 0)
-    if eligible then
-        local sidewalk, _, sidewalk_reason = Story.load(player, 'HIST-03')
-        if not sidewalk then return nil, nil, sidewalk_reason end
-        local third = P.view(sidewalk)
-        earned, reputation = earned + third.story_coords, reputation + third.story_reputation
+    local earned, reputation = starter_coords + first.story_coords, first.story_reputation
+    local unlocks = {}
+    for _, entry in ipairs(catalog) do
+        local campaign, _, why = Story.load(player, entry.mission)
+        if not campaign and why ~= 'mission_locked' then return nil, nil, why end
+        if campaign then
+            local view = P.view(campaign)
+            earned, reputation = earned + view.story_coords, reputation + view.story_reputation
+            for _, id in ipairs(view.vehicle_unlocks) do unlocks[id] = true end
+        end
     end
-    local discount = math.floor(base_price * math.min(reputation / 1000, max_discount) + 0.5)
 
-    local paid = 0
-    local raw = getAccountData(account, key)
-    if raw then
-        paid = readPrice(raw)
-        if not paid or not eligible or paid > earned then return nil, nil, 'invalid_receipt' end
+    local offers, spent = {}, 0
+    for _, entry in ipairs(catalog) do
+        local eligible = unlocks[entry.id] == true
+        local raw = getAccountData(account, receiptKey(entry.id))
+        local paid = 0
+        if raw then
+            paid = readPrice(raw, entry)
+            if not paid or not eligible then return nil, nil, 'invalid_receipt' end
+        end
+        spent = spent + paid
+        local discount = math.floor(entry.price * math.min(reputation / 1000, max_discount) + 0.5)
+        offers[entry.id] = {eligible = eligible, owned = paid > 0, price = entry.price - discount}
     end
-    return {eligible = eligible, owned = paid > 0, balance = earned - paid, price = base_price - discount}, account
+    if spent > earned then return nil, nil, 'invalid_receipt' end
+    return {offers = offers, balance = earned - spent}, account
 end
 
-function Shop.buy(player)
-    local view, account, reason = Shop.inspect(player)
+function Shop.inspect(player, platform)
+    local portfolio, account, reason = loadPortfolio(player)
+    if not portfolio then return nil, nil, reason end
+    local view = portfolio.offers[platform or 'bicycle']
+    if not view then return nil, nil, 'unknown_platform' end
+    view.balance = portfolio.balance
+    return view, account
+end
+
+function Shop.buy(player, platform)
+    platform = platform or 'bicycle'
+    local view, account, reason = Shop.inspect(player, platform)
     if not view then return reason end
     if not view.eligible then return 'locked' end
     if view.owned then return 'owned' end
     if view.balance < view.price then return 'insufficient_funds' end
-    local receipt = {schema_version = 1, platform = 'bicycle', paid_coords = view.price}
-    if not setAccountData(account, key, J.encode(receipt)) then return 'save_failed' end
+    local receipt = {schema_version = 1, platform = platform, paid_coords = view.price}
+    if not setAccountData(account, receiptKey(platform), J.encode(receipt)) then return 'save_failed' end
     return 'purchased', view.price, view.balance - view.price
 end
 
 local messages = {
     login_required = 'Log in to use the campaign shop.',
     invalid_save = 'Campaign save could not be loaded.',
-    invalid_receipt = 'The bicycle purchase receipt could not be loaded.',
-    locked = 'Deliver HIST-02 to unlock bicycle purchase.',
-    owned = 'You already own a campaign bicycle. /gsastorybike',
+    invalid_receipt = 'A campaign purchase receipt could not be loaded.',
     insufficient_funds = 'Insufficient campaign Coords.',
     save_failed = 'Purchase save failed. Your balance and ownership were kept.'
 }
@@ -71,24 +92,39 @@ local function tell(player, message)
 end
 
 addCommandHandler('gsastoryshop', function(player)
-    local view, _, reason = Shop.inspect(player)
-    if not view then
+    local portfolio, _, reason = loadPortfolio(player)
+    if not portfolio then
         if reason ~= 'player_required' then tell(player, messages[reason]) end
         return
     end
-    local bicycle = view.owned and messages.owned or messages.locked
-    if view.eligible and not view.owned then
-        bicycle = string.format('Bicycle: %d Coords. /gsastorybuy bicycle', view.price)
+    tell(player, string.format('Campaign balance: %d Coords.', portfolio.balance))
+    for _, entry in ipairs(catalog) do
+        local offer = portfolio.offers[entry.id]
+        if offer.owned then
+            tell(player, string.format('%s owned. %s', entry.title, entry.deploy))
+        elseif offer.eligible then
+            tell(player, string.format('%s: %d Coords. /gsastorybuy %s', entry.title, offer.price, entry.id))
+        else
+            tell(player, string.format('%s: deliver %s to unlock purchase.', entry.title, entry.mission))
+        end
     end
-    tell(player, string.format('Campaign balance: %d Coords. %s', view.balance, bicycle))
 end)
 
 addCommandHandler('gsastorybuy', function(player, _, platform)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
-    if platform ~= 'bicycle' then tell(player, 'Usage: /gsastorybuy bicycle'); return end
-    local outcome, price, balance = Shop.buy(player)
+    local entry
+    for _, item in ipairs(catalog) do
+        if platform == item.id then entry = item; break end
+    end
+    if not entry then tell(player, 'Usage: /gsastorybuy bicycle|scooter'); return end
+    local outcome, price, balance = Shop.buy(player, platform)
     if outcome == 'purchased' then
-        tell(player, string.format('Bicycle purchased for %d Coords. Campaign balance: %d Coords. /gsastorybike', price, balance))
+        tell(player, string.format('%s purchased for %d Coords. Campaign balance: %d Coords. %s',
+            entry.title, price, balance, entry.deploy))
+    elseif outcome == 'owned' then
+        tell(player, string.format('You already own a campaign %s. %s', entry.id, entry.deploy))
+    elseif outcome == 'locked' then
+        tell(player, string.format('Deliver %s to unlock %s purchase.', entry.mission, entry.id))
     else
         tell(player, messages[outcome])
     end

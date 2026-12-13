@@ -236,7 +236,7 @@ local drainage_survey_key = 'gsa.story.hist02.survey.v1'
 local crew = {account = rejoined.account, x = 0}
 local facade_log = crew.account[survey_key]
 local Shop = GSA.story_shop
-assert(Shop.inspect(crew).balance == 400 and Shop.buy(crew) == 'locked')
+assert(Shop.inspect(crew).balance == 650 and Shop.buy(crew) == 'locked')
 assert(Shop.buy(guest) == 'login_required')
 commands.gsadrainsite(crew)
 assert(not crew.account[drainage_survey_key])
@@ -294,17 +294,18 @@ print('PASS MTA HIST-02 route: rain failure, shorter exposure, recollection, rec
 local shop_key = 'gsa.story.bicycle.v1'
 local training_balance = crew.account['gsa.fleet.v1']
 local before = Shop.inspect(crew)
-assert(before.eligible and not before.owned and before.balance == 800 and before.price == 398)
+assert(before.eligible and not before.owned and before.balance == 1050 and before.price == 398)
+assert(Shop.buy(crew, 'scooter') == 'locked')
 assert(Story.start(crew, 'ordinary', 'HIST-03') == 'bicycle_required')
 assert(Story.start(another, 'ordinary', 'HIST-03') == 'invalid_save')
 fail_write = true
-assert(Shop.buy(crew) == 'save_failed' and not crew.account[shop_key] and Shop.inspect(crew).balance == 800)
+assert(Shop.buy(crew) == 'save_failed' and not crew.account[shop_key] and Shop.inspect(crew).balance == 1050)
 fail_write = false
 commands.gsastorybuy(crew, 'gsastorybuy', 'bicycle', '0')
 assert(chat[#chat].message:find('purchased for 398 Coords', 1, true))
 local receipt = crew.account[shop_key]
 local buyer = {account = crew.account}
-assert(Shop.inspect(buyer).owned and Shop.inspect(buyer).balance == 402)
+assert(Shop.inspect(buyer).owned and Shop.inspect(buyer).balance == 652)
 assert(Shop.buy(buyer) == 'owned' and buyer.account[shop_key] == receipt)
 assert(buyer.account['gsa.fleet.v1'] == training_balance and buyer.account[key] == settled
     and buyer.account[drainage_key] == drainage_save)
@@ -338,7 +339,7 @@ function destroyElement(element) element.destroyed = true; return true end
 function cancelEvent() cancelled = true end
 function getVehicleOccupant(vehicle, seat) if seat == 0 then return vehicle.driver end end
 
-dofile(resource .. '/server/story_bicycle.lua')
+dofile(resource .. '/server/story_vehicles.lua')
 dofile(resource .. '/server/sidewalk.lua')
 local deploy = commands.gsastorybike
 deploy(guest)
@@ -382,7 +383,7 @@ assert(vehicles[3].destroyed and buyer.account[shop_key] == receipt)
 
 local rider = {account = buyer.account}
 deploy(rider)
-assert(isElement(vehicles[4]) and Shop.inspect(rider).balance == 402)
+assert(isElement(vehicles[4]) and Shop.inspect(rider).balance == 652)
 handlers[resourceRoot].onResourceStop()
 assert(vehicles[4].destroyed and rider.account[shop_key] == receipt)
 print('PASS campaign bicycle deployment: owner and dimension, failed spawn, recall, logout and restart')
@@ -404,7 +405,7 @@ assert(#GSA.codec.decode(rider.account[sidewalk_key]).exposures == 0)
 survey_bike.driver = rider
 local riding_account = rider.account
 rider.account = player.account
-assert(not GSA.story_bicycle.riddenBy(rider))
+assert(not GSA.story_vehicles.riddenBy(rider, 'bicycle'))
 rider.account = riding_account
 for pass = 1, 2 do
     survey_bike.y = (pass - 1) * 2
@@ -434,7 +435,7 @@ local returned = {account = rider.account}
 fail_write = true
 commands.gsasidewalkdeliver(returned)
 assert(chat[#chat].message:find('Delivery save failed', 1, true))
-assert(Shop.inspect(returned).balance == 402)
+assert(Shop.inspect(returned).balance == 652 and Shop.buy(returned, 'scooter') == 'locked')
 fail_write = false
 commands.gsasidewalkdeliver(returned)
 assert(chat[#chat].message:find('HIST-04 unlocked', 1, true))
@@ -443,9 +444,59 @@ local sidewalk_reward = P.view(P.restore(sidewalk_save))
 assert(sidewalk_reward.story_coords == 700 and sidewalk_reward.story_xp == 125
     and sidewalk_reward.story_reputation == 2 and sidewalk_reward.unlocked[1] == 'HIST-04'
     and sidewalk_reward.vehicle_unlocks[1] == 'scooter')
-assert(Shop.inspect(returned).balance == 1102)
+assert(Shop.inspect(returned).balance == 1352)
 commands.gsasidewalkdeliver(returned)
 assert(returned.account[hist03_key] == sidewalk_save and returned.account[shop_key] == receipt
     and returned.account[drainage_key] == drainage_save and returned.account[key] == settled
-    and returned.account['gsa.fleet.v1'] == training_balance and Shop.inspect(returned).balance == 1102)
+    and returned.account['gsa.fleet.v1'] == training_balance and Shop.inspect(returned).balance == 1352)
 print('PASS HIST-03 ride: bicycle gate, failed QC, local adjustment, reconnect and durable scooter eligibility')
+
+local scooter_key = 'gsa.story.scooter.v1'
+local quote = Shop.inspect(returned, 'scooter')
+assert(quote.eligible and not quote.owned and quote.price == 1193 and quote.balance == 1352)
+assert(Shop.inspect({account = {}}).balance == 250)
+fail_write = true
+assert(Shop.buy(returned, 'scooter') == 'save_failed' and not returned.account[scooter_key])
+assert(Shop.inspect(returned).balance == 1352)
+fail_write = false
+commands.gsastorybuy(returned, 'gsastorybuy', 'scooter', '0')
+assert(chat[#chat].message:find('Scooter purchased for 1193 Coords', 1, true))
+local scooter_receipt = returned.account[scooter_key]
+local scooter_owner = {account = returned.account}
+assert(Shop.inspect(scooter_owner, 'scooter').owned and Shop.inspect(scooter_owner).balance == 159)
+assert(Shop.buy(scooter_owner, 'scooter') == 'owned' and scooter_owner.account[scooter_key] == scooter_receipt)
+assert(scooter_owner.account[shop_key] == receipt and scooter_owner.account[hist03_key] == sidewalk_save
+    and scooter_owner.account['gsa.fleet.v1'] == training_balance)
+scooter_owner.account[scooter_key] = GSA.codec.encode({schema_version = 1, platform = 'bicycle', paid_coords = 1193})
+assert(Shop.buy(scooter_owner, 'scooter') == 'invalid_receipt')
+scooter_owner.account[scooter_key] = scooter_receipt
+print('PASS scooter shop: HIST-03 gate, restored starter balance, two receipts, failed-write retry and durable single debit')
+
+local deploy_scooter = commands.gsastoryscooter
+local before_spawn = #vehicles
+deploy_scooter(guest)
+deploy_scooter({account = {}})
+assert(#vehicles == before_spawn)
+scooter_owner.dimension = 4
+deploy(scooter_owner)
+local old_bike = vehicles[#vehicles]
+deploy_scooter(scooter_owner)
+local scooter = vehicles[#vehicles]
+assert(old_bike.destroyed and scooter.model == 462 and scooter.dimension == 4)
+scooter.driver = scooter_owner
+assert(GSA.story_vehicles.riddenBy(scooter_owner, 'scooter') == scooter)
+assert(not GSA.story_vehicles.riddenBy(scooter_owner, 'bicycle'))
+cancelled = false
+handlers[scooter].onVehicleStartEnter(buyer)
+assert(cancelled)
+source = scooter_owner
+handlers[root].onPlayerQuit()
+source = nil
+assert(scooter.destroyed)
+local reconnected_scooter_owner = {account = scooter_owner.account}
+deploy_scooter(reconnected_scooter_owner)
+scooter = vehicles[#vehicles]
+assert(isElement(scooter) and scooter.model == 462 and Shop.inspect(reconnected_scooter_owner).balance == 159)
+handlers[resourceRoot].onResourceStop()
+assert(scooter.destroyed and reconnected_scooter_owner.account[scooter_key] == scooter_receipt)
+print('PASS scooter deployment: ownership, campaign vehicle switching, rider gate and reconnect')

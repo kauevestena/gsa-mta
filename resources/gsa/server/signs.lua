@@ -1,0 +1,155 @@
+local Story, A, Vehicles, J = GSA.story, GSA.signs, GSA.story_vehicles, GSA.codec
+local key = 'gsa.story.hist04.survey.v1'
+
+local function tell(player, message)
+    outputChatBox('[GSA Signs] ' .. message, player, 180, 230, 255)
+end
+
+local messages = {
+    login_required = 'Log in to use the avenue survey.',
+    invalid_save = 'Campaign save could not be loaded.',
+    mission_locked = 'Deliver HIST-03 to unlock Avenue Traffic Signs.',
+    available = 'Accept Avenue Traffic Signs with /gsastorystart hist-04.',
+    completed = 'Avenue Traffic Signs has already been delivered.',
+    format_invalid = 'Collect usable inventory images before delivery.',
+    privacy_not_redacted = 'Review the current images with /gsasignsredact.',
+    missing_features = 'Capture two usable views of all twelve signs.',
+    relative_rmse = 'Sign spacing failed the 0.15 m relative check. Observe both published controls and retry.',
+    image_quality = 'At least 85% of images must be usable. Recollect with an oblique view and lower speed.',
+    outside_station = 'Move to a sign or control station shown by /gsastory hist-04.',
+    frame_unavailable = 'Camera position or motion unavailable.',
+    capture_limit = 'Exposure limit reached. /gsasignsreset confirm clears the capture log.',
+    glare = 'Glare obscured the sign. Move farther sideways for a more oblique view.',
+    motion_blur = 'Motion blurred this image. Slow down and recollect.'
+}
+
+local function activeAccount(player)
+    local campaign, account, reason = Story.load(player, 'HIST-04')
+    if campaign and campaign.state == 'active' then return account end
+    if reason ~= 'player_required' then tell(player, messages[reason or campaign.state]) end
+end
+
+local function readSurvey(account)
+    local raw = getAccountData(account, key)
+    if not raw then return nil, 'Set the route with /gsasignssite in a clear, level area.' end
+    local ok, survey = pcall(function() return A.restore(J.decode(raw)) end)
+    if not ok then return nil, 'Survey save could not be loaded. /gsasignssite relocate starts over.' end
+    return survey
+end
+
+local function activeSurvey(player)
+    local account = activeAccount(player)
+    if not account then return end
+    local survey, reason = readSurvey(account)
+    if not survey then tell(player, reason); return end
+    return survey, account
+end
+
+local function save(account, survey)
+    return setAccountData(account, key, J.encode(survey))
+end
+
+local function sameWorld(element, survey)
+    return getElementDimension(element) == survey.dimension and getElementInterior(element) == survey.interior
+end
+
+function Story.showSigns(player, _, account)
+    local survey, reason = readSurvey(account)
+    if not survey then tell(player, reason); return end
+    local report = A.inspect(survey)
+    tell(player, string.format('%d/%d signs, %d/%d usable images, %d/2 published controls.',
+        report.feature_count, A.target_count, report.usable_images, report.images, report.control_count))
+    if report.relative_rmse_m then
+        tell(player, string.format('Relative spacing RMSE %.3f m (%d pairs, limit 0.15 m).',
+            report.relative_rmse_m, report.check_pairs))
+    end
+    if not sameWorld(player, survey) then
+        tell(player, 'Return to the dimension and interior where you set the route.')
+        return
+    end
+    local x, y = getElementPosition(Vehicles.riddenBy(player, 'scooter') or player)
+    local function guide(station)
+        if station then
+            tell(player, string.format('%s %s view. East offset %.1f m, north offset %.1f m. /gsasignscapture',
+                station.feature_id, station.side, station.position[1] - x, station.position[2] - y))
+        end
+    end
+    guide(report.next_control)
+    guide(report.next_station)
+    if report.feature_count == A.target_count then
+        tell(player, 'Use /gsasignsredact to review images and /gsasignsdeliver to submit.')
+    end
+end
+
+addCommandHandler('gsasignssite', function(player, _, intent)
+    local account = activeAccount(player)
+    if not account then return end
+    if getAccountData(account, key) and intent ~= 'relocate' then
+        tell(player, 'Site already set. /gsasignssite relocate moves it here and discards exposures.')
+        return
+    end
+    if getElementInterior(player) ~= 0 or isPedDead(player) or not isPedOnGround(player) then
+        tell(player, 'Stand outdoors on clear, level ground to set the avenue route.')
+        return
+    end
+    local survey = A.new({getElementPosition(player)}, getElementDimension(player), getElementInterior(player))
+    if not save(account, survey) then tell(player, 'Site save failed. Retry setting the route.'); return end
+    Story.showSigns(player, nil, account)
+end)
+
+addCommandHandler('gsasignscapture', function(player)
+    local survey, account = activeSurvey(player)
+    if not survey then return end
+    local scooter = Vehicles.riddenBy(player, 'scooter')
+    if not scooter or isPedDead(player) or not sameWorld(player, survey) or not sameWorld(scooter, survey) then
+        tell(player, 'Ride your purchased campaign scooter at the survey site. /gsastoryscooter')
+        return
+    end
+    local vx, vy, vz = getElementVelocity(scooter)
+    if type(vx) ~= 'number' or type(vy) ~= 'number' or type(vz) ~= 'number' then
+        tell(player, messages.frame_unavailable)
+        return
+    end
+    local frame, reason = A.capture(survey, {getElementPosition(scooter)}, {vx * 50, vy * 50, vz * 50})
+    if not frame then tell(player, messages[reason]); return end
+    if not save(account, survey) then tell(player, 'Capture save failed. Retry the exposure.'); return end
+    if frame.pixel then
+        tell(player, string.format('%s %s view saved.', frame.feature_id, frame.side))
+    else
+        tell(player, messages[frame.reason] or 'Image rejected. Reposition and retry.')
+    end
+end)
+
+addCommandHandler('gsasignsreset', function(player, _, confirmation)
+    local survey, account = activeSurvey(player)
+    if not survey then return end
+    if confirmation ~= 'confirm' then tell(player, 'Use /gsasignsreset confirm to clear exposures.'); return end
+    if #survey.exposures == 0 then tell(player, 'No exposures to clear.'); return end
+    survey.exposures, survey.redacted_through = {}, nil
+    tell(player, save(account, survey) and 'Exposures cleared. Site kept.' or 'Save failed. Exposures kept.')
+end)
+
+addCommandHandler('gsasignsredact', function(player)
+    local survey, account = activeSurvey(player)
+    if not survey then return end
+    local count = #survey.exposures
+    if count == 0 then tell(player, 'Capture images before privacy review.'); return end
+    if count == survey.redacted_through then tell(player, 'Current images already reviewed.'); return end
+    survey.redacted_through = count
+    tell(player, save(account, survey) and 'Privacy mask applied to the current synthetic images.' or 'Review save failed. Retry.')
+end)
+
+addCommandHandler('gsasignsdeliver', function(player)
+    local survey = activeSurvey(player)
+    if not survey then return end
+    local outcome, qc = Story.deliver(player, A.contract_id, A.report(survey, A.build(survey)))
+    if outcome == 'settled' then
+        tell(player, 'Act 1 complete. Car purchase, Port and Waterfront unlocked.')
+    elseif outcome == 'save_failed' then
+        tell(player, 'Delivery save failed. The survey is kept. Retry delivery.')
+    elseif qc then
+        tell(player, messages[qc.reason])
+    else
+        tell(player, messages[outcome] or 'HIST-04 could not be delivered.')
+    end
+end)

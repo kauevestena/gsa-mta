@@ -5,11 +5,13 @@ local Story = {}
 GSA.story = Story
 
 local keys = {['HIST-01'] = 'gsa.story.hist01.v1', ['HIST-02'] = 'gsa.story.hist02.v1',
-    ['HIST-03'] = 'gsa.story.hist03.v1'}
+    ['HIST-03'] = 'gsa.story.hist03.v1', ['HIST-04'] = 'gsa.story.hist04.v1'}
 local products = {
     [GSA.drainage.contract_id] = {mission = 'HIST-02', evaluate = GSA.drainage.evaluate},
-    [GSA.sidewalk.contract_id] = {mission = 'HIST-03', evaluate = GSA.sidewalk.evaluate}
+    [GSA.sidewalk.contract_id] = {mission = 'HIST-03', evaluate = GSA.sidewalk.evaluate},
+    [GSA.signs.contract_id] = {mission = 'HIST-04', evaluate = GSA.signs.evaluate}
 }
+local required_platforms = {['HIST-03'] = 'bicycle', ['HIST-04'] = 'scooter'}
 local survey_key = 'gsa.story.hist01.survey.v1'
 
 local function readCampaign(account, mission_id, variant)
@@ -49,10 +51,11 @@ function Story.start(player, variant, mission_id)
     if variant ~= 'ordinary' and variant ~= 'calm' then return 'invalid_variant' end
     local campaign, account, reason, previous = Story.load(player, mission_id, variant)
     if not campaign then return reason end
-    if campaign.mission_id == 'HIST-03' then
-        local shop, _, shop_reason = GSA.story_shop.inspect(player)
+    local platform = required_platforms[campaign.mission_id]
+    if platform then
+        local shop, _, shop_reason = GSA.story_shop.inspect(player, platform)
         if not shop then return shop_reason end
-        if not shop.owned then return 'bicycle_required' end
+        if not shop.owned then return platform .. '_required' end
     end
     local outcome = P.start(campaign, previous)
     if outcome == 'started' and not setAccountData(account, keys[campaign.mission_id], J.encode(campaign)) then
@@ -261,11 +264,23 @@ local sidewalk_messages = {
     invalid_variant = 'Usage: /gsastorystart hist-03 [ordinary|calm]'
 }
 
+local signs_messages = {
+    started = 'Accepted HIST-04: Avenue Traffic Signs. /gsastory hist-04',
+    mission_locked = 'Deliver HIST-03 to unlock Avenue Traffic Signs.',
+    scooter_required = 'Buy the campaign scooter before accepting HIST-04. /gsastoryshop',
+    invalid_receipt = 'A campaign purchase receipt could not be loaded.',
+    already_started = 'HIST-04 is already active.',
+    already_settled = 'HIST-04 has already been delivered.',
+    save_failed = 'Campaign save failed. Retry accepting HIST-04.',
+    invalid_variant = 'Usage: /gsastorystart hist-04 [ordinary|calm]'
+}
+
 local followups = {
     ['HIST-02'] = {messages = drainage_messages, title = 'Lost storm drains', show = 'showDrainage',
         vehicle = 'bicycle', next_command = '/gsastoryshop'},
     ['HIST-03'] = {messages = sidewalk_messages, title = 'Accessible sidewalk', show = 'showSidewalk',
-        vehicle = 'scooter', next_command = '/gsastoryshop'}
+        vehicle = 'scooter', next_command = '/gsastoryshop'},
+    ['HIST-04'] = {messages = signs_messages, title = 'Avenue Traffic Signs', show = 'showSigns'}
 }
 
 addCommandHandler('gsastorystart', function(player, _, argument, variant)
@@ -294,9 +309,14 @@ addCommandHandler('gsastory', function(player, _, argument)
             Story[followup.show](player, campaign, account)
         else
             local view = P.view(campaign)
-            local next_step = followup.next_command and (' ' .. followup.next_command) or ''
-            tell(player, string.format('%s complete. %d Coords, %d XP, %d reputation. Unlocked %s and %s purchase.%s',
-                mission, view.story_coords, view.story_xp, view.story_reputation, view.unlocked[1], followup.vehicle, next_step))
+            if view.act_1_complete then
+                tell(player, string.format('Act 1 complete. %d Coords, %d XP, %d reputation. Car purchase, Port and Waterfront unlocked.',
+                    view.story_coords, view.story_xp, view.story_reputation))
+            else
+                local next_step = followup.next_command and (' ' .. followup.next_command) or ''
+                tell(player, string.format('%s complete. %d Coords, %d XP, %d reputation. Unlocked %s and %s purchase.%s',
+                    mission, view.story_coords, view.story_xp, view.story_reputation, view.unlocked[1], followup.vehicle, next_step))
+            end
         end
         return
     end

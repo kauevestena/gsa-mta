@@ -8,7 +8,9 @@ local missions = {
     ['HIST-02'] = {contract = 'contract_hist_02', successor = 'HIST-03',
         prerequisite = 'HIST-01', vehicle = 'bicycle'},
     ['HIST-03'] = {contract = 'contract_hist_03', successor = 'HIST-04',
-        prerequisite = 'HIST-02', vehicle = 'scooter', reward = {coords = 700, xp = 125, reputation = 2}}
+        prerequisite = 'HIST-02', vehicle = 'scooter', reward = {coords = 700, xp = 125, reputation = 2}},
+    ['HIST-04'] = {contract = 'contract_hist_04', prerequisite = 'HIST-03', vehicle = 'car',
+        sectors = {'port', 'waterfront'}, reward = {coords = 900, xp = 180, reputation = 10}}
 }
 local default_reward = {coords = 400, xp = 100, reputation = 2}
 local variants = {ordinary = true, calm = true}
@@ -61,7 +63,7 @@ function P.view(campaign)
     local reward = mission.reward or default_reward
     local completed = campaign.state == 'completed'
     -- Derive rewards and the unlock from one committed state transition.
-    return {
+    local view = {
         state = campaign.state,
         story_coords = completed and reward.coords or 0,
         story_xp = completed and reward.xp or 0,
@@ -69,6 +71,14 @@ function P.view(campaign)
         unlocked = completed and {mission.successor} or {},
         vehicle_unlocks = completed and mission.vehicle and {mission.vehicle} or {}
     }
+    if mission.sectors then
+        view.act_1_complete = completed
+        view.sector_unlocks = {}
+        if completed then
+            for index, sector in ipairs(mission.sectors) do view.sector_unlocks[index] = sector end
+        end
+    end
+    return view
 end
 
 function P.restore(raw)

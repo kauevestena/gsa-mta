@@ -55,7 +55,7 @@ local messages = {
     invalid_save = 'Campaign save could not be loaded.',
     invalid_receipt = 'The bicycle purchase receipt could not be loaded.',
     locked = 'Deliver HIST-02 to unlock bicycle purchase.',
-    owned = 'You already own a campaign bicycle.',
+    owned = 'You already own a campaign bicycle. /gsastorybike',
     insufficient_funds = 'Insufficient campaign Coords.',
     save_failed = 'Purchase save failed. Your balance and ownership were kept.'
 }
@@ -82,7 +82,7 @@ addCommandHandler('gsastorybuy', function(player, _, platform)
     if platform ~= 'bicycle' then tell(player, 'Usage: /gsastorybuy bicycle'); return end
     local outcome, price, balance = Shop.buy(player)
     if outcome == 'purchased' then
-        tell(player, string.format('Bicycle purchased for %d Coords. Campaign balance: %d Coords.', price, balance))
+        tell(player, string.format('Bicycle purchased for %d Coords. Campaign balance: %d Coords. /gsastorybike', price, balance))
     else
         tell(player, messages[outcome])
     end

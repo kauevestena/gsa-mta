@@ -93,6 +93,10 @@ local function tell(player, message)
     outputChatBox('[GSA Story] ' .. message, player, 180, 230, 255)
 end
 
+function Story.tellActOneUnlocks(player)
+    tell(player, 'Campaign unlocks recorded: car purchase, Port and Waterfront. Car buying and travel to those sectors are not playable in this build.')
+end
+
 local function loadSurvey(account)
     local raw = getAccountData(account, survey_key)
     if not raw then return nil, 'Set up the survey with /gsastorysite at the west end of a clear area.' end
@@ -317,8 +321,9 @@ addCommandHandler('gsastory', function(player, _, argument)
         else
             local view = P.view(campaign)
             if view.act_1_complete then
-                tell(player, string.format('Act 1 complete. %d Coords, %d XP, %d reputation. Car purchase, Port and Waterfront unlocked.',
+                tell(player, string.format('Act 1 complete. %d Coords, %d XP, %d reputation.',
                     view.story_coords, view.story_xp, view.story_reputation))
+                Story.tellActOneUnlocks(player)
             else
                 local next_step = followup.next_command and (' ' .. followup.next_command) or ''
                 tell(player, string.format('%s complete. %d Coords, %d XP, %d reputation. Unlocked %s and %s purchase.%s',

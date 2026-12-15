@@ -76,7 +76,24 @@ function Story.showSigns(player, _, account)
     guide(report.next_control)
     guide(report.next_station)
     if report.feature_count == A.target_count then
-        tell(player, 'Use /gsasignsredact to review images and /gsasignsdeliver to submit.')
+        local failure = A.field_failure(report)
+        if failure == 'relative_rmse' then
+            if not report.relative_rmse_m then
+                tell(player, 'No valid spacing check yet. Verify both published controls and recollect sign pairs before delivery.')
+            elseif report.next_control then
+                tell(player, 'Spacing check exceeds 0.15 m. Capture the missing published control view shown above before delivery.')
+            else
+                tell(player, 'Spacing check exceeds 0.15 m. Recheck the control and sign pairs before delivery.')
+            end
+        elseif failure == 'image_quality' then
+            if #survey.exposures >= A.capture_limit then
+                tell(player, 'Below 85% usable with no capture slots left. /gsasignsreset confirm clears exposures but keeps the site.')
+            else
+                tell(player, 'Below 85% usable. Retake signs from the published same-side oblique views before review.')
+            end
+        elseif not failure then
+            tell(player, 'Use /gsasignsredact to review images and /gsasignsdeliver to submit for validation.')
+        end
     end
 end
 

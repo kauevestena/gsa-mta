@@ -304,7 +304,7 @@ local followups = {
         vehicle = 'scooter', next_command = '/gsastoryshop',
         brief = 'The university needs an accessibility survey: record curb heights and clear sidewalk widths, then verify them with independent checkpoints.'},
     ['HIST-04'] = {messages = signs_messages, title = 'Avenue Traffic Signs', show = 'showSigns',
-        brief = 'City Hall needs an inventory of avenue signs. Take two separated views per sign. If glare hides a sign, move sideways and retake it.'}
+        brief = 'City Hall commissioned 12 signs on Commerce Avenue. On the synthetic route, take two separated views per sign. If glare hides one view, retake it from an oblique angle on the same side.'}
 }
 
 addCommandHandler('gsastorystart', function(player, _, argument, variant)

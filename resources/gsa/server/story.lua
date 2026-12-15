@@ -279,11 +279,13 @@ local facade_brief = 'City Hall needs a record of the Commerce Street facades. U
 
 local followups = {
     ['HIST-02'] = {messages = drainage_messages, title = 'Lost storm drains', show = 'showDrainage',
-        vehicle = 'bicycle', next_command = '/gsastoryshop'},
+        vehicle = 'bicycle', next_command = '/gsastoryshop',
+        brief = 'City Hall needs an inventory of storm drains. In ordinary mode, if rain blurs a view, use /gsadrainexposure short and retake it. Calm mode stays dry.'},
     ['HIST-03'] = {messages = sidewalk_messages, title = 'Accessible sidewalk', show = 'showSidewalk',
         vehicle = 'scooter', next_command = '/gsastoryshop',
         brief = 'The university needs an accessibility survey: record curb heights and clear sidewalk widths, then verify them with independent checkpoints.'},
-    ['HIST-04'] = {messages = signs_messages, title = 'Avenue Traffic Signs', show = 'showSigns'}
+    ['HIST-04'] = {messages = signs_messages, title = 'Avenue Traffic Signs', show = 'showSigns',
+        brief = 'City Hall needs an inventory of avenue signs. Take two separated views per sign. If glare hides a sign, move sideways and retake it.'}
 }
 
 addCommandHandler('gsastorystart', function(player, _, argument, variant)

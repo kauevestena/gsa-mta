@@ -49,7 +49,8 @@ assert(commands.gsastory and commands.gsastorystart)
 assert(Story.start(false) == 'player_required' and Story.start(guest) == 'login_required')
 assert(Story.start(player, 'invalid') == 'invalid_variant')
 commands.gsastory(player, 'gsastory', 'hist-02')
-assert(chat[#chat].message:find('Deliver HIST-01 to unlock HIST-02', 1, true))
+assert(#chat == 1 and chat[1].recipient == player
+    and chat[1].message:find('Deliver HIST-01 to unlock HIST-02', 1, true))
 assert(Story.start(player, 'ordinary', 'HIST-02') == 'mission_locked' and not player.account[drainage_key])
 chat = {}
 commands.gsastory(player)
@@ -111,8 +112,16 @@ assert(chat[#chat].message:find('400 Coords, 100 XP, 2 reputation. Unlocked HIST
 assert(writes == 2 and another.account[key] == nil and guest.account[key] == nil)
 assert(player.account['gsa.facade.training.v1'] == 'training' and player.account['gsa.fleet.v1'] == 'fleet')
 
+local before_drainage_brief = #chat
+local before_drainage_writes = writes
 commands.gsastory(reconnected, 'gsastory', 'hist-02')
-assert(chat[#chat].message:find('Lost storm drains is available', 1, true))
+assert(#chat == before_drainage_brief + 2 and chat[#chat - 1].recipient == reconnected
+    and chat[#chat - 1].message:find('Lost storm drains is available', 1, true)
+    and chat[#chat - 1].message:find('/gsastorystart hist-02 [ordinary|calm]', 1, true)
+    and chat[#chat].recipient == reconnected and chat[#chat].message:find('City Hall', 1, true)
+    and chat[#chat].message:find('/gsadrainexposure short', 1, true)
+    and chat[#chat].message:find('Calm mode stays dry', 1, true))
+assert(writes == before_drainage_writes and not reconnected.account[drainage_key])
 fail_write = true
 assert(Story.start(reconnected, 'calm', 'HIST-02') == 'save_failed' and not player.account[drainage_key])
 fail_write = false
@@ -469,7 +478,12 @@ assert(returned.account[hist03_key] == sidewalk_save and returned.account[shop_k
 print('PASS HIST-03 ride: bicycle gate, failed QC, local adjustment, reconnect and durable scooter eligibility')
 
 local scooter_key = 'gsa.story.scooter.v1'
-assert(Story.start({account = {}}, 'ordinary', 'HIST-04') == 'mission_locked')
+local signs_locked_player = {account = {}}
+local before_signs_locked = #chat
+assert(Story.start(signs_locked_player, 'ordinary', 'HIST-04') == 'mission_locked')
+commands.gsastory(signs_locked_player, 'gsastory', 'hist-04')
+assert(#chat == before_signs_locked + 1 and chat[#chat].recipient == signs_locked_player
+    and chat[#chat].message:find('Deliver HIST-03', 1, true))
 assert(Story.start(returned, 'ordinary', 'HIST-04') == 'scooter_required')
 local quote = Shop.inspect(returned, 'scooter')
 assert(quote.eligible and not quote.owned and quote.price == 1193 and quote.balance == 1352)
@@ -523,6 +537,15 @@ print('PASS scooter deployment: ownership, campaign vehicle switching, rider gat
 local avenue = reconnected_scooter_owner
 local hist04_key = 'gsa.story.hist04.v1'
 local signs_key = 'gsa.story.hist04.survey.v1'
+local before_signs_brief = #chat
+local before_signs_writes = writes
+commands.gsastory(avenue, 'gsastory', 'hist-04')
+assert(#chat == before_signs_brief + 2 and chat[#chat - 1].recipient == avenue
+    and chat[#chat - 1].message:find('/gsastorystart hist-04 [ordinary|calm]', 1, true)
+    and chat[#chat].recipient == avenue and chat[#chat].message:find('City Hall', 1, true)
+    and chat[#chat].message:find('two separated views', 1, true)
+    and chat[#chat].message:find('If glare', 1, true))
+assert(writes == before_signs_writes and not avenue.account[hist04_key] and not avenue.account[signs_key])
 commands.gsastorystart(avenue, 'gsastorystart', 'hist-04', 'ordinary')
 assert(Story.load(avenue, 'HIST-04').state == 'active')
 commands.gsasignssite(avenue)

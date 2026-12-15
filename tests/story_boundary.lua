@@ -413,8 +413,11 @@ assert(Story.start(locked_player, 'ordinary', 'HIST-03') == 'mission_locked')
 commands.gsastory(locked_player, 'gsastory', 'hist-03')
 assert(#chat == before_brief + 1 and chat[#chat].recipient == locked_player
     and chat[#chat].message:find('Deliver HIST-02', 1, true))
+assert(commands.gsasidewalkmeasure, 'missing sidewalk measurement command')
+commands.gsasidewalkmeasure(locked_player, 'gsasidewalkmeasure', '1')
+assert(chat[#chat].recipient == locked_player and chat[#chat].message:find('Deliver HIST-02', 1, true))
 commands.gsastory(rider, 'gsastory', 'hist-03')
-assert(#chat == before_brief + 3 and chat[#chat - 1].recipient == rider
+assert(#chat == before_brief + 4 and chat[#chat - 1].recipient == rider
     and chat[#chat - 1].message:find('/gsastorystart hist-03 [ordinary|calm]', 1, true)
     and chat[#chat].recipient == rider and chat[#chat].message:find('university', 1, true)
     and chat[#chat].message:find('independent checkpoints', 1, true))
@@ -424,6 +427,14 @@ assert(Story.load(rider, 'HIST-03').variant == 'calm')
 commands.gsasidewalksite(rider)
 commands.gsastory(rider, 'gsastory', 'hist-03')
 assert(chat[#chat].message:find('Next segment pass 1: east offset 23.0', 1, true))
+local function preview(segment, expected)
+    local before, saved = writes, rider.account[sidewalk_key]
+    commands.gsasidewalkmeasure(rider, 'gsasidewalkmeasure', segment)
+    assert(chat[#chat].recipient == rider and chat[#chat].message:find(expected, 1, true), chat[#chat].message)
+    assert(writes == before and rider.account[sidewalk_key] == saved)
+end
+preview('9', 'Usage: /gsasidewalkmeasure <1-8>')
+preview('1', 'Segment 01 needs usable captures from both passes')
 commands.gsasidewalkcapture(rider)
 assert(chat[#chat].message:find('Ride your purchased campaign bicycle', 1, true))
 deploy(rider)
@@ -442,8 +453,11 @@ for pass = 1, 2 do
         survey_bike.x = index * 25 - 2
         commands.gsasidewalkcapture(rider)
         assert(chat[#chat].message:find('saved.', 1, true))
+        if pass == 1 and index == 1 then preview('1', 'Segment 01 needs usable captures from both passes') end
     end
 end
+preview('1', 'provisional, 0/2 controls')
+preview('1', 'clear width 2.38 m; curb height 0.21 m. Not a QC result.')
 commands.gsasidewalkredact(rider)
 commands.gsasidewalkdeliver(rider)
 assert(chat[#chat].message:find('Independent relative checks failed', 1, true))
@@ -452,6 +466,8 @@ survey_bike.x, survey_bike.y = -2, 0
 commands.gsasidewalkcapture(rider)
 survey_bike.y = 2
 commands.gsasidewalkcapture(rider)
+preview('1', 'adjusted, 2/2 controls')
+preview('1', 'clear width 1.90 m; curb height 0.11 m. Not a QC result.')
 commands.gsasidewalkdeliver(rider)
 assert(chat[#chat].message:find('Review the current images', 1, true))
 commands.gsasidewalkredact(rider)
@@ -474,6 +490,8 @@ assert(sidewalk_reward.story_coords == 700 and sidewalk_reward.story_xp == 125
     and sidewalk_reward.story_reputation == 2 and sidewalk_reward.unlocked[1] == 'HIST-04'
     and sidewalk_reward.vehicle_unlocks[1] == 'scooter')
 assert(Shop.inspect(returned).balance == 1352)
+commands.gsasidewalkmeasure(returned, 'gsasidewalkmeasure', '1')
+assert(chat[#chat].recipient == returned and chat[#chat].message:find('has already been delivered', 1, true))
 commands.gsasidewalkdeliver(returned)
 assert(returned.account[hist03_key] == sidewalk_save and returned.account[shop_key] == receipt
     and returned.account[drainage_key] == drainage_save and returned.account[key] == settled

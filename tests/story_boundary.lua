@@ -426,7 +426,7 @@ commands.gsastorystart(rider, 'gsastorystart', 'hist-03', 'calm')
 assert(Story.load(rider, 'HIST-03').variant == 'calm')
 commands.gsasidewalksite(rider)
 commands.gsastory(rider, 'gsastory', 'hist-03')
-assert(chat[#chat].message:find('Next segment pass 1: east offset 23.0', 1, true))
+assert(chat[#chat].message:find('Sidewalk segment 01 pass 1: east offset 23.0', 1, true))
 local function preview(segment, expected)
     local before, saved = writes, rider.account[sidewalk_key]
     commands.gsasidewalkmeasure(rider, 'gsasidewalkmeasure', segment)
@@ -453,14 +453,36 @@ for pass = 1, 2 do
         survey_bike.x = index * 25 - 2
         commands.gsasidewalkcapture(rider)
         assert(chat[#chat].message:find('saved.', 1, true))
-        if pass == 1 and index == 1 then preview('1', 'Segment 01 needs usable captures from both passes') end
+        if pass == 1 and index == 1 then
+            preview('1', 'Segment 01 needs usable captures from both passes')
+            survey_bike.y, survey_bike.vx = 2, 1
+            commands.gsasidewalkcapture(rider)
+            assert(chat[#chat].message:find('Motion blurred', 1, true))
+            survey_bike.x, survey_bike.y, survey_bike.vx = 13, 1, 0
+            commands.gsasidewalkredact(rider)
+            local before, saved, before_chat = writes, rider.account[sidewalk_key], #chat
+            commands.gsasidewalkdeliver(rider)
+            assert(#chat == before_chat + 2 and chat[#chat - 1].recipient == rider
+                and chat[#chat - 1].message:find('Capture both passes', 1, true)
+                and chat[#chat].recipient == rider
+                and chat[#chat].message:find('Sidewalk segment 01 pass 2: east offset 10.0 m, north offset 1.0 m. /gsasidewalkcapture', 1, true))
+            survey_bike.dimension = 1
+            before_chat = #chat
+            commands.gsasidewalkdeliver(rider)
+            assert(#chat == before_chat + 2 and chat[#chat].recipient == rider
+                and chat[#chat].message:find('Return to the dimension and interior', 1, true))
+            assert(writes == before and rider.account[sidewalk_key] == saved and Shop.inspect(rider).balance == 652)
+            survey_bike.dimension, survey_bike.y = 0, 0
+        end
     end
 end
 preview('1', 'provisional, 0/2 controls')
 preview('1', 'clear width 2.38 m; curb height 0.21 m. Not a QC result.')
 commands.gsasidewalkredact(rider)
 commands.gsasidewalkdeliver(rider)
-assert(chat[#chat].message:find('Independent relative checks failed', 1, true))
+assert(chat[#chat - 1].recipient == rider and chat[#chat - 1].message:find('Independent relative checks failed', 1, true)
+    and chat[#chat].recipient == rider
+    and chat[#chat].message:find('Published control pass 1: east offset -200.0 m, north offset -2.0 m. /gsasidewalkcapture', 1, true))
 assert(P.restore(rider.account[hist03_key]).state == 'active')
 survey_bike.x, survey_bike.y = -2, 0
 commands.gsasidewalkcapture(rider)

@@ -26,10 +26,11 @@ def main():
     parser.add_argument("--tunnel-coverage-output", type=Path, default=Path("tunnel-coverage-results.json"))
     parser.add_argument("--tunnel-custody-output", type=Path, default=Path("tunnel-custody-results.json"))
     parser.add_argument("--viaduct-height-output", type=Path, default=Path("viaduct-height-results.json"))
+    parser.add_argument("--rain-filter-output", type=Path, default=Path("rain-filter-results.json"))
     args = parser.parse_args()
     outputs = (args.output, args.camera_output, args.facade_output, args.progression_output,
                args.tunnel_vertical_output, args.tunnel_coverage_output, args.tunnel_custody_output,
-               args.viaduct_height_output)
+               args.viaduct_height_output, args.rain_filter_output)
     if len({path.resolve() for path in outputs}) != len(outputs):
         parser.error("Conformance evidence requires distinct output paths")
     spec = args.spec.resolve()
@@ -100,6 +101,13 @@ def main():
         str(viaduct_input), viaduct_output, rev, viaduct_digest)
     run(sys.executable, viaduct_checker, "--results", viaduct_output)
     run(args.lua, str(ROOT / "tests/height_practice_boundary.lua"), str(resource), str(viaduct_input))
+    rain_checker = str(spec / "tools/check_rain_filter.py")
+    rain_input = spec / "fixtures/hist-08-rain-filter/0.1.0/inputs.json"
+    rain_output = str(args.rain_filter_output.resolve())
+    rain_digest = run(sys.executable, rain_checker, "--input-digest", capture_output=True).stdout.strip()
+    run(args.lua, str(ROOT / "tests/rain_filter_conformance.lua"), str(resource),
+        str(rain_input), rain_output, rev, rain_digest)
+    run(sys.executable, rain_checker, "--results", rain_output)
     run(args.lua, str(ROOT / "tests/camera.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/calibration.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/facades.lua"), str(resource))

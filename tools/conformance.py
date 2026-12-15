@@ -28,10 +28,12 @@ def main():
     parser.add_argument("--viaduct-height-output", type=Path, default=Path("viaduct-height-results.json"))
     parser.add_argument("--rain-filter-output", type=Path, default=Path("rain-filter-results.json"))
     parser.add_argument("--story-image-output", type=Path, default=Path("story-image-results.json"))
+    parser.add_argument("--story-image-fraction-output", type=Path, default=Path("story-image-fraction-results.json"))
     args = parser.parse_args()
     outputs = (args.output, args.camera_output, args.facade_output, args.progression_output,
                args.tunnel_vertical_output, args.tunnel_coverage_output, args.tunnel_custody_output,
-               args.viaduct_height_output, args.rain_filter_output, args.story_image_output)
+               args.viaduct_height_output, args.rain_filter_output, args.story_image_output,
+               args.story_image_fraction_output)
     if len({path.resolve() for path in outputs}) != len(outputs):
         parser.error("Conformance evidence requires distinct output paths")
     spec = args.spec.resolve()
@@ -72,6 +74,13 @@ def main():
     run(args.lua, str(ROOT / "tests/story_photo_coverage_conformance.lua"), str(resource),
         str(story_image_input), story_image_output, rev, story_image_digest)
     run(sys.executable, story_image_checker, "--results", story_image_output)
+    fraction_checker = str(spec / "tools/check_story_image_fraction.py")
+    fraction_input = spec / "fixtures/hist-01-reviewed-images/0.1.0/inputs.json"
+    fraction_output = str(args.story_image_fraction_output.resolve())
+    fraction_digest = run(sys.executable, fraction_checker, "--input-digest", capture_output=True).stdout.strip()
+    run(args.lua, str(ROOT / "tests/story_image_fraction_conformance.lua"), str(resource),
+        str(fraction_input), fraction_output, rev, fraction_digest)
+    run(sys.executable, fraction_checker, "--results", fraction_output)
     progression_checker = str(spec / "tools/check_progression.py")
     progression_input = spec / "fixtures/hist-01-progression/0.1.0/inputs.json"
     progression_output = str(args.progression_output.resolve())

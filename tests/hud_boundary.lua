@@ -564,9 +564,30 @@ source=a;handlers.onPlayerLogin();source=nil
 car.x,car.y,pitch,roll=0,0,0,0
 speed=3
 assert(not act('start').mount_disturbed and snapshots[#snapshots].view.mount_revision==1)
+local impactChat, originalChat = {}, outputChatBox
+function outputChatBox(message, player)
+    impactChat[#impactChat+1] = {message=message, player=player}
+end
+local beforeImpact = a.account[accountKey]
+local beforeImpactSnapshots = #snapshots
 source=car;handlers.onVehicleDamage(30);source=nil -- below threshold
+assert(#impactChat==0 and #snapshots==beforeImpactSnapshots and a.account[accountKey]==beforeImpact)
 assert(not snapshots[#snapshots].view.mount_disturbed)
+failSave=true
 source=car;handlers.onVehicleDamage(140);source=nil
+failSave=false
+assert(#impactChat==1 and impactChat[1].player==a and impactChat[1].message:find('impact mount shift discarded',1,true))
+assert(not impactChat[1].message:find('Arnaldo',1,true)
+    and #snapshots==beforeImpactSnapshots and a.account[accountKey]==beforeImpact)
+source=car;handlers.onVehicleDamage(140);source=nil
+assert(#impactChat==2 and impactChat[2].player==a and snapshots[#snapshots].p==a
+    and #snapshots==beforeImpactSnapshots+1 and a.account[accountKey]~=beforeImpact)
+local advice=impactChat[2].message
+assert(advice:find('Arnaldo: That hit shifted the training camera mount.',1,true)
+    and advice:find('run /gsacalibrate before taking more photos',1,true)
+    and advice:find('Retake affected views.',1,true))
+assert(snapshots[#snapshots].view.message==advice:sub(#'[GSA MMS] '+1))
+outputChatBox=originalChat
 local disturbed=snapshots[#snapshots].view
 assert(disturbed.mount_disturbed and disturbed.mount_revision==1 and disturbed.mount==nil)
 assert(render(disturbed):find('Mount disturbed. Stop and type /gsacalibrate.',1,true))
@@ -575,6 +596,12 @@ clock=clock+500;commands.gsacalibrate(a)
 assert(snapshots[#snapshots].view.mount_disturbed,'must stop before calibrating')
 assert(snapshots[#snapshots].view.message:find('Stop the vehicle',1,true))
 speed=0
+local disturbedSave=a.account[accountKey]
+car.x=1000
+clock=clock+500;commands.gsacalibrate(a)
+assert(snapshots[#snapshots].view.mount_disturbed and a.account[accountKey]==disturbedSave)
+assert(snapshots[#snapshots].view.message:find('Return to the training area',1,true))
+car.x=0
 clock=clock+500;commands.gsacalibrate(a)
 local cal=snapshots[#snapshots].view
 assert(not cal.mount_disturbed and cal.mount_revision==2)
@@ -588,7 +615,7 @@ car.x=4
 local calQc=act('capture')
 assert(calQc.reconstructed==3 and calQc.status=='approved' and checkpointRMSE(calQc))
 assert(act('deliver').payment==400)
-print('PASS vehicle impact calibration: damage threshold, no truth leak, stopped /gsacalibrate, reload and delivery')
+print('PASS vehicle impact calibration: private Arnaldo cue after a committed shift, no truth leak, stopped in-area /gsacalibrate, reload and delivery')
 
 -- Fleet integration: facade delivery pays the fleet ledger once; purchases are gated and persisted.
 do

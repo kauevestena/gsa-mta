@@ -292,7 +292,9 @@ local signs_messages = {
 }
 
 local campaign_intro = 'In São Datum, Elias Anacleto inherits a handcart and a hen named Gimbalina from his grandmother. The cart starts his mobile-mapping career.'
-local facade_brief = 'City Hall needs a record of the Commerce Street facades. Use control points to fit the survey and separate checkpoints to verify it.'
+-- Adapt the Office greeting/proposal; the control/check guidance remains an unattributed survey tip.
+local facade_brief = [[Dona Clara (Office): "Coffee's ready, Elias. City Hall's contract is posted: survey the Commerce Street facades."]] ..
+    ' Survey tip: Use control points to fit the survey and separate checkpoints to verify it.'
 
 local followups = {
     ['HIST-02'] = {messages = drainage_messages, title = 'Lost storm drains', show = 'showDrainage',

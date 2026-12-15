@@ -45,12 +45,24 @@ dofile(resource .. '/server/drainage.lua')
 dofile(resource .. '/server/story_shop.lua')
 local Story, P = GSA.story, GSA.progression
 local drainage_key = 'gsa.story.hist02.v1'
+local function no_clara_since(before)
+    for i = before + 1, #chat do
+        assert(not chat[i].message:find('Dona Clara', 1, true), 'Office proposal outside its gate')
+    end
+end
 assert(commands.gsastory and commands.gsastorystart)
 assert(Story.start(false) == 'player_required' and Story.start(guest) == 'login_required')
 assert(Story.start(player, 'invalid') == 'invalid_variant')
+commands.gsastory(false)
+assert(#chat == 0)
+commands.gsastory(guest)
+assert(#chat == 1 and chat[1].recipient == guest and chat[1].message:find('Log in', 1, true))
+no_clara_since(0)
+chat = {}
 commands.gsastory(player, 'gsastory', 'hist-02')
 assert(#chat == 1 and chat[1].recipient == player
     and chat[1].message:find('Deliver HIST-01 to unlock HIST-02', 1, true))
+no_clara_since(0)
 assert(Story.start(player, 'ordinary', 'HIST-02') == 'mission_locked' and not player.account[drainage_key])
 chat = {}
 commands.gsastory(player)
@@ -58,8 +70,15 @@ assert(chat[1].recipient == player and chat[1].message:find('is available', 1, t
 assert(#chat == 3 and chat[2].recipient == player and chat[2].message:find('São Datum', 1, true)
     and chat[2].message:find('Elias Anacleto', 1, true) and chat[2].message:find('handcart', 1, true)
     and chat[2].message:find('Gimbalina', 1, true) and chat[2].message:find('grandmother', 1, true))
-assert(chat[3].recipient == player and chat[3].message:find('City Hall', 1, true)
-    and chat[3].message:find('separate checkpoints', 1, true))
+assert(chat[3].recipient == player and chat[3].message:find('Dona Clara (Office):', 1, true)
+    and chat[3].message:find("Coffee's ready, Elias.", 1, true)
+    and chat[3].message:find("City Hall's contract is posted", 1, true)
+    and chat[3].message:find('separate checkpoints', 1, true) and #chat[3].message <= 256)
+assert(not chat[3].message:find('grandmother', 1, true)
+    and not chat[3].message:find('calibration', 1, true))
+local offer = chat[3].message
+commands.gsastory(another, 'gsastory', 'hist-01')
+assert(#chat == 6 and chat[6].recipient == another and chat[6].message == offer)
 assert(Story.deliver(player, 'contract_hist_01', report) == 'not_started')
 assert(writes == 0)
 
@@ -67,7 +86,10 @@ fail_write = true
 assert(Story.start(player, 'calm') == 'save_failed')
 assert(player.account[key] == nil)
 fail_write = false
+local accept_chat = #chat
 commands.gsastorystart(player, 'gsastorystart', 'calm')
+assert(#chat == accept_chat + 1)
+no_clara_since(accept_chat)
 assert(chat[#chat].message:find('Accepted HIST-01', 1, true))
 assert(P.restore(player.account[key]).variant == 'calm')
 assert(Story.deliver(player, 'training', report) == 'wrong_contract')
@@ -103,6 +125,7 @@ local active_chat = #chat
 commands.gsastory(reconnected)
 assert(#chat == active_chat + 2 and chat[#chat - 1].recipient == reconnected
     and chat[#chat - 1].message:find('active (calm)', 1, true))
+no_clara_since(active_chat)
 assert(Story.deliver(another, 'contract_hist_01', report) == 'not_started')
 fail_write = true
 assert(Story.deliver(reconnected, 'contract_hist_01', report) == 'save_failed')
@@ -110,7 +133,10 @@ assert(P.restore(player.account[key]).state == 'active')
 fail_write = false
 assert(Story.deliver(reconnected, 'contract_hist_01', report) == 'settled')
 assert(Story.deliver(player, 'contract_hist_01', report) == 'already_settled')
+local completed_chat = #chat
 commands.gsastory(player)
+assert(#chat == completed_chat + 1)
+no_clara_since(completed_chat)
 assert(chat[#chat].message:find('400 Coords, 100 XP, 2 reputation. Unlocked HIST-02.', 1, true))
 assert(writes == 2 and another.account[key] == nil and guest.account[key] == nil)
 assert(player.account['gsa.facade.training.v1'] == 'training' and player.account['gsa.fleet.v1'] == 'fleet')
@@ -124,6 +150,8 @@ assert(#chat == before_drainage_brief + 2 and chat[#chat - 1].recipient == recon
     and chat[#chat].recipient == reconnected and chat[#chat].message:find('City Hall', 1, true)
     and chat[#chat].message:find('/gsadrainexposure short', 1, true)
     and chat[#chat].message:find('Calm mode stays dry', 1, true))
+no_clara_since(before_drainage_brief)
+print('PASS HIST-01 Dona Clara Office proposal: private available-only cue, unchanged acceptance and reconnect')
 assert(writes == before_drainage_writes and not reconnected.account[drainage_key])
 fail_write = true
 assert(Story.start(reconnected, 'calm', 'HIST-02') == 'save_failed' and not player.account[drainage_key])

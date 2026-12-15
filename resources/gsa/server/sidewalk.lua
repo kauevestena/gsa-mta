@@ -58,6 +58,9 @@ function Story.showSidewalk(player, _, account)
         tell(player, string.format('Independent relative RMSE %.3f m across %d width and height pairs (limit 0.20 m).',
             report.relative_rmse_m, report.check_pairs))
     end
+    if report.feature_count > 0 then
+        tell(player, 'Use /gsasidewalkmeasure <1-8> to preview a paired segment.')
+    end
     if not sameWorld(player, survey) then
         tell(player, 'Return to the dimension and interior where you set the route.')
         return
@@ -120,6 +123,24 @@ addCommandHandler('gsasidewalkcapture', function(player)
     else
         tell(player, capture_messages[frame.reason] or 'Image rejected. Reposition and retry.')
     end
+end)
+
+addCommandHandler('gsasidewalkmeasure', function(player, _, argument)
+    local survey = activeSurvey(player)
+    if not survey then return end
+    local segment = tonumber(argument)
+    if not segment or segment < 1 or segment > W.target_count or segment % 1 ~= 0 then
+        tell(player, string.format('Usage: /gsasidewalkmeasure <1-%d>', W.target_count))
+        return
+    end
+    local feature, controls = W.measurement(survey, segment)
+    if not feature then
+        tell(player, string.format('Segment %02d needs usable captures from both passes. See /gsastory hist-03.', segment))
+        return
+    end
+    local status = controls == 2 and 'adjusted' or 'provisional'
+    tell(player, string.format('Synthetic preview %02d (%s, %d/2 controls): clear width %.2f m; curb height %.2f m. Not a QC result.',
+        segment, status, controls, feature.width_m, feature.curb_height_m))
 end)
 
 addCommandHandler('gsasidewalkreset', function(player, _, confirmation)

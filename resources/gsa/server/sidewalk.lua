@@ -48,6 +48,25 @@ local function sameWorld(player, survey)
     return getElementDimension(player) == survey.dimension and getElementInterior(player) == survey.interior
 end
 
+local function stationGuide(player, survey)
+    local bike = Vehicles.riddenBy(player, 'bicycle')
+    if not sameWorld(player, survey) or (bike and not sameWorld(bike, survey)) then
+        tell(player, 'Return to the dimension and interior where you set the route.')
+        return
+    end
+    local x, y = getElementPosition(bike or player)
+    return function(position, pass, label)
+        if position then
+            tell(player, string.format('%s pass %d: east offset %.1f m, north offset %.1f m. /gsasidewalkcapture',
+                label, pass, position[1] - x, position[2] - y))
+        end
+    end
+end
+
+local function segmentLabel(report)
+    return report.next_segment and string.format('Sidewalk segment %02d', report.next_segment)
+end
+
 function Story.showSidewalk(player, _, account)
     local survey, reason = readSurvey(account)
     if not survey then tell(player, reason); return end
@@ -61,19 +80,10 @@ function Story.showSidewalk(player, _, account)
     if report.feature_count > 0 then
         tell(player, 'Use /gsasidewalkmeasure <1-8> to preview a paired segment.')
     end
-    if not sameWorld(player, survey) then
-        tell(player, 'Return to the dimension and interior where you set the route.')
-        return
-    end
-    local x, y = getElementPosition(Vehicles.riddenBy(player, 'bicycle') or player)
-    local function guide(position, pass, label)
-        if position then
-            tell(player, string.format('%s pass %d: east offset %.1f m, north offset %.1f m. /gsasidewalkcapture',
-                label, pass, position[1] - x, position[2] - y))
-        end
-    end
+    local guide = stationGuide(player, survey)
+    if not guide then return end
     guide(report.next_control, report.next_control_pass, 'Published control')
-    guide(report.next_position, report.next_pass, 'Next segment')
+    guide(report.next_position, report.next_pass, segmentLabel(report))
     if report.feature_count == W.target_count then
         tell(player, 'Review the images with /gsasidewalkredact and submit with /gsasidewalkdeliver.')
     end
@@ -165,13 +175,21 @@ end)
 addCommandHandler('gsasidewalkdeliver', function(player)
     local survey = activeSurvey(player)
     if not survey then return end
-    local outcome, qc = Story.deliver(player, W.contract_id, W.report(survey, W.build(survey)))
+    local report = W.report(survey, W.build(survey))
+    local outcome, qc = Story.deliver(player, W.contract_id, report)
     if outcome == 'settled' then
         tell(player, 'Delivered HIST-03. Scooter purchase eligibility and HIST-04 unlocked.')
     elseif outcome == 'save_failed' then
         tell(player, 'Delivery save failed. The survey is kept. Retry delivery.')
     elseif qc then
         tell(player, messages[qc.reason])
+        if qc.reason == 'missing_features' and report.next_position then
+            local guide = stationGuide(player, survey)
+            if guide then guide(report.next_position, report.next_pass, segmentLabel(report)) end
+        elseif qc.reason == 'relative_rmse' and report.next_control then
+            local guide = stationGuide(player, survey)
+            if guide then guide(report.next_control, report.next_control_pass, 'Published control') end
+        end
     else
         tell(player, messages[outcome] or 'HIST-03 could not be delivered.')
     end

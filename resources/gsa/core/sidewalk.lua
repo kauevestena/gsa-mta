@@ -146,6 +146,7 @@ local function process(survey)
                 checks[#checks + 1] = {index = index, near = S.add(pair[1].check, near), far = S.add(pair[2].check, far)}
             end
         elseif not report.next_position then
+            report.next_segment = index
             report.next_pass = pair[1] and 2 or 1
             report.next_position = S.add(survey.anchor, {index * W.spacing - 2, passes[report.next_pass].y, 0})
         end

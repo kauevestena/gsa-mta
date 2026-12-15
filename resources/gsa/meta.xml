@@ -31,6 +31,7 @@
     <script src="server/sidewalk.lua" type="server" />
     <script src="server/signs.lua" type="server" />
     <script src="server/control_practice.lua" type="server" />
+    <script src="server/survey_window.lua" type="server" />
     <script src="server/height_practice.lua" type="server" />
     <script src="client/main.lua" type="client" />
 </meta>

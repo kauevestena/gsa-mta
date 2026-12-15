@@ -207,16 +207,21 @@ function A.report(survey, bundle)
     return report
 end
 
+-- Shared by private field guidance and delivery; this does not check bundle or privacy.
+function A.field_failure(report)
+    if report.feature_count ~= A.target_count then return 'missing_features' end
+    if not finite(report.check_pairs) or report.check_pairs < 1
+        or not finite(report.relative_rmse_m) or report.relative_rmse_m < 0 or report.relative_rmse_m > 0.15 + 1e-12 then
+        return 'relative_rmse'
+    end
+    if not finite(report.valid_image_fraction) or report.valid_image_fraction < 0.85 or report.valid_image_fraction > 1 then
+        return 'image_quality'
+    end
+end
+
 function A.evaluate(report)
     if type(report) ~= 'table' or report.format_valid ~= true then return {reason = 'format_invalid'} end
     if report.privacy_redacted ~= true then return {reason = 'privacy_not_redacted'} end
-    if report.feature_count ~= A.target_count then return {reason = 'missing_features'} end
-    if not finite(report.check_pairs) or report.check_pairs < 1
-        or not finite(report.relative_rmse_m) or report.relative_rmse_m < 0 or report.relative_rmse_m > 0.15 + 1e-12 then
-        return {reason = 'relative_rmse'}
-    end
-    if not finite(report.valid_image_fraction) or report.valid_image_fraction < 0.85 or report.valid_image_fraction > 1 then
-        return {reason = 'image_quality'}
-    end
-    return {status = 'approved'}
+    local reason = A.field_failure(report)
+    return reason and {reason = reason} or {status = 'approved'}
 end

@@ -700,7 +700,8 @@ assert(#chat == before_signs_brief + 2 and chat[#chat - 1].recipient == avenue
     and chat[#chat - 1].message:find('/gsastorystart hist-04 [ordinary|calm]', 1, true)
     and chat[#chat].recipient == avenue and chat[#chat].message:find('City Hall', 1, true)
     and chat[#chat].message:find('two separated views', 1, true)
-    and chat[#chat].message:find('If glare', 1, true))
+    and chat[#chat].message:find('Commerce Avenue', 1, true)
+    and chat[#chat].message:find('oblique angle on the same side', 1, true))
 assert(writes == before_signs_writes and not avenue.account[hist04_key] and not avenue.account[signs_key])
 commands.gsastorystart(avenue, 'gsastorystart', 'hist-04', 'ordinary')
 assert(Story.load(avenue, 'HIST-04').state == 'active')
@@ -747,6 +748,16 @@ for index = 2, 12 do
     sign_view(index, -3)
     sign_view(index, 3)
 end
+local function sign_status(tip)
+    local before, before_writes = #chat, writes
+    local old_survey, old_campaign = avenue.account[signs_key], avenue.account[hist04_key]
+    commands.gsastory(avenue, 'gsastory', 'hist-04')
+    assert(#chat > before and chat[#chat].message:find(tip, 1, true))
+    for i = before + 1, #chat do assert(chat[i].recipient == avenue) end
+    assert(writes == before_writes and avenue.account[signs_key] == old_survey
+        and avenue.account[hist04_key] == old_campaign)
+end
+sign_status('Spacing check exceeds 0.15 m. Capture the missing published control view')
 commands.gsasignsredact(avenue)
 commands.gsasignsdeliver(avenue)
 assert(chat[#chat].message:find('Sign spacing failed', 1, true))
@@ -757,7 +768,29 @@ for _, index in ipairs({0, 13}) do
     sign_view(index, -3)
     sign_view(index, 3)
 end
+-- Reproduce six recorded glare rejects total, separate from usable control exposures.
+for _ = 1, 4 do
+    campaign_scooter.x = 16.5
+    commands.gsasignscapture(avenue)
+    assert(chat[#chat].message:find('Glare obscured sign_01', 1, true))
+end
+for _ = 1, 9 do sign_view(1, -3) end
+local A = GSA.signs
+local viewed = A.inspect(A.restore(GSA.codec.decode(avenue.account[signs_key])))
+assert(viewed.usable_images == 33 and viewed.images == 39 and viewed.valid_image_fraction < 0.85)
+sign_status('Below 85% usable. Retake signs from the published same-side oblique views')
 commands.gsasignsredact(avenue)
+commands.gsasignsdeliver(avenue)
+assert(chat[#chat].message:find('At least 85% of images must be usable', 1, true)
+    and Shop.inspect(avenue).balance == 159)
+sign_view(1, -3)
+viewed = A.inspect(A.restore(GSA.codec.decode(avenue.account[signs_key])))
+assert(viewed.usable_images == 34 and viewed.images == 40 and viewed.valid_image_fraction == 0.85)
+sign_status('review images and /gsasignsdeliver to submit for validation')
+commands.gsasignsdeliver(avenue)
+assert(chat[#chat].message:find('Review the current images', 1, true) and Shop.inspect(avenue).balance == 159)
+commands.gsasignsredact(avenue)
+print('PASS HIST-04 readiness guidance: private spacing recovery, glare shortfall and exact 85% without bypassing review')
 source = avenue
 handlers[root].onPlayerQuit()
 source = nil

@@ -48,3 +48,17 @@ assert(A.evaluate(corrected).status == 'approved')
 bundle.inventory[1].feature_id = 'sign_02'
 assert(A.evaluate(A.report(survey, bundle)).reason == 'format_invalid')
 print('PASS Avenue Traffic Signs: two views, glare recovery, independent spacing QC and bundle validation')
+
+-- Field status and delivery share scientific decisions, not authorization.
+local field = {feature_count = GSA.signs.target_count, valid_image_fraction = 0.85}
+assert(GSA.signs.field_failure(field) == 'relative_rmse')
+field.check_pairs, field.relative_rmse_m = 0, 0.15
+assert(GSA.signs.field_failure(field) == 'relative_rmse')
+field.check_pairs, field.relative_rmse_m = 1, 0.15001
+assert(GSA.signs.field_failure(field) == 'relative_rmse')
+field.relative_rmse_m = 0.15
+assert(GSA.signs.field_failure(field) == nil and GSA.signs.evaluate(field).reason == 'format_invalid')
+field.format_valid = true
+assert(GSA.signs.evaluate(field).reason == 'privacy_not_redacted')
+field.privacy_redacted = true
+assert(GSA.signs.evaluate(field).status == 'approved')

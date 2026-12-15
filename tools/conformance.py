@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Run the pinned shared inputs against the actual resource Lua services."""
 import argparse
+import json
 from hashlib import sha256
 from pathlib import Path
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,6 +14,39 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def run(*cmd, **kwargs):
     return subprocess.run(cmd, check=True, text=True, **kwargs)
+
+
+def thumbnail_mask_evidence(lua, resource, spec, revision, output):
+    checker = str(spec / "tools/check_story_thumbnail_mask.py")
+    inputs = spec / "fixtures/hist-01-authorized-thumbnail-mask/0.1.0/inputs.json"
+    digest = run(sys.executable, checker, "--input-digest", capture_output=True).stdout.strip()
+    # Only packed synthetic byte streams cross this test boundary. The Lua runner
+    # neither supplies digests nor gets to choose which pixels the evidence reports.
+    width, height = 256, 144
+    adjacent = {y * width + x for x, y in ((9, 10), (13, 12), (10, 9), (12, 13),
+                                               (253, 142), (254, 141), (253, 143))}
+    with TemporaryDirectory(prefix="gsa-thumbnail-replay-") as name:
+        directory = Path(name)
+        run(lua, str(ROOT / "tests/story_thumbnail_mask_conformance.lua"), str(resource),
+            str(inputs), str(directory))
+        passes = []
+        for attempt in (1, 2):
+            source = (directory / f"source-{attempt}.rgb").read_bytes()
+            derived = (directory / f"derived-{attempt}.rgb").read_bytes()
+            if not len(source) == len(derived) == 3 * width * height:
+                raise SystemExit("Synthetic thumbnail must contain exactly 256 x 144 RGB8 pixels")
+            changed = [i // 3 for i in range(0, len(source), 3) if source[i:i+3] != derived[i:i+3]]
+            if adjacent.intersection(changed):
+                raise SystemExit("Mask altered an adjacent pixel outside the authorized regions")
+            passes.append({"source_sha256": sha256(source).hexdigest(),
+                           "derived_sha256": sha256(derived).hexdigest(),
+                           "changed_pixel_indices": changed})
+        runtime = (directory / "runtime.txt").read_text(encoding="utf-8").strip()
+
+    output.write_text(json.dumps({"implementation": "gsa-mta", "revision": revision,
+                                 "runtime": runtime, "input_sha256": digest, "runs": passes}) + "\n",
+                      encoding="utf-8")
+    run(sys.executable, checker, "--results", str(output))
 
 
 def main():
@@ -29,11 +64,12 @@ def main():
     parser.add_argument("--rain-filter-output", type=Path, default=Path("rain-filter-results.json"))
     parser.add_argument("--story-image-output", type=Path, default=Path("story-image-results.json"))
     parser.add_argument("--story-image-fraction-output", type=Path, default=Path("story-image-fraction-results.json"))
+    parser.add_argument("--thumbnail-mask-output", type=Path, default=Path("thumbnail-mask-results.json"))
     args = parser.parse_args()
     outputs = (args.output, args.camera_output, args.facade_output, args.progression_output,
                args.tunnel_vertical_output, args.tunnel_coverage_output, args.tunnel_custody_output,
                args.viaduct_height_output, args.rain_filter_output, args.story_image_output,
-               args.story_image_fraction_output)
+               args.story_image_fraction_output, args.thumbnail_mask_output)
     if len({path.resolve() for path in outputs}) != len(outputs):
         parser.error("Conformance evidence requires distinct output paths")
     spec = args.spec.resolve()
@@ -81,6 +117,7 @@ def main():
     run(args.lua, str(ROOT / "tests/story_image_fraction_conformance.lua"), str(resource),
         str(fraction_input), fraction_output, rev, fraction_digest)
     run(sys.executable, fraction_checker, "--results", fraction_output)
+    thumbnail_mask_evidence(args.lua, resource, spec, rev, args.thumbnail_mask_output.resolve())
     progression_checker = str(spec / "tools/check_progression.py")
     progression_input = spec / "fixtures/hist-01-progression/0.1.0/inputs.json"
     progression_output = str(args.progression_output.resolve())

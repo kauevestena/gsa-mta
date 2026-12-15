@@ -85,7 +85,7 @@ Accepted delivery adds 700 Coords, 125 XP and 2 reputation once and records scoo
 
 ## HIST-04 Avenue Traffic Signs
 
-After HIST-03 and the scooter purchase, use `/gsastorystart hist-04 [ordinary|calm]`. On foot in a clear, level area, use `/gsasignssite`. The portable synthetic route uses 18 m station spacing and extends from 3 m west to 237 m east of the chosen origin. Ride your campaign scooter. `/gsastory hist-04` points to the next west or east view and control station. Use `/gsasignscapture` to collect both views of each sign. Move farther sideways when glare obscures a near-head-on view.
+After HIST-03 and the scooter purchase, use `/gsastorystart hist-04 [ordinary|calm]`. On foot in a clear, level area, use `/gsasignssite`. The portable synthetic route uses 18 m station spacing and extends from 3 m west to 237 m east of the chosen origin. Ride your campaign scooter. `/gsastory hist-04` points to the next west or east view and control station. Use `/gsasignscapture` to collect both views of each sign. If a near-head-on view is obscured by glare, capture feedback gives offsets from your scooter to that sign's published same-side station. Move there, stop and retake the image.
 
 Observe both published corridor controls to adjust the synthetic camera scale error. Separate adjacent sign spacings are checked at delivery. Use `/gsasignsredact` and `/gsasignsdeliver`. Delivery requires all 12 signs, at least 85% usable sign images, relative spacing RMSE at most 0.15 m, and a valid, reviewed inventory. `/gsasignsreset confirm` clears exposures. `/gsasignssite relocate` replaces the site.
 

@@ -649,15 +649,33 @@ local campaign_scooter = vehicles[#vehicles]
 campaign_scooter.driver = avenue
 campaign_scooter.z = 0
 campaign_scooter.x = 16.5
+fail_write = true
 commands.gsasignscapture(avenue)
-assert(chat[#chat].message:find('Glare obscured the sign', 1, true))
+assert(chat[#chat].message:find('Capture save failed', 1, true)
+    and #GSA.codec.decode(avenue.account[signs_key]).exposures == 0)
+fail_write = false
+
+local function recover_glare(side, x, y, wanted_east, wanted_north)
+    campaign_scooter.x, campaign_scooter.y = x, y
+    commands.gsasignscapture(avenue)
+    local hint = chat[#chat]
+    assert(hint.recipient == avenue and hint.message:find('Glare obscured sign_01. Retake its ' .. side .. ' view', 1, true))
+    local east, north = hint.message:match('east offset (-?[%d.]+) m, north offset (-?[%d.]+) m')
+    assert(tonumber(east) == wanted_east and tonumber(north) == wanted_north)
+    assert(hint.message:find('Stop, then /gsasignscapture', 1, true))
+    campaign_scooter.x, campaign_scooter.y = x + tonumber(east), y + tonumber(north)
+    commands.gsasignscapture(avenue)
+    assert(chat[#chat].recipient == avenue and chat[#chat].message:find('sign_01 ' .. side .. ' view saved', 1, true))
+end
+recover_glare('west', 16.5, -0.5, -1.5, 0.5)
+recover_glare('east', 19.5, 0.5, 1.5, -0.5)
 
 local function sign_view(index, offset)
     campaign_scooter.x = index * 18 + offset
     commands.gsasignscapture(avenue)
     assert(chat[#chat].message:find('view saved', 1, true))
 end
-for index = 1, 12 do
+for index = 2, 12 do
     sign_view(index, -3)
     sign_view(index, 3)
 end

@@ -175,6 +175,14 @@ function W.inspect(survey)
     return report
 end
 
+function W.measurement(survey, segment)
+    local _, inventory, _, report = process(survey)
+    local id = string.format('sidewalk_seg_%02d', segment)
+    for _, feature in ipairs(inventory) do
+        if feature.feature_id == id then return feature, report.control_count end
+    end
+end
+
 function W.build(survey)
     local frames, inventory = process(survey)
     return {schema_version = 1, contract_id = W.contract_id, delivery_format = 'gsa_bundle_v1',

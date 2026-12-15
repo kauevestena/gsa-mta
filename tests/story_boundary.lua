@@ -326,15 +326,40 @@ for index = 2, 11 do
     commands.gsadraincapture(crew)
 end
 commands.gsadrainredact(crew)
+local before_rain_rejection, saved_rain_log = writes, crew.account[drainage_survey_key]
 commands.gsadraindeliver(crew)
-assert(chat[#chat].message:find('At least 80%% of views'))
-assert(P.restore(crew.account[drainage_key]).state == 'active')
+assert(chat[#chat - 1].recipient == crew and chat[#chat - 1].message:find('At least 80%% of views'))
+assert(chat[#chat].recipient == crew and chat[#chat].message:find(
+    '22/28 usable views. Capture at least 2 more usable views', 1, true))
+assert(writes == before_rain_rejection and crew.account[drainage_survey_key] == saved_rain_log
+    and P.restore(crew.account[drainage_key]).state == 'active')
+
+do
+    local capped = {x = 152, vx = 1, account = {
+        [key] = settled,
+        [drainage_key] = crew.account[drainage_key],
+        [drainage_survey_key] = saved_rain_log
+    }}
+    for _ = 29, GSA.drainage.capture_limit do commands.gsadraincapture(capped) end
+    commands.gsadrainredact(capped)
+    local before, saved = writes, capped.account[drainage_survey_key]
+    commands.gsadraindeliver(capped)
+    assert(chat[#chat].recipient == capped and chat[#chat].message:find('22/100 usable views', 1, true)
+        and chat[#chat].message:find('Not enough capture slots left', 1, true)
+        and chat[#chat].message:find('/gsadrainreset confirm clears all exposures', 1, true))
+    assert(writes == before and capped.account[drainage_survey_key] == saved
+        and crew.account[drainage_survey_key] == saved_rain_log)
+end
 
 crew = {account = crew.account, x = 152}
 commands.gsadraincapture(crew)
-commands.gsadraincapture(crew)
 commands.gsadraindeliver(crew)
 assert(chat[#chat].message:find('Review the current thumbnails', 1, true))
+commands.gsadrainredact(crew)
+commands.gsadraindeliver(crew)
+assert(chat[#chat].recipient == crew and chat[#chat].message:find(
+    '23/29 usable views. Capture at least 1 more usable view without further rejections.', 1, true))
+commands.gsadraincapture(crew)
 commands.gsadrainredact(crew)
 fail_write = true
 commands.gsadraindeliver(crew)

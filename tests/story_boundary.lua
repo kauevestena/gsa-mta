@@ -51,6 +51,26 @@ local function no_clara_since(before)
     end
 end
 assert(commands.gsastory and commands.gsastorystart)
+local before_bus = writes
+local original_account = GSA.codec.encode(player.account)
+for _, name in ipairs({'gsastory', 'gsastorystart'}) do
+    local before = #chat
+    commands[name](false, name, 'hist-05')
+    assert(#chat == before)
+    commands[name](player, name, 'hist-05')
+    commands[name](guest, name, 'HIST-05', 'calm')
+    assert(#chat == before + 2 and chat[before + 1].recipient == player and chat[before + 2].recipient == guest)
+    assert(chat[before + 1].message == '[GSA Story] HIST-05: Bus Corridor is not playable in MTA yet.'
+        and chat[before + 2].message == chat[before + 1].message)
+end
+chat = {}
+commands.gsastory(player, 'gsastory', 'bus-corridor')
+assert(#chat == 3 and chat[1].recipient == player and chat[1].message:find('HIST-01', 1, true))
+commands.gsastorystart(player, 'gsastorystart', 'bus-corridor')
+assert(#chat == 4 and chat[4].recipient == player and chat[4].message:find('Usage:', 1, true))
+assert(writes == before_bus and GSA.codec.encode(player.account) == original_account and not guest.account[key])
+chat = {}
+print('PASS named HIST-05 request: private unavailable reply, unchanged fallback and no writes')
 assert(Story.start(false) == 'player_required' and Story.start(guest) == 'login_required')
 assert(Story.start(player, 'invalid') == 'invalid_variant')
 commands.gsastory(false)

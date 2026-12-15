@@ -99,6 +99,7 @@ def main():
     run(args.lua, str(ROOT / "tests/viaduct_height_conformance.lua"), str(resource),
         str(viaduct_input), viaduct_output, rev, viaduct_digest)
     run(sys.executable, viaduct_checker, "--results", viaduct_output)
+    run(args.lua, str(ROOT / "tests/height_practice_boundary.lua"), str(resource), str(viaduct_input))
     run(args.lua, str(ROOT / "tests/camera.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/calibration.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/facades.lua"), str(resource))

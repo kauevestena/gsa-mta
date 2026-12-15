@@ -307,8 +307,17 @@ local followups = {
         brief = 'City Hall commissioned 12 signs on Commerce Avenue. On the synthetic route, take two separated views per sign. If glare hides one view, retake it from an oblique angle on the same side.'}
 }
 
+local function answerUnavailableBusCorridor(player, mission)
+    if mission ~= 'HIST-05' then return false end
+    if isElement(player) and getElementType(player) == 'player' then
+        tell(player, 'HIST-05: Bus Corridor is not playable in MTA yet.')
+    end
+    return true
+end
+
 addCommandHandler('gsastorystart', function(player, _, argument, variant)
     local mission = argument and argument:upper()
+    if answerUnavailableBusCorridor(player, mission) then return end
     local followup = followups[mission]
     if followup then
         local outcome = Story.start(player, variant, mission)
@@ -321,6 +330,7 @@ end)
 
 addCommandHandler('gsastory', function(player, _, argument)
     local mission = argument and argument:upper()
+    if answerUnavailableBusCorridor(player, mission) then return end
     local followup = followups[mission]
     if followup then
         local campaign, account, reason = Story.load(player, mission)

@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: kauevestena/gsa-spec
-          ref: 6fbb5e2198336466813d4c9c09a2033d005ec730
+          ref: b5b131043cde849015a3adbe936652ad8be3a462
           path: shared-spec
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -38,3 +38,4 @@ jobs:
             viaduct-height-results.json
             rain-filter-results.json
             story-image-results.json
+            story-image-fraction-results.json

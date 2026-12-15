@@ -60,20 +60,24 @@ function A.inspect(survey)
             if result.cell_pixels then covered[result.feature_id] = true end
         end
     end
-    local features, cells, next_station = {}, 0
+    local features, cells, first_missing, first_partial = {}, 0
     for index, id in ipairs(ids) do
-        if observed[id] then features[#features + 1] = id end
-        if covered[id] then
-            cells = cells + 1
-        elseif not next_station then
-            next_station = S.add(survey.anchor, {(index - 1) * spacing, 0, 0})
+        if observed[id] then
+            features[#features + 1] = id
+            if covered[id] then cells = cells + 1
+            elseif not first_partial then first_partial = index end
+        elseif not first_missing then
+            first_missing = index
         end
     end
+    local next_index = first_missing or first_partial
     local count = #survey.exposures
     return {
         feature_ids = features, cell_size_m = cell_size, area_coverage = cells / #ids,
         valid_image_fraction = count > 0 and valid / count or 0,
-        images = count, valid_images = valid, covered_cells = cells, next_station = next_station
+        images = count, valid_images = valid, covered_cells = cells,
+        next_station = next_index and S.add(survey.anchor, {(next_index - 1) * spacing, 0, 0}),
+        next_feature_id = next_index and ids[next_index], next_needs_photo = first_missing ~= nil
     }
 end
 

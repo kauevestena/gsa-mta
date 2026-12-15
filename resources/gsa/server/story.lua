@@ -118,17 +118,25 @@ local function activeAccount(player)
     return account
 end
 
-local function showSurvey(player, survey)
-    local report = A.inspect(survey)
-    tell(player, string.format('Facades %d/%d, covered cells %d/%d, usable images %d/%d.',
-        #report.feature_ids, #Q.facade_ids, report.covered_cells, #Q.facade_ids, report.valid_images, report.images))
+local function adviseFacade(player, survey, report)
     if getElementDimension(player) ~= survey.dimension or getElementInterior(player) ~= survey.interior then
         tell(player, 'Return to the interior and dimension where you set up the survey.')
-    elseif report.next_station then
+        return true
+    end
+    if report.next_station then
         local x, y = getElementPosition(player)
-        tell(player, string.format('Next incomplete station: east offset %.1f m, north offset %.1f m. Use /gsastorycapture on foot.',
-            report.next_station[1] - x, report.next_station[2] - y))
-    else
+        local needed = report.next_needs_photo and 'needs a usable photo' or 'is visible but needs full cell support'
+        tell(player, string.format('Synthetic %s %s: east offset %.1f m, north offset %.1f m. Use /gsastorycapture on foot.',
+            report.next_feature_id, needed, report.next_station[1] - x, report.next_station[2] - y))
+        return true
+    end
+end
+
+local function showSurvey(player, survey)
+    local report = A.inspect(survey)
+    tell(player, string.format('Synthetic facades %d/%d, full support cells %d/%d, usable images %d/%d.',
+        #report.feature_ids, #Q.facade_ids, report.covered_cells, #Q.facade_ids, report.valid_images, report.images))
+    if not adviseFacade(player, survey, report) then
         tell(player, 'Review the images with /gsastoryredact, then submit them with /gsastorydeliver.')
     end
 end
@@ -225,7 +233,7 @@ end)
 local delivery_messages = {
     format_invalid = 'No valid image bundle. Collect usable photographs.',
     privacy_not_redacted = 'Some thumbnails are unmasked. Use /gsastoryredact and retry.',
-    coverage_limit = 'Cover at least 90% of the survey cells. Use /gsastory to locate the gaps.',
+    coverage_limit = 'Cover at least 90% of the synthetic survey cells.',
     image_quality = 'At least 80% of images must be usable. Recollect from the marked route at lower speed.'
 }
 
@@ -241,9 +249,11 @@ addCommandHandler('gsastorydeliver', function(player)
     elseif outcome == 'save_failed' then
         tell(player, 'Delivery save failed. Your survey is kept. Retry delivery.')
     elseif qc and qc.reason == 'missing_features' then
-        tell(player, 'Missing facades: ' .. table.concat(qc.missing, ', ') .. '. Use /gsastory for the next station.')
+        tell(player, 'Missing facades: ' .. table.concat(qc.missing, ', ') .. '.')
+        adviseFacade(player, survey, report)
     elseif qc then
         tell(player, delivery_messages[qc.reason] or 'Image bundle failed quality checks.')
+        if qc.reason == 'coverage_limit' then adviseFacade(player, survey, report) end
     else
         tell(player, messages[outcome] or 'HIST-01 could not be delivered.')
     end

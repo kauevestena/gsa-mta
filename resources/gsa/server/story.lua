@@ -275,11 +275,14 @@ local signs_messages = {
     invalid_variant = 'Usage: /gsastorystart hist-04 [ordinary|calm]'
 }
 
+local facade_brief = 'City Hall needs a record of the Commerce Street facades. Use control points to fit the survey and separate checkpoints to verify it.'
+
 local followups = {
     ['HIST-02'] = {messages = drainage_messages, title = 'Lost storm drains', show = 'showDrainage',
         vehicle = 'bicycle', next_command = '/gsastoryshop'},
     ['HIST-03'] = {messages = sidewalk_messages, title = 'Accessible sidewalk', show = 'showSidewalk',
-        vehicle = 'scooter', next_command = '/gsastoryshop'},
+        vehicle = 'scooter', next_command = '/gsastoryshop',
+        brief = 'The university needs an accessibility survey: record curb heights and clear sidewalk widths, then verify them with independent checkpoints.'},
     ['HIST-04'] = {messages = signs_messages, title = 'Avenue Traffic Signs', show = 'showSigns'}
 }
 
@@ -305,6 +308,7 @@ addCommandHandler('gsastory', function(player, _, argument)
         elseif campaign.state == 'available' then
             tell(player, string.format('%s: %s is available. /gsastorystart %s [ordinary|calm]',
                 mission, followup.title, mission:lower()))
+            if followup.brief then tell(player, followup.brief) end
         elseif campaign.state == 'active' then
             Story[followup.show](player, campaign, account)
         else
@@ -328,6 +332,7 @@ addCommandHandler('gsastory', function(player, _, argument)
     local view = P.view(campaign)
     if view.state == 'available' then
         tell(player, 'HIST-01: Commerce Street Facades is available. /gsastorystart [ordinary|calm]')
+        tell(player, facade_brief)
     elseif view.state == 'active' then
         tell(player, 'HIST-01 is active (' .. campaign.variant .. ').')
         local survey, problem = loadSurvey(account)

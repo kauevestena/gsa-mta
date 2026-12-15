@@ -49,6 +49,8 @@ end
 
 local intro = try(a, 2)
 includes(intro, 'Optional synthetic exercise')
+includes(intro, 'Inspector Bia: Keep the checkpoint out of your fit so it can test the result.')
+assert(#chat[1].message <= 256 and not chat[2].message:find('Inspector Bia', 1, true))
 for _, control in ipairs(example.controls) do
     includes(intro, control.published_reference .. ' / ' .. control.synthetic_reading)
 end
@@ -63,6 +65,7 @@ local fitted = try(a, 1, 'fit')
 includes(fitted, '+0.80 m and +1.20 m')
 includes(fitted, 'Mean +' .. example.expected_control_translation .. ' m')
 excludes_check(fitted)
+assert(not fitted:find('Inspector Bia', 1, true), 'coaching repeated after fit')
 assert(try(b, 1, 'reveal') == cold, 'one player must not unlock another player\'s reveal')
 includes(try(a, 1, 'reveal', '500119.30'), '[fit|reveal]')
 local reveal = try(a, 1, 'reveal')
@@ -72,6 +75,7 @@ local variant = example.withheld_variants[1]
 includes(reveal, 'reference ' .. variant.synthetic_reference .. ' m')
 includes(reveal, 'Prediction minus reference = ' .. variant.expected_signed_residual .. ' m (west of reference)')
 includes(reveal, 'not a correction')
+assert(not reveal:find('Inspector Bia', 1, true), 'coaching repeated after reveal')
 assert(try(a, 1, 'fit') == fitted and try(a, 1, 'reveal') == reveal, 'revealing may not change the fit')
 try(b, 1, 'fit')
 source = a
@@ -79,4 +83,4 @@ assert(handlers.onPlayerQuit)()
 source = nil
 assert(try(a, 1, 'reveal') == cold, 'leaving must clear the fitted state')
 assert(try(b, 1, 'reveal') == reveal, 'leaving may not remove another player\'s state')
-print('PASS private standalone control practice: control-only fit, separate signed reveal, player isolation and reset')
+print('PASS private standalone control practice: Inspector Bia intro, control-only fit, separate signed reveal, player isolation and reset')

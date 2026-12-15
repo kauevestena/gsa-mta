@@ -21,7 +21,8 @@ addCommandHandler('gsacontrolpractice', function(player, _, ...)
 
     local count, step = select('#', ...), ...
     if count == 0 then
-        tell(player, 'Optional synthetic exercise, no campaign credit. Use /gsacontrolpractice fit, then /gsacontrolpractice reveal.')
+        tell(player, 'Optional synthetic exercise, no campaign credit. Use /gsacontrolpractice fit, then /gsacontrolpractice reveal.' ..
+            ' Inspector Bia: Keep the checkpoint out of your fit so it can test the result.')
         tell(player, ('East in metres (public reference / simulated reading): Control 01 %.2f / %.2f; Control 02 %.2f / %.2f.')
             :format(controls[1].reference / 100, controls[1].reading / 100,
                 controls[2].reference / 100, controls[2].reading / 100))

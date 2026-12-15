@@ -275,6 +275,7 @@ local signs_messages = {
     invalid_variant = 'Usage: /gsastorystart hist-04 [ordinary|calm]'
 }
 
+local campaign_intro = 'In São Datum, Elias Anacleto inherits a handcart and a hen named Gimbalina from his grandmother. The cart starts his mobile-mapping career.'
 local facade_brief = 'City Hall needs a record of the Commerce Street facades. Use control points to fit the survey and separate checkpoints to verify it.'
 
 local followups = {
@@ -334,6 +335,7 @@ addCommandHandler('gsastory', function(player, _, argument)
     local view = P.view(campaign)
     if view.state == 'available' then
         tell(player, 'HIST-01: Commerce Street Facades is available. /gsastorystart [ordinary|calm]')
+        tell(player, campaign_intro)
         tell(player, facade_brief)
     elseif view.state == 'active' then
         tell(player, 'HIST-01 is active (' .. campaign.variant .. ').')

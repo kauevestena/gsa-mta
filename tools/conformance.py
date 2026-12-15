@@ -89,6 +89,7 @@ def main():
     run(args.lua, str(ROOT / "tests/tunnel_custody_conformance.lua"), str(resource),
         str(custody_input), custody_output, rev, custody_digest)
     run(sys.executable, custody_checker, "--results", custody_output)
+    run(args.lua, str(ROOT / "tests/tunnel_office_binding.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/camera.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/calibration.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/facades.lua"), str(resource))

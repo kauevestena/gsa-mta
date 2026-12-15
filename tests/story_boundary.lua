@@ -38,7 +38,7 @@ function getElementDimension(element) return element.dimension or 0 end
 function getElementInterior(element) return element.interior or 0 end
 function isPedDead(element) return element.dead end
 function getPedOccupiedVehicle(element) return element.vehicle end
-function getElementVelocity(element) return element.vx or 0, 0, 0 end
+function getElementVelocity(element) return element.vx or 0, element.vy or 0, element.vz or 0 end
 
 dofile(resource .. '/server/story.lua')
 dofile(resource .. '/server/drainage.lua')
@@ -185,7 +185,9 @@ local partial = survey_report()
 assert(#partial.feature_ids == 19 and partial.area_coverage == 0.95 and partial.next_station[1] == 220)
 commands.gsastoryredact(returning)
 commands.gsastorydeliver(returning)
-assert(chat[#chat].message:find('Missing facades: facade_20', 1, true))
+assert(chat[#chat - 1].recipient == returning and chat[#chat - 1].message:find('Missing facades: facade_20', 1, true))
+assert(chat[#chat].recipient == returning and chat[#chat].message:find(
+    'Synthetic facade_20 needs a usable photo: east offset 10.0 m, north offset 0.0 m.', 1, true))
 assert(P.restore(returning.account[key]).state == 'active')
 returning.x = 220
 commands.gsastorycapture(returning)
@@ -227,6 +229,49 @@ assert(reward.story_coords == 400 and reward.story_xp == 100 and reward.story_re
     and reward.unlocked[1] == 'HIST-02' and #reward.vehicle_unlocks == 0)
 commands.gsastorydeliver(rejoined)
 assert(rejoined.account[key] == settled and chat[#chat].message:find('already been delivered', 1, true))
+
+local incomplete_support = {account = {}, x = 0, y = 0, z = 0}
+assert(Story.start(incomplete_support) == 'started')
+commands.gsastorysite(incomplete_support)
+for index = 1, last - 1 do
+    incomplete_support.x = (index - 1) * 10
+    -- At the near, elevated edge of the permitted lane, northward motion allows
+    -- the center image but blurs a cell corner for the first three facades.
+    if index <= 3 then
+        incomplete_support.y, incomplete_support.z, incomplete_support.vy = 5, 3, 0.5
+    else
+        incomplete_support.y, incomplete_support.z, incomplete_support.vy = 0, 0, 0
+    end
+    commands.gsastorycapture(incomplete_support)
+    assert(chat[#chat].message:find(index <= 3 and 'visible. Reposition' or 'full cell coverage', 1, true),
+        chat[#chat].message)
+end
+commands.gsastoryredact(incomplete_support)
+commands.gsastorydeliver(incomplete_support)
+assert(chat[#chat].message:find('Synthetic facade_20 needs a usable photo', 1, true))
+incomplete_support.x = 190
+commands.gsastorycapture(incomplete_support)
+commands.gsastoryredact(incomplete_support)
+local coverage_draft = incomplete_support.account[survey_key]
+local coverage = GSA.story_survey.inspect(GSA.codec.decode(coverage_draft))
+assert(#coverage.feature_ids == 20 and coverage.covered_cells == 17 and coverage.valid_images == 20)
+local before_coverage_rejection = writes
+commands.gsastorydeliver(incomplete_support)
+assert(chat[#chat - 1].recipient == incomplete_support and chat[#chat - 1].message:find('Cover at least 90%', 1, true))
+assert(chat[#chat].recipient == incomplete_support and chat[#chat].message:find(
+    'Synthetic facade_01 is visible but needs full cell support: east offset -190.0 m, north offset 0.0 m.', 1, true))
+incomplete_support.dimension = 2
+commands.gsastorydeliver(incomplete_support)
+assert(chat[#chat].message:find('Return to the interior and dimension', 1, true))
+assert(writes == before_coverage_rejection and incomplete_support.account[survey_key] == coverage_draft
+    and P.restore(incomplete_support.account[key]).state == 'active')
+incomplete_support.x, incomplete_support.dimension = 0, 0
+commands.gsastorycapture(incomplete_support)
+commands.gsastoryredact(incomplete_support)
+assert(GSA.story_survey.inspect(GSA.codec.decode(incomplete_support.account[survey_key])).covered_cells == 18)
+commands.gsastorydeliver(incomplete_support)
+assert(P.restore(incomplete_support.account[key]).state == 'completed')
+print('PASS HIST-01 rework: missing IDs before partial support, world guard and recovered 90% coverage')
 
 local practice = {account = {}, x = 30}
 assert(Story.start(practice) == 'started')

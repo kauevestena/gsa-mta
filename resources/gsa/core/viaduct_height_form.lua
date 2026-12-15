@@ -15,6 +15,22 @@ local function finite(value)
     return type(value) == 'number' and math.abs(value) < math.huge
 end
 
+local function field_errors(control, h, orthometric)
+    local expected_h, expected_orthometric = control.h_m, control.h_m - control.n_g_m
+    local maximum = math.max(math.abs(h - expected_h), math.abs(orthometric - expected_orthometric))
+    local reversed = control.n_g_m > 2 * tolerance_m and math.abs(h - expected_orthometric) <= tolerance_m
+        and math.abs(orthometric - expected_h) <= tolerance_m
+    return maximum, reversed
+end
+
+-- Return only a diagnosis for a single standalone practice attempt.
+function F.practice(control, h, orthometric)
+    if not finite(h) or not finite(orthometric) then return 'invalid' end
+    local maximum, reversed = field_errors(control, h, orthometric)
+    if reversed then return 'swapped' end
+    return maximum <= tolerance_m and 'passed' or 'retry'
+end
+
 function F.evaluate(controls, submissions)
     local by_id = {}
     assert(#controls == 3, 'expected the three published HIST-07 controls')
@@ -43,14 +59,9 @@ function F.evaluate(controls, submissions)
 
     local maximum, heights_swapped = 0, false
     for _, row in ipairs(submissions) do
-        local control = by_id[row.id]
-        local expected_h, expected_orthometric = control.h_m, control.h_m - control.n_g_m
-        local h, orthometric = row.reported_h_m, row.reported_orthometric_m
-        maximum = math.max(maximum, math.abs(h - expected_h), math.abs(orthometric - expected_orthometric))
-        if control.n_g_m > 2 * tolerance_m and math.abs(h - expected_orthometric) <= tolerance_m
-            and math.abs(orthometric - expected_h) <= tolerance_m then
-            heights_swapped = true
-        end
+        local error_m, reversed = field_errors(by_id[row.id], row.reported_h_m, row.reported_orthometric_m)
+        maximum = math.max(maximum, error_m)
+        heights_swapped = heights_swapped or reversed
     end
     if heights_swapped then return result(swapped, maximum) end
     return result(maximum <= tolerance_m and valid or outside, maximum)

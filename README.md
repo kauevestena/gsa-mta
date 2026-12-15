@@ -85,6 +85,10 @@ Observe both published corridor controls to adjust the synthetic camera scale er
 
 Accepted delivery adds 900 Coords, 180 XP and 10 reputation once and records Act 1 completion, car purchase eligibility, and the Port and Waterfront unlocks. The car shop, sector travel, actual map geometry and a native MTA client ride remain pending.
 
+## Standalone height-reference practice
+
+Use `/gsaheightpractice` for the published h and N_g values at V01–V03 and the relationship H = h − N_g. Then use `/gsaheightpractice V01 <h> <H>` (or another control) with two decimal heights in metres. The exercise replies only to you and does not reveal the expected answer, save your attempt, or affect the campaign. It is not an office form or a playable viaduct mission. The command path is tested with MTA API doubles; native client interaction is unverified.
+
 ## Synthetic MMS training (engine smoke pending)
 
 Start in an open flat area with a logged-in MTA account. Press F5 to start or restore, C to capture, move at least two metres east or west, and capture again. The survey HUD shows target markers, capture counts, reconstructed features, QC and position offset. F6 requests QC; F10 delivers; F4 toggles the HUD; P (or `/gsapose`) switches between ideal and noisy GNSS/IMU teaching poses; /gsahelp lists the keys currently bound. Every key is a named command (`gsa_start`, `gsa_capture`, `gsa_lens`, `gsa_pose`, `gsa_qc`, `gsa_deliver`, `gsa_auto`, `gsa_hud`) and can be rebound in MTA Settings > Binds; the HUD shows the bound key. The defaults avoid MTA's console (F8) and the stock `play` gamemode keys (freeroam F1/F2/J, radio F3, scoreboard settings F7, help manager F9, handling editor B). Chat commands remain available. /gsastatus reports reconstructed features, missing features, independent synthetic RMSE and the training ledger. /gsadeliver commits 400 Coords once if QC passes. Leave and reconnect, then /gsastart and /gsadeliver to check idempotency. Guests can experiment but cannot settle durably. The resource does not award GTA money.

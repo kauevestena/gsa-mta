@@ -40,3 +40,4 @@ jobs:
             story-image-results.json
             story-image-fraction-results.json
             thumbnail-mask-results.json
+            photographic-review-results.json

@@ -65,11 +65,12 @@ def main():
     parser.add_argument("--story-image-output", type=Path, default=Path("story-image-results.json"))
     parser.add_argument("--story-image-fraction-output", type=Path, default=Path("story-image-fraction-results.json"))
     parser.add_argument("--thumbnail-mask-output", type=Path, default=Path("thumbnail-mask-results.json"))
+    parser.add_argument("--photographic-review-output", type=Path, default=Path("photographic-review-results.json"))
     args = parser.parse_args()
     outputs = (args.output, args.camera_output, args.facade_output, args.progression_output,
                args.tunnel_vertical_output, args.tunnel_coverage_output, args.tunnel_custody_output,
                args.viaduct_height_output, args.rain_filter_output, args.story_image_output,
-               args.story_image_fraction_output, args.thumbnail_mask_output)
+               args.story_image_fraction_output, args.thumbnail_mask_output, args.photographic_review_output)
     if len({path.resolve() for path in outputs}) != len(outputs):
         parser.error("Conformance evidence requires distinct output paths")
     spec = args.spec.resolve()
@@ -117,6 +118,12 @@ def main():
     run(args.lua, str(ROOT / "tests/story_image_fraction_conformance.lua"), str(resource),
         str(fraction_input), fraction_output, rev, fraction_digest)
     run(sys.executable, fraction_checker, "--results", fraction_output)
+    photographic_checker = str(spec / "tools/check_story_photographic_review.py")
+    photographic_input = spec / "fixtures/hist-01-photographic-review/0.1.0/inputs.json"
+    photographic_output = str(args.photographic_review_output.resolve())
+    run(args.lua, str(ROOT / "tests/story_photographic_review.lua"), str(resource),
+        str(photographic_input), photographic_output, rev, sha256(photographic_input.read_bytes()).hexdigest())
+    run(sys.executable, photographic_checker, "--results", photographic_output)
     thumbnail_mask_evidence(args.lua, resource, spec, rev, args.thumbnail_mask_output.resolve())
     progression_checker = str(spec / "tools/check_progression.py")
     progression_input = spec / "fixtures/hist-01-progression/0.1.0/inputs.json"

@@ -19,7 +19,6 @@ local messages = {
     outside_station = 'Move to a sign or control station shown by /gsastory hist-04.',
     frame_unavailable = 'Camera position or motion unavailable.',
     capture_limit = 'Exposure limit reached. /gsasignsreset confirm clears the capture log.',
-    glare = 'Glare obscured the sign. Move farther sideways for a more oblique view.',
     motion_blur = 'Motion blurred this image. Slow down and recollect.'
 }
 
@@ -110,11 +109,17 @@ addCommandHandler('gsasignscapture', function(player)
         tell(player, messages.frame_unavailable)
         return
     end
-    local frame, reason = A.capture(survey, {getElementPosition(scooter)}, {vx * 50, vy * 50, vz * 50})
+    local position = {getElementPosition(scooter)}
+    local frame, reason = A.capture(survey, position, {vx * 50, vy * 50, vz * 50})
     if not frame then tell(player, messages[reason]); return end
     if not save(account, survey) then tell(player, 'Capture save failed. Retry the exposure.'); return end
     if frame.pixel then
         tell(player, string.format('%s %s view saved.', frame.feature_id, frame.side))
+    elseif frame.retake then
+        local retry = frame.retake
+        tell(player, string.format(
+            'Glare obscured %s. Retake its %s view: east offset %.1f m, north offset %.1f m. Stop, then /gsasignscapture.',
+            retry.feature_id, retry.side, retry.position[1] - position[1], retry.position[2] - position[2]))
     else
         tell(player, messages[frame.reason] or 'Image rejected. Reposition and retry.')
     end

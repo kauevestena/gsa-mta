@@ -28,6 +28,12 @@ local function feature_id(index)
     return string.format('sign_%02d', index)
 end
 
+-- The public capture position shown by the route; this is not a sign/check reference.
+local function published_view(survey, index, side)
+    return {position = S.add(survey.anchor, {index * A.spacing + (side == 'west' and -3 or 3), 0, 0}),
+        side = side, feature_id = feature_id(index)}
+end
+
 local function station(position)
     local index = math.floor(position[1] / A.spacing + 0.5)
     local offset = position[1] - index * A.spacing
@@ -98,7 +104,9 @@ function A.capture(survey, xyz, velocity)
     if #survey.exposures >= A.capture_limit then return nil, 'capture_limit' end
     local shot = {position = position, velocity = velocity}
     survey.exposures[#survey.exposures + 1] = shot
-    return observe(shot)
+    local frame = observe(shot)
+    if frame.reason == 'glare' then frame.retake = published_view(survey, frame.index, frame.side) end
+    return frame
 end
 
 local function horizontal(a, b)
@@ -130,11 +138,10 @@ local function process(survey)
             points[index] = solution.enu_m
         else
             local side = pair.west and 'east' or 'west'
-            local site = S.add(survey.anchor, {index * A.spacing + (side == 'west' and -3 or 3), 0, 0})
             if is_control(index) and not report.next_control then
-                report.next_control = {position = site, side = side, feature_id = feature_id(index)}
+                report.next_control = published_view(survey, index, side)
             elseif not is_control(index) and not report.next_station then
-                report.next_station = {position = site, side = side, feature_id = feature_id(index)}
+                report.next_station = published_view(survey, index, side)
             end
         end
     end

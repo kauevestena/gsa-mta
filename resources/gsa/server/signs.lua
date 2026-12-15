@@ -144,7 +144,8 @@ addCommandHandler('gsasignsdeliver', function(player)
     if not survey then return end
     local outcome, qc = Story.deliver(player, A.contract_id, A.report(survey, A.build(survey)))
     if outcome == 'settled' then
-        tell(player, 'Act 1 complete. Car purchase, Port and Waterfront unlocked.')
+        tell(player, 'Act 1 complete.')
+        Story.tellActOneUnlocks(player)
     elseif outcome == 'save_failed' then
         tell(player, 'Delivery save failed. The survey is kept. Retry delivery.')
     elseif qc then

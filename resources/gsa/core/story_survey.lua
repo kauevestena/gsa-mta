@@ -34,10 +34,10 @@ function A.capture(survey, xyz, velocity)
     if #survey.exposures >= A.capture_limit then return nil, 'capture_limit' end
     local exposure = {position = position, velocity = velocity}
     survey.exposures[#survey.exposures + 1] = exposure
-    return A.evaluate(exposure)
+    return A.evaluate(exposure, true)
 end
 
-function A.evaluate(exposure)
+function A.evaluate(exposure, include_framing_demo)
     local index = station(exposure.position)
     local target = {(index - 1) * spacing, setback, 1}
     local pose = P.pose(exposure.position, 0, P.profiles.handheld)
@@ -45,6 +45,16 @@ function A.evaluate(exposure)
     local result = {feature_id = ids[index], pixel = pixel, reason = reason, blur_px = blur}
     if pixel then
         result.cell_pixels = Q.sample_cell(lens, pose, target, cell_size, exposure.velocity)
+        if include_framing_demo == true then
+            -- 8 x 2 m original face dimensions on the existing virtual target only.
+            -- This receipt exists only for a new shutter, not the saved log or replay.
+            local projected = 0
+            for column = 0, 3 do
+                local center = S.add(target, {column * 2 - 3, 0, 0})
+                if Q.sample_cell(lens, pose, center, 2, exposure.velocity) then projected = projected + 1 end
+            end
+            result.framing_demo_columns = projected
+        end
     end
     return result
 end

@@ -165,17 +165,32 @@ assert(survey_report().images == 0)
 surveyor.dimension = 0
 surveyor.vx = 1
 commands.gsastorycapture(surveyor)
-assert(survey_report().images == 1 and survey_report().valid_images == 0)
+assert(survey_report().images == 1 and survey_report().valid_images == 0
+    and not chat[#chat].message:find('Framing demo', 1, true))
 surveyor.vx = 0
 fail_write = true
 commands.gsastorycapture(surveyor)
-assert(survey_report().images == 1)
+assert(survey_report().images == 1 and not chat[#chat].message:find('Framing demo', 1, true))
 fail_write = false
+surveyor.x, surveyor.y = 34.9, 45
 commands.gsastorycapture(surveyor)
+assert(chat[#chat].recipient == surveyor and chat[#chat].message:find('full cell coverage', 1, true)
+    and chat[#chat].message:find('Framing demo: 3/4 virtual columns; not survey coverage.', 1, true)
+    and chat[#chat].message:find('Recenter at this station and stop.', 1, true))
+surveyor.x, surveyor.y = 30, 40
 commands.gsastorycapture(surveyor)
+assert(chat[#chat].recipient == surveyor and chat[#chat].message:find('Framing demo: 4/4 virtual columns', 1, true))
 assert(survey_report().images == 3 and survey_report().covered_cells == 1)
+local saved = surveyor.account[survey_key]
+for _, exposure in ipairs(GSA.codec.decode(saved).exposures) do
+    assert(exposure.framing_demo_columns == nil and GSA.story_survey.evaluate(exposure).framing_demo_columns == nil)
+end
 
 local returning = {account = surveyor.account, y = 40, z = 5}
+local before_resume_chat = #chat
+commands.gsastory(returning)
+for i = before_resume_chat + 1, #chat do assert(not chat[i].message:find('Framing demo', 1, true)) end
+assert(returning.account[survey_key] == saved)
 local last = #GSA.story_images.facade_ids
 for index = 2, last - 1 do
     returning.x = 30 + (index - 1) * 10

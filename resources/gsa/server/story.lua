@@ -192,10 +192,12 @@ addCommandHandler('gsastorycapture', function(player)
         tell(player, 'Survey save failed. Retry the exposure.')
         return
     end
-    if image.cell_pixels then
-        tell(player, image.feature_id .. ' photographed with full cell coverage.')
-    elseif image.pixel then
-        tell(player, image.feature_id .. ' visible. Reposition to cover its entire cell.')
+    if image.pixel then
+        local result = image.cell_pixels and ' photographed with full cell coverage.'
+            or ' visible. Reposition to cover its entire cell.'
+        local demo = string.format(' Framing demo: %d/4 virtual columns; not survey coverage.', image.framing_demo_columns)
+        if image.framing_demo_columns < 4 then demo = demo .. ' Recenter at this station and stop.' end
+        tell(player, image.feature_id .. result .. demo)
     else
         tell(player, capture_messages[image.reason] or 'Image rejected. Reposition and retry.')
     end

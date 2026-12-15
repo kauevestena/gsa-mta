@@ -592,19 +592,31 @@ handlers[root].onPlayerQuit()
 source = nil
 assert(campaign_scooter.destroyed)
 avenue = {account = avenue.account}
+local before_completion_chat = #chat
 fail_write = true
 commands.gsasignsdeliver(avenue)
-assert(chat[#chat].message:find('Delivery save failed', 1, true) and Shop.inspect(avenue).balance == 159)
+assert(#chat == before_completion_chat + 1
+    and chat[#chat].message:find('Delivery save failed', 1, true) and Shop.inspect(avenue).balance == 159)
 fail_write = false
 commands.gsasignsdeliver(avenue)
-assert(chat[#chat].message:find('Act 1 complete', 1, true))
+assert(#chat == before_completion_chat + 3 and chat[#chat - 1].recipient == avenue
+    and chat[#chat - 1].message:find('Act 1 complete', 1, true))
+local unlocks_notice = chat[#chat].message
+assert(chat[#chat].recipient == avenue
+    and unlocks_notice:find('Campaign unlocks recorded: car purchase, Port and Waterfront', 1, true)
+    and unlocks_notice:find('Car buying and travel to those sectors are not playable', 1, true))
 local final_save = avenue.account[hist04_key]
 local act = P.view(P.restore(final_save))
 assert(act.story_coords == 900 and act.story_xp == 180 and act.story_reputation == 10 and act.act_1_complete)
 assert(act.vehicle_unlocks[1] == 'car' and act.sector_unlocks[1] == 'port'
     and act.sector_unlocks[2] == 'waterfront' and #act.unlocked == 0)
+avenue = {account = avenue.account}
+local before_status_chat, before_status_writes = #chat, writes
 commands.gsastory(avenue, 'gsastory', 'hist-04')
-assert(chat[#chat].message:find('Port and Waterfront unlocked', 1, true))
+assert(#chat == before_status_chat + 2 and chat[#chat - 1].recipient == avenue
+    and chat[#chat - 1].message:find('Act 1 complete. 900 Coords, 180 XP, 10 reputation.', 1, true)
+    and chat[#chat].recipient == avenue and chat[#chat].message == unlocks_notice
+    and writes == before_status_writes)
 commands.gsasignsdeliver(avenue)
 assert(avenue.account[hist04_key] == final_save and Shop.inspect(avenue).balance == 1059
     and avenue.account[scooter_key] == scooter_receipt and avenue.account[hist03_key] == sidewalk_save)

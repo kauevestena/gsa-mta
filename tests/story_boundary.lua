@@ -54,6 +54,8 @@ assert(Story.start(player, 'ordinary', 'HIST-02') == 'mission_locked' and not pl
 chat = {}
 commands.gsastory(player)
 assert(chat[1].recipient == player and chat[1].message:find('is available', 1, true))
+assert(#chat == 2 and chat[2].recipient == player and chat[2].message:find('City Hall', 1, true)
+    and chat[2].message:find('separate checkpoints', 1, true))
 assert(Story.deliver(player, 'contract_hist_01', report) == 'not_started')
 assert(writes == 0)
 
@@ -93,8 +95,10 @@ assert(writes == 1)
 local reconnected = {account = player.account}
 assert(Story.start(reconnected) == 'already_started')
 assert(Story.start(reconnected, 'ordinary', 'HIST-02') == 'mission_locked')
+local active_chat = #chat
 commands.gsastory(reconnected)
-assert(chat[#chat - 1].recipient == reconnected and chat[#chat - 1].message:find('active (calm)', 1, true))
+assert(#chat == active_chat + 2 and chat[#chat - 1].recipient == reconnected
+    and chat[#chat - 1].message:find('active (calm)', 1, true))
 assert(Story.deliver(another, 'contract_hist_01', report) == 'not_started')
 fail_write = true
 assert(Story.deliver(reconnected, 'contract_hist_01', report) == 'save_failed')
@@ -390,7 +394,19 @@ assert(vehicles[4].destroyed and rider.account[shop_key] == receipt)
 print('PASS campaign bicycle deployment: owner and dimension, failed spawn, recall, logout and restart')
 
 local hist03_key, sidewalk_key = 'gsa.story.hist03.v1', 'gsa.story.hist03.survey.v1'
-assert(Story.start({account = {}}, 'ordinary', 'HIST-03') == 'mission_locked')
+local locked_player = {account = {}}
+local before_brief = #chat
+local before_brief_writes = writes
+assert(Story.start(locked_player, 'ordinary', 'HIST-03') == 'mission_locked')
+commands.gsastory(locked_player, 'gsastory', 'hist-03')
+assert(#chat == before_brief + 1 and chat[#chat].recipient == locked_player
+    and chat[#chat].message:find('Deliver HIST-02', 1, true))
+commands.gsastory(rider, 'gsastory', 'hist-03')
+assert(#chat == before_brief + 3 and chat[#chat - 1].recipient == rider
+    and chat[#chat - 1].message:find('/gsastorystart hist-03 [ordinary|calm]', 1, true)
+    and chat[#chat].recipient == rider and chat[#chat].message:find('university', 1, true)
+    and chat[#chat].message:find('independent checkpoints', 1, true))
+assert(writes == before_brief_writes and rider.account[hist03_key] == nil and rider.account[sidewalk_key] == nil)
 commands.gsastorystart(rider, 'gsastorystart', 'hist-03', 'calm')
 assert(Story.load(rider, 'HIST-03').variant == 'calm')
 commands.gsasidewalksite(rider)

@@ -143,9 +143,10 @@ addCommandHandler('gsasidewalkmeasure', function(player, _, argument)
         tell(player, string.format('Usage: /gsasidewalkmeasure <1-%d>', W.target_count))
         return
     end
-    local feature, controls = W.measurement(survey, segment)
+    local feature, controls, position, pass = W.measurement(survey, segment)
     if not feature then
-        tell(player, string.format('Segment %02d needs usable captures from both passes. See /gsastory hist-03.', segment))
+        local guide = stationGuide(player, survey)
+        if guide then guide(position, pass, string.format('Sidewalk segment %02d', segment)) end
         return
     end
     local status = controls == 2 and 'adjusted' or 'provisional'

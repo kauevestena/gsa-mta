@@ -541,13 +541,14 @@ commands.gsasidewalksite(rider)
 commands.gsastory(rider, 'gsastory', 'hist-03')
 assert(chat[#chat].message:find('Sidewalk segment 01 pass 1: east offset 23.0', 1, true))
 local function preview(segment, expected)
-    local before, saved = writes, rider.account[sidewalk_key]
+    local before, saved, before_chat = writes, rider.account[sidewalk_key], #chat
     commands.gsasidewalkmeasure(rider, 'gsasidewalkmeasure', segment)
-    assert(chat[#chat].recipient == rider and chat[#chat].message:find(expected, 1, true), chat[#chat].message)
+    assert(#chat == before_chat + 1 and chat[#chat].recipient == rider
+        and chat[#chat].message:find(expected, 1, true), chat[#chat].message)
     assert(writes == before and rider.account[sidewalk_key] == saved)
 end
 preview('9', 'Usage: /gsasidewalkmeasure <1-8>')
-preview('1', 'Segment 01 needs usable captures from both passes')
+preview('1', 'Sidewalk segment 01 pass 1: east offset 23.0 m, north offset 0.0 m. /gsasidewalkcapture')
 commands.gsasidewalkcapture(rider)
 assert(chat[#chat].message:find('Ride your purchased campaign bicycle', 1, true))
 deploy(rider)
@@ -560,6 +561,28 @@ local riding_account = rider.account
 rider.account = player.account
 assert(not GSA.story_vehicles.riddenBy(rider, 'bicycle'))
 rider.account = riding_account
+-- The preview for a later segment must not navigate to the route's earliest gap.
+survey_bike.x, survey_bike.y = 198, 2
+commands.gsasidewalkcapture(rider)
+assert(chat[#chat].message:find('sidewalk_seg_08 pass 2 saved', 1, true))
+survey_bike.x, survey_bike.y = 100, 2
+commands.gsastory(rider, 'gsastory', 'hist-03')
+assert(chat[#chat].message:find('Sidewalk segment 01 pass 1:', 1, true))
+preview('8', 'Sidewalk segment 08 pass 1: east offset 98.0 m, north offset -2.0 m. /gsasidewalkcapture')
+survey_bike.dimension = 1
+preview('8', 'Return to the dimension and interior')
+assert(not chat[#chat].message:find('offset', 1, true))
+survey_bike.dimension = 0
+survey_bike.x, survey_bike.y, survey_bike.vx = 198, 0, 1
+commands.gsasidewalkcapture(rider)
+assert(chat[#chat].message:find('Motion blurred', 1, true))
+preview('8', 'Sidewalk segment 08 pass 1: east offset 0.0 m, north offset 0.0 m. /gsasidewalkcapture')
+assert(not chat[#chat].message:find('clear width', 1, true) and not chat[#chat].message:find('checkpoint', 1, true))
+survey_bike.vx = 0
+commands.gsasidewalkcapture(rider)
+assert(chat[#chat].message:find('sidewalk_seg_08 pass 1 saved', 1, true))
+preview('8', 'Synthetic preview 08 (provisional, 0/2 controls)')
+print('PASS HIST-03 targeted segment recovery: private requested pass, blurred capture rejected, world guard and no writes')
 for pass = 1, 2 do
     survey_bike.y = (pass - 1) * 2
     for index = 1, 8 do
@@ -567,7 +590,7 @@ for pass = 1, 2 do
         commands.gsasidewalkcapture(rider)
         assert(chat[#chat].message:find('saved.', 1, true))
         if pass == 1 and index == 1 then
-            preview('1', 'Segment 01 needs usable captures from both passes')
+            preview('1', 'Sidewalk segment 01 pass 2: east offset 0.0 m, north offset 2.0 m. /gsasidewalkcapture')
             survey_bike.y, survey_bike.vx = 2, 1
             commands.gsasidewalkcapture(rider)
             assert(chat[#chat].message:find('Motion blurred', 1, true))

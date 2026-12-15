@@ -115,6 +115,14 @@ local function measure(a, b)
     return math.sqrt(d[1]^2 + d[2]^2), d[3]
 end
 
+local function published_station(survey, index, pass)
+    return S.add(survey.anchor, {index * W.spacing - 2, passes[pass].y, 0})
+end
+
+local function missing_pass(pair)
+    return pair[1] and 2 or 1
+end
+
 local function process(survey)
     local frames, observations, corrections = {}, {}, {}
     local usable, count = 0, 0
@@ -147,16 +155,16 @@ local function process(survey)
             end
         elseif not report.next_position then
             report.next_segment = index
-            report.next_pass = pair[1] and 2 or 1
-            report.next_position = S.add(survey.anchor, {index * W.spacing - 2, passes[report.next_pass].y, 0})
+            report.next_pass = missing_pass(pair)
+            report.next_position = published_station(survey, index, report.next_pass)
         end
     end
     if report.control_count < 2 then
         report.next_control_pass = corrections[1] and 2 or 1
-        report.next_control = S.add(survey.anchor, {-2, passes[report.next_control_pass].y, 0})
+        report.next_control = published_station(survey, 0, report.next_control_pass)
     end
     report.feature_count = #inventory
-    return frames, inventory, checks, report
+    return frames, inventory, checks, report, observations
 end
 
 local function addChecks(report, checks)
@@ -177,11 +185,15 @@ function W.inspect(survey)
 end
 
 function W.measurement(survey, segment)
-    local _, inventory, _, report = process(survey)
+    if not finite(segment) or segment % 1 ~= 0 or segment < 1 or segment > W.target_count then return nil end
+    local _, inventory, _, report, observations = process(survey)
     local id = string.format('sidewalk_seg_%02d', segment)
     for _, feature in ipairs(inventory) do
         if feature.feature_id == id then return feature, report.control_count end
     end
+    -- Only the public acquisition station is returned, never a checkpoint or measurement.
+    local pass = missing_pass(observations[segment] or {})
+    return nil, report.control_count, published_station(survey, segment, pass), pass
 end
 
 function W.build(survey)

@@ -55,8 +55,11 @@ assert(Story.start(player, 'ordinary', 'HIST-02') == 'mission_locked' and not pl
 chat = {}
 commands.gsastory(player)
 assert(chat[1].recipient == player and chat[1].message:find('is available', 1, true))
-assert(#chat == 2 and chat[2].recipient == player and chat[2].message:find('City Hall', 1, true)
-    and chat[2].message:find('separate checkpoints', 1, true))
+assert(#chat == 3 and chat[2].recipient == player and chat[2].message:find('São Datum', 1, true)
+    and chat[2].message:find('Elias Anacleto', 1, true) and chat[2].message:find('handcart', 1, true)
+    and chat[2].message:find('Gimbalina', 1, true) and chat[2].message:find('grandmother', 1, true))
+assert(chat[3].recipient == player and chat[3].message:find('City Hall', 1, true)
+    and chat[3].message:find('separate checkpoints', 1, true))
 assert(Story.deliver(player, 'contract_hist_01', report) == 'not_started')
 assert(writes == 0)
 

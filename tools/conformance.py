@@ -27,10 +27,11 @@ def main():
     parser.add_argument("--tunnel-custody-output", type=Path, default=Path("tunnel-custody-results.json"))
     parser.add_argument("--viaduct-height-output", type=Path, default=Path("viaduct-height-results.json"))
     parser.add_argument("--rain-filter-output", type=Path, default=Path("rain-filter-results.json"))
+    parser.add_argument("--story-image-output", type=Path, default=Path("story-image-results.json"))
     args = parser.parse_args()
     outputs = (args.output, args.camera_output, args.facade_output, args.progression_output,
                args.tunnel_vertical_output, args.tunnel_coverage_output, args.tunnel_custody_output,
-               args.viaduct_height_output, args.rain_filter_output)
+               args.viaduct_height_output, args.rain_filter_output, args.story_image_output)
     if len({path.resolve() for path in outputs}) != len(outputs):
         parser.error("Conformance evidence requires distinct output paths")
     spec = args.spec.resolve()
@@ -64,6 +65,13 @@ def main():
         str(facade_suite / "inputs.json"), str(facade_suite / "evaluation.json"),
         facade_output, rev, facade_digest)
     run(sys.executable, facade_checker, "--results", facade_output)
+    story_image_checker = str(spec / "tools/check_story_facade_coverage.py")
+    story_image_input = spec / "fixtures/hist-01-image-coverage/0.1.0/inputs.json"
+    story_image_output = str(args.story_image_output.resolve())
+    story_image_digest = run(sys.executable, story_image_checker, "--input-digest", capture_output=True).stdout.strip()
+    run(args.lua, str(ROOT / "tests/story_photo_coverage_conformance.lua"), str(resource),
+        str(story_image_input), story_image_output, rev, story_image_digest)
+    run(sys.executable, story_image_checker, "--results", story_image_output)
     progression_checker = str(spec / "tools/check_progression.py")
     progression_input = spec / "fixtures/hist-01-progression/0.1.0/inputs.json"
     progression_output = str(args.progression_output.resolve())

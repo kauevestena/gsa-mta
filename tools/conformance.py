@@ -165,6 +165,7 @@ def main():
     control_lesson = spec / "fixtures/hist-01-control-lesson/0.1.0/example.json"
     run(sys.executable, "-m", "unittest", "discover", "-s", str(spec / "tests"), "-p", "test_hist_01_control_lesson.py")
     run(args.lua, str(ROOT / "tests/control_practice_boundary.lua"), str(resource), str(control_lesson))
+    run(args.lua, str(ROOT / "tests/survey_window_boundary.lua"), str(resource))
     rain_checker = str(spec / "tools/check_rain_filter.py")
     rain_input = spec / "fixtures/hist-08-rain-filter/0.1.0/inputs.json"
     rain_output = str(args.rain_filter_output.resolve())

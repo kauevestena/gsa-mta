@@ -95,6 +95,10 @@ Observe both published corridor controls to adjust the synthetic camera scale er
 
 Accepted delivery adds 900 Coords, 180 XP and 10 reputation once and records Act 1 completion, car purchase eligibility, and the Port and Waterfront unlocks. The car shop, sector travel, actual map geometry and a native MTA client ride remain pending.
 
+## Standalone control and check practice
+
+Use `/gsacontrolpractice` to see two public East references and synthetic observations. Use `/gsacontrolpractice fit` to get the offset from only the two controls, then `/gsacontrolpractice reveal` to compare a separate prediction against its previously withheld synthetic reference. The signed residual describes where the prediction lands; it does not adjust the fit. This [HIST-01 worked example](https://github.com/kauevestena/gsa-spec/blob/b93282fa7a9f3343c54a3dbfad35d8cb1b87eb40/specs/hist-01-control-lesson.md) replies privately, forgets the fit when you disconnect, and does not affect any save or campaign gate. Tested with server API doubles; native client interaction is unverified.
+
 ## Standalone height-reference practice
 
 Use `/gsaheightpractice` for the published h and N_g values at V01–V03 and the relationship H = h − N_g. Then use `/gsaheightpractice V01 <h> <H>` (or another control) with two decimal heights in metres. The exercise replies only to you and does not reveal the expected answer, save your attempt, or affect the campaign. It is not an office form or a playable viaduct mission. The command path is tested with MTA API doubles; native client interaction is unverified.

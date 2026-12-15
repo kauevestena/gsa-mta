@@ -25,9 +25,11 @@ def main():
     parser.add_argument("--tunnel-vertical-output", type=Path, default=Path("tunnel-vertical-results.json"))
     parser.add_argument("--tunnel-coverage-output", type=Path, default=Path("tunnel-coverage-results.json"))
     parser.add_argument("--tunnel-custody-output", type=Path, default=Path("tunnel-custody-results.json"))
+    parser.add_argument("--viaduct-height-output", type=Path, default=Path("viaduct-height-results.json"))
     args = parser.parse_args()
     outputs = (args.output, args.camera_output, args.facade_output, args.progression_output,
-               args.tunnel_vertical_output, args.tunnel_coverage_output, args.tunnel_custody_output)
+               args.tunnel_vertical_output, args.tunnel_coverage_output, args.tunnel_custody_output,
+               args.viaduct_height_output)
     if len({path.resolve() for path in outputs}) != len(outputs):
         parser.error("Conformance evidence requires distinct output paths")
     spec = args.spec.resolve()
@@ -90,6 +92,13 @@ def main():
         str(custody_input), custody_output, rev, custody_digest)
     run(sys.executable, custody_checker, "--results", custody_output)
     run(args.lua, str(ROOT / "tests/tunnel_office_binding.lua"), str(resource))
+    viaduct_checker = str(spec / "tools/check_viaduct_heights.py")
+    viaduct_input = spec / "fixtures/hist-07-height-form/0.1.0/inputs.json"
+    viaduct_output = str(args.viaduct_height_output.resolve())
+    viaduct_digest = run(sys.executable, viaduct_checker, "--input-digest", capture_output=True).stdout.strip()
+    run(args.lua, str(ROOT / "tests/viaduct_height_conformance.lua"), str(resource),
+        str(viaduct_input), viaduct_output, rev, viaduct_digest)
+    run(sys.executable, viaduct_checker, "--results", viaduct_output)
     run(args.lua, str(ROOT / "tests/camera.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/calibration.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/facades.lua"), str(resource))

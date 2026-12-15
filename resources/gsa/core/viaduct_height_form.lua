@@ -1,0 +1,57 @@
+-- HIST-07's height-form gate only. Control bindings must come from a trusted office adapter.
+-- Expected orthometric heights are calculated privately and not returned as form cues.
+GSA = GSA or {}
+local F = {}
+GSA.viaduct_height_form = F
+
+local tolerance_m = 0.02
+local required = {V01 = true, V02 = true, V03 = true}
+local valid = 'cq.viaduct_height_reference_valid'
+local incomplete = 'city.viaduct.incomplete_heights'
+local swapped = 'cq.error.vertical_reference_h_and_orthometric_H_swapped'
+local outside = 'cq.error.vertical_reference_tolerance_exceeded'
+
+local function finite(value)
+    return type(value) == 'number' and math.abs(value) < math.huge
+end
+
+function F.evaluate(controls, submissions)
+    local by_id = {}
+    assert(#controls == 3, 'expected the three published HIST-07 controls')
+    for _, control in ipairs(controls) do
+        assert(required[control.id] and not by_id[control.id] and finite(control.h_m)
+            and finite(control.n_g_m) and finite(control.h_m-control.n_g_m), 'invalid published HIST-07 control')
+        by_id[control.id] = control
+    end
+
+    local count = #submissions
+    local function result(reason, maximum)
+        return {height_gate_passed = reason == valid, reason_key = reason,
+            evaluated_controls = count, max_field_error_m = maximum}
+    end
+    if count ~= 3 then return result(incomplete) end
+    local seen = {}
+    for key, row in pairs(submissions) do
+        if type(key) ~= 'number' or key < 1 or key > count or key % 1 ~= 0 or type(row) ~= 'table'
+            or not by_id[row.id] or seen[row.id] or row.bound_control ~= row.id
+            or not finite(row.reported_h_m) or not finite(row.reported_orthometric_m) then
+            return result(incomplete)
+        end
+        seen[row.id] = true
+    end
+    if not (seen.V01 and seen.V02 and seen.V03) then return result(incomplete) end
+
+    local maximum, heights_swapped = 0, false
+    for _, row in ipairs(submissions) do
+        local control = by_id[row.id]
+        local expected_h, expected_orthometric = control.h_m, control.h_m - control.n_g_m
+        local h, orthometric = row.reported_h_m, row.reported_orthometric_m
+        maximum = math.max(maximum, math.abs(h - expected_h), math.abs(orthometric - expected_orthometric))
+        if control.n_g_m > 2 * tolerance_m and math.abs(h - expected_orthometric) <= tolerance_m
+            and math.abs(orthometric - expected_h) <= tolerance_m then
+            heights_swapped = true
+        end
+    end
+    if heights_swapped then return result(swapped, maximum) end
+    return result(maximum <= tolerance_m and valid or outside, maximum)
+end

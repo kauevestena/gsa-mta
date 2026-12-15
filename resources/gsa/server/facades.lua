@@ -576,7 +576,7 @@ addEventHandler('onVehicleDamage',root,function(loss)
         tell(p,'Save failed; impact mount shift discarded.')
         return
     end
-    tell(p,'Vehicle impact disturbed the camera mount. Stop in the survey area and run /gsacalibrate.')
+    tell(p,'Arnaldo: That hit shifted the training camera mount. Stop inside the training area and run /gsacalibrate before taking more photos. Retake affected views.')
     snapshot(p)
 end)
 

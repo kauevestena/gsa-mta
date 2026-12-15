@@ -18,6 +18,7 @@
     <script src="core/drainage.lua" type="server" />
     <script src="core/sidewalk.lua" type="server" />
     <script src="core/signs.lua" type="server" />
+    <script src="core/tunnel_vertical.lua" type="server" />
     <script src="server/main.lua" type="server" />
     <script src="server/facades.lua" type="server" />
     <script src="server/story.lua" type="server" />

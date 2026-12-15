@@ -6,6 +6,7 @@ GSA.drainage = D
 
 local spacing, north_offset = 15, 5
 local rain_after = 2
+local usable_numerator, usable_denominator = 4, 5
 local lens = GSA.facades.lenses[GSA.facades.standard].intrinsics
 local check_indices = {1, 4, 8, 12}
 
@@ -181,6 +182,12 @@ function D.report(survey, bundle)
     return report
 end
 
+function D.usable_views_needed(report)
+    -- Solve (usable + n)/(images + n) >= 4/5 without rounding at the 80% boundary.
+    local shortfall = usable_numerator * report.images - usable_denominator * report.usable_images
+    return math.max(0, math.ceil(shortfall / (usable_denominator - usable_numerator)))
+end
+
 function D.evaluate(report)
     if type(report) ~= 'table' or report.format_valid ~= true then return {reason = 'format_invalid'} end
     if report.privacy_redacted ~= true then return {reason = 'privacy_not_redacted'} end
@@ -192,7 +199,7 @@ function D.evaluate(report)
         or report.absolute_rmse_m < 0 or report.absolute_rmse_m > 2 then
         return {reason = 'absolute_rmse'}
     end
-    if not finite(report.valid_image_fraction) or report.valid_image_fraction < 0.80 or report.valid_image_fraction > 1 then
+    if not finite(report.valid_image_fraction) or report.valid_image_fraction < usable_numerator / usable_denominator or report.valid_image_fraction > 1 then
         return {reason = 'image_quality'}
     end
     return {status = 'approved'}

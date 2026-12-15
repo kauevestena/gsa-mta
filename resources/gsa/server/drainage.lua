@@ -163,16 +163,29 @@ local delivery_messages = {
     image_quality = 'At least 80% of views must be usable. Recollect at lower speed or with shorter exposure.'
 }
 
+local function showImageRecovery(player, report)
+    local needed = D.usable_views_needed(report)
+    local count = string.format('%d/%d usable views.', report.usable_images, report.images)
+    if needed > D.capture_limit - report.images then
+        tell(player, count .. ' Not enough capture slots left to reach 80%. /gsadrainreset confirm clears all exposures but keeps the site.')
+    else
+        local noun = needed == 1 and 'view' or 'views'
+        tell(player, string.format('%s Capture at least %d more usable %s without further rejections.', count, needed, noun))
+    end
+end
+
 addCommandHandler('gsadraindeliver', function(player)
     local survey = activeSurvey(player)
     if not survey then return end
-    local outcome, qc = Story.deliver(player, D.contract_id, D.report(survey, D.build(survey)))
+    local report = D.report(survey, D.build(survey))
+    local outcome, qc = Story.deliver(player, D.contract_id, report)
     if outcome == 'settled' then
         tell(player, 'Delivered HIST-02. Bicycle purchase eligibility and HIST-03 unlocked.')
     elseif outcome == 'save_failed' then
         tell(player, 'Delivery save failed. The survey is kept. Retry delivery.')
     elseif qc then
         tell(player, delivery_messages[qc.reason] or 'Drainage bundle failed quality checks.')
+        if qc.reason == 'image_quality' then showImageRecovery(player, report) end
     else
         tell(player, access_messages[outcome] or 'HIST-02 could not be delivered.')
     end

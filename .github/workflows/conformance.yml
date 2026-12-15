@@ -34,3 +34,4 @@ jobs:
             progression-results.json
             tunnel-vertical-results.json
             tunnel-coverage-results.json
+            tunnel-custody-results.json

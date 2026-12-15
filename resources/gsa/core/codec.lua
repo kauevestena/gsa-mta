@@ -3,6 +3,7 @@ GSA = GSA or {}
 local C = {}
 GSA.codec = C
 C.null = {}
+C.empty_object = {} -- An unmarked empty Lua table still encodes as a JSON array.
 local escapes = { ['"']='\\"', ['\\']='\\\\', ['\b']='\\b', ['\f']='\\f', ['\n']='\\n', ['\r']='\\r', ['\t']='\\t' }
 local function quote(s)
     return '"' .. s:gsub('[%z\1-\31\\"]', function(c)
@@ -11,6 +12,7 @@ local function quote(s)
 end
 function C.encode(v)
     if v == C.null or v == nil then return 'null' end
+    if v == C.empty_object then return '{}' end
     local t = type(v)
     if t == 'boolean' then return tostring(v) end
     if t == 'number' then

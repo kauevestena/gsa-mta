@@ -23,9 +23,10 @@ def main():
     parser.add_argument("--facade-output", type=Path, default=Path("facade-results.json"))
     parser.add_argument("--progression-output", type=Path, default=Path("progression-results.json"))
     parser.add_argument("--tunnel-vertical-output", type=Path, default=Path("tunnel-vertical-results.json"))
+    parser.add_argument("--tunnel-coverage-output", type=Path, default=Path("tunnel-coverage-results.json"))
     args = parser.parse_args()
     outputs = (args.output, args.camera_output, args.facade_output, args.progression_output,
-               args.tunnel_vertical_output)
+               args.tunnel_vertical_output, args.tunnel_coverage_output)
     if len({path.resolve() for path in outputs}) != len(outputs):
         parser.error("Conformance evidence requires distinct output paths")
     spec = args.spec.resolve()
@@ -73,6 +74,13 @@ def main():
     run(args.lua, str(ROOT / "tests/tunnel_vertical_conformance.lua"), str(resource),
         str(tunnel_input), tunnel_output, rev, tunnel_digest)
     run(sys.executable, tunnel_checker, "--results", tunnel_output)
+    coverage_checker = str(spec / "tools/check_tunnel_coverage.py")
+    coverage_input = spec / "fixtures/hist-06-coverage-qc/0.1.0/inputs.json"
+    coverage_output = str(args.tunnel_coverage_output.resolve())
+    coverage_digest = run(sys.executable, coverage_checker, "--input-digest", capture_output=True).stdout.strip()
+    run(args.lua, str(ROOT / "tests/tunnel_coverage_conformance.lua"), str(resource),
+        str(coverage_input), coverage_output, rev, coverage_digest)
+    run(sys.executable, coverage_checker, "--results", coverage_output)
     run(args.lua, str(ROOT / "tests/camera.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/calibration.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/facades.lua"), str(resource))

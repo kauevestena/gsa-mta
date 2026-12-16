@@ -200,6 +200,10 @@ def main():
     run(args.lua, str(ROOT / "tests/serra_boundary_pair.lua"), str(resource),
         str(serra_suite / "inputs.json"), str(serra_suite / "expected.json"))
     run(args.lua, str(ROOT / "tests/serra_practice_boundary.lua"), str(resource))
+    finale_suite = spec / "fixtures/hist-11-sector-delivery/0.1.0"
+    run(args.lua, str(ROOT / "tests/finale_sector_review.lua"), str(resource),
+        str(finale_suite / "inputs.json"), str(finale_suite / "expected.json"))
+    run(args.lua, str(ROOT / "tests/finale_practice_boundary.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/camera.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/calibration.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/facades.lua"), str(resource))

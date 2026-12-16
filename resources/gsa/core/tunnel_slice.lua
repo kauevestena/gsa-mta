@@ -47,16 +47,27 @@ function Slice.valid_measurement(r)
         and integer(r.number, 1, r.total) and type(r.rain) == 'boolean'
 end
 
-function Slice.reconstruct(s)
-    assert(type(s) == 'table' and integer(s.tick, 1, max_tick)
+function Slice.valid_calibrated_header(s)
+    return type(s) == 'table' and integer(s.tick, 1, max_tick)
         and s.time_s == s.tick / ticks_per_second
-        and profiles[s.profile_id] and s.rack_calibrated == true, 'invalid calibrated HIST-06 slice')
-    local mount, returns = s.mount, s.returns
-    assert(Slice.valid_mount(mount), 'invalid captured LiDAR mount')
-    assert(Slice.valid_return_array(returns, 1, slots), 'invalid HIST-06 return count')
+        and profiles[s.profile_id] and s.rack_calibrated == true
+end
+
+function Slice.reconstruct(s)
+    assert(Slice.valid_calibrated_header(s), 'invalid calibrated HIST-06 slice')
+    assert(Slice.valid_mount(s.mount), 'invalid captured LiDAR mount')
+    assert(Slice.valid_return_array(s.returns, 1, slots), 'invalid HIST-06 return count')
 
     -- Neither a stored pose nor an independent check plate is an input.
     local pose = GSA.tunnel_pose.solve(s.tunnel_ranges, s.time_s)
+    return {tick=s.tick, rack_calibrated=true, tunnel_ranges=true,
+        zupt_portal=pose.zupt_portal, samples=Slice.project_returns(s,pose)}
+end
+
+-- Shared projection for already validated headers, mounts and solved poses.
+-- Each mission owns its raw positioning observation and gating.
+function Slice.project_returns(s, pose)
+    local mount, returns = s.mount, s.returns
     local transform=GSA.science.prepare_fixed_pose_transform(pose,mount.lever_arm_body_m,mount.sensor_to_body_xyzw)
     local samples = {}
     for i=1,#returns do
@@ -70,6 +81,5 @@ function Slice.reconstruct(s)
         samples[i] = {id=s.tick*slots+i-1, east=p[1], north=p[2], up=p[3], time_s=s.time_s,
             intensity=r.intensity, number=r.number, rain=r.rain}
     end
-    return {tick=s.tick, rack_calibrated=true, tunnel_ranges=true,
-        zupt_portal=pose.zupt_portal, samples=samples}
+    return samples
 end

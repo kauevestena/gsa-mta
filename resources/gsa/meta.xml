@@ -15,6 +15,7 @@
     <script src="core/story_images.lua" type="server" />
     <script src="core/story_survey.lua" type="server" />
     <script src="core/story_bundle.lua" type="server" />
+    <script src="core/bus_inventory.lua" type="server" />
     <script src="core/drainage.lua" type="server" />
     <script src="core/sidewalk.lua" type="server" />
     <script src="core/signs.lua" type="server" />

@@ -196,6 +196,10 @@ def main():
         str(rain_input), rain_output, rev, rain_digest)
     run(sys.executable, rain_checker, "--results", rain_output)
     run(args.lua, str(ROOT / "tests/rain_practice_boundary.lua"), str(resource), str(rain_input))
+    serra_suite = spec / "fixtures/hist-09-boundary-pair/0.1.0"
+    run(args.lua, str(ROOT / "tests/serra_boundary_pair.lua"), str(resource),
+        str(serra_suite / "inputs.json"), str(serra_suite / "expected.json"))
+    run(args.lua, str(ROOT / "tests/serra_practice_boundary.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/camera.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/calibration.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/facades.lua"), str(resource))

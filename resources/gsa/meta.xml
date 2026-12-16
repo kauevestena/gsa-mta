@@ -38,6 +38,7 @@
     <script src="core/tunnel_returns.lua" type="server" />
     <script src="core/viaduct_height_form.lua" type="server" />
     <script src="core/rain_recipe.lua" type="server" />
+    <script src="core/serra_boundary_pair.lua" type="server" />
     <script src="server/main.lua" type="server" />
     <script src="server/facades.lua" type="server" />
     <script src="server/story.lua" type="server" />
@@ -51,5 +52,6 @@
     <script src="server/survey_window.lua" type="server" />
     <script src="server/height_practice.lua" type="server" />
     <script src="server/rain_practice.lua" type="server" />
+    <script src="server/serra_practice.lua" type="server" />
     <script src="client/main.lua" type="client" />
 </meta>

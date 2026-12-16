@@ -220,3 +220,12 @@ and storage scripts in the disposable resource, substituting its
 `__PHASE__` marker with `stage`, `commit`, then `restore`, and restart
 the same disposable server/data directory between runs. Never load the
 probe on a live server or reuse a live player database.
+
+The [async transfer coordinator](resources/gsa/core/tunnel_async_transfer.lua)
+joins a vehicle-side buffer lease to that store. It schedules bounded work
+rather than holding the server thread, and releases pending storage only
+after both the committed bytes and the independent campaign acknowledgement
+agree. If confirmation is interrupted, the same batch ID can be retried.
+Callbacks from a lost vehicle cannot release a newer vehicle's buffer.
+For now the coordinator takes an injected server unload predicate and
+campaign persistence callback; it does not register a live input or unlock.

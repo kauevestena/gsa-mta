@@ -15,6 +15,7 @@ function setTime() error('information command must not change the game clock') e
 function getPlayerAccount() error('information command must not access accounts') end
 function setAccountData() error('information command must not write account data') end
 
+dofile(resource .. '/core/bus_lane.lua')
 dofile(resource .. '/server/survey_window.lua')
 local handle = assert(handlers.gsasurveywindow)
 handle(false)

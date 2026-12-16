@@ -29,7 +29,7 @@ function I.scope(selected,faces)
                 'invalid selected bus face')
             seen[id]=true
             full[#full+1]=id
-            if f.sensor_id:sub(1,11)=='camera-360-' and f.second_of_day>=36000 and f.second_of_day<57600 then
+            if f.sensor_id:sub(1,11)=='camera-360-' and GSA.bus_lane.is_open(f.second_of_day) then
                 for _,feature in ipairs(f.observed_ids) do
                     if required_set[feature] then
                         scoped[#scoped+1]=id

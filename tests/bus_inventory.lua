@@ -1,4 +1,7 @@
-if arg and arg[1] then dofile(arg[1]..'/core/bus_inventory.lua') end
+if arg and arg[1] then
+    dofile(arg[1]..'/core/bus_lane.lua')
+    dofile(arg[1]..'/core/bus_inventory.lua')
+end
 local I=GSA.bus_inventory
 local ids={'bus_stop_port_01','bus_stop_port_02','bus_stop_port_03',
     'bus_stop_waterfront_01','bus_stop_waterfront_02','bus_stop_waterfront_03'}

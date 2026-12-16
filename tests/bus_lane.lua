@@ -1,0 +1,28 @@
+local root=assert(arg[1],'resource path required')
+dofile(root..'/core/bus_lane.lua')
+local B=GSA.bus_lane
+local function p(e,n,u) return {e,n,u or 100} end
+local port=p(500900,7401070)
+local coast=p(501070,7400900)
+local outside=p(500903,7401070)
+-- Rectangle edges, inclusive corner, and a point inside the route's envelope
+-- but outside both legs. Altitude is validated but is not a lane criterion.
+assert(B.contains(port) and B.contains(coast) and B.contains(p(500900,7400900)))
+assert(B.contains(p(500897.75,7401132.25)) and B.contains(p(501132.25,7400897.75,103)))
+assert(not B.contains(p(500897.749,7401132.25)) and not B.contains(p(501132.251,7400897.75)))
+assert(not B.contains(p(501070,7401070)) and not B.contains(outside) and not B.contains({500900,7401070}))
+assert(not B.is_open(35999.999) and B.is_open(36000) and B.is_open(57599.999) and not B.is_open(57600))
+assert(not B.is_open(-1) and not B.is_open(86400) and not B.is_open(0/0))
+local ok,why=B.may_move(outside,port,35999)
+assert(not ok and why=='survey_window_closed')
+assert(B.may_move(outside,port,36000) and B.may_move(outside,port,57599))
+assert(not B.may_move(outside,port,57600))
+assert(B.may_move(port,outside,57600) and B.may_move(port,coast,57600))
+assert(B.may_move(outside,outside,35999) and B.may_move(outside,port,35999,true))
+assert(not B.may_move(outside,port,35999,1) and not B.may_move(outside,port,86400,true))
+ok,why=B.capture_location(port,57600)
+assert(not ok and why=='survey_window_closed')
+ok,why=B.capture_location(outside,36000)
+assert(not ok and why=='use_bus_lane')
+assert(B.capture_location(port,36000) and B.capture_location(coast,57599))
+print('GSA_MTA_BUS_LANE_PASS: original inclusive rectangles, exact clock, safe exit and no sandbox capture bypass')

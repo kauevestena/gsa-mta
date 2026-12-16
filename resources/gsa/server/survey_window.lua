@@ -11,7 +11,7 @@ addCommandHandler('gsasurveywindow', function(player)
     local result = 'Current MTA game time is unavailable.'
     if valid_integer_in(hour, 0, 23) and valid_integer_in(minute, 0, 59) then
         -- Original BusSurveyCorridor.IsSurveyWindow: start included, end excluded.
-        local within = hour >= 10 and hour < 16
+        local within = GSA.bus_lane.is_open(hour * 3600 + minute * 60)
         result = ('MTA game time %02d:%02d is %s the window.'):format(hour, minute, within and 'inside' or 'outside')
     end
     outputChatBox('[GSA Survey Window] Original Bus Corridor capture window: 10:00 to before 16:00. '

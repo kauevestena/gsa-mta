@@ -160,6 +160,9 @@ addCommandHandler('gsauniversity', function(player, _, action, option)
         if action == 'review' then
             tell(player, string.format('Protected Office review passed: %d segments, relative RMSE %.3f m. No payout or story credit.',
                 report.feature_count, report.relative_rmse_m))
+            local quote = W.optional_quote(report, id)
+            if quote then tell(player, string.format('MTA quality quote: %d Coords, %d XP and %d University reputation. No time bonus or penalty.',
+                quote.coords, quote.xp, quote.university_reputation)) end
             return
         end
         state.submission = submission_for(state, report)

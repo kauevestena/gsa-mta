@@ -294,3 +294,17 @@ function W.evaluate(report, offer_id)
     end
     return {status = 'approved'}
 end
+
+-- Optional on-time quality arithmetic from the original playable city.
+-- This MTA quote has no time modifier or reputation bonus schedule.
+function W.optional_quote(report, offer_id)
+    local offer = W.optional_offer(offer_id)
+    if not offer or W.evaluate(report, offer_id).status ~= 'approved' then return nil end
+    local function clamp(v) return math.max(0, math.min(v, 1)) end
+    local image_margin = clamp((report.valid_image_fraction - 0.80) / (0.98 - 0.80))
+    local distance_margin = clamp((0.20 - report.relative_rmse_m) / (0.20 - 0.05))
+    local quality = (image_margin + distance_margin) * 0.5
+    local factor = 0.8 + 0.2 * quality
+    return {coords=math.floor(offer.base_coords * factor), xp=math.floor(offer.base_xp * factor),
+        university_reputation=offer.university_reputation}
+end

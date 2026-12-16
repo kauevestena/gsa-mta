@@ -3,6 +3,7 @@ for _, m in ipairs({'codec', 'science', 'camera', 'platform', 'quality', 'facade
     'story_images', 'story_survey', 'story_bundle', 'sidewalk', 'progression', 'drainage', 'signs'}) do dofile(root..'/core/'..m..'.lua') end
 local J = GSA.codec
 local key = 'gsa.university.commission.loop_b_3.v1'
+local key7 = 'gsa.university.commission.loop_b_7.v1'
 local handlers, chat = {}, {}
 local policy, writes = 'normal', 0
 local next_read_unverified
@@ -11,6 +12,7 @@ local function person()
         ['gsa.story.hist03.survey.v1']='independent story', ['gsa.fleet.v1']='independent fleet'}}
 end
 local p, another = person(), person()
+local at7
 local guest = person()
 guest.account.guest = true
 local initial = J.encode(p.account)
@@ -32,7 +34,7 @@ function getAccountData(ac,k)
     return ac[k] or false
 end
 function setAccountData(ac,k,v)
-    assert(k == key)
+    assert(k == key or k == key7)
     if policy == 'deny' then return false end
     if policy == 'pretend' then return true end
     ac[k]=v
@@ -41,7 +43,7 @@ function setAccountData(ac,k,v)
     return true
 end
 function outputChatBox(s,e)
-    assert(#s < 256 and (e == p or e == another or e == guest))
+    assert(#s < 256 and (e == p or e == another or e == guest or e == at7))
     chat[#chat+1]={s,e}
 end
 function getElementPosition(e) return e.x,e.y,e.z end
@@ -57,9 +59,10 @@ dofile(root..'/server/university_commission.lua')
 dofile(root..'/server/story.lua')
 dofile(root..'/server/story_shop.lua')
 local University, Shop = GSA.university_commission, GSA.story_shop
-local function action(actor,verb,found,option)
+local function action(actor,verb,found,option,seed)
     local before=#chat
-    handlers.gsauniversity(actor,'gsauniversity',verb,option)
+    if seed then handlers.gsauniversity(actor,'gsauniversity',seed,verb,option)
+    else handlers.gsauniversity(actor,'gsauniversity',verb,option) end
     if not found then assert(#chat==before); return end
     local success=false
     for n=before+1,#chat do
@@ -81,6 +84,8 @@ action(guest,'accept','Log in')
 action(p,nil,'optional sidewalk commission')
 assert(writes == 0)
 action(p,'accept','Commission accepted')
+action(p,'accept','active University commission',nil,'7')
+assert(not p.account[key7])
 local first=p.account[key]
 action(p,'accept','already accepted')
 action(p,'offload','No field exposures')
@@ -223,7 +228,7 @@ policy='normal'
 local settled=p.account[key]
 local newAward=assert(University.earned(p.account))
 assert(newAward.coords==295 and newAward.xp==90 and newAward.university_reputation==1)
-assert(newAward.protected_sha==stored.protected_sha and snap().protected==stored.protected)
+assert(snap().award.protected_sha==stored.protected_sha and snap().protected==stored.protected)
 local afterAward=assert(Shop.inspect(p))
 assert(afterAward.balance==545 and not afterAward.eligible and afterAward.price==beforeAward.price)
 assert(Shop.buy(p)=='locked')
@@ -246,3 +251,58 @@ p.account[key]=submitted
 action(p,'claim','Career award recorded: 295 Coords, 90 XP and 1 University reputation')
 assert(Shop.inspect(p).balance==545 and writes==startWrites+3)
 print('GSA_MTA_UNIVERSITY_CAREER_AWARD_PASS one verified credit, uncertain save recovery, unchanged unlocks and discount')
+
+-- Separate source-bound route adds 06, even though its neighbor shares
+-- the other three segments. Two confirmed awards contribute separately.
+local prior3=p.account[key]
+at7={x=160,y=-30,z=5,account=p.account,dimension=2}
+action(at7,'offers','seed 7 also surveys 06')
+action(at7,'accept','Loop A bicycle work is not live yet',nil,'2')
+action(at7,'accept','Commission accepted',nil,'7')
+local first7=J.decode(at7.account[key7])
+assert(first7.field.offer_id=='proc_calcadas_sidewalks_loop_b_7' and first7.field.anchor[1]==160)
+local function expose7(segment,pass)
+    at7.x,at7.y=158+segment*25,-30+2*(pass-1)
+    action(at7,'capture','saved.',nil,'7')
+end
+for _,i in ipairs({5,7,8,0}) do expose7(i,1);expose7(i,2) end
+local function desk7() at7.x,at7.y,at7.z=160,-30,5 end
+desk7()
+action(at7,'redact','Field copies redacted',nil,'7')
+action(at7,'offload','Protected copy verified',nil,'7')
+action(at7,'review','all assigned segments',nil,'7')
+action(at7,'submit','all assigned segments',nil,'7')
+assert(Shop.inspect(at7).balance==545 and at7.account[key]==prior3)
+expose7(6,1);expose7(6,2)
+desk7()
+action(at7,'redact','Field copies redacted',nil,'7')
+action(at7,'review','all assigned segments',nil,'7')
+action(at7,'offload','Protected copy verified',nil,'7')
+action(at7,'review','MTA quality quote: 320 Coords, 95 XP and 1 University reputation',nil,'7')
+action(at7,'submit','Submission accepted',nil,'7')
+assert(Shop.inspect(at7).balance==545)
+local official=at7.account[key7]
+local wrong_offer=J.decode(official)
+wrong_offer.protected=J.decode(prior3).protected
+wrong_offer.protected_sha=hash('sha256',wrong_offer.protected)
+at7.account[key7]=J.encode(wrong_offer)
+action(at7,'claim','Could not verify',nil,'7')
+assert(Shop.inspect(at7).balance==545 and at7.account[key]==prior3)
+at7.account[key7]=official
+action(at7,'claim','Career award recorded: 320 Coords, 95 XP and 1 University reputation',nil,'7')
+local receipt7=at7.account[key7]
+local portfolio=University.earned(at7.account)
+assert(portfolio.coords==615 and portfolio.xp==185 and portfolio.university_reputation==2)
+local shop=Shop.inspect(at7)
+assert(shop.balance==865 and not shop.eligible and shop.price==beforeAward.price)
+at7={x=160,y=-30,z=5,account=at7.account,dimension=2}
+action(at7,'claim','already claimed',nil,'7')
+action(at7,'cancel','read-only','confirm','7')
+assert(at7.account[key7]==receipt7 and at7.account[key]==prior3 and Shop.inspect(at7).balance==865)
+assert(not another.account[key7] and Shop.inspect(another).balance==250)
+action(another,'accept','Commission accepted',nil,'7')
+action(another,'accept','active University commission')
+action(another,'cancel','Commission cleared','confirm','7')
+action(another,'accept','Commission accepted')
+assert(Shop.inspect(another).balance==250 and not another.account[key7])
+print('GSA_MTA_UNIVERSITY_LOOP_B7_PASS separate route 05-08, protected receipt, and once-only award')

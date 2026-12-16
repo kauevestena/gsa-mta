@@ -319,6 +319,11 @@ local unavailable_chapters = {
         'Record a zero-velocity update at each portal. Use protected LiDAR with calibrated mounting and recorded range observations.',
         'Original delivery calls for 90% of useful 2 m grid cells at 5 returns/m² or more, and mean density at least 5 returns/m².',
         'Each of three independent check plates must have vertical RMSE at most 0.20 m. Adjacent plate height-difference RMSE must be at most 0.10 m.'
+    }},
+    ['HIST-09'] = {title = 'Serra Boundary Survey', brief = {
+        'City Hall commissions Elias to survey six suspected moved boundary marks. Mestre Bastos leads the briefing.',
+        'Compare the field readings with the historical cadastre and report discrepancies. Do not overwrite the recorded marks.',
+        'The original Act 2 closes at approved Office delivery, not in the field. Try the separate /gsaserrapractice drill.'
     }}
 }
 

@@ -1,8 +1,46 @@
--- Synthetic HIST-03 route. Camera projections, control adjustment and check evaluation use separate data.
+-- Synthetic sidewalk routes. Camera projections, control adjustment and checks use separate data.
 local S, P, Q, J = GSA.science, GSA.platform, GSA.quality, GSA.codec
 local B = GSA.story_bundle
 local W = {contract_id = 'contract_hist_03', target_count = 8, capture_limit = 100, spacing = 25}
 GSA.sidewalk = W
+
+-- The first optional slices use the four reviewed source offers. Do not
+-- approximate the original unsigned 64-bit seed generator with Lua doubles.
+local function feature_id(index)
+    return string.format('sidewalk_seg_%02d', index)
+end
+
+local function route(variant, minimum, targets)
+    local by_index, ids = {}, {}
+    for i, segment in ipairs(targets) do
+        by_index[segment] = true
+        ids[i] = feature_id(segment)
+    end
+    return {variant = variant, minimum_platform_level = minimum, indices = targets,
+        by_index = by_index, ids = ids}
+end
+
+local story_route = route(nil, nil, {1, 2, 3, 4, 5, 6, 7, 8})
+local optional_routes = {
+    proc_calcadas_sidewalks_loop_a_2 = route('sidewalks_loop_a', 1, {1, 2, 4}),
+    proc_calcadas_sidewalks_loop_b_3 = route('sidewalks_loop_b', 0, {5, 7, 8}),
+    proc_calcadas_sidewalks_loop_b_7 = route('sidewalks_loop_b', 0, {5, 6, 7, 8}),
+    proc_calcadas_sidewalks_loop_a_8 = route('sidewalks_loop_a', 1, {1, 2, 3, 4}),
+}
+
+local function contract_route(offer_id)
+    if offer_id == nil then return story_route end
+    return assert(optional_routes[offer_id], 'Unknown optional sidewalk offer')
+end
+
+function W.optional_offer(offer_id)
+    local offer = optional_routes[offer_id]
+    if not offer then return nil end
+    local ids = {}
+    for i, id in ipairs(offer.ids) do ids[i] = id end
+    return {id = offer_id, variant = offer.variant, minimum_platform_level = offer.minimum_platform_level,
+        target_ids = ids, base_coords = 220 + 25 * #ids, base_xp = 75 + 5 * #ids, university_reputation = 1}
+end
 
 local lens = GSA.facades.lenses[GSA.facades.standard].intrinsics
 local mount = {lever = {0, 0, 1.1}, yaw = 0}
@@ -30,13 +68,17 @@ local function station(position)
     end
 end
 
-function W.new(anchor, dimension, interior)
-    return {schema_version = 1, anchor = anchor, dimension = dimension, interior = interior, exposures = {}}
+function W.new(anchor, dimension, interior, offer_id)
+    contract_route(offer_id)
+    return {schema_version = 1, anchor = anchor, dimension = dimension, interior = interior,
+        exposures = {}, offer_id = offer_id}
 end
 
-function W.restore(survey)
+function W.restore(survey, offer_id)
+    local scope = contract_route(offer_id)
     assert(type(survey) == 'table' and survey.schema_version == 1 and vector(survey.anchor)
-        and finite(survey.dimension) and finite(survey.interior) and type(survey.exposures) == 'table'
+        and survey.offer_id == offer_id and finite(survey.dimension) and finite(survey.interior)
+        and type(survey.exposures) == 'table'
         and #survey.exposures <= W.capture_limit, 'Invalid sidewalk survey')
     local reviewed = survey.redacted_through or 0
     assert(finite(reviewed) and reviewed % 1 == 0 and reviewed >= 0 and reviewed <= #survey.exposures,
@@ -44,8 +86,9 @@ function W.restore(survey)
     local count = 0
     for index, shot in pairs(survey.exposures) do
         assert(type(index) == 'number' and index >= 1 and index % 1 == 0 and index <= #survey.exposures
-            and type(shot) == 'table' and vector(shot.position) and vector(shot.velocity)
-            and station(shot.position), 'Invalid sidewalk exposure')
+            and type(shot) == 'table' and vector(shot.position) and vector(shot.velocity), 'Invalid sidewalk exposure')
+        local segment = station(shot.position)
+        assert(segment and (segment == 0 or scope.by_index[segment]), 'Exposure outside sidewalk assignment')
         count = count + 1
     end
     assert(count == #survey.exposures, 'Missing sidewalk exposure')
@@ -79,7 +122,7 @@ local function observe(shot)
     local point = control and profile.control or inventory_target(index, pass)
     local pose = P.pose(shot.position, 0, mount)
     local frame = {index = index, pass = pass, feature_id = control and ('control_' .. pass)
-        or string.format('sidewalk_seg_%02d', index)}
+        or feature_id(index)}
     local pixel, reason = P.project(lens, pose, point)
     if not pixel then frame.reason = reason; return frame end
     if Q.blur(lens, pose, point, shot.velocity) > Q.max_blur_px then
@@ -103,7 +146,9 @@ end
 function W.capture(survey, xyz, velocity)
     if not vector(xyz) or not vector(velocity) then return nil, 'frame_unavailable' end
     local position = S.sub(xyz, survey.anchor)
-    if not station(position) then return nil, 'outside_station' end
+    local index = station(position)
+    if not index then return nil, 'outside_station' end
+    if index ~= 0 and not contract_route(survey.offer_id).by_index[index] then return nil, 'unassigned_segment' end
     if #survey.exposures >= W.capture_limit then return nil, 'capture_limit' end
     local shot = {position = position, velocity = velocity}
     survey.exposures[#survey.exposures + 1] = shot
@@ -124,6 +169,7 @@ local function missing_pass(pair)
 end
 
 local function process(survey)
+    local scope = contract_route(survey.offer_id)
     local frames, observations, corrections = {}, {}, {}
     local usable, count = 0, 0
     for sequence, shot in ipairs(survey.exposures) do
@@ -145,7 +191,7 @@ local function process(survey)
     local report = {valid_image_fraction = count > 0 and usable / count or 0,
         images = count, usable_images = usable, control_count = (corrections[1] and 1 or 0) + (corrections[2] and 1 or 0)}
     local near, far = corrections[1] or {0, 0, 0}, corrections[2] or {0, 0, 0}
-    for index = 1, W.target_count do
+    for _, index in ipairs(scope.indices) do
         local pair = observations[index] or {}
         if pair[1] and pair[2] then
             local width, height = measure(S.add(pair[1].point, near), S.add(pair[2].point, far))
@@ -164,6 +210,11 @@ local function process(survey)
         report.next_control = published_station(survey, 0, report.next_control_pass)
     end
     report.feature_count = #inventory
+    if survey.offer_id then
+        report.offer_id = survey.offer_id
+        report.feature_ids = {}
+        for i, item in ipairs(inventory) do report.feature_ids[i] = item.feature_id end
+    end
     return frames, inventory, checks, report, observations
 end
 
@@ -186,8 +237,9 @@ end
 
 function W.measurement(survey, segment)
     if not finite(segment) or segment % 1 ~= 0 or segment < 1 or segment > W.target_count then return nil end
+    if not contract_route(survey.offer_id).by_index[segment] then return nil end
     local _, inventory, _, report, observations = process(survey)
-    local id = string.format('sidewalk_seg_%02d', segment)
+    local id = feature_id(segment)
     for _, feature in ipairs(inventory) do
         if feature.feature_id == id then return feature, report.control_count end
     end
@@ -198,7 +250,7 @@ end
 
 function W.build(survey)
     local frames, inventory = process(survey)
-    return {schema_version = 1, contract_id = W.contract_id, delivery_format = 'gsa_bundle_v1',
+    return {schema_version = 1, contract_id = survey.offer_id or W.contract_id, delivery_format = 'gsa_bundle_v1',
         product = 'feature_inventory', source = 'synthetic_sidewalks', full_texture_persisted = false,
         inventory = inventory, images = B.build_images(frames, survey.redacted_through)}
 end
@@ -207,7 +259,7 @@ function W.report(survey, bundle)
     local frames, inventory, checks, report = process(survey)
     addChecks(report, checks)
     report.format_valid, report.privacy_redacted = false, false
-    if type(bundle) == 'table' and bundle.schema_version == 1 and bundle.contract_id == W.contract_id
+    if type(bundle) == 'table' and bundle.schema_version == 1 and bundle.contract_id == (survey.offer_id or W.contract_id)
         and bundle.delivery_format == 'gsa_bundle_v1' and bundle.product == 'feature_inventory'
         and bundle.source == 'synthetic_sidewalks' and bundle.full_texture_persisted == false then
         local ok, actual = pcall(J.encode, bundle.inventory)
@@ -218,10 +270,21 @@ function W.report(survey, bundle)
     return report
 end
 
-function W.evaluate(report)
-    if type(report) ~= 'table' or report.format_valid ~= true then return {reason = 'format_invalid'} end
+function W.evaluate(report, offer_id)
+    local scope = contract_route(offer_id)
+    if type(report) ~= 'table' or report.format_valid ~= true or report.offer_id ~= offer_id then
+        return {reason = 'format_invalid'}
+    end
     if report.privacy_redacted ~= true then return {reason = 'privacy_not_redacted'} end
-    if report.feature_count ~= W.target_count then return {reason = 'missing_features'} end
+    if report.feature_count ~= #scope.ids then return {reason = 'missing_features'} end
+    if offer_id then
+        if type(report.feature_ids) ~= 'table' or #report.feature_ids ~= #scope.ids then
+            return {reason = 'missing_features'}
+        end
+        for i, id in ipairs(scope.ids) do
+            if report.feature_ids[i] ~= id then return {reason = 'missing_features'} end
+        end
+    end
     if not finite(report.check_pairs) or report.check_pairs < 1
         or not finite(report.relative_rmse_m) or report.relative_rmse_m < 0 or report.relative_rmse_m > 0.20 + 1e-12 then
         return {reason = 'relative_rmse'}

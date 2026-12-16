@@ -121,6 +121,8 @@ Read the original commission with `/gsastory hist-09`. Use `/gsaserrapractice` b
 
 ## Standalone Great Survey practice
 
+The optional University sidewalk commissions are separate from HIST-03. The survey core now binds captures and reviews to the exact published segments of each of the [four shared offers](https://github.com/kauevestena/gsa-spec/blob/3cd0d2c66d35892843be0c3cb24701ab06fde64e/specs/proc-calcadas-offers.md). This is the field/QC core only: no in-game commission board, account payout or vehicle unlock is wired to it yet.
+
 Read Arnaldo's original finale briefing with `/gsastory hist-11`. In the private `/gsafinalepractice` drill, compare `before`, `after`, and `profile`. Four uploads can still leave Serra uncovered, and a point cloud can pass while its pavement profile fails. The [shared four-sector witness](https://github.com/kauevestena/gsa-spec/blob/a3f04849ee3211756390a690ba9c3e2283b42e05/specs/hist-11-sector-delivery-conformance.md) drives the same bounded Office review. This does not capture or upload real surveys, settle the finale or unlock anything.
 
 ## Synthetic MMS training (engine smoke pending)

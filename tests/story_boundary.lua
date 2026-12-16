@@ -71,6 +71,34 @@ assert(#chat == 4 and chat[4].recipient == player and chat[4].message:find('Usag
 assert(writes == before_bus and GSA.codec.encode(player.account) == original_account and not guest.account[key])
 chat = {}
 print('PASS named HIST-05 request: private unavailable reply, unchanged fallback and no writes')
+
+local before_tunnel_writes = writes
+local tunnel_player_bytes = GSA.codec.encode(player.account)
+local tunnel_guest_bytes = GSA.codec.encode(guest.account)
+local before_tunnel = #chat
+commands.gsastory(false, 'gsastory', 'hist-06')
+assert(#chat == before_tunnel)
+commands.gsastory(player, 'gsastory', 'hist-06')
+assert(#chat == before_tunnel + 5
+    and chat[before_tunnel+1].message == '[GSA Story] HIST-06: The Harbor Tunnel is not playable in MTA yet.'
+    and chat[before_tunnel+2].message:find('200 m Port tunnel with Kombi LiDAR', 1, true)
+    and chat[before_tunnel+2].message:find('no GNSS fixes under the roof', 1, true)
+    and chat[before_tunnel+3].message:find('zero-velocity update at each portal', 1, true)
+    and chat[before_tunnel+3].message:find('protected LiDAR', 1, true)
+    and chat[before_tunnel+4].message:find('90%', 1, true)
+    and chat[before_tunnel+4].message:find('mean density at least 5', 1, true)
+    and chat[before_tunnel+5].message:find('three independent check plates', 1, true)
+    and chat[before_tunnel+5].message:find('vertical RMSE at most 0.20 m', 1, true)
+    and chat[before_tunnel+5].message:find('height-difference RMSE must be at most 0.10 m', 1, true))
+for i = before_tunnel+1, #chat do assert(chat[i].recipient == player and #chat[i].message < 200) end
+commands.gsastorystart(guest, 'gsastorystart', 'HIST-06', 'calm')
+assert(#chat == before_tunnel + 6 and chat[#chat].recipient == guest
+    and chat[#chat].message == chat[before_tunnel+1].message)
+assert(writes == before_tunnel_writes and GSA.codec.encode(player.account) == tunnel_player_bytes
+    and GSA.codec.encode(guest.account) == tunnel_guest_bytes)
+print('PASS HIST-06: original tunnel rules, private unavailable notice, no alias or writes')
+chat = {}
+
 assert(Story.start(false) == 'player_required' and Story.start(guest) == 'login_required')
 assert(Story.start(player, 'invalid') == 'invalid_variant')
 commands.gsastory(false)

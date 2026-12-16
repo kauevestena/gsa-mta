@@ -53,6 +53,45 @@ function C.panoramic_rig(platform)
     return faces
 end
 
+-- Original HIST-05 capture holds each true body orientation through one
+-- short exposure, moving the roof pivot with the true ENU velocity. The
+-- estimated navigation pose is copied separately for later reconstruction.
+-- This produces capture inputs only, never imagery, QC or navigation state.
+function C.panoramic_exposure(platform,physical,estimated,night)
+    local rig,reason=C.panoramic_rig(platform)
+    if not rig then return nil,reason end
+    local function unit_rotation(q)
+        return vector(q,4) and math.abs(dot(q,q)-1)<=1e-6
+    end
+    local function pose(p)
+        return type(p)=='table' and vector(p.position_enu_m,3) and unit_rotation(p.body_to_map_xyzw)
+    end
+    if not pose(physical) or not pose(estimated) or not vector(physical.velocity_enu_mps,3)
+        or not finite(physical.time_s) or physical.time_s<0 or type(night)~='boolean' then
+        return nil,'invalid_panoramic_pose'
+    end
+    local S=GSA.science
+    local t=physical.time_s
+    local nav={time_s=t,position_enu_m={estimated.position_enu_m[1],estimated.position_enu_m[2],estimated.position_enu_m[3]},
+        body_to_map_xyzw={estimated.body_to_map_xyzw[1],estimated.body_to_map_xyzw[2],
+            estimated.body_to_map_xyzw[3],estimated.body_to_map_xyzw[4]}}
+    for _,face in ipairs(rig) do
+        local q=S.compose_rotation(physical.body_to_map_xyzw,face.sensor_to_body_xyzw)
+        local roof=S.rotate(physical.body_to_map_xyzw,face.lever_arm_body_m)
+        local function optical_pose(dt)
+            local body=S.add(physical.position_enu_m,S.scale(physical.velocity_enu_mps,dt))
+            return {time_s=t+dt,position_enu_m=S.add(body,roof),
+                camera_to_map_xyzw={q[1],q[2],q[3],q[4]}}
+        end
+        local duration=night and face.night_exposure_s or face.day_exposure_s
+        face.exposure_s=duration
+        face.true_start=optical_pose(0)
+        face.true_exposure_end=optical_pose(duration)
+        face.true_readout_end=optical_pose(face.readout_s)
+    end
+    return {estimated_body_pose=nav,faces=rig}
+end
+
 -- Invert radial distortion on a locally monotonic branch by Newton iteration.
 function C.ray(k,pixel)
     if not intrinsics(k) or not vector(pixel,2) then return nil,'invalid_input' end

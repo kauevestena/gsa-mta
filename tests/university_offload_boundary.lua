@@ -120,6 +120,7 @@ action(p,'offload','Offload is not Office approval')
 local after=p.account[key]
 action(p,'offload','already protected')
 action(p,'review','relative RMSE 0.000 m')
+action(p,'review','MTA quality quote: 295 Coords, 90 XP and 1 University reputation')
 action(p,'review','No payout or story credit')
 assert(p.account[key]==after)
 local previous=p

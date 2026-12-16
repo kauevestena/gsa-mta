@@ -75,5 +75,26 @@ for _, fixture in ipairs(fixtures.offers) do
     foreign_evidence.exposures[1].position[1] = unassigned * W.spacing - 2
     assert(not pcall(W.restore, foreign_evidence, fixture.id))
 end
+local id = 'proc_calcadas_sidewalks_loop_b_3'
+local function submitted(frac, rmse)
+    return {offer_id=id, format_valid=true, privacy_redacted=true, feature_count=3,
+        feature_ids={'sidewalk_seg_05','sidewalk_seg_07','sidewalk_seg_08'},
+        check_pairs=1, valid_image_fraction=frac, relative_rmse_m=rmse}
+end
+for _, case in ipairs({{0.80,0.20,236,72},{0.98,0.20,265,81},
+    {0.80,0.05,265,81},{0.98,0.05,295,90},{1,0,295,90}}) do
+    local quote=assert(W.optional_quote(submitted(case[1],case[2]), id))
+    assert(quote.coords==case[3] and quote.xp==case[4] and quote.university_reputation==1)
+end
+assert(not W.optional_quote(submitted(0.799,0.05), id))
+assert(not W.optional_quote(submitted(0.98,0.201), id))
+assert(not W.optional_quote(submitted(1,0), 'proc_calcadas_sidewalks_loop_b_7'))
+assert(not W.optional_quote(submitted(1,0)))
+local missing=submitted(1,0)
+missing.privacy_redacted=false
+assert(not W.optional_quote(missing,id))
+missing.privacy_redacted,missing.format_valid=true,false
+assert(not W.optional_quote(missing,id))
 assert(not W.optional_offer('arbitrary-offer'))
+print('GSA_MTA_UNIVERSITY_QUALITY_QUOTE_PASS on-time margins, scope, and compliance')
 print('GSA_MTA_OPTIONAL_SIDEWALK_SCOPE_PASS ' .. #fixtures.offers)

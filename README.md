@@ -172,15 +172,14 @@ For an in-client check, start the facade contract near sloped ground, acquire on
 
 An approved facade delivery records stars (1 for approved, 2 when independent RMSE is within 0.05 m) and pays 400 Coords once into a per-account fleet ledger (`gsa.fleet.v1`). `/gsafleet` lists owned platforms, balance and best stars; `/gsabuy <platform>` buys a platform whose quality and funds requirements are met. Prices and tiers are engine-local teaching values. Platforms are not yet restricted in acquisition, and there are no non-facade products to unlock the later tiers.
 
-The [full recorded HIST-06 replay](tests/tunnel_full_route.lua) drives a synthetic 60 Hz traversal along the original 200 m tunnel and its portal approaches. It uses the real ported navigation updates, measured pulse simulation, authored survey surfaces, capture packet reconstruction, and same-view Office checks. Leaving the west scan batch pending causes a coverage gap even with both stops recorded; leaving the east stop batch pending preserves full road coverage and both vertical gates, but still blocks acceptance. This offline fixture supplies already-inspected custody views. It does not implement actual player driving, the native streamed map, persistence or settlement.
+The [full recorded HIST-06 replay](tests/tunnel_full_route.lua) drives a synthetic 60 Hz traversal along the original 200 m tunnel and its portal approaches. It uses the ported navigation updates, measured pulse simulation, authored survey surfaces, chunked transfer and same-view Office checks. The replay reconstructs unchanged packets using their original batch IDs, independently confirming each committed receipt with an in-memory campaign adapter. A durable west scan without campaign confirmation leaves the road gap; retrying the same receipt closes it. Withholding confirmation of the east stop leaves full coverage and both vertical checks intact, but still blocks acceptance. This offline fixture does not implement native driving, native persistence or settlement.
 
 HIST-06 raw capture can use the [server buffer](resources/gsa/core/tunnel_buffer.lua) with the original 48,000
 pending and 160,000 total-return ceilings, and one vehicle storage unit per
 started 1,000 pending returns. The buffer preserves each physical capture tick
 and owns independent raw snapshots; pending data remains outside
-Office processing and can be discarded on vehicle loss. The full tunnel
-replay uses this buffer, then explicitly substitutes synthetic protected batch
-fixtures. Account persistence, verified unload, and native client acquisition
+Office processing and can be discarded on vehicle loss. The full tunnel replay uses this buffer and runs the transfer coordinator
+against a mock store and a separate campaign boundary. Account persistence, verified unload, and native client acquisition
 are not implemented by the buffer.
 The [original buffer](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Engine/World/CityLidarCapture.cs)
 clears pending storage only after [atomic offload at an eligible unload point](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Engine/World/CityFactionHazards.cs#L291-L341);
@@ -199,9 +198,9 @@ still independently requires machine protection and the committed manifest.
 raw artifact bytes a few returns at a time, with a ceiling of 32 KiB per
 output chunk. A separate ordered manifest binds each chunk's size and
 checksum. It does not replace the legacy whole-payload hash or make staged
-bytes eligible for Office review. The full recorded route now encodes and
-verifies chunks, proves exact canonical byte equality, and feeds only the
-decoded packets to the existing synthetic protected-evidence cases. Opening
+bytes eligible for Office review. The full recorded route proves exact canonical byte equality before Office
+reconstruction. The mock store retains staged and committed receipts
+separately, and the Office view still requires independent protection. Opening
 a production store and committing a batch over multiple ticks remain separate.
 
 The [native chunk store](resources/gsa/server/tunnel_chunk_store.lua) uses an

@@ -353,7 +353,18 @@ function N.update_zupt(state)
         return false, 'zupt_ineligible'
     end
     local var = 0.01 * 0.01
-    return kalman_update(state, 3, {0, 0, 0}, {{var, 0, 0}, {0, var, 0}, {0, 0, var}})
+    local applied, why = kalman_update(state, 3, {0, 0, 0}, {{var, 0, 0}, {0, var, 0}, {0, 0, var}})
+    if applied and finite(state.time_s) then state.last_zupt_time_s = state.time_s end
+    return applied, why
+end
+
+-- The tunnel only gets observation timestamps, never the navigation pose.
+-- An attempted or merely eligible correction must not refresh this witness.
+function N.stationary_evidence(state)
+    if not state.initialized or not finite(state.time_s) or not finite(state.last_zupt_time_s) then
+        return nil
+    end
+    return {estimate_time_s=state.time_s, last_zupt_time_s=state.last_zupt_time_s}
 end
 
 function N.position_sigma_m(state)

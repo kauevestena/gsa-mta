@@ -57,6 +57,7 @@
     <script src="server/height_practice.lua" type="server" />
     <script src="server/rain_practice.lua" type="server" />
     <script src="server/serra_practice.lua" type="server" />
+    <script src="server/port_works_practice.lua" type="server" />
     <script src="server/finale_practice.lua" type="server" />
     <script src="client/main.lua" type="client" />
 </meta>

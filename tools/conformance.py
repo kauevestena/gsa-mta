@@ -195,6 +195,7 @@ def main():
     run(args.lua, str(ROOT / "tests/rain_filter_conformance.lua"), str(resource),
         str(rain_input), rain_output, rev, rain_digest)
     run(sys.executable, rain_checker, "--results", rain_output)
+    run(args.lua, str(ROOT / "tests/rain_practice_boundary.lua"), str(resource), str(rain_input))
     run(args.lua, str(ROOT / "tests/camera.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/calibration.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/facades.lua"), str(resource))

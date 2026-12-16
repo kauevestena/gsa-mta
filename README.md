@@ -43,7 +43,7 @@ The test-only [office binding witness](tests/tunnel_office_binding.lua) assemble
 
 The [HIST-07 height-form replay](https://github.com/kauevestena/gsa-spec/blob/12d16c54b0a090d1438a09254defabfc59b75f65/specs/hist-07-height-conformance.md) tests the three trusted form bindings and the two height fields separately. It keeps the expected orthometric heights private and checks each field against its own inclusive 0.02 m threshold without added rounding tolerance. It does not expose a form or test cloud geometry, storage, settlement or native playability.
 
-The [HIST-08 rain-filter replay](https://github.com/kauevestena/gsa-spec/blob/30ac81a95e12beb5214a12e755fbd67f6d022ab0/specs/hist-08-rain-filter-conformance.md) is a bounded, test-only Lua calculation on already-georeferenced samples. It preserves the raw upload, counts 3D support using all raw returns, applies the original binary32 intensity cutoff, and separately clips a synthetic box. It does not validate acquisition, real storage, mission geometry, acceptance, settlement or native play.
+The [HIST-08 rain-filter replay](https://github.com/kauevestena/gsa-spec/blob/30ac81a95e12beb5214a12e755fbd67f6d022ab0/specs/hist-08-rain-filter-conformance.md) is a bounded Lua calculation on already-georeferenced samples, shared with the standalone rain practice. It preserves the raw upload, counts 3D support using all raw returns, applies the original binary32 intensity cutoff, and separately clips a synthetic box. It does not validate acquisition, real storage, mission geometry, acceptance, settlement or native play.
 
 ## MTA server and client smoke tests
 
@@ -110,6 +110,10 @@ Use `/gsacontrolpractice` to see two public East references and synthetic observ
 ## Standalone height-reference practice
 
 Use `/gsaheightpractice` for the published h and N_g values at V01–V03 and the relationship H = h − N_g. Then use `/gsaheightpractice V01 <h> <H>` (or another control) with two decimal heights in metres. The exercise replies only to you and does not reveal the expected answer, save your attempt, or affect the campaign. It is not an office form or a playable viaduct mission. The command path is tested with MTA API doubles; native client interaction is unverified.
+
+## Standalone Night of Rain practice
+
+Use `/gsarainpractice` for Inspector Bia's synthetic upload and predict whether A and G survive. Compare `/gsarainpractice off` with `/gsarainpractice on`: A stays because two dim returns outside the road still support it, while the bright but isolated G disappears with the recipe on. Both reviews start from the same raw returns and then clip to the same road bounds. This is private teaching feedback, not the rainy-night mission, an Office submission or a campaign award. Tested with MTA API doubles; native client interaction is unverified.
 
 ## Synthetic MMS training (engine smoke pending)
 

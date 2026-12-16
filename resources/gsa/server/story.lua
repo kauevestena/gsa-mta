@@ -307,17 +307,31 @@ local followups = {
         brief = 'City Hall commissioned a scooter survey of 12 signs on Commerce Avenue (Avenida do Comércio). On the synthetic route, take two separated views per sign. If glare hides one view, retake it from an oblique angle on the same side.'}
 }
 
-local function answerUnavailableBusCorridor(player, mission)
-    if mission ~= 'HIST-05' then return false end
+local unavailable_chapters = {
+    ['HIST-05'] = {title = 'Bus Corridor'},
+    ['HIST-06'] = {title = 'The Harbor Tunnel', brief = {
+        'Original assignment: scan the 200 m Port tunnel with Kombi LiDAR. There are no GNSS fixes under the roof.',
+        'Record a zero-velocity update at each portal. Use protected LiDAR with calibrated mounting and recorded range observations.',
+        'Original delivery calls for 90% of useful 2 m grid cells at 5 returns/m² or more, and mean density at least 5 returns/m².',
+        'Each of three independent check plates must have vertical RMSE at most 0.20 m. Adjacent plate height-difference RMSE must be at most 0.10 m.'
+    }}
+}
+
+local function answerUnavailableChapter(player, mission, showBrief)
+    local chapter = unavailable_chapters[mission]
+    if not chapter then return false end
     if isElement(player) and getElementType(player) == 'player' then
-        tell(player, 'HIST-05: Bus Corridor is not playable in MTA yet.')
+        tell(player, string.format('%s: %s is not playable in MTA yet.', mission, chapter.title))
+        if showBrief and chapter.brief then
+            for _, line in ipairs(chapter.brief) do tell(player, line) end
+        end
     end
     return true
 end
 
 addCommandHandler('gsastorystart', function(player, _, argument, variant)
     local mission = argument and argument:upper()
-    if answerUnavailableBusCorridor(player, mission) then return end
+    if answerUnavailableChapter(player, mission, false) then return end
     local followup = followups[mission]
     if followup then
         local outcome = Story.start(player, variant, mission)
@@ -330,7 +344,7 @@ end)
 
 addCommandHandler('gsastory', function(player, _, argument)
     local mission = argument and argument:upper()
-    if answerUnavailableBusCorridor(player, mission) then return end
+    if answerUnavailableChapter(player, mission, true) then return end
     local followup = followups[mission]
     if followup then
         local campaign, account, reason = Story.load(player, mission)

@@ -27,7 +27,8 @@ local function load(account)
     return survey
 end
 
-local function status(player, survey)
+local function status(player, survey, command)
+    command = command or '/gsasidejob'
     local report = W.inspect(survey)
     tell(player, string.format('%d/%d segments, %d/%d usable images, %d/2 controls.',
         report.feature_count, #offer.target_ids, report.usable_images, report.images, report.control_count))
@@ -38,15 +39,16 @@ local function status(player, survey)
     local x, y = getElementPosition(player)
     local function hint(point, pass, label)
         if point then
-            tell(player, string.format('%s, pass %d: east %.1f m, north %.1f m. /gsasidejob capture',
-                label, pass, point[1]-x, point[2]-y))
+            tell(player, string.format('%s, pass %d: east %.1f m, north %.1f m. %s capture',
+                label, pass, point[1]-x, point[2]-y, command))
         end
     end
     hint(report.next_control, report.next_control_pass, 'Published control')
     if report.next_segment then
         hint(report.next_position, report.next_pass, string.format('Sidewalk segment %02d', report.next_segment))
     else
-        tell(player, 'Use /gsasidejob redact, then /gsasidejob qc.')
+        tell(player, command == '/gsasidejob' and 'Use /gsasidejob redact, then /gsasidejob qc.'
+            or 'Redact and offload the field batch, then run the protected Office review.')
     end
 end
 
@@ -57,6 +59,31 @@ local qc_messages = {
     relative_rmse = 'Independent relative checks failed. Capture both published controls and retry.',
     image_quality = 'At least 80% of images must be usable. Recollect blurred views.'
 }
+
+local function capture(player, survey, persist, command)
+    if not walking(player) or not at_site(player, survey) then
+        tell(player, 'Use the camera on foot in the world where you set up the route.'); return
+    end
+    local vx, vy, vz = getElementVelocity(player)
+    if type(vx) ~= 'number' or type(vy) ~= 'number' or type(vz) ~= 'number' then
+        tell(player, 'Camera motion unavailable. Retry the shot.'); return
+    end
+    local shot, why = W.capture(survey, {getElementPosition(player)}, {vx * 50, vy * 50, vz * 50})
+    if not shot then
+        local messages = {outside_station = 'Move to a station shown in status.',
+            unassigned_segment = 'This segment is not assigned to this exercise.',
+            capture_limit = 'Exposure limit reached. Reset the exercise to start over.'}
+        tell(player, messages[why] or 'Camera position unavailable.')
+        return
+    end
+    if not persist(survey) then tell(player, 'Capture save failed. Retry the exposure.'); return end
+    if shot.pixel then tell(player, string.format('%s pass %d saved.', shot.feature_id, shot.pass))
+    else tell(player, 'Image rejected. Slow down or reposition and try again.') end
+    status(player, survey, command)
+end
+
+-- Shared player controls; the two workflows own separate saves and reviews.
+GSA.university_field = {tell = tell, walking = walking, status = status, capture = capture}
 
 addCommandHandler('gsasidejob', function(player, _, action, option)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
@@ -95,25 +122,7 @@ addCommandHandler('gsasidejob', function(player, _, action, option)
     if not survey then tell(player, reason); return end
     if action == 'status' then status(player, survey); return end
     if action == 'capture' then
-        if not walking(player) or not at_site(player, survey) then
-            tell(player, 'Use the camera on foot in the world where you set up the route.'); return
-        end
-        local vx, vy, vz = getElementVelocity(player)
-        if type(vx) ~= 'number' or type(vy) ~= 'number' or type(vz) ~= 'number' then
-            tell(player, 'Camera motion unavailable. Retry the shot.'); return
-        end
-        local shot, why = W.capture(survey, {getElementPosition(player)}, {vx * 50, vy * 50, vz * 50})
-        if not shot then
-            local messages = {outside_station = 'Move to a station shown in status.',
-                unassigned_segment = 'This segment is not assigned to this exercise.',
-                capture_limit = 'Exposure limit reached. Reset the exercise to start over.'}
-            tell(player, messages[why] or 'Camera position unavailable.')
-            return
-        end
-        if not save(account, survey) then tell(player, 'Capture save failed. Retry the exposure.'); return end
-        if shot.pixel then tell(player, string.format('%s pass %d saved.', shot.feature_id, shot.pass))
-        else tell(player, 'Image rejected. Slow down or reposition and try again.') end
-        status(player, survey)
+        capture(player, survey, function(next_survey) return save(account, next_survey) end)
         return
     end
     if action == 'redact' then

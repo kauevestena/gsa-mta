@@ -50,7 +50,7 @@ end
 
 function B.new()
     local pending, returns, newest = {}, 0, 0
-    local busy, unresolved_id=false,nil
+    local busy, unresolved_id, active_lease=false,nil,nil
     local function snapshot()
         local out={}
         for i,s in ipairs(pending) do out[i]=copy_slice(s) end
@@ -58,7 +58,7 @@ function B.new()
     end
     return {
         append=function(_, slice, protected_returns, free_vehicle_units)
-            if busy then return nil,'offloading' end
+            if busy or active_lease then return nil,'offloading' end
             if unresolved_id then return nil,'resolve_prior_offload' end
             if not integer(protected_returns,0,B.max_contract_returns)
                 or not integer(free_vehicle_units,0,2^53-1) then return nil,'invalid_capacity' end
@@ -79,7 +79,7 @@ function B.new()
         -- Internal synchronous lease. No acquisition or vehicle-loss mutation
         -- can interleave with a server-side writer using this buffer.
         protect_pending=function(_, id, write)
-            if busy then return nil,'offloading' end
+            if busy or active_lease then return nil,'offloading' end
             if unresolved_id and id~=unresolved_id then return nil,'resolve_prior_offload' end
             if returns==0 then return nil,'empty' end
             busy=true
@@ -99,12 +99,47 @@ function B.new()
             pending,returns,unresolved_id={},0,nil
             return receipt
         end,
+        -- A bounded reader for asynchronous transport. The holder gets
+        -- detached copies one slice at a time; a stale callback cannot clear
+        -- samples written after recovery or after a different lease starts.
+        lease_pending=function(_, id)
+            if type(id)~='string' or #id==0 or #id>96 or not id:match('^[%w_-]+$') then
+                return nil,'invalid_transfer'
+            end
+            if busy or active_lease then return nil,'offloading' end
+            if unresolved_id and id~=unresolved_id then return nil,'resolve_prior_offload' end
+            if returns==0 then return nil,'empty' end
+            local token={}
+            active_lease=token
+            local n,size=returns,units(returns)
+            local function current() return active_lease==token end
+            return {
+                id=id, return_count=n, storage_units=size, slice_count=#pending,
+                current=current,
+                read_slice=function(i)
+                    if not current() or not integer(i,1,#pending) then return nil end
+                    return copy_slice(pending[i])
+                end,
+                pause=function()
+                    if not current() then return false end
+                    active_lease,unresolved_id=nil,id
+                    return true
+                end,
+                -- The transfer coordinator calls this solely after both
+                -- the durable marker and the separate campaign mark agree.
+                release_verified=function()
+                    if not current() then return nil,'stale_lease' end
+                    active_lease,unresolved_id,pending,returns=nil,nil,{},0
+                    return size
+                end,
+            }
+        end,
         -- Vehicle recovery destroys only pending data. Retain the physical
         -- tick high-water mark so recovery cannot recycle a sample ID.
         lose_pending=function()
             if busy then return nil,'offloading' end
             local n,storage=returns,units(returns)
-            pending,returns,unresolved_id={},0,nil
+            pending,returns,unresolved_id,active_lease={},0,nil,nil
             return n,storage
         end
     }

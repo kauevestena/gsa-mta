@@ -156,6 +156,7 @@ def main():
     run(args.lua, str(ROOT / "tests/tunnel_office_binding.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_pose.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_slice.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/tunnel_recorded_office.lua"), str(resource))
     viaduct_checker = str(spec / "tools/check_viaduct_heights.py")
     viaduct_input = spec / "fixtures/hist-07-height-form/0.1.0/inputs.json"
     viaduct_output = str(args.viaduct_height_output.resolve())

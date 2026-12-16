@@ -324,6 +324,11 @@ local unavailable_chapters = {
         'City Hall commissions Elias to survey six suspected moved boundary marks. Mestre Bastos leads the briefing.',
         'Compare the field readings with the historical cadastre and report discrepancies. Do not overwrite the recorded marks.',
         'The original Act 2 closes at approved Office delivery, not in the field. Try the separate /gsaserrapractice drill.'
+    }},
+    ['HIST-11'] = {title = 'The Great Survey', brief = {
+        'City Hall commissions a pavement profile of the contracted roads. Arnaldo leads the assignment.',
+        'Old Center, Port, Waterfront and Serra each need their own protected upload, point-cloud review and pavement-profile review.',
+        'Only approved Office delivery completes the original campaign. Try the separate /gsafinalepractice drill.'
     }}
 }
 

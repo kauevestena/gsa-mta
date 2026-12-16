@@ -130,6 +130,18 @@ assert(writes == before_tunnel_writes and GSA.codec.encode(player.account) == tu
     and GSA.codec.encode(guest.account) == tunnel_guest_bytes)
 chat = {}
 
+commands.gsastory(player, 'gsastory', 'hist-11')
+assert(#chat == 4 and chat[1].message:find('not playable in MTA yet', 1, true)
+    and chat[2].message:find('City Hall', 1, true) and chat[2].message:find('Arnaldo', 1, true)
+    and chat[3].message:find('Old Center, Port, Waterfront and Serra', 1, true)
+    and chat[4].message:find('Only approved Office delivery', 1, true))
+for _, line in ipairs(chat) do assert(line.recipient == player) end
+commands.gsastorystart(guest, 'gsastorystart', 'HIST-11', 'calm')
+assert(#chat == 5 and chat[5].recipient == guest and chat[5].message == chat[1].message)
+assert(writes == before_tunnel_writes and GSA.codec.encode(player.account) == tunnel_player_bytes
+    and GSA.codec.encode(guest.account) == tunnel_guest_bytes)
+chat = {}
+
 assert(Story.start(false) == 'player_required' and Story.start(guest) == 'login_required')
 assert(Story.start(player, 'invalid') == 'invalid_variant')
 commands.gsastory(false)

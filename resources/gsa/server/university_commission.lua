@@ -1,11 +1,13 @@
--- Two source-pinned starter commissions. Field collection, protected copy, and
+-- Source-pinned optional sidewalk commissions. Field collection, protected copy, and
 -- Office review, submission and claiming the career award are separate.
 local W, J, Field = GSA.sidewalk, GSA.codec, GSA.university_field
 local offers = {
     {seed='3', id='proc_calcadas_sidewalks_loop_b_3', key='gsa.university.commission.loop_b_3.v1'},
-    {seed='7', id='proc_calcadas_sidewalks_loop_b_7', key='gsa.university.commission.loop_b_7.v1'}
+    {seed='7', id='proc_calcadas_sidewalks_loop_b_7', key='gsa.university.commission.loop_b_7.v1'},
+    {seed='2', id='proc_calcadas_sidewalks_loop_a_2', key='gsa.university.commission.loop_a_2.v1', bicycle=true}
 }
-local by_seed = {[offers[1].seed]=offers[1], [offers[2].seed]=offers[2]}
+local by_seed = {}
+for _, offer in ipairs(offers) do by_seed[offer.seed] = offer end
 local tell = Field.tell
 local University = {}
 GSA.university_commission = University
@@ -128,13 +130,14 @@ addCommandHandler('gsauniversity', function(player, _, action, option, extra)
         command = command .. ' ' .. action
         action, option = option, extra
     elseif action and action:match('^%d+$') then
-        tell(player, 'Playable starter offers are 3 and 7. Loop A bicycle work is not live yet.')
+        tell(player, 'Playable offers are 2 (owned bicycle), 3 and 7 (on foot).')
         return
     end
     if not action or action == 'offers' then
         tell(player, 'University optional sidewalk commission: Loop B seed 3 surveys 05, 07, 08; seed 7 also surveys 06.')
         tell(player, 'Use /gsauniversity accept for seed 3 or /gsauniversity 7 accept for seed 7. Each has its own field desk and receipt.')
-        tell(player, 'Commands: status, capture, redact, offload, review, submit, claim. Use the camera on foot.')
+        tell(player, 'Loop A seed 2 surveys 01, 02, 04. Use /gsauniversity 2 accept and capture on your owned bicycle.')
+        tell(player, 'Commands: status, capture, redact, offload, review, submit, claim.')
         return
     end
     local id, key = offer.id, offer.key
@@ -158,11 +161,19 @@ addCommandHandler('gsauniversity', function(player, _, action, option, extra)
                 end
             end
         end
-        if not Field.walking(player) or getElementInterior(player) ~= 0 then
+        local platform = player
+        local dimension, interior = getElementDimension(player), getElementInterior(player)
+        if offer.bicycle then
+            platform = Field.ridden_bicycle(player)
+            if not platform or getElementDimension(platform) ~= dimension
+                    or getElementInterior(platform) ~= interior or interior ~= 0 then
+                tell(player, 'Ride your owned campaign bicycle outdoors to accept Loop A.'); return
+            end
+        elseif not Field.walking(player) or interior ~= 0 then
             tell(player, 'Stand outdoors on clear, level ground to accept the commission.'); return
         end
         local state = {version=1,
-            field=W.new({getElementPosition(player)}, getElementDimension(player), getElementInterior(player), id)}
+            field=W.new({getElementPosition(platform)}, dimension, interior, id)}
         if not encode(account, key, state) then tell(player, 'Commission save not verified. Check status before retrying.'); return end
         tell(player, 'Commission accepted. Collect both passes and offload the batch before Office review.')
         Field.status(player, state.field, command)
@@ -209,7 +220,7 @@ addCommandHandler('gsauniversity', function(player, _, action, option, extra)
         Field.capture(player, field, function(updated)
             state.field = updated
             return encode(account, key, state)
-        end, command)
+        end, command, offer.bicycle)
     elseif action == 'redact' then
         local count = #field.exposures
         if count == 0 then tell(player, 'Collect images before reviewing privacy.'); return end

@@ -60,15 +60,26 @@ local qc_messages = {
     image_quality = 'At least 80% of images must be usable. Recollect blurred views.'
 }
 
-local function capture(player, survey, persist, command)
-    if not walking(player) or not at_site(player, survey) then
+local function ridden_bicycle(player)
+    local vehicles = GSA.story_vehicles
+    return not isPedDead(player) and vehicles and vehicles.riddenBy(player, 'bicycle')
+end
+
+local function capture(player, survey, persist, command, use_bicycle)
+    local platform = player
+    if use_bicycle then
+        platform = ridden_bicycle(player)
+        if not platform or not at_site(player, survey) or not at_site(platform, survey) then
+            tell(player, 'Ride your owned campaign bicycle in the original survey world.'); return
+        end
+    elseif not walking(player) or not at_site(player, survey) then
         tell(player, 'Use the camera on foot in the world where you set up the route.'); return
     end
-    local vx, vy, vz = getElementVelocity(player)
+    local vx, vy, vz = getElementVelocity(platform)
     if type(vx) ~= 'number' or type(vy) ~= 'number' or type(vz) ~= 'number' then
         tell(player, 'Camera motion unavailable. Retry the shot.'); return
     end
-    local shot, why = W.capture(survey, {getElementPosition(player)}, {vx * 50, vy * 50, vz * 50})
+    local shot, why = W.capture(survey, {getElementPosition(platform)}, {vx * 50, vy * 50, vz * 50})
     if not shot then
         local messages = {outside_station = 'Move to a station shown in status.',
             unassigned_segment = 'This segment is not assigned to this exercise.',
@@ -83,7 +94,8 @@ local function capture(player, survey, persist, command)
 end
 
 -- Shared player controls; the two workflows own separate saves and reviews.
-GSA.university_field = {tell = tell, walking = walking, status = status, capture = capture}
+GSA.university_field = {tell = tell, walking = walking, status = status, capture = capture,
+    ridden_bicycle = ridden_bicycle}
 
 addCommandHandler('gsasidejob', function(player, _, action, option)
     if not isElement(player) or getElementType(player) ~= 'player' then return end

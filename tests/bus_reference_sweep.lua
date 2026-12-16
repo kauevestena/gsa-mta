@@ -160,3 +160,49 @@ sweeps[1].observation.source='unverified_live'
 local _,foreign=I.scope_reference(sweeps,selected)
 assert(foreign=='invalid_reference_observation')
 print('GSA_MTA_BUS_REFERENCE_FRACTION_PASS: 9/10 passes, 9/11 fails; no approvals issued')
+
+local S,C=GSA.science,GSA.camera
+local function norm(v) return math.sqrt(v[1]^2+v[2]^2+v[3]^2) end
+local pos1,nav1=poses(snapshots[2])
+nav1.position_enu_m={pos1.position_enu_m[1],pos1.position_enu_m[2],pos1.position_enu_m[3]}
+nav1.body_to_map_xyzw=pos1.body_to_map_xyzw
+local pos2,nav2=poses(snapshots[2])
+pos2.time_s=pos1.time_s+3
+pos2.position_enu_m[2]=pos2.position_enu_m[2]+4
+nav2.position_enu_m={pos2.position_enu_m[1],pos2.position_enu_m[2],pos2.position_enu_m[3]}
+nav2.body_to_map_xyzw=pos2.body_to_map_xyzw
+local target=snapshots[2][4]
+faces['camera-360-left']=environment(90,0.02,0)
+local first=assert(R.observe('car',pos1,nav1,clear,faces))
+local second=assert(R.observe('car',pos2,nav2,clear,faces))
+local a=assert(R.estimated_ray(first,'camera-360-left',target))
+local b=assert(R.estimated_ray(second,'camera-360-left',target))
+assert(math.abs(norm(S.sub(a.origin,{500900,7401070,101.75})))<1e-8)
+local witness=assert(C.triangulate(a,b)) -- Separate conformance witness, not a delivery evaluator.
+assert(witness.ray_separation_m<1e-8 and norm(S.sub(witness.enu_m,{500906,7401070,102}))<1e-8)
+assert(not C.triangulate(a,a)) -- Same roof origin proves nothing about depth.
+local bump={1.0,-0.75,0.3}
+nav1.position_enu_m=S.add(nav1.position_enu_m,bump)
+nav2.position_enu_m=S.add(nav2.position_enu_m,bump)
+local tilted_first=assert(R.observe('car',pos1,nav1,clear,faces))
+local tilted_second=assert(R.observe('car',pos2,nav2,clear,faces))
+assert(GSA.codec.encode(first.faces)==GSA.codec.encode(tilted_first.faces))
+assert(GSA.codec.encode(second.faces)==GSA.codec.encode(tilted_second.faces))
+local c=assert(R.estimated_ray(tilted_first,'camera-360-left',target))
+local d=assert(R.estimated_ray(tilted_second,'camera-360-left',target))
+assert(GSA.codec.encode(a.direction)==GSA.codec.encode(c.direction))
+local biased=assert(C.triangulate(c,d))
+assert(norm(S.sub(biased.enu_m,S.add(witness.enu_m,bump)))<1e-8)
+assert(math.abs(biased.ray_separation_m-witness.ray_separation_m)<1e-8)
+local _,no_target=R.estimated_ray(first,'camera-360-left','bus_stop_waterfront_01')
+assert(no_target=='reference_target_not_observed')
+faces['camera-360-left']=environment(5,0.02,0)
+local glare=assert(R.observe('car',pos1,nav1,clear,faces))
+local _,rejected=R.estimated_ray(glare,'camera-360-left',target)
+assert(#hits(glare)==1 and rejected=='reference_capture_quality_rejected')
+tilted_first.estimated_body_pose.body_to_map_xyzw={0,0,0,0}
+local _,zero_orientation=R.estimated_ray(tilted_first,'camera-360-left',target)
+assert(zero_orientation=='invalid_estimated_reference_pose')
+local _,unknown_sensor=R.estimated_ray(first,'camera-360-unknown',target)
+assert(unknown_sensor=='unknown_reference_face')
+print('GSA_MTA_BUS_ESTIMATED_RAY_PASS: separate estimated origin, exact pixel, and common-bias witness')

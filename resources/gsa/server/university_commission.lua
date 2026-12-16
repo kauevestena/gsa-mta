@@ -1,13 +1,16 @@
--- A bounded optional commission. Field collection, protected copy, and
+-- Two source-pinned starter commissions. Field collection, protected copy, and
 -- Office review, submission and claiming the career award are separate.
 local W, J, Field = GSA.sidewalk, GSA.codec, GSA.university_field
-local id = 'proc_calcadas_sidewalks_loop_b_3'
-local key = 'gsa.university.commission.loop_b_3.v1'
+local offers = {
+    {seed='3', id='proc_calcadas_sidewalks_loop_b_3', key='gsa.university.commission.loop_b_3.v1'},
+    {seed='7', id='proc_calcadas_sidewalks_loop_b_7', key='gsa.university.commission.loop_b_7.v1'}
+}
+local by_seed = {[offers[1].seed]=offers[1], [offers[2].seed]=offers[2]}
 local tell = Field.tell
 local University = {}
 GSA.university_commission = University
 
-local function encode(account, state)
+local function encode(account, key, state)
     local raw = J.encode(state)
     return setAccountData(account, key, raw) and getAccountData(account, key) == raw
 end
@@ -24,19 +27,19 @@ local function digest(bytes)
     end
 end
 
-local function evaluate_copy(bytes)
+local function evaluate_copy(bytes, id)
     local copy = W.restore(J.decode(bytes), id)
     local report = W.report(copy, W.build(copy))
     return report, W.evaluate(report, id)
 end
 
-local function submission_for(state, report)
+local function submission_for(state, report, id)
     return {version=1, offer_id=id, protected_sha=state.protected_sha,
         review_policy='mta-sidewalk-inventory-v1', status='accepted',
         feature_ids=report.feature_ids, check_pairs=report.check_pairs}
 end
 
-local function award_for(state, report)
+local function award_for(state, report, id)
     local quote = W.optional_quote(report, id)
     if not quote then return nil end
     return {version=1, policy='mta-sidewalk-on-time-v1', offer_id=id,
@@ -44,7 +47,7 @@ local function award_for(state, report)
         university_reputation=quote.university_reputation}
 end
 
-local function restore(raw)
+local function restore(raw, id)
     local state = J.decode(raw)
     assert(type(state) == 'table' and state.version == 1, 'Unsupported commission save')
     state.field = W.restore(state.field, id)
@@ -62,11 +65,11 @@ local function restore(raw)
     end
     if state.submission ~= nil then
         assert(state.protected ~= nil, 'Submission without protected evidence')
-        local report, qc = evaluate_copy(state.protected)
-        assert(qc.status == 'approved' and J.encode(state.submission) == J.encode(submission_for(state, report)),
+        local report, qc = evaluate_copy(state.protected, id)
+        assert(qc.status == 'approved' and J.encode(state.submission) == J.encode(submission_for(state, report, id)),
             'Submission receipt does not match approved evidence')
         if state.award ~= nil then
-            local expected = award_for(state, report)
+            local expected = award_for(state, report, id)
             assert(expected and J.encode(state.award) == J.encode(expected), 'Award does not match its approved receipt')
         end
     else
@@ -78,14 +81,20 @@ end
 -- The saved award is the credit: balance readers sum it, rather than issuing
 -- another mutable account credit that might be repeated after an uncertain save.
 function University.earned(account)
-    local none = {coords=0, xp=0, university_reputation=0}
-    local raw = getAccountData(account, key)
-    if not raw then return none end
-    local parsed, outer = pcall(J.decode, raw)
-    if not parsed or type(outer) ~= 'table' then return nil end
-    if outer.award == nil then return none end
-    local verified, state = pcall(restore, raw)
-    if verified then return state.award end
+    local total = {coords=0, xp=0, university_reputation=0}
+    for _, offer in ipairs(offers) do
+        local raw = getAccountData(account, offer.key)
+        if raw then
+            local parsed, outer = pcall(J.decode, raw)
+            if not parsed or type(outer) ~= 'table' then return nil end
+            if outer.award ~= nil then
+                local verified, state = pcall(restore, raw, offer.id)
+                if not verified then return nil end
+                for value, sum in pairs(total) do total[value] = sum + state.award[value] end
+            end
+        end
+    end
+    return total
 end
 
 local function at_desk(player, survey)
@@ -111,76 +120,102 @@ local failures = {format_invalid = 'The protected bundle failed format review.',
     relative_rmse = 'Independent checks failed. Capture both published controls, then offload again.',
     image_quality = 'The protected batch has fewer than 80% usable images.'}
 
-addCommandHandler('gsauniversity', function(player, _, action, option)
+addCommandHandler('gsauniversity', function(player, _, action, option, extra)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
-    if not action then
-        tell(player, 'University optional sidewalk commission: segments 05, 07 and 08. Use /gsauniversity accept to begin.')
+    local offer, command = offers[1], '/gsauniversity'
+    if by_seed[action] then
+        offer = by_seed[action]
+        command = command .. ' ' .. action
+        action, option = option, extra
+    elseif action and action:match('^%d+$') then
+        tell(player, 'Playable starter offers are 3 and 7. Loop A bicycle work is not live yet.')
+        return
+    end
+    if not action or action == 'offers' then
+        tell(player, 'University optional sidewalk commission: Loop B seed 3 surveys 05, 07, 08; seed 7 also surveys 06.')
+        tell(player, 'Use /gsauniversity accept for seed 3 or /gsauniversity 7 accept for seed 7. Each has its own field desk and receipt.')
         tell(player, 'Commands: status, capture, redact, offload, review, submit, claim. Use the camera on foot.')
         return
     end
+    local id, key = offer.id, offer.key
     local account = getPlayerAccount(player)
     if not account or isGuestAccount(account) then tell(player, 'Log in to save the commission.'); return end
     local raw = getAccountData(account, key)
     if action == 'accept' then
-        if raw then tell(player, 'This commission is already accepted. Use /gsauniversity status.'); return end
+        if raw then tell(player, 'This commission is already accepted. Use ' .. command .. ' status.'); return end
+        -- The original city holds only one active contract. Keep that
+        -- boundary between these optional offers without changing story state.
+        for _, other in ipairs(offers) do
+            if other ~= offer then
+                local previous = getAccountData(account, other.key)
+                if previous then
+                    local valid, draft = pcall(restore, previous, other.id)
+                    if not valid then tell(player, 'Could not verify the other University commission.'); return end
+                    if not draft.award then
+                        tell(player, 'Finish or cancel the active University commission before accepting another.')
+                        return
+                    end
+                end
+            end
+        end
         if not Field.walking(player) or getElementInterior(player) ~= 0 then
             tell(player, 'Stand outdoors on clear, level ground to accept the commission.'); return
         end
         local state = {version=1,
             field=W.new({getElementPosition(player)}, getElementDimension(player), getElementInterior(player), id)}
-        if not encode(account, state) then tell(player, 'Commission save not verified. Check status before retrying.'); return end
+        if not encode(account, key, state) then tell(player, 'Commission save not verified. Check status before retrying.'); return end
         tell(player, 'Commission accepted. Collect both passes and offload the batch before Office review.')
-        Field.status(player, state.field, '/gsauniversity')
+        Field.status(player, state.field, command)
         return
     end
     if not raw then
-        tell(player, action == 'cancel' and 'No commission to cancel.' or 'Accept this commission with /gsauniversity accept.')
+        tell(player, action == 'cancel' and 'No commission to cancel.' or 'Accept this commission with ' .. command .. ' accept.')
         return
     end
-    local ok, state = pcall(restore, raw)
+    local ok, state = pcall(restore, raw, id)
     if not ok then tell(player, 'Could not verify the saved commission. No review or changes were made.'); return end
     if state.submission ~= nil and action ~= 'status' and action ~= 'review' and action ~= 'claim' then
         tell(player, 'This commission was already submitted. Its accepted evidence is read-only.')
         return
     end
     if action == 'cancel' then
-        if option ~= 'confirm' then tell(player, 'Use /gsauniversity cancel confirm to remove this commission.'); return end
+        if option ~= 'confirm' then tell(player, 'Use ' .. command .. ' cancel confirm to remove this commission.'); return end
         if setAccountData(account, key, false) and not getAccountData(account, key) then tell(player, 'Commission cleared.')
         else tell(player, 'Cancellation could not be verified. Check status.'); end
         return
     end
     local field = state.field
     if action == 'status' then
-        Field.status(player, field, '/gsauniversity')
+        Field.status(player, field, command)
         local copy = state.protected and W.restore(J.decode(state.protected), id)
         tell(player, string.format('Protected exposures: %d; field exposures: %d.', copy and #copy.exposures or 0, #field.exposures))
         if state.award then
             tell(player, string.format('Career award recorded: %d Coords, %d XP and %d University reputation.',
                 state.award.coords, state.award.xp, state.award.university_reputation))
         elseif state.submission then
-            tell(player, 'Submission accepted. Receipt saved; use /gsauniversity claim at the desk.')
+            tell(player, 'Submission accepted. Receipt saved; use ' .. command .. ' claim at the desk.')
         else guide_desk(player, field) end
     elseif action == 'claim' then
         if not at_desk(player, field) then guide_desk(player, field); return end
         if not state.submission then tell(player, 'Submit an approved batch before claiming a career award.'); return end
         if state.award then tell(player, 'This University award was already claimed. No extra credit.'); return end
-        local report = evaluate_copy(state.protected)
-        state.award = award_for(state, report)
+        local report = evaluate_copy(state.protected, id)
+        state.award = award_for(state, report, id)
         if not state.award then tell(player, 'The approved receipt could not be quoted. No career award issued.'); return end
-        if not encode(account, state) then tell(player, 'Career award save was not verified. Check status before retrying.'); return end
+        if not encode(account, key, state) then tell(player, 'Career award save was not verified. Check status before retrying.'); return end
         tell(player, string.format('Career award recorded: %d Coords, %d XP and %d University reputation.',
             state.award.coords, state.award.xp, state.award.university_reputation))
     elseif action == 'capture' then
         Field.capture(player, field, function(updated)
             state.field = updated
-            return encode(account, state)
-        end, '/gsauniversity')
+            return encode(account, key, state)
+        end, command)
     elseif action == 'redact' then
         local count = #field.exposures
         if count == 0 then tell(player, 'Collect images before reviewing privacy.'); return end
         if field.redacted_through == count then tell(player, 'Current field images are already reviewed.'); return end
         field.redacted_through = count
-        tell(player, encode(account, state) and 'Field copies redacted. Offload to change the protected batch.'
+        tell(player, encode(account, key, state) and 'Field copies redacted. Offload to change the protected batch.'
             or 'Privacy review save was not verified. Check status.')
     elseif action == 'offload' then
         if not at_desk(player, field) then guide_desk(player, field); return end
@@ -190,12 +225,12 @@ addCommandHandler('gsauniversity', function(player, _, action, option)
         local sha = digest(copy)
         if not sha then tell(player, 'Could not checksum the field copy. The prior batch was kept.'); return end
         state.protected, state.protected_sha = copy, sha
-        tell(player, encode(account, state) and 'Protected copy verified. Offload is not Office approval.'
+        tell(player, encode(account, key, state) and 'Protected copy verified. Offload is not Office approval.'
             or 'Offload was not verified. Check status; no approval or payment was issued.')
     elseif action == 'review' or action == 'submit' then
         if not at_desk(player, field) then guide_desk(player, field); return end
         if not state.protected then tell(player, 'Offload first. Office review never uses unprotected field evidence.'); return end
-        local report, qc = evaluate_copy(state.protected)
+        local report, qc = evaluate_copy(state.protected, id)
         if qc.status ~= 'approved' then
             tell(player, failures[qc.reason] or 'Protected Office review did not pass.')
             return
@@ -208,9 +243,9 @@ addCommandHandler('gsauniversity', function(player, _, action, option)
                 quote.coords, quote.xp, quote.university_reputation)) end
             return
         end
-        state.submission = submission_for(state, report)
-        if not encode(account, state) then tell(player, 'Submission save was not verified. Check status before retrying.'); return end
-        tell(player, 'Submission accepted. The receipt names the protected batch. Use /gsauniversity claim to record the career award.')
+        state.submission = submission_for(state, report, id)
+        if not encode(account, key, state) then tell(player, 'Submission save was not verified. Check status before retrying.'); return end
+        tell(player, 'Submission accepted. The receipt names the protected batch. Use ' .. command .. ' claim to record the career award.')
     else
         tell(player, 'Use /gsauniversity to see the commission controls.')
     end

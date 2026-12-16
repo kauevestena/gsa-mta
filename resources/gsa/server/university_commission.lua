@@ -1,5 +1,5 @@
 -- A bounded optional commission. Field collection, protected copy, and
--- Office review are separate actions; career settlement is not enabled yet.
+-- Office review and submission are separate; career settlement is not enabled.
 local W, J, Field = GSA.sidewalk, GSA.codec, GSA.university_field
 local id = 'proc_calcadas_sidewalks_loop_b_3'
 local key = 'gsa.university.commission.loop_b_3.v1'
@@ -22,6 +22,18 @@ local function digest(bytes)
     end
 end
 
+local function evaluate_copy(bytes)
+    local copy = W.restore(J.decode(bytes), id)
+    local report = W.report(copy, W.build(copy))
+    return report, W.evaluate(report, id)
+end
+
+local function submission_for(state, report)
+    return {version=1, offer_id=id, protected_sha=state.protected_sha,
+        review_policy='mta-sidewalk-inventory-v1', status='accepted',
+        feature_ids=report.feature_ids, check_pairs=report.check_pairs}
+end
+
 local function restore(raw)
     local state = J.decode(raw)
     assert(type(state) == 'table' and state.version == 1, 'Unsupported commission save')
@@ -37,6 +49,12 @@ local function restore(raw)
         end
     else
         assert(state.protected_sha == nil, 'Unexpected protected digest')
+    end
+    if state.submission ~= nil then
+        assert(state.protected ~= nil, 'Submission without protected evidence')
+        local report, qc = evaluate_copy(state.protected)
+        assert(qc.status == 'approved' and J.encode(state.submission) == J.encode(submission_for(state, report)),
+            'Submission receipt does not match approved evidence')
     end
     return state
 end
@@ -68,7 +86,7 @@ addCommandHandler('gsauniversity', function(player, _, action, option)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
     if not action then
         tell(player, 'University optional sidewalk commission: segments 05, 07 and 08. Use /gsauniversity accept to begin.')
-        tell(player, 'Commands: status, capture, redact, offload, review. Use the camera on foot; career payment is not enabled.')
+        tell(player, 'Commands: status, capture, redact, offload, review, submit. Use the camera on foot; career payment is not enabled.')
         return
     end
     local account = getPlayerAccount(player)
@@ -86,22 +104,29 @@ addCommandHandler('gsauniversity', function(player, _, action, option)
         Field.status(player, state.field, '/gsauniversity')
         return
     end
+    if not raw then
+        tell(player, action == 'cancel' and 'No commission to cancel.' or 'Accept this commission with /gsauniversity accept.')
+        return
+    end
+    local ok, state = pcall(restore, raw)
+    if not ok then tell(player, 'Could not verify the saved commission. No review or changes were made.'); return end
+    if state.submission ~= nil and action ~= 'status' and action ~= 'review' then
+        tell(player, 'This commission was already submitted. Its accepted evidence is read-only.')
+        return
+    end
     if action == 'cancel' then
         if option ~= 'confirm' then tell(player, 'Use /gsauniversity cancel confirm to remove this commission.'); return end
-        if not raw then tell(player, 'No commission to cancel.'); return end
         if setAccountData(account, key, false) and not getAccountData(account, key) then tell(player, 'Commission cleared.')
         else tell(player, 'Cancellation could not be verified. Check status.'); end
         return
     end
-    if not raw then tell(player, 'Accept this commission with /gsauniversity accept.'); return end
-    local ok, state = pcall(restore, raw)
-    if not ok then tell(player, 'Could not verify the saved commission. No review or changes were made.'); return end
     local field = state.field
     if action == 'status' then
         Field.status(player, field, '/gsauniversity')
         local copy = state.protected and W.restore(J.decode(state.protected), id)
         tell(player, string.format('Protected exposures: %d; field exposures: %d.', copy and #copy.exposures or 0, #field.exposures))
-        guide_desk(player, field)
+        if state.submission then tell(player, 'Submission accepted. Receipt saved; career payment is not enabled.')
+        else guide_desk(player, field) end
     elseif action == 'capture' then
         Field.capture(player, field, function(updated)
             state.field = updated
@@ -124,18 +149,22 @@ addCommandHandler('gsauniversity', function(player, _, action, option)
         state.protected, state.protected_sha = copy, sha
         tell(player, encode(account, state) and 'Protected copy verified. Offload is not Office approval.'
             or 'Offload was not verified. Check status; no approval or payment was issued.')
-    elseif action == 'review' then
+    elseif action == 'review' or action == 'submit' then
         if not at_desk(player, field) then guide_desk(player, field); return end
         if not state.protected then tell(player, 'Offload first. Office review never uses unprotected field evidence.'); return end
-        local copy = W.restore(J.decode(state.protected), id)
-        local report = W.report(copy, W.build(copy))
-        local qc = W.evaluate(report, id)
-        if qc.status == 'approved' then
+        local report, qc = evaluate_copy(state.protected)
+        if qc.status ~= 'approved' then
+            tell(player, failures[qc.reason] or 'Protected Office review did not pass.')
+            return
+        end
+        if action == 'review' then
             tell(player, string.format('Protected Office review passed: %d segments, relative RMSE %.3f m. No payout or story credit.',
                 report.feature_count, report.relative_rmse_m))
-        else
-            tell(player, failures[qc.reason] or 'Protected Office review did not pass.')
+            return
         end
+        state.submission = submission_for(state, report)
+        if not encode(account, state) then tell(player, 'Submission save was not verified. Check status before retrying.'); return end
+        tell(player, 'Submission accepted. The University receipt names the approved protected batch. No payout or story credit.')
     else
         tell(player, 'Use /gsauniversity to see the commission controls.')
     end

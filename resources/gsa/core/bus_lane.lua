@@ -9,6 +9,32 @@ local legs = {
     {500900,7400900,501130,7400900}
 }
 
+local stops={
+    {'bus_stop_port_01','port',500906,7401030},
+    {'bus_stop_port_02','port',500906,7401070},
+    {'bus_stop_port_03','port',500906,7401110},
+    {'bus_stop_waterfront_01','waterfront',501030,7400906},
+    {'bus_stop_waterfront_02','waterfront',501070,7400906},
+    {'bus_stop_waterfront_03','waterfront',501110,7400906}
+}
+
+-- Return fresh world geometry for the declared original-map simulation.
+-- Reconstruction receives image features and estimated poses, not this data.
+function B.reference_stops()
+    local out={}
+    for i,stop in ipairs(stops) do
+        out[i]={id=stop[1],region=stop[2],class='traffic_sign',center_enu_m={stop[3],stop[4],102},
+            size_enu_m={0.8,0.8,1.2},tags={'sign','bus_stop'}}
+    end
+    return out
+end
+
+function B.required_stop_ids()
+    local ids={}
+    for i,stop in ipairs(stops) do ids[i]=stop[1] end
+    return ids
+end
+
 local function finite(x)
     return type(x)=='number' and x==x and math.abs(x)<math.huge
 end

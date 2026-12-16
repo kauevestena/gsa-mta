@@ -2,7 +2,7 @@
 -- playable client, persistence, or a test of the engine's vehicle dynamics.
 local root=assert(arg[1])
 for _,m in ipairs({'codec','science','calibration','lidar','navigation','tunnel_pose',
-    'tunnel_slice','tunnel_capture','tunnel_buffer','tunnel_surfaces','tunnel_returns','tunnel_custody',
+    'tunnel_slice','tunnel_capture','tunnel_buffer','tunnel_chunks','tunnel_surfaces','tunnel_returns','tunnel_custody',
     'tunnel_coverage','tunnel_vertical','tunnel_office'}) do dofile(root..'/core/'..m..'.lua') end
 local N,C,R,Office=GSA.navigation,GSA.tunnel_capture,GSA.tunnel_returns,GSA.tunnel_office
 local n=7401820
@@ -30,9 +30,36 @@ for tick=1,120+4960+123 do
         assert(buffers[i]:append(slice,total-#slice.returns-buffers[i]:counts(),48)~=nil)
     end
 end
+local J,Chunks=GSA.codec,GSA.tunnel_chunks
+-- The native preparation test uses genuine SHA-256. This pure replay's
+-- compact hash stub exercises integrity and ordering without engine APIs.
+local function offline_hash(bytes)
+    local n,half=#bytes,math.floor(#bytes/2)
+    return string.format('%016x%016x%016x%016x',n,bytes:byte(1),bytes:byte(half),bytes:byte(n))
+end
 for i=1,5 do
-    counts[i]=buffers[i]:counts()
-    batches[i]=buffers[i]:pending_snapshot()
+    local n,storage,slice_count=buffers[i]:counts()
+    counts[i]=n
+    local original=buffers[i]:pending_snapshot()
+    local id='route-'..i
+    local prepare=Chunks.prepare(id,n,slice_count,function(j) return original[j] end,offline_hash)
+    local data,receipt={},nil
+    while not receipt do
+        local kind,item=prepare.step(128)
+        if kind=='chunk' then
+            data[item.ordinal]=item.bytes
+        elseif kind=='complete' then
+            receipt=item
+        else
+            assert(kind=='progress')
+        end
+    end
+    assert(Chunks.check_manifest(receipt,offline_hash))
+    for index,bytes in ipairs(data) do assert(Chunks.check_chunk(receipt.manifest,index,bytes,offline_hash)) end
+    local joined=table.concat(data)
+    assert(joined==J.encode({id=id,contract='HIST-06',schema_version=1,return_count=n,
+        lidar_slices=original,storage_units=storage}),'chunking altered canonical raw packets')
+    batches[i]=J.decode(joined).lidar_slices
 end
 local function review(skip)
     local snapshot={machine_protected_batch_ids={},manifest_batch_ids={},artifacts={}}

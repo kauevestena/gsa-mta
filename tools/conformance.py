@@ -162,6 +162,7 @@ def main():
     run(args.lua, str(ROOT / "tests/tunnel_returns.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_pending_buffer.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_verified_offload.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/tunnel_chunked_offload.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_full_route.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_slice.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_fixed_transform.lua"), str(resource))

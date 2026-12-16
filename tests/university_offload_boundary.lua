@@ -5,6 +5,7 @@ local J = GSA.codec
 local key = 'gsa.university.commission.loop_b_3.v1'
 local key7 = 'gsa.university.commission.loop_b_7.v1'
 local key2 = 'gsa.university.commission.loop_a_2.v1'
+local key8 = 'gsa.university.commission.loop_a_8.v1'
 local handlers, chat = {}, {}
 local policy, writes = 'normal', 0
 local next_read_unverified
@@ -35,7 +36,7 @@ function getAccountData(ac,k)
     return ac[k] or false
 end
 function setAccountData(ac,k,v)
-    assert(k == key or k == key7 or k == key2)
+    assert(k == key or k == key7 or k == key2 or k == key8)
     if policy == 'deny' then return false end
     if policy == 'pretend' then return true end
     ac[k]=v
@@ -397,3 +398,46 @@ assert(J.decode(receipt2).submission.feature_ids[3]=='sidewalk_seg_04')
 action(at7,'claim','already claimed',nil,'2')
 assert(at7.account[key2]==receipt2 and at7.account[key7]==receipt7 and at7.account[key]==prior3)
 print('GSA_MTA_UNIVERSITY_LOOP_A2_PASS actual deployment gate, bike pose, 01/02/04, and one verified award')
+
+-- The four-segment bicycle offer must not inherit seed 2's missing-segment
+-- set or its receipt. A new setup and a dismount change only the active field.
+local before8 = writes
+action(at7,'accept','Ride your owned campaign bicycle outdoors',nil,'8')
+assert(at7.account[key8]==nil and writes==before8)
+bike.driver,at7.vehicle=at7,bike
+at7.x,at7.y,at7.z=300,-80,4
+bike.x,bike.y,bike.z=300,-80,4
+action(at7,'accept','Commission accepted',nil,'8')
+action(at7,'status','0/4 segments',nil,'8')
+local function expose8(segment, pass)
+    bike.x,bike.y,bike.z=298+segment*25,-80+2*(pass-1),4
+    action(at7,'capture','saved.',nil,'8')
+end
+for _,i in ipairs({0,1,2,4}) do expose8(i,1); expose8(i,2) end
+action(at7,'status','3/4 segments',nil,'8')
+bike.driver=nil
+at7.vehicle=false
+action(at7,'redact','Field copies redacted',nil,'8')
+action(at7,'offload','Protected copy verified',nil,'8')
+action(at7,'review','all assigned segments',nil,'8')
+action(at7,'submit','all assigned segments',nil,'8')
+assert(University.earned(at7.account).coords==910)
+bike.driver,at7.vehicle=at7,bike
+expose8(3,1); expose8(3,2)
+action(at7,'status','4/4 segments',nil,'8')
+bike.driver=nil
+at7.vehicle=false
+action(at7,'redact','Field copies redacted',nil,'8')
+action(at7,'offload','Protected copy verified',nil,'8')
+action(at7,'review','MTA quality quote: 320 Coords, 95 XP and 1 University reputation',nil,'8')
+action(at7,'submit','Submission accepted',nil,'8')
+action(at7,'claim','Career award recorded: 320 Coords, 95 XP and 1 University reputation',nil,'8')
+local receipt8=at7.account[key8]
+local payload8=J.decode(receipt8)
+assert(payload8.field.offer_id=='proc_calcadas_sidewalks_loop_a_8' and payload8.field.anchor[1]==300)
+assert(table.concat(payload8.submission.feature_ids,',')=='sidewalk_seg_01,sidewalk_seg_02,sidewalk_seg_03,sidewalk_seg_04')
+action(at7,'claim','already claimed',nil,'8')
+local total8=University.earned(at7.account)
+assert(total8.coords==1230 and total8.xp==370 and total8.university_reputation==4)
+assert(at7.account[key8]==receipt8 and at7.account[key2]==receipt2 and at7.account[key7]==receipt7 and at7.account[key]==prior3)
+print('GSA_MTA_UNIVERSITY_LOOP_A8_PASS four-segment bicycle route, failure at 3/4, and independent credit')

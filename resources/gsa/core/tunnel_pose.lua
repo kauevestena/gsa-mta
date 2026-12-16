@@ -63,6 +63,15 @@ function Pose.capture(position, heading_rad, tick, navigation)
     end
     local station = nearest_station(e)
     local origin = station_origin(station)
+    local observed = Pose.observe_station(position, heading_rad, tick, station, origin)
+    observed.zupt_portal = portal
+    return observed
+end
+
+-- The original portal and worksite use the same orthogonal beacons. These
+-- primitives do not select a station, corridor or stationary portal tag.
+function Pose.observe_station(position, heading_rad, tick, station, origin)
+    local e, n, u = position[1], position[2], position[3]
     local x, y = 0.8 * math.cos(heading_rad), 0.8 * math.sin(heading_rad)
     local function antenna(sign, salt)
         local de = e + sign*x - origin[1]
@@ -74,7 +83,7 @@ function Pose.capture(position, heading_rad, tick, navigation)
         return {origin=range(de,dn,du,0), east=range(de-EAST_OFFSET,dn,du,1),
             north=range(de,dn-NORTH_OFFSET,du,2), up=range(de,dn,du-UP_OFFSET,3)}
     end
-    return {station=station, front=antenna(1,0), rear=antenna(-1,4), zupt_portal=portal}
+    return {station=station, front=antenna(1,0), rear=antenna(-1,4)}
 end
 
 local function valid_range(x)
@@ -100,11 +109,8 @@ function Pose.solve(observation, time_s)
     assert(finite(station) and station % 1 == 0 and station >= 0 and station <= LAST_STATION
         and (portal == nil or portal == 0 or portal == 1), 'invalid tunnel station or portal')
     local origin = station_origin(station)
-    local f, r = locate(observation.front, origin), locate(observation.rear, origin)
-    local e, n, u = f[1]-r[1], f[2]-r[2], f[3]-r[3]
-    local baseline = math.sqrt(e*e + n*n + u*u)
-    assert(baseline >= 1.5 and baseline <= 1.7, 'inconsistent tunnel range baseline')
-    local at = {(f[1]+r[1])/2, (f[2]+r[2])/2, (f[3]+r[3])/2}
+    local solution = Pose.solve_station(observation, time_s, origin)
+    local at = solution.position_enu_m
     assert(math.abs(at[2] - CENTER_NORTH) <= 2.1, 'estimated position outside tunnel lane')
 
     -- A range solution may validate a recorded stationary update, never infer it.
@@ -112,8 +118,18 @@ function Pose.solve(observation, time_s)
         assert(portal_at(at[1], at[2], at[3], 2.05) == portal, 'recorded stop does not match estimated portal')
     end
 
+    solution.zupt_portal = portal
+    return solution
+end
+
+function Pose.solve_station(observation, time_s, origin)
+    local f, r = locate(observation.front, origin), locate(observation.rear, origin)
+    local e, n, u = f[1]-r[1], f[2]-r[2], f[3]-r[3]
+    local baseline = math.sqrt(e*e + n*n + u*u)
+    assert(baseline >= 1.5 and baseline <= 1.7, 'inconsistent tunnel range baseline')
+    local at = {(f[1]+r[1])/2, (f[2]+r[2])/2, (f[3]+r[3])/2}
     local yaw = atan2(n, e)
     return {time_s = time_s, position_enu_m = at,
         body_to_map_xyzw = {0, 0, math.sin(yaw/2), math.cos(yaw/2)},
-        heading_rad = yaw, zupt_portal = portal}
+        heading_rad = yaw}
 end

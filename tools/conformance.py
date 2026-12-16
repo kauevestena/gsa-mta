@@ -204,6 +204,9 @@ def main():
     works_geometry = spec / "fixtures/hist-10-works-geometry/0.1.0"
     run(args.lua, str(ROOT / "tests/port_works_geometry.lua"), str(resource),
         str(works_geometry / "inputs.json"), str(works_geometry / "expected.json"))
+    works_range = spec / "fixtures/hist-10-works-range/0.1.0"
+    run(args.lua, str(ROOT / "tests/port_works_range.lua"), str(resource),
+        str(works_range / "inputs.json"), str(works_range / "expected.json"))
     works_transfer = spec / "fixtures/hist-10-field-transfer/0.1.0"
     run(args.lua, str(ROOT / "tests/port_works_transfer.lua"), str(resource),
         str(works_transfer / "inputs.json"), str(works_transfer / "expected.json"))

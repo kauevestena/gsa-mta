@@ -100,16 +100,23 @@ function University.earned(account)
     return total
 end
 
-local function at_desk(player, survey)
-    if not Field.walking(player) or getElementDimension(player) ~= survey.dimension
-            or getElementInterior(player) ~= survey.interior then return false end
+local function in_desk_reach(player, survey)
     local x, y, z = getElementPosition(player)
     return (x-survey.anchor[1])^2 + (y-survey.anchor[2])^2 <= 2.5^2 and math.abs(z-survey.anchor[3]) <= 1.5
+end
+
+local function at_desk(player, survey)
+    return Field.walking(player) and getElementDimension(player) == survey.dimension
+        and getElementInterior(player) == survey.interior and in_desk_reach(player, survey)
 end
 
 local function guide_desk(player, survey)
     if getElementDimension(player) ~= survey.dimension or getElementInterior(player) ~= survey.interior then
         tell(player, 'Return to the original dimension and interior to use the temporary field desk.')
+        return
+    end
+    if in_desk_reach(player, survey) and getPedOccupiedVehicle(player) then
+        tell(player, 'You are at the field desk. Get off the vehicle and retry on foot.')
         return
     end
     local x, y = getElementPosition(player)

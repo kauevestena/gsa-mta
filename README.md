@@ -127,6 +127,12 @@ Use `/gsauniversity accept` for the separate starter commission with protected e
 
 Loop A seed 2 uses the campaign bicycle and surveys segments 01, 02 and 04. Use `/gsastorybike` to deploy the bicycle you own, then mount it as the rider. On level outdoor ground, use `/gsauniversity 2 accept` to set up the route and its field desk. Follow `/gsauniversity 2 status` and use `/gsauniversity 2 capture` while riding your own bicycle, stopping at each station so the image stays sharp. Cover both passes and the published controls. Use the same prefix for `redact`, `offload`, `review`, `submit` and `claim`; dismount at the original desk for offload, review, submission and claiming. A borrowed bicycle or passenger seat does not qualify. For seed 8, use the same commands with `/gsauniversity 8`. It adds segment 03 and tracks a separate setup, protected batch, and receipt. The Lua regression covers this workflow; a native client ride is still pending.
 
+### HIST-10 · Ghost Construction reference
+
+Use `/gsastory hist-10` for the original [briefing handoff](https://github.com/kauevestena/gsa-spec/blob/e3566d37c54a8111849685f1282f4101468d86aa/specs/progression.md#hist-10--ghost-construction--briefing-handoff). City Hall is the client and Dona Clara leads. The original Calm City upload has the same survey and delivery checks without the Cement Cartel pursuit. Reading this reference does not start HIST-10, unlock the van or finale, or write campaign state.
+
+### HIST-11 · The Great Survey reference
+
 Read Arnaldo's original finale briefing with `/gsastory hist-11`. In the private `/gsafinalepractice` drill, compare `before`, `after`, and `profile`. Four uploads can still leave Serra uncovered, and a point cloud can pass while its pavement profile fails. The [shared four-sector witness](https://github.com/kauevestena/gsa-spec/blob/a3f04849ee3211756390a690ba9c3e2283b42e05/specs/hist-11-sector-delivery-conformance.md) drives the same bounded Office review. This does not capture or upload real surveys, settle the finale or unlock anything.
 
 ## Synthetic MMS training (engine smoke pending)

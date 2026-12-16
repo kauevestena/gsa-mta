@@ -132,6 +132,40 @@ assert(writes == before_tunnel_writes and GSA.codec.encode(player.account) == tu
     and GSA.codec.encode(guest.account) == tunnel_guest_bytes)
 chat = {}
 
+local ghost_account_bytes = GSA.codec.encode(player.account)
+local ghost_guest_bytes = GSA.codec.encode(guest.account)
+local ghost_writes, ghost_chat = writes, #chat
+commands.gsastory(false, 'gsastory', 'hist-10')
+commands.gsastorystart(false, 'gsastorystart', 'hist-10')
+assert(#chat == ghost_chat)
+commands.gsastory(player, 'gsastory', 'hist-10')
+assert(#chat == ghost_chat + 5
+    and chat[ghost_chat+1].message == '[GSA Story] HIST-10: Ghost Construction is not playable in MTA yet.'
+    and chat[ghost_chat+2].message:find('City Hall', 1, true)
+    and chat[ghost_chat+2].message:find('Kombi LiDAR', 1, true)
+    and chat[ghost_chat+2].message:find('Dona Clara leads', 1, true)
+    and chat[ghost_chat+3].message:find('calibrated field upload before Office review', 1, true)
+    and chat[ghost_chat+4].message:find('not the upload or survey checks', 1, true)
+    and chat[ghost_chat+5].message:find('Only Office approval', 1, true)
+    and chat[ghost_chat+5].message:find('van still requires reputation', 1, true))
+for j = ghost_chat + 1, #chat do
+    assert(chat[j].recipient == player and #chat[j].message < 200)
+end
+commands.gsastory(guest, 'gsastory', 'HIST-10')
+for j = 1, 5 do
+    assert(chat[ghost_chat+5+j].message == chat[ghost_chat+j].message
+        and chat[ghost_chat+5+j].recipient == guest)
+end
+commands.gsastorystart(player, 'gsastorystart', 'hist-10', 'ordinary')
+commands.gsastorystart(guest, 'gsastorystart', 'HIST-10', 'calm')
+assert(#chat == ghost_chat + 12
+    and chat[#chat-1].recipient == player and chat[#chat].recipient == guest
+    and chat[#chat-1].message == chat[ghost_chat+1].message and chat[#chat].message == chat[ghost_chat+1].message)
+assert(writes == ghost_writes and GSA.codec.encode(player.account) == ghost_account_bytes
+    and GSA.codec.encode(guest.account) == ghost_guest_bytes)
+print('GSA_MTA_GHOST_CONSTRUCTION_BRIEFING_PASS')
+chat = {}
+
 commands.gsastory(player, 'gsastory', 'hist-11')
 assert(#chat == 4 and chat[1].message:find('not playable in MTA yet', 1, true)
     and chat[2].message:find('City Hall', 1, true) and chat[2].message:find('Arnaldo', 1, true)

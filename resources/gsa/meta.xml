@@ -34,6 +34,7 @@
     <script src="server/main.lua" type="server" />
     <script src="server/facades.lua" type="server" />
     <script src="server/story.lua" type="server" />
+    <script src="server/tunnel_chunk_store.lua" type="server" />
     <script src="server/drainage.lua" type="server" />
     <script src="server/story_shop.lua" type="server" />
     <script src="server/story_vehicles.lua" type="server" />

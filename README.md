@@ -203,3 +203,20 @@ bytes eligible for Office review. The full recorded route now encodes and
 verifies chunks, proves exact canonical byte equality, and feeds only the
 decoded packets to the existing synthetic protected-evidence cases. Opening
 a production store and committing a batch over multiple ticks remain separate.
+
+The [native chunk store](resources/gsa/server/tunnel_chunk_store.lua) uses an
+isolated SQLite database and completion callbacks. Staged rows are immutable;
+a duplicate ordinal must contain the exact same authenticated bytes. A
+single committed manifest makes all ordered chunks visible together. Both
+manifest and chunk reads verify recorded checksums. This is a storage
+adapter only, not an account or vehicle unload command. The existing
+campaign machine still has to confirm protection independently.
+
+The ordinary CI suite runs a disk-backed replay against the same SQL text.
+The optional [native probe](tests/tunnel_chunk_store_native.lua) is not
+loaded by the resource. To repeat it, use a fresh disposable MTA server
+bound only to loopback with HTTP disabled. Add the probe after the core
+and storage scripts in the disposable resource, substituting its
+`__PHASE__` marker with `stage`, `commit`, then `restore`, and restart
+the same disposable server/data directory between runs. Never load the
+probe on a live server or reuse a live player database.

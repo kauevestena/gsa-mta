@@ -131,6 +131,8 @@ Loop A seed 2 uses the campaign bicycle and surveys segments 01, 02 and 04. Use 
 
 Use `/gsastory hist-10` for the original [briefing handoff](https://github.com/kauevestena/gsa-spec/blob/e3566d37c54a8111849685f1282f4101468d86aa/specs/progression.md#hist-10--ghost-construction--briefing-handoff). City Hall is the client and Dona Clara leads. The original Calm City upload has the same survey and delivery checks without the Cement Cartel pursuit. Reading this reference does not start HIST-10, unlock the van or finale, or write campaign state.
 
+The [isolated Office replay](https://github.com/kauevestena/gsa-spec/blob/85da9f5dedb9186f243b72b9f3bd77125508299a/specs/hist-10-works-delivery-conformance.md) checks prepared side counts, cloud quality, protection, and input presence. A missing side can fail despite 90% overall coverage. This replay does not take live scans or process a campaign delivery.
+
 ### HIST-11 · The Great Survey reference
 
 Read Arnaldo's original finale briefing with `/gsastory hist-11`. In the private `/gsafinalepractice` drill, compare `before`, `after`, and `profile`. Four uploads can still leave Serra uncovered, and a point cloud can pass while its pavement profile fails. The [shared four-sector witness](https://github.com/kauevestena/gsa-spec/blob/a3f04849ee3211756390a690ba9c3e2283b42e05/specs/hist-11-sector-delivery-conformance.md) drives the same bounded Office review. This does not capture or upload real surveys, settle the finale or unlock anything.

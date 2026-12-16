@@ -77,6 +77,7 @@ local first=p.account[key]
 action(p,'accept','already accepted')
 action(p,'offload','No field exposures')
 action(p,'review','Offload first')
+action(p,'submit','Offload first')
 action(another,'review','Accept this commission')
 assert(p.account[key] == first and writes==1)
 p.dimension=1
@@ -93,6 +94,7 @@ desk()
 action(p,'offload','Protected copy verified')
 local weak=snap().protected
 action(p,'review','Redact the field batch')
+action(p,'submit','Redact the field batch')
 action(p,'redact','Field copies redacted')
 action(p,'review','Redact the field batch') -- live masks cannot change protected copy
 assert(snap().protected==weak)
@@ -105,6 +107,7 @@ expose(0,2)
 desk()
 action(p,'redact','Offload to change the protected batch')
 action(p,'review','all assigned segments') -- complete field batch still ignored
+action(p,'submit','all assigned segments')
 local ready=p.account[key]
 for _,failure in ipairs({'deny','pretend'}) do
     policy=failure
@@ -142,3 +145,52 @@ action(p,'cancel','Commission cleared','confirm')
 p.account[key]=nil
 assert(J.encode(p.account)==initial)
 print('GSA_MTA_UNIVERSITY_PROTECTED_OFFLOAD_PASS field isolation, readback, rework, reload and no payout')
+
+-- Reload the tested approved draft into a disposable session, preserving the
+-- legacy state encoding and independent practice/story/fleet keys.
+p=person()
+p.account[key]=after
+local startWrites=writes
+p.x=23
+action(p,'submit','Field desk at the setup point')
+desk()
+p.vehicle=true
+action(p,'submit','Field desk at the setup point')
+p.vehicle=false
+p.dimension=5
+action(p,'submit','original dimension and interior')
+p.dimension=0
+for _,failure in ipairs({'deny','pretend'}) do
+    policy=failure
+    action(p,'submit','Submission save was not verified')
+    assert(p.account[key]==after and writes==startWrites)
+end
+policy='normal'
+action(p,'submit','Submission accepted')
+local submitted=p.account[key]
+local stored=snap()
+assert(submitted~=after and writes==startWrites+1)
+assert(stored.protected==J.decode(after).protected and stored.protected_sha==J.decode(after).protected_sha)
+assert(stored.submission.offer_id=='proc_calcadas_sidewalks_loop_b_3' and stored.submission.status=='accepted')
+assert(stored.submission.protected_sha==stored.protected_sha and stored.submission.review_policy=='mta-sidewalk-inventory-v1')
+assert(table.concat(stored.submission.feature_ids,',')=='sidewalk_seg_05,sidewalk_seg_07,sidewalk_seg_08')
+assert(stored.submission.check_pairs>=1)
+assert(stored.submission.coords==nil and stored.submission.xp==nil)
+for _,verb in ipairs({'submit','capture','redact','offload','cancel'}) do
+    action(p,verb,'read-only','confirm')
+    assert(p.account[key]==submitted and writes==startWrites+1)
+end
+p={x=20,y=40,z=2,account=p.account}
+action(p,'status','Receipt saved')
+action(p,'review','No payout or story credit')
+action(another,'submit','Accept this commission')
+local corrupt_submission=snap()
+corrupt_submission.submission.protected_sha=string.rep('0',64)
+p.account[key]=J.encode(corrupt_submission)
+local tampered=p.account[key]
+action(p,'status','Could not verify')
+action(p,'cancel','Could not verify','confirm')
+assert(p.account[key]==tampered and writes==startWrites+1)
+p.account[key]=nil
+assert(J.encode(p.account)==initial)
+print('GSA_MTA_UNIVERSITY_SUBMISSION_PASS verified readback, immutable evidence binding, no duplicate or campaign payout')

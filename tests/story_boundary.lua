@@ -42,6 +42,8 @@ function getElementVelocity(element) return element.vx or 0, element.vy or 0, el
 
 dofile(resource .. '/server/story.lua')
 dofile(resource .. '/server/drainage.lua')
+dofile(resource .. '/server/optional_sidewalk.lua')
+dofile(resource .. '/server/university_commission.lua')
 dofile(resource .. '/server/story_shop.lua')
 local Story, P = GSA.story, GSA.progression
 local drainage_key = 'gsa.story.hist02.v1'

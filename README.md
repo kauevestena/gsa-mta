@@ -173,3 +173,15 @@ For an in-client check, start the facade contract near sloped ground, acquire on
 An approved facade delivery records stars (1 for approved, 2 when independent RMSE is within 0.05 m) and pays 400 Coords once into a per-account fleet ledger (`gsa.fleet.v1`). `/gsafleet` lists owned platforms, balance and best stars; `/gsabuy <platform>` buys a platform whose quality and funds requirements are met. Prices and tiers are engine-local teaching values. Platforms are not yet restricted in acquisition, and there are no non-facade products to unlock the later tiers.
 
 The [full recorded HIST-06 replay](tests/tunnel_full_route.lua) drives a synthetic 60 Hz traversal along the original 200 m tunnel and its portal approaches. It uses the real ported navigation updates, measured pulse simulation, authored survey surfaces, capture packet reconstruction, and same-view Office checks. Leaving the west scan batch pending causes a coverage gap even with both stops recorded; leaving the east stop batch pending preserves full road coverage and both vertical gates, but still blocks acceptance. This offline fixture supplies already-inspected custody views. It does not implement actual player driving, the native streamed map, persistence or settlement.
+
+HIST-06 raw capture can use the [server buffer](resources/gsa/core/tunnel_buffer.lua) with the original 48,000
+pending and 160,000 total-return ceilings, and one vehicle storage unit per
+started 1,000 pending returns. The buffer preserves each physical capture tick
+and owns independent raw snapshots; pending data remains outside
+Office processing and can be discarded on vehicle loss. The full tunnel
+replay uses this buffer, then explicitly substitutes synthetic protected batch
+fixtures. Account persistence, verified unload, and native client acquisition
+are not implemented by the buffer.
+The [original buffer](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Engine/World/CityLidarCapture.cs)
+clears pending storage only after [atomic offload at an eligible unload point](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Engine/World/CityFactionHazards.cs#L291-L341);
+the buffer does not bypass that boundary.

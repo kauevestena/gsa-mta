@@ -23,20 +23,37 @@ local function vector(v, n)
     return true
 end
 
+function Slice.valid_mount(mount)
+    if type(mount) ~= 'table' or not vector(mount.lever_arm_body_m, 3)
+        or not vector(mount.sensor_to_body_xyzw, 4) or mount.time_offset_s ~= 0 then return false end
+    local norm2 = 0
+    for i=1,4 do norm2 = norm2 + mount.sensor_to_body_xyzw[i]^2 end
+    return finite(norm2) and norm2 > 0
+end
+
+function Slice.valid_return_array(returns, min, max)
+    if type(returns) ~= 'table' or #returns < min or #returns > max then return false end
+    local count = 0
+    for i in pairs(returns) do
+        if not integer(i, 1, #returns) then return false end
+        count = count + 1
+    end
+    return count == #returns
+end
+
+function Slice.valid_measurement(r)
+    return type(r) == 'table' and finite(r.range_m) and r.range_m > 0 and finite(r.intensity)
+        and r.intensity >= 0 and r.intensity <= 1 and integer(r.total, 1, 3)
+        and integer(r.number, 1, r.total) and type(r.rain) == 'boolean'
+end
+
 function Slice.reconstruct(s)
     assert(type(s) == 'table' and integer(s.tick, 1, max_tick)
         and s.time_s == s.tick / ticks_per_second
         and profiles[s.profile_id] and s.rack_calibrated == true, 'invalid calibrated HIST-06 slice')
     local mount, returns = s.mount, s.returns
-    assert(type(mount) == 'table' and vector(mount.lever_arm_body_m, 3)
-        and vector(mount.sensor_to_body_xyzw, 4) and mount.time_offset_s == 0, 'invalid captured LiDAR mount')
-    local norm2 = 0
-    for i=1,4 do norm2 = norm2 + mount.sensor_to_body_xyzw[i]^2 end
-    assert(finite(norm2) and norm2 > 0, 'invalid captured mount quaternion')
-    assert(type(returns) == 'table' and #returns >= 1 and #returns <= slots, 'invalid HIST-06 return count')
-    for i in pairs(returns) do
-        assert(integer(i, 1, #returns), 'invalid return array index')
-    end
+    assert(Slice.valid_mount(mount), 'invalid captured LiDAR mount')
+    assert(Slice.valid_return_array(returns, 1, slots), 'invalid HIST-06 return count')
 
     -- Neither a stored pose nor an independent check plate is an input.
     local pose = GSA.tunnel_pose.solve(s.tunnel_ranges, s.time_s)
@@ -45,10 +62,8 @@ function Slice.reconstruct(s)
     local samples = {}
     for i=1,#returns do
         local r = returns[i]
-        assert(type(r) == 'table' and finite(r.azimuth_rad) and finite(r.elevation_rad)
-            and finite(r.range_m) and r.range_m > 0 and finite(r.intensity)
-            and r.intensity >= 0 and r.intensity <= 1 and integer(r.total, 1, 3)
-            and integer(r.number, 1, r.total) and type(r.rain) == 'boolean', 'invalid measured LiDAR return')
+        assert(Slice.valid_measurement(r) and finite(r.azimuth_rad) and finite(r.elevation_rad),
+            'invalid measured LiDAR return')
         local cos_el = math.cos(r.elevation_rad)
         input.sensor_point_m = {r.range_m * cos_el * math.cos(r.azimuth_rad),
             r.range_m * cos_el * math.sin(r.azimuth_rad), r.range_m * math.sin(r.elevation_rad)}

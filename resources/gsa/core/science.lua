@@ -57,6 +57,25 @@ function S.transform(input,sensor_time)
     local q=slerp(a.body_to_map_xyzw,b.body_to_map_xyzw,f)
     return add(p,rotate(q,add(input.lever_arm_body_m,rotate(input.sensor_to_body_xyzw,input.sensor_point_m))))
 end
+-- The synchronous pulse packet has one timestamp and zero mount time offset.
+-- Precompute the same single-pose interpolation and unit quaternions as
+-- transform(), while retaining its arithmetic order for every point.
+function S.prepare_fixed_pose_transform(pose, lever_arm_body_m, sensor_to_body_xyzw)
+    local p = pose.position_enu_m
+    local body = unit(slerp(pose.body_to_map_xyzw,pose.body_to_map_xyzw,0))
+    local mount = unit(sensor_to_body_xyzw)
+    local function apply(q,x,y,z)
+        local i,j,k,w=q[1],q[2],q[3],q[4]
+        local tx,ty,tz=(j*z-k*y)*2,(k*x-i*z)*2,(i*y-j*x)*2
+        return x+(tx*w+(j*tz-k*ty)), y+(ty*w+(k*tx-i*tz)), z+(tz*w+(i*ty-j*tx))
+    end
+    return function(point)
+        local x,y,z=apply(mount,point[1],point[2],point[3])
+        x,y,z=apply(body,lever_arm_body_m[1]+x,lever_arm_body_m[2]+y,lever_arm_body_m[3]+z)
+        return {p[1]+x,p[2]+y,p[3]+z}
+    end
+end
+
 function S.rtk(state,p,e)
     assert(type(e.tick)=='number' and e.tick%1==0 and e.tick>=0,'invalid tick')
     assert(not state.tick or e.tick>=state.tick,'nonmonotone tick'); state.tick=e.tick

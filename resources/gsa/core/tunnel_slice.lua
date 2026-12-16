@@ -57,17 +57,15 @@ function Slice.reconstruct(s)
 
     -- Neither a stored pose nor an independent check plate is an input.
     local pose = GSA.tunnel_pose.solve(s.tunnel_ranges, s.time_s)
-    local input = {trajectory={pose}, estimated_time_offset_s=0,
-        lever_arm_body_m=mount.lever_arm_body_m, sensor_to_body_xyzw=mount.sensor_to_body_xyzw}
+    local transform=GSA.science.prepare_fixed_pose_transform(pose,mount.lever_arm_body_m,mount.sensor_to_body_xyzw)
     local samples = {}
     for i=1,#returns do
         local r = returns[i]
         assert(Slice.valid_measurement(r) and finite(r.azimuth_rad) and finite(r.elevation_rad),
             'invalid measured LiDAR return')
         local cos_el = math.cos(r.elevation_rad)
-        input.sensor_point_m = {r.range_m * cos_el * math.cos(r.azimuth_rad),
-            r.range_m * cos_el * math.sin(r.azimuth_rad), r.range_m * math.sin(r.elevation_rad)}
-        local p = assert(GSA.science.transform(input, s.time_s))
+        local p = transform({r.range_m * cos_el * math.cos(r.azimuth_rad),
+            r.range_m * cos_el * math.sin(r.azimuth_rad), r.range_m * math.sin(r.elevation_rad)})
         assert(finite(p[1]) and finite(p[2]) and finite(p[3]), 'nonfinite reconstructed LiDAR point')
         samples[i] = {id=s.tick*slots+i-1, east=p[1], north=p[2], up=p[3], time_s=s.time_s,
             intensity=r.intensity, number=r.number, rain=r.rain}

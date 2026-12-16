@@ -4,6 +4,7 @@ for _, m in ipairs({'codec', 'science', 'camera', 'platform', 'quality', 'facade
 local J = GSA.codec
 local key = 'gsa.university.commission.loop_b_3.v1'
 local key7 = 'gsa.university.commission.loop_b_7.v1'
+local key2 = 'gsa.university.commission.loop_a_2.v1'
 local handlers, chat = {}, {}
 local policy, writes = 'normal', 0
 local next_read_unverified
@@ -34,7 +35,7 @@ function getAccountData(ac,k)
     return ac[k] or false
 end
 function setAccountData(ac,k,v)
-    assert(k == key or k == key7)
+    assert(k == key or k == key7 or k == key2)
     if policy == 'deny' then return false end
     if policy == 'pretend' then return true end
     ac[k]=v
@@ -258,7 +259,7 @@ print('GSA_MTA_UNIVERSITY_CAREER_AWARD_PASS one verified credit, uncertain save 
 local prior3=p.account[key]
 at7={x=160,y=-30,z=5,account=p.account,dimension=2}
 action(at7,'offers','seed 7 also surveys 06')
-action(at7,'accept','Loop A bicycle work is not live yet',nil,'2')
+action(at7,'accept','Ride your owned campaign bicycle outdoors',nil,'2')
 action(at7,'accept','Commission accepted',nil,'7')
 action(at7,'status','0/4 segments',nil,'7')
 local first7=J.decode(at7.account[key7])
@@ -311,3 +312,88 @@ action(another,'accept','Commission accepted')
 assert(Shop.inspect(another).balance==250 and not another.account[key7])
 print('GSA_MTA_UNIVERSITY_LOOP_B7_PASS separate route 05-08, protected receipt, and once-only award')
 print('GSA_MTA_UNIVERSITY_PROGRESS_TOTALS_PASS seed 3 uses three, seed 7 uses four')
+
+-- Exercise the real deployed-vehicle gate. Only the engine, not the service's
+-- rider/account/bicycle check, is doubled. The route reads the vehicle's pose
+-- and velocity rather than the colocated player's.
+local spawn, mount_event
+function addEventHandler(name, target, hook)
+    if name == 'onVehicleStartEnter' then mount_event = hook end
+    return true
+end
+function createVehicle(model, x, y, z)
+    spawn = {type='vehicle', model=model, x=x, y=y, z=z}
+    return spawn
+end
+function destroyElement(element) element.removed=true; return true end
+function setElementDimension(element, value) element.dimension=value; return true end
+function getVehicleOccupant(vehicle, seat) return seat==0 and vehicle.driver or false end
+function getElementVelocity(element) return element.vx or 0, element.vy or 0, element.vz or 0 end
+function cancelEvent() error('Unexpected vehicle enter cancellation') end
+local inspect = Shop.inspect
+Shop.inspect = function(actor, platform)
+    -- The receipt fixture is separate from the vehicle deployment gate.
+    return {owned=actor==at7 and platform=='bicycle'}, actor.account
+end
+dofile(root..'/server/story_vehicles.lua')
+handlers.gsastorybike(at7)
+Shop.inspect = inspect
+assert(spawn.model==481 and spawn.dimension==2 and mount_event)
+local bike = spawn
+mount_event(at7)
+local before_a2 = writes
+local other_account = at7.account
+at7.vehicle = bike               -- Occupancy alone is not a driver.
+action(at7,'accept','Ride your owned campaign bicycle outdoors',nil,'2')
+bike.driver = another
+action(at7,'accept','Ride your owned campaign bicycle outdoors',nil,'2')
+bike.driver = at7
+at7.account = person().account  -- Deployment belongs to the starting account.
+action(at7,'accept','Ride your owned campaign bicycle outdoors',nil,'2')
+at7.account = other_account
+bike.dimension = 0
+action(at7,'accept','Ride your owned campaign bicycle outdoors',nil,'2')
+assert(not at7.account[key2] and writes==before_a2)
+bike.dimension = at7.dimension
+action(at7,'accept','Commission accepted',nil,'2')
+local first2 = J.decode(at7.account[key2])
+assert(first2.field.offer_id=='proc_calcadas_sidewalks_loop_a_2')
+assert(first2.field.anchor[1]==162 and first2.field.anchor[3]==5.5)
+bike.driver = nil
+action(at7,'capture','Ride your owned campaign bicycle',nil,'2')
+bike.driver = at7
+bike.dimension = 3
+action(at7,'capture','original survey world',nil,'2')
+assert(writes==before_a2+1)
+bike.dimension = at7.dimension
+local function expose2(segment, pass, expected)
+    bike.x,bike.y,bike.z=160+segment*25,-30+2*(pass-1),5.5
+    action(at7,'capture',expected or 'saved.',nil,'2')
+end
+expose2(3,1,'not assigned')
+bike.vx = 2
+expose2(1,1,'Image rejected')
+assert(J.decode(at7.account[key2]).field.exposures[1].velocity[1]==100)
+bike.vx=0
+-- Start a clean retry so the accepted route has only its eight sharp images.
+action(at7,'cancel','Commission cleared','confirm','2')
+bike.x,bike.y,bike.z=162,-30,5.5
+action(at7,'accept','Commission accepted',nil,'2')
+for _,i in ipairs({0,1,2,4}) do expose2(i,1); expose2(i,2) end
+action(at7,'status','3/3 segments',nil,'2')
+at7.x,at7.y,at7.z=162,-30,5.5
+action(at7,'redact','Field copies redacted',nil,'2')
+action(at7,'offload','Field desk at the setup point',nil,'2')
+bike.driver=nil
+at7.vehicle=false
+action(at7,'offload','Protected copy verified',nil,'2')
+action(at7,'review','MTA quality quote: 295 Coords, 90 XP and 1 University reputation',nil,'2')
+action(at7,'submit','Submission accepted',nil,'2')
+action(at7,'claim','Career award recorded: 295 Coords, 90 XP and 1 University reputation',nil,'2')
+local receipt2 = at7.account[key2]
+local total = University.earned(at7.account)
+assert(total.coords==910 and total.xp==275 and total.university_reputation==3)
+assert(J.decode(receipt2).submission.feature_ids[3]=='sidewalk_seg_04')
+action(at7,'claim','already claimed',nil,'2')
+assert(at7.account[key2]==receipt2 and at7.account[key7]==receipt7 and at7.account[key]==prior3)
+print('GSA_MTA_UNIVERSITY_LOOP_A2_PASS actual deployment gate, bike pose, 01/02/04, and one verified award')

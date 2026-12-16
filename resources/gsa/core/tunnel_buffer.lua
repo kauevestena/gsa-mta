@@ -50,8 +50,16 @@ end
 
 function B.new()
     local pending, returns, newest = {}, 0, 0
+    local busy, unresolved_id=false,nil
+    local function snapshot()
+        local out={}
+        for i,s in ipairs(pending) do out[i]=copy_slice(s) end
+        return out
+    end
     return {
         append=function(_, slice, protected_returns, free_vehicle_units)
+            if busy then return nil,'offloading' end
+            if unresolved_id then return nil,'resolve_prior_offload' end
             if not integer(protected_returns,0,B.max_contract_returns)
                 or not integer(free_vehicle_units,0,2^53-1) then return nil,'invalid_capacity' end
             if type(slice)~='table' or not integer(slice.tick,1,max_tick)
@@ -67,16 +75,36 @@ function B.new()
             return storage
         end,
         counts=function() return returns,units(returns),#pending end,
-        pending_snapshot=function()
-            local out={}
-            for i,s in ipairs(pending) do out[i]=copy_slice(s) end
-            return out
+        pending_snapshot=snapshot,
+        -- Internal synchronous lease. No acquisition or vehicle-loss mutation
+        -- can interleave with a server-side writer using this buffer.
+        protect_pending=function(_, id, write)
+            if busy then return nil,'offloading' end
+            if unresolved_id and id~=unresolved_id then return nil,'resolve_prior_offload' end
+            if returns==0 then return nil,'empty' end
+            busy=true
+            local ok, receipt, reason=pcall(write,snapshot(),returns,units(returns))
+            busy=false
+            -- An unverified commit may have reached durable storage. Freeze
+            -- precisely these bytes for the same-ID retry; never re-envelope
+            -- them with a new batch ID or with newly acquired samples.
+            if not ok then
+                unresolved_id=id
+                return nil,'write_failed'
+            end
+            if not receipt then
+                if reason=='commit_unverified' then unresolved_id=id end
+                return nil,reason
+            end
+            pending,returns,unresolved_id={},0,nil
+            return receipt
         end,
         -- Vehicle recovery destroys only pending data. Retain the physical
         -- tick high-water mark so recovery cannot recycle a sample ID.
         lose_pending=function()
+            if busy then return nil,'offloading' end
             local n,storage=returns,units(returns)
-            pending,returns={},0
+            pending,returns,unresolved_id={},0,nil
             return n,storage
         end
     }

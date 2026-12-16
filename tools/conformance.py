@@ -203,6 +203,7 @@ def main():
     works_suite = spec / "fixtures/hist-10-works-delivery/0.1.0"
     run(args.lua, str(ROOT / "tests/port_works_review.lua"), str(resource),
         str(works_suite / "inputs.json"), str(works_suite / "expected.json"))
+    run(args.lua, str(ROOT / "tests/port_works_practice_boundary.lua"), str(resource))
     finale_suite = spec / "fixtures/hist-11-sector-delivery/0.1.0"
     run(args.lua, str(ROOT / "tests/finale_sector_review.lua"), str(resource),
         str(finale_suite / "inputs.json"), str(finale_suite / "expected.json"))

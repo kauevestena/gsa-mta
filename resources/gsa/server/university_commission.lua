@@ -4,7 +4,8 @@ local W, J, Field = GSA.sidewalk, GSA.codec, GSA.university_field
 local offers = {
     {seed='3', id='proc_calcadas_sidewalks_loop_b_3', key='gsa.university.commission.loop_b_3.v1'},
     {seed='7', id='proc_calcadas_sidewalks_loop_b_7', key='gsa.university.commission.loop_b_7.v1'},
-    {seed='2', id='proc_calcadas_sidewalks_loop_a_2', key='gsa.university.commission.loop_a_2.v1', bicycle=true}
+    {seed='2', id='proc_calcadas_sidewalks_loop_a_2', key='gsa.university.commission.loop_a_2.v1', bicycle=true},
+    {seed='8', id='proc_calcadas_sidewalks_loop_a_8', key='gsa.university.commission.loop_a_8.v1', bicycle=true}
 }
 local by_seed = {}
 for _, offer in ipairs(offers) do by_seed[offer.seed] = offer end
@@ -130,13 +131,13 @@ addCommandHandler('gsauniversity', function(player, _, action, option, extra)
         command = command .. ' ' .. action
         action, option = option, extra
     elseif action and action:match('^%d+$') then
-        tell(player, 'Playable offers are 2 (owned bicycle), 3 and 7 (on foot).')
+        tell(player, 'Playable offers: 2 and 8 on your owned bicycle; 3 and 7 on foot.')
         return
     end
     if not action or action == 'offers' then
         tell(player, 'University optional sidewalk commission: Loop B seed 3 surveys 05, 07, 08; seed 7 also surveys 06.')
         tell(player, 'Use /gsauniversity accept for seed 3 or /gsauniversity 7 accept for seed 7. Each has its own field desk and receipt.')
-        tell(player, 'Loop A seed 2 surveys 01, 02, 04. Use /gsauniversity 2 accept and capture on your owned bicycle.')
+        tell(player, 'Loop A seed 2 surveys 01, 02, 04; seed 8 also surveys 03. Accept and capture on your owned bicycle.')
         tell(player, 'Commands: status, capture, redact, offload, review, submit, claim.')
         return
     end

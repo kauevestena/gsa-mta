@@ -25,6 +25,34 @@ function C.project(k,p)
     if u<0 or u>=k.width or v<0 or v>=k.height then return nil,'outside_image' end
     return {u,v}
 end
+-- Original GSA panoramic roof rig. Order is fixed; each result owns its
+-- intrinsics and mount so a caller cannot alter the next sweep.
+local half=math.sqrt(0.5)
+local face_layout={
+    {'front',{0,0,0,1}}, {'right',{0,0,-half,half}}, {'back',{0,0,1,0}},
+    {'left',{0,0,half,half}}, {'up',{0,-half,0,half}}, {'down',{0,half,0,half}}
+}
+local roof_heights={car=1.75,kombi=2.25,pickup=2.10,van=2.55}
+local forward_optical_to_body={-0.5,0.5,-0.5,0.5}
+function C.panoramic_rig(platform)
+    local z=roof_heights[platform]
+    if not z then return nil,'unknown_panoramic_platform' end
+    local px,range=512,120
+    if platform=='van' then px,range=1024,140 end
+    local faces={}
+    for i,face in ipairs(face_layout) do
+        faces[i]={
+            face=face[1], id='camera-360-'..face[1], rate_hz=2, range_m=range,
+            intrinsics={width=px,height=px,fx=px/2,fy=px/2,cx=px/2,cy=px/2},
+            day_exposure_s=1/500, night_exposure_s=1/60, readout_s=0.010,
+            thumbnail_width=256, thumbnail_height=144,
+            lever_arm_body_m={0,0,z},
+            sensor_to_body_xyzw=GSA.science.compose_rotation(face[2],forward_optical_to_body)
+        }
+    end
+    return faces
+end
+
 -- Invert radial distortion on a locally monotonic branch by Newton iteration.
 function C.ray(k,pixel)
     if not intrinsics(k) or not vector(pixel,2) then return nil,'invalid_input' end

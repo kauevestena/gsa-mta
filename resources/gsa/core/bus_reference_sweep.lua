@@ -40,3 +40,50 @@ function R.observe(platform,physical,estimated,occluded,environment_by_face)
     return {source='original_reference_simulation',second_of_day=sec,
         estimated_body_pose=rig.estimated_body_pose,faces=faces}
 end
+
+local function finite(n)
+    return type(n)=='number' and n==n and math.abs(n)<math.huge
+end
+
+local function vector3(v)
+    return type(v)=='table' and #v==3 and finite(v[1]) and finite(v[2]) and finite(v[3])
+end
+
+local function rotation(q)
+    return type(q)=='table' and #q==4 and finite(q[1]) and finite(q[2]) and finite(q[3]) and finite(q[4])
+        and math.abs(q[1]^2+q[2]^2+q[3]^2+q[4]^2-1)<=1e-6
+end
+
+-- Build a reference reconstruction ray from a measured pixel, estimated
+-- navigation and estimated fixed mount only. Scene points and camera truth
+-- are not inputs; this is not a native acquisition or an Office verdict.
+function R.estimated_ray(observation,sensor_id,target_id)
+    if type(observation)~='table' or observation.source~='original_reference_simulation'
+        or type(observation.estimated_body_pose)~='table' or type(observation.faces)~='table'
+        or type(sensor_id)~='string' or type(target_id)~='string' then
+        return nil,'invalid_reference_observation'
+    end
+    local body=observation.estimated_body_pose
+    if not finite(body.time_s) or body.time_s<0 or not vector3(body.position_enu_m)
+        or not rotation(body.body_to_map_xyzw) then return nil,'invalid_estimated_reference_pose' end
+    for _,face in ipairs(observation.faces) do
+        if type(face)=='table' and face.sensor_id==sensor_id then
+            if type(face.technical_quality)~='table' or face.technical_quality.passed~=true then
+                return nil,'reference_capture_quality_rejected'
+            end
+            if type(face.features)~='table' or not vector3(face.lever_arm_body_m)
+                or not rotation(face.sensor_to_body_xyzw) then return nil,'invalid_reference_face' end
+            for _,feature in ipairs(face.features) do
+                if type(feature)=='table' and feature.target_id==target_id then
+                    return Camera.map_ray(face.intrinsics,feature.center_px,{
+                        trajectory={body},estimated_time_offset_s=0,
+                        lever_arm_body_m=face.lever_arm_body_m,
+                        sensor_to_body_xyzw=face.sensor_to_body_xyzw,
+                    },body.time_s)
+                end
+            end
+            return nil,'reference_target_not_observed'
+        end
+    end
+    return nil,'unknown_reference_face'
+end

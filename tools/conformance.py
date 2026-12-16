@@ -166,6 +166,7 @@ def main():
     run(args.lua, str(ROOT / "tests/tunnel_async_transfer.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/bus_inventory.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/bus_lane.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/bus_reference_sweep.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/panoramic_mounts.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/panoramic_exposure.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/panoramic_visibility.lua"), str(resource))

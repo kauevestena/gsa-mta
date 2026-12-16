@@ -3,10 +3,7 @@
 GSA = GSA or {}
 local I={}
 GSA.bus_inventory=I
-local required={
-    'bus_stop_port_01','bus_stop_port_02','bus_stop_port_03',
-    'bus_stop_waterfront_01','bus_stop_waterfront_02','bus_stop_waterfront_03'
-}
+local required=GSA.bus_lane.required_stop_ids()
 local required_set={}
 for _,id in ipairs(required) do required_set[id]=true end
 

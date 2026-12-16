@@ -13,10 +13,10 @@ local function id_set(ids)
     return set
 end
 
-function C.evaluate(snapshot)
+local function collect(snapshot, recorded)
     local protected = id_set(snapshot.machine_protected_batch_ids)
     local manifest = id_set(snapshot.manifest_batch_ids)
-    local batches, ticks, portals = {}, {}, {}
+    local batches, ticks, portals, slices = {}, {}, {}, {}
     local seen_batches, seen_ticks, seen_portals = {}, {}, {}
 
     for _, batch in ipairs(snapshot.artifacts) do
@@ -27,13 +27,18 @@ function C.evaluate(snapshot)
             and batch.stage == 'protected' and #batch.lidar_slices > 0 then
             batches[#batches + 1] = id
             for _, slice in ipairs(batch.lidar_slices) do
-                if slice.tunnel_ranges == true and slice.rack_calibrated == true then
+                local has_ranges = (recorded and type(slice.tunnel_ranges) == 'table')
+                    or (not recorded and slice.tunnel_ranges == true)
+                if has_ranges and slice.rack_calibrated == true then
                     local tick = slice.tick
                     assert(type(tick) == 'number' and tick >= 0 and tick % 1 == 0 and not seen_ticks[tick],
                         'invalid or duplicate eligible slice tick')
                     seen_ticks[tick] = true
                     ticks[#ticks + 1] = tick
-                    local portal = slice.zupt_portal
+                    local selected = slice
+                    if recorded then selected = assert(GSA.tunnel_slice.reconstruct(slice)) end
+                    slices[#slices + 1] = selected
+                    local portal = selected.zupt_portal
                     if portal == 0 or portal == 1 then seen_portals[portal] = true end
                 end
             end
@@ -51,5 +56,16 @@ function C.evaluate(snapshot)
         result.format_valid = #ticks > 0
         result.portal_stops_passed = #portals == 2
     end
+    return result, slices
+end
+
+function C.evaluate(snapshot)
+    local result = collect(snapshot, false)
     return result
+end
+
+-- The Office receives the receipt and the exact same selected slices in one pass.
+-- Recorded input derives both scientific points and portal tags from measurements.
+function C.inspect_for_office(snapshot, recorded)
+    return collect(snapshot, recorded)
 end

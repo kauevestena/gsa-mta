@@ -194,3 +194,12 @@ commit had an uncertain acknowledgement; new captures wait for that same-ID
 retry. The protocol takes a store adapter;
 it does not open an account database or mark campaign protection. Office
 still independently requires machine protection and the committed manifest.
+
+[Chunk preparation](resources/gsa/core/tunnel_chunks.lua) encodes the same
+raw artifact bytes a few returns at a time, with a ceiling of 32 KiB per
+output chunk. A separate ordered manifest binds each chunk's size and
+checksum. It does not replace the legacy whole-payload hash or make staged
+bytes eligible for Office review. The full recorded route now encodes and
+verifies chunks, proves exact canonical byte equality, and feeds only the
+decoded packets to the existing synthetic protected-evidence cases. Opening
+a production store and committing a batch over multiple ticks remain separate.

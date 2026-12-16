@@ -2,7 +2,7 @@
 -- playable client, persistence, or a test of the engine's vehicle dynamics.
 local root=assert(arg[1])
 for _,m in ipairs({'codec','science','calibration','lidar','navigation','tunnel_pose',
-    'tunnel_slice','tunnel_capture','tunnel_surfaces','tunnel_returns','tunnel_custody',
+    'tunnel_slice','tunnel_capture','tunnel_buffer','tunnel_surfaces','tunnel_returns','tunnel_custody',
     'tunnel_coverage','tunnel_vertical','tunnel_office'}) do dofile(root..'/core/'..m..'.lua') end
 local N,C,R,Office=GSA.navigation,GSA.tunnel_capture,GSA.tunnel_returns,GSA.tunnel_office
 local n=7401820
@@ -12,6 +12,8 @@ local rack={calibrated=true,physical=mount,estimate=mount}
 local nav=N.new('tactical')
 local sampler=R.sampler()
 assert(N.update_gnss(nav,{time_s=0,position_enu_m={500656,n,100},sigma_m=.03,solution='rtk_fix'}))
+local buffers={}
+for i=1,5 do buffers[i]=GSA.tunnel_buffer.new() end
 local batches, counts={},{}
 local total=0
 for tick=1,120+4960+123 do
@@ -25,10 +27,12 @@ for tick=1,120+4960+123 do
     if slice then
         total=total+#slice.returns
         local i=e<500680 and 1 or (e<500740 and 2 or (e<500840 and 3 or (e<=500880 and 4 or 5)))
-        batches[i]=batches[i] or {}
-        counts[i]=(counts[i] or 0)+#slice.returns
-        table.insert(batches[i],slice)
+        assert(buffers[i]:append(slice,total-#slice.returns-buffers[i]:counts(),48)~=nil)
     end
+end
+for i=1,5 do
+    counts[i]=buffers[i]:counts()
+    batches[i]=buffers[i]:pending_snapshot()
 end
 local function review(skip)
     local snapshot={machine_protected_batch_ids={},manifest_batch_ids={},artifacts={}}

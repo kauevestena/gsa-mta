@@ -25,6 +25,7 @@
     <script src="core/tunnel_pose.lua" type="server" />
     <script src="core/tunnel_slice.lua" type="server" />
     <script src="core/tunnel_capture.lua" type="server" />
+    <script src="core/tunnel_buffer.lua" type="server" />
     <script src="core/tunnel_surfaces.lua" type="server" />
     <script src="core/tunnel_returns.lua" type="server" />
     <script src="core/viaduct_height_form.lua" type="server" />

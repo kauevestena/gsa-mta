@@ -1,0 +1,83 @@
+-- Vehicle-side HIST-06 raw buffer. Only an authoritative server capture
+-- adapter may supply a slice or the current vehicle/contract capacity.
+-- A pending snapshot is not an Office artifact or a transfer receipt.
+local B = {max_pending_returns=48000, max_contract_returns=160000}
+GSA.tunnel_buffer = B
+local S = GSA.tunnel_slice
+local max_tick, slots = 2^43-1, 1024
+local profiles = {['lidar-bench']=true, ['lidar-l5']=true, ['lidar-l6']=true}
+
+local function finite(x)
+    return type(x)=='number' and x==x and math.abs(x)<math.huge
+end
+
+local function integer(x, lo, hi)
+    return finite(x) and x>=lo and x<=hi and x%1==0
+end
+
+local function units(n)
+    return math.floor((n+999)/1000)
+end
+
+local function antenna(row)
+    if type(row)~='table' then return nil end
+    for _, key in ipairs({'origin','east','north','up'}) do
+        if not finite(row[key]) or row[key]<=0 or row[key]>=25 then return nil end
+    end
+    return {origin=row.origin,east=row.east,north=row.north,up=row.up}
+end
+
+local function copy_slice(s)
+    local ranges=s.tunnel_ranges
+    if type(ranges)~='table' or ranges.corridor~=nil or not integer(ranges.station,0,24)
+        or (ranges.zupt_portal~=nil and ranges.zupt_portal~=0 and ranges.zupt_portal~=1)
+        or not profiles[s.profile_id] or type(s.rack_calibrated)~='boolean'
+        or s.time_s~=s.tick/60 or not S.valid_mount(s.mount) then return nil end
+    local front,rear=antenna(ranges.front),antenna(ranges.rear)
+    if not front or not rear then return nil end
+    local returns={}
+    for i,r in ipairs(s.returns) do
+        if not S.valid_measurement(r) or not finite(r.azimuth_rad) or not finite(r.elevation_rad) then return nil end
+        returns[i]={azimuth_rad=r.azimuth_rad,elevation_rad=r.elevation_rad,range_m=r.range_m,
+            intensity=r.intensity,number=r.number,total=r.total,rain=r.rain}
+    end
+    local l,q=s.mount.lever_arm_body_m,s.mount.sensor_to_body_xyzw
+    return {tick=s.tick,time_s=s.time_s,profile_id=s.profile_id,rack_calibrated=s.rack_calibrated,
+        mount={time_offset_s=s.mount.time_offset_s,lever_arm_body_m={l[1],l[2],l[3]},
+            sensor_to_body_xyzw={q[1],q[2],q[3],q[4]}},
+        tunnel_ranges={station=ranges.station,front=front,rear=rear,zupt_portal=ranges.zupt_portal},returns=returns}
+end
+
+function B.new()
+    local pending, returns, newest = {}, 0, 0
+    return {
+        append=function(_, slice, protected_returns, free_vehicle_units)
+            if not integer(protected_returns,0,B.max_contract_returns)
+                or not integer(free_vehicle_units,0,2^53-1) then return nil,'invalid_capacity' end
+            if type(slice)~='table' or not integer(slice.tick,1,max_tick)
+                or not S.valid_return_array(slice.returns,1,slots) then return nil,'invalid_slice' end
+            if slice.tick<=newest then return nil,'out_of_order' end
+            local next_count=returns+#slice.returns
+            local storage=units(next_count)-units(returns)
+            if next_count>B.max_pending_returns or next_count+protected_returns>B.max_contract_returns
+                or storage>free_vehicle_units then return nil,'capacity' end
+            local raw=copy_slice(slice)
+            if not raw then return nil,'invalid_slice' end
+            pending[#pending+1],returns,newest=raw,next_count,raw.tick
+            return storage
+        end,
+        counts=function() return returns,units(returns),#pending end,
+        pending_snapshot=function()
+            local out={}
+            for i,s in ipairs(pending) do out[i]=copy_slice(s) end
+            return out
+        end,
+        -- Vehicle recovery destroys only pending data. Retain the physical
+        -- tick high-water mark so recovery cannot recycle a sample ID.
+        lose_pending=function()
+            local n,storage=returns,units(returns)
+            pending,returns={},0
+            return n,storage
+        end
+    }
+end

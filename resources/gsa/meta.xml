@@ -21,6 +21,7 @@
     <script src="core/tunnel_vertical.lua" type="server" />
     <script src="core/tunnel_coverage.lua" type="server" />
     <script src="core/tunnel_custody.lua" type="server" />
+    <script src="core/tunnel_office.lua" type="server" />
     <script src="core/viaduct_height_form.lua" type="server" />
     <script src="server/main.lua" type="server" />
     <script src="server/facades.lua" type="server" />

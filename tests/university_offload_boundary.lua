@@ -1,10 +1,11 @@
 local root = assert(arg[1])
 for _, m in ipairs({'codec', 'science', 'camera', 'platform', 'quality', 'facades',
-    'story_images', 'story_survey', 'story_bundle', 'sidewalk'}) do dofile(root..'/core/'..m..'.lua') end
+    'story_images', 'story_survey', 'story_bundle', 'sidewalk', 'progression', 'drainage', 'signs'}) do dofile(root..'/core/'..m..'.lua') end
 local J = GSA.codec
 local key = 'gsa.university.commission.loop_b_3.v1'
 local handlers, chat = {}, {}
 local policy, writes = 'normal', 0
+local next_read_unverified
 local function person()
     return {x=20,y=40,z=2,account={['gsa.optional_sidewalk.loop_b_3.v1']='independent practice',
         ['gsa.story.hist03.survey.v1']='independent story', ['gsa.fleet.v1']='independent fleet'}}
@@ -26,13 +27,17 @@ function isElement(e) return type(e)=='table' end
 function getElementType(e) return e.type or 'player' end
 function getPlayerAccount(e) return e.account end
 function isGuestAccount(e) return e.guest or false end
-function getAccountData(ac,k) return ac[k] or false end
+function getAccountData(ac,k)
+    if next_read_unverified==ac and k==key then next_read_unverified=nil; return false end
+    return ac[k] or false
+end
 function setAccountData(ac,k,v)
     assert(k == key)
     if policy == 'deny' then return false end
     if policy == 'pretend' then return true end
     ac[k]=v
     writes = writes+1
+    if policy == 'commit_uncertain' then next_read_unverified=ac end
     return true
 end
 function outputChatBox(s,e)
@@ -49,6 +54,9 @@ function getElementVelocity() return 0,0,0 end
 
 dofile(root..'/server/optional_sidewalk.lua')
 dofile(root..'/server/university_commission.lua')
+dofile(root..'/server/story.lua')
+dofile(root..'/server/story_shop.lua')
+local University, Shop = GSA.university_commission, GSA.story_shop
 local function action(actor,verb,found,option)
     local before=#chat
     handlers.gsauniversity(actor,'gsauniversity',verb,option)
@@ -78,6 +86,7 @@ action(p,'accept','already accepted')
 action(p,'offload','No field exposures')
 action(p,'review','Offload first')
 action(p,'submit','Offload first')
+action(p,'claim','Submit an approved batch')
 action(another,'review','Accept this commission')
 assert(p.account[key] == first and writes==1)
 p.dimension=1
@@ -192,6 +201,48 @@ local tampered=p.account[key]
 action(p,'status','Could not verify')
 action(p,'cancel','Could not verify','confirm')
 assert(p.account[key]==tampered and writes==startWrites+1)
+p.account[key]=submitted
+print('GSA_MTA_UNIVERSITY_SUBMISSION_PASS verified readback, immutable evidence binding, and no payout on submission')
+
+local beforeAward=assert(Shop.inspect(p))
+assert(not beforeAward.eligible and beforeAward.balance==250 and University.earned(p.account).coords==0)
+expose(5,1,'read-only')
+action(p,'claim','Field desk at the setup point')
+desk()
+p.vehicle=true
+action(p,'claim','Field desk at the setup point')
+p.vehicle=false
+for _,failure in ipairs({'deny','pretend'}) do
+    policy=failure
+    action(p,'claim','Career award save was not verified')
+    assert(p.account[key]==submitted and writes==startWrites+1 and Shop.inspect(p).balance==250)
+end
+policy='commit_uncertain'
+action(p,'claim','Career award save was not verified')
+policy='normal'
+local settled=p.account[key]
+local newAward=assert(University.earned(p.account))
+assert(newAward.coords==295 and newAward.xp==90 and newAward.university_reputation==1)
+assert(newAward.protected_sha==stored.protected_sha and snap().protected==stored.protected)
+local afterAward=assert(Shop.inspect(p))
+assert(afterAward.balance==545 and not afterAward.eligible and afterAward.price==beforeAward.price)
+assert(Shop.buy(p)=='locked')
+p={x=20,y=40,z=2,account=p.account}
+action(p,'status','Career award recorded: 295 Coords, 90 XP and 1 University reputation')
+action(p,'claim','already claimed')
+action(p,'cancel','read-only','confirm')
+assert(writes==startWrites+2 and p.account[key]==settled and Shop.inspect(p).balance==545)
+assert(University.earned(another.account).coords==0 and Shop.inspect(another).balance==250)
+local forged=snap()
+forged.award.coords=296
+p.account[key]=J.encode(forged)
+local forged_raw=p.account[key]
+assert(not University.earned(p.account) and not Shop.inspect(p))
+action(p,'claim','Could not verify')
+assert(p.account[key]==forged_raw and writes==startWrites+2)
 p.account[key]=nil
 assert(J.encode(p.account)==initial)
-print('GSA_MTA_UNIVERSITY_SUBMISSION_PASS verified readback, immutable evidence binding, no duplicate or campaign payout')
+p.account[key]=submitted
+action(p,'claim','Career award recorded: 295 Coords, 90 XP and 1 University reputation')
+assert(Shop.inspect(p).balance==545 and writes==startWrites+3)
+print('GSA_MTA_UNIVERSITY_CAREER_AWARD_PASS one verified credit, uncertain save recovery, unchanged unlocks and discount')

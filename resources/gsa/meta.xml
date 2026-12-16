@@ -45,11 +45,11 @@
     <script src="server/story.lua" type="server" />
     <script src="server/tunnel_chunk_store.lua" type="server" />
     <script src="server/drainage.lua" type="server" />
-    <script src="server/story_shop.lua" type="server" />
-    <script src="server/story_vehicles.lua" type="server" />
     <script src="server/sidewalk.lua" type="server" />
     <script src="server/optional_sidewalk.lua" type="server" />
     <script src="server/university_commission.lua" type="server" />
+    <script src="server/story_shop.lua" type="server" />
+    <script src="server/story_vehicles.lua" type="server" />
     <script src="server/signs.lua" type="server" />
     <script src="server/control_practice.lua" type="server" />
     <script src="server/survey_window.lua" type="server" />

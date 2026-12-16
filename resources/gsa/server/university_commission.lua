@@ -1,9 +1,11 @@
 -- A bounded optional commission. Field collection, protected copy, and
--- Office review and submission are separate; career settlement is not enabled.
+-- Office review, submission and claiming the career award are separate.
 local W, J, Field = GSA.sidewalk, GSA.codec, GSA.university_field
 local id = 'proc_calcadas_sidewalks_loop_b_3'
 local key = 'gsa.university.commission.loop_b_3.v1'
 local tell = Field.tell
+local University = {}
+GSA.university_commission = University
 
 local function encode(account, state)
     local raw = J.encode(state)
@@ -34,6 +36,14 @@ local function submission_for(state, report)
         feature_ids=report.feature_ids, check_pairs=report.check_pairs}
 end
 
+local function award_for(state, report)
+    local quote = W.optional_quote(report, id)
+    if not quote then return nil end
+    return {version=1, policy='mta-sidewalk-on-time-v1', offer_id=id,
+        protected_sha=state.protected_sha, coords=quote.coords, xp=quote.xp,
+        university_reputation=quote.university_reputation}
+end
+
 local function restore(raw)
     local state = J.decode(raw)
     assert(type(state) == 'table' and state.version == 1, 'Unsupported commission save')
@@ -55,8 +65,27 @@ local function restore(raw)
         local report, qc = evaluate_copy(state.protected)
         assert(qc.status == 'approved' and J.encode(state.submission) == J.encode(submission_for(state, report)),
             'Submission receipt does not match approved evidence')
+        if state.award ~= nil then
+            local expected = award_for(state, report)
+            assert(expected and J.encode(state.award) == J.encode(expected), 'Award does not match its approved receipt')
+        end
+    else
+        assert(state.award == nil, 'Award without an approved receipt')
     end
     return state
+end
+
+-- The saved award is the credit: balance readers sum it, rather than issuing
+-- another mutable account credit that might be repeated after an uncertain save.
+function University.earned(account)
+    local none = {coords=0, xp=0, university_reputation=0}
+    local raw = getAccountData(account, key)
+    if not raw then return none end
+    local parsed, outer = pcall(J.decode, raw)
+    if not parsed or type(outer) ~= 'table' then return nil end
+    if outer.award == nil then return none end
+    local verified, state = pcall(restore, raw)
+    if verified then return state.award end
 end
 
 local function at_desk(player, survey)
@@ -86,7 +115,7 @@ addCommandHandler('gsauniversity', function(player, _, action, option)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
     if not action then
         tell(player, 'University optional sidewalk commission: segments 05, 07 and 08. Use /gsauniversity accept to begin.')
-        tell(player, 'Commands: status, capture, redact, offload, review, submit. Use the camera on foot; career payment is not enabled.')
+        tell(player, 'Commands: status, capture, redact, offload, review, submit, claim. Use the camera on foot.')
         return
     end
     local account = getPlayerAccount(player)
@@ -110,7 +139,7 @@ addCommandHandler('gsauniversity', function(player, _, action, option)
     end
     local ok, state = pcall(restore, raw)
     if not ok then tell(player, 'Could not verify the saved commission. No review or changes were made.'); return end
-    if state.submission ~= nil and action ~= 'status' and action ~= 'review' then
+    if state.submission ~= nil and action ~= 'status' and action ~= 'review' and action ~= 'claim' then
         tell(player, 'This commission was already submitted. Its accepted evidence is read-only.')
         return
     end
@@ -125,8 +154,22 @@ addCommandHandler('gsauniversity', function(player, _, action, option)
         Field.status(player, field, '/gsauniversity')
         local copy = state.protected and W.restore(J.decode(state.protected), id)
         tell(player, string.format('Protected exposures: %d; field exposures: %d.', copy and #copy.exposures or 0, #field.exposures))
-        if state.submission then tell(player, 'Submission accepted. Receipt saved; career payment is not enabled.')
+        if state.award then
+            tell(player, string.format('Career award recorded: %d Coords, %d XP and %d University reputation.',
+                state.award.coords, state.award.xp, state.award.university_reputation))
+        elseif state.submission then
+            tell(player, 'Submission accepted. Receipt saved; use /gsauniversity claim at the desk.')
         else guide_desk(player, field) end
+    elseif action == 'claim' then
+        if not at_desk(player, field) then guide_desk(player, field); return end
+        if not state.submission then tell(player, 'Submit an approved batch before claiming a career award.'); return end
+        if state.award then tell(player, 'This University award was already claimed. No extra credit.'); return end
+        local report = evaluate_copy(state.protected)
+        state.award = award_for(state, report)
+        if not state.award then tell(player, 'The approved receipt could not be quoted. No career award issued.'); return end
+        if not encode(account, state) then tell(player, 'Career award save was not verified. Check status before retrying.'); return end
+        tell(player, string.format('Career award recorded: %d Coords, %d XP and %d University reputation.',
+            state.award.coords, state.award.xp, state.award.university_reputation))
     elseif action == 'capture' then
         Field.capture(player, field, function(updated)
             state.field = updated
@@ -167,7 +210,7 @@ addCommandHandler('gsauniversity', function(player, _, action, option)
         end
         state.submission = submission_for(state, report)
         if not encode(account, state) then tell(player, 'Submission save was not verified. Check status before retrying.'); return end
-        tell(player, 'Submission accepted. The University receipt names the approved protected batch. No payout or story credit.')
+        tell(player, 'Submission accepted. The receipt names the protected batch. Use /gsauniversity claim to record the career award.')
     else
         tell(player, 'Use /gsauniversity to see the commission controls.')
     end

@@ -5,6 +5,7 @@ local T={}
 GSA.tunnel_async_transfer=T
 local Chunks=GSA.tunnel_chunks
 local steps=128
+local max_pending_writes=4
 
 -- schedule(fn) queues work for a later engine tick, not an inline call.
 -- eligibility and protect_campaign remain authoritative server callbacks;
@@ -27,39 +28,64 @@ function T.start(buffer,store,hash,id,calendar_s,schedule,eligible,protect_campa
     local function valid() return not completed and lease.current() and eligible()==true end
     local prep=Chunks.prepare(id,lease.return_count,lease.slice_count,lease.read_slice,hash)
     local advance
+    local pending, queued, prepared = 0, false, nil
+    local function wake()
+        if completed or queued then return end
+        queued=true
+        schedule(function()
+            queued=false
+            advance()
+        end)
+    end
+    local function commit(item)
+        store.commit(item,calendar_s,valid,function(committed,receipt)
+            if not lease.current() then return fail('interrupted') end
+            if not committed or not receipt or receipt.sha256~=item.sha256
+                or not receipt.manifest or receipt.manifest.id~=id then return fail('commit_unverified') end
+            -- If the car moved after the final commit was dispatched,
+            -- reconcile the durable batch without touching a replaced one.
+            protect_campaign(id,receipt.sha256,function(protected)
+                if not lease.current() then return fail('interrupted') end
+                if protected~=true then return fail('campaign_unverified') end
+                local released=lease.release_verified()
+                if released==nil then return fail('interrupted') end
+                completed=true
+                done(true,{id=id,sha256=receipt.sha256,return_count=lease.return_count,
+                    released_storage_units=released})
+            end)
+        end)
+    end
     advance=function()
         if completed then return end
         if not valid() then return fail('interrupted') end
+        if prepared then
+            if pending==0 then
+                local item=prepared
+                prepared=nil
+                commit(item) -- All stage acknowledgements preceded this CAS.
+            end
+            return
+        end
+        if pending>=max_pending_writes then return end
         local kind,item=prep.step(steps)
         if kind=='progress' then
-            schedule(advance)
+            wake()
         elseif kind=='chunk' then
+            pending=pending+1
             store.stage(id,item,function(staged)
+                pending=pending-1
                 if not valid() then return fail('interrupted') end
                 if not staged then return fail('stage_unverified') end
-                schedule(advance)
+                wake()
             end)
+            -- Up to four immutable writes can overlap preparation.
+            if pending<max_pending_writes then wake() end
         elseif kind=='complete' then
-            store.commit(item,calendar_s,valid,function(committed,receipt)
-                if not lease.current() then return fail('interrupted') end
-                if not committed or not receipt or receipt.sha256~=item.sha256
-                    or not receipt.manifest or receipt.manifest.id~=id then return fail('commit_unverified') end
-                -- If the car moved after the final commit was dispatched,
-                -- reconcile the durable batch; never publish a candidate
-                -- after movement. A lost/replaced vehicle is handled above.
-                protect_campaign(id,receipt.sha256,function(protected)
-                    if not lease.current() then return fail('interrupted') end
-                    if protected~=true then return fail('campaign_unverified') end
-                    local released=lease.release_verified()
-                    if released==nil then return fail('interrupted') end
-                    completed=true
-                    done(true,{id=id,sha256=receipt.sha256,return_count=lease.return_count,
-                        released_storage_units=released})
-                end)
-            end)
+            prepared=item
+            if pending==0 then wake() end
         else
             fail('prepare_failed')
         end
     end
-    schedule(advance)
+    wake()
 end

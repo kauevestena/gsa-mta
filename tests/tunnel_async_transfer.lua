@@ -108,3 +108,77 @@ send('last')
 all()
 assert(event[1] and commits==3 and campaign_calls==3 and buffer:counts()==0)
 print('PASS HIST-06 async lease: interrupted staging, retry, campaign write and stale callback isolation')
+
+-- Delay each storage acknowledgement, release it out of order, and keep
+-- driving the producer. A concurrent store cannot publish partial input.
+local packed_buffer=B.new()
+for tick=1,160 do assert(packed_buffer:append(capture(tick),0,4)~=nil) end
+local payload_count=packed_buffer:counts()
+local delayed,queued={},{}
+local active,peak,staged,commit_count=0,0,0,0
+local ok_result
+local delayed_store={}
+function delayed_store.stage(_,chunk,done)
+    active=active+1
+    staged=staged+1
+    peak=math.max(active,peak)
+    assert(active<=4 and delayed[chunk.ordinal]==nil)
+    delayed[chunk.ordinal]=function()
+        active=active-1
+        done(true)
+    end
+end
+function delayed_store.commit(r,t,valid,done)
+    assert(active==0 and #r.manifest.chunks==staged and valid())
+    commit_count=commit_count+1
+    r.saved_at=t
+    done(true,r)
+end
+T.start(packed_buffer,delayed_store,hash,'overlap',9,
+    function(fn) queued[#queued+1]=fn end,
+    function() return true end,
+    function(_,_,ack)
+        assert(packed_buffer:counts()==payload_count)
+        ack(true)
+    end,
+    function(ok,result)
+        assert(ok and result.return_count==payload_count)
+        ok_result=result
+    end)
+for _=1,1000 do
+    if #queued>0 then table.remove(queued,1)()
+    elseif active>0 then
+        local highest=0
+        for ordinal in pairs(delayed) do highest=math.max(highest,ordinal) end
+        local ack=assert(delayed[highest])
+        delayed[highest]=nil
+        ack()
+    else break end
+end
+assert(ok_result and packed_buffer:counts()==0 and peak==4 and commit_count==1)
+print('PASS HIST-06 overlapping stage writes: four-write ceiling and ordered-manifest commit after all acknowledgements')
+
+local failing_buffer=B.new()
+for tick=1,100 do assert(failing_buffer:append(capture(tick),0,4)~=nil) end
+local pending_count=failing_buffer:counts()
+local fifo,acks={},{}
+local endings=0
+local failing={
+    stage=function(_,_,done) acks[#acks+1]=done end,
+    commit=function() error('failed or outstanding writes must never commit') end,
+}
+local function queue_later(fn) fifo[#fifo+1]=fn end
+T.start(failing_buffer,failing,hash,'stage-fault',7,queue_later,function() return true end,
+    function() error('failed stage cannot mark campaign') end,
+    function(ok,why)
+        assert(not ok and why=='stage_unverified')
+        endings=endings+1
+    end)
+while #fifo>0 do table.remove(fifo,1)() end
+assert(#acks==4)
+acks[2](false)
+for i,ack in ipairs(acks) do if i~=2 then ack(true) end end
+assert(#fifo==0 and endings==1 and failing_buffer:counts()==pending_count)
+local unwanted,reason=failing_buffer:lease_pending('other-id')
+assert(unwanted==nil and reason=='resolve_prior_offload')
+print('PASS HIST-06 failed overlapped write: late acknowledgements cannot publish or release pending')

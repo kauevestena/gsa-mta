@@ -1,7 +1,6 @@
 -- Standalone field/QC increment for one original University offer.
 local W, J = GSA.sidewalk, GSA.codec
 local id, key = 'proc_calcadas_sidewalks_loop_b_3', 'gsa.optional_sidewalk.loop_b_3.v1'
-local offer = assert(W.optional_offer(id))
 
 local function tell(player, line)
     outputChatBox('[GSA University] ' .. line, player, 180, 230, 255)
@@ -30,6 +29,7 @@ end
 local function status(player, survey, command)
     command = command or '/gsasidejob'
     local report = W.inspect(survey)
+    local offer = assert(W.optional_offer(survey.offer_id))
     tell(player, string.format('%d/%d segments, %d/%d usable images, %d/2 controls.',
         report.feature_count, #offer.target_ids, report.usable_images, report.images, report.control_count))
     if not at_site(player, survey) then

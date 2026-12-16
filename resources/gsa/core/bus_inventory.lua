@@ -44,6 +44,65 @@ function I.scope(selected,faces)
         valid_image_fraction=fraction,valid_image_fraction_passed=#scoped>0 and fraction+1e-12>=.9}
 end
 
+-- Replay selected reference-simulation faces through the existing Office
+-- fraction only. Never return fabricated image receipts, masks or approval.
+-- Caller IDs identify separate fixture shutter events; faces are addressed
+-- as <sweep-id>/<sensor-id>. This is not a native or persisted adapter.
+function I.scope_reference(sweeps,selected)
+    if type(sweeps)~='table' or type(selected)~='table' then
+        return nil,'invalid_reference_selection'
+    end
+    local references={}
+    local sensors={'front','right','back','left','up','down'}
+    for _,sweep in ipairs(sweeps) do
+        if type(sweep)~='table' or type(sweep.id)~='string' or not sweep.id:match('^[%w_-]+$')
+            or references[sweep.id] then return nil,'invalid_reference_sweep_id' end
+        local observation=sweep.observation
+        if type(observation)~='table' or observation.source~='original_reference_simulation'
+            or type(observation.faces)~='table' or #observation.faces~=6
+            or not finite(observation.second_of_day)
+            or not GSA.bus_lane.is_open(observation.second_of_day) then
+            return nil,'invalid_reference_observation'
+        end
+        local face_by_sensor={}
+        for ordinal,suffix in ipairs(sensors) do
+            local face=observation.faces[ordinal]
+            local sensor='camera-360-'..suffix
+            if type(face)~='table' or face.sensor_id~=sensor then
+                return nil,'invalid_reference_face'
+            end
+            face_by_sensor[sensor]=face
+        end
+        references[sweep.id]={faces=face_by_sensor,second_of_day=observation.second_of_day}
+    end
+    local scoped_inputs={}
+    for _,id in ipairs(selected) do
+        local sweep,sensor
+        if type(id)=='string' then sweep,sensor=id:match('^([%w_-]+)/([^/]+)$') end
+        local ref=references[sweep]
+        local face=ref and ref.faces[sensor]
+        if not face then return nil,'unknown_reference_face' end
+        if not scoped_inputs[id] then
+            if type(face.technical_quality)~='table' or type(face.technical_quality.passed)~='boolean'
+                or type(face.features)~='table' then
+                return nil,'missing_reference_technical_quality'
+            end
+            local ids={}
+            for _,feature in ipairs(face.features) do
+                if type(feature)~='table' or type(feature.target_id)~='string' or feature.target_id=='' then
+                    return nil,'invalid_reference_feature'
+                end
+                ids[#ids+1]=feature.target_id
+            end
+            scoped_inputs[id]={valid=face.technical_quality.passed,observed_ids=ids,
+                second_of_day=ref.second_of_day,sensor_id=sensor}
+        end
+    end
+    local result=I.scope(selected,scoped_inputs)
+    result.source='original_reference_simulation'
+    return result
+end
+
 local function privacy_pass(face)
     local masks,needs=face.privacy_masks,face.requires_privacy_review
     if type(masks)~='table' or type(needs)~='table' then return false end

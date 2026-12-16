@@ -1,5 +1,5 @@
 local dir=assert(arg[1],'resource path required')
-for _,name in ipairs({'codec','science','camera','panoramic_visibility','panoramic_quality','bus_lane','bus_reference_sweep'}) do
+for _,name in ipairs({'codec','science','camera','panoramic_visibility','panoramic_quality','bus_lane','bus_reference_sweep','bus_inventory'}) do
     dofile(dir..'/core/'..name..'.lua')
 end
 local Lane,R=GSA.bus_lane,GSA.bus_reference_sweep
@@ -118,3 +118,45 @@ local absent,why=R.observe('car',physical,nav,clear,faces)
 assert(not absent and why=='invalid_camera_quality_inputs')
 print('GSA_MTA_BUS_TECHNICAL_CAMERA_PASS: exact limits, glare, and retained failed face evidence')
 
+
+-- Derive the reference fraction from acquired synthetic features, not from
+-- independently invented capture-valid booleans or prefilled target lists.
+faces['camera-360-down']=environment(90,0.02,0)
+local sweeps,selected={},{}
+for i=1,11 do
+    local pos,estimate=poses(snapshots[(i-1)%#snapshots+1])
+    pos.time_s=86400+36000+(i-1)*0.5
+    faces['camera-360-left']=i<=9 and environment(90,0.02,0) or environment(5,0.02,0)
+    local observation=assert(R.observe('car',pos,estimate,clear,faces))
+    local id='sweep-'..i
+    sweeps[i]={id=id,observation=observation}
+    if i<=10 then selected[#selected+1]=id..'/camera-360-left' end
+end
+selected[#selected+1]='sweep-1/camera-360-left' -- same selected photo twice
+selected[#selected+1]='sweep-1/camera-360-front' -- no observed stop
+local I=GSA.bus_inventory
+local boundary=assert(I.scope_reference(sweeps,selected))
+assert(boundary.source=='original_reference_simulation' and #boundary.full_selected_sweep_ids==11)
+assert(boundary.valid_face_count==9 and #boundary.fraction_face_ids==10)
+assert(boundary.valid_image_fraction==0.9 and boundary.valid_image_fraction_passed)
+assert(boundary.intermediate_inventory_passed==nil and boundary.privacy_redacted==nil
+    and boundary.format_valid==nil and boundary.payout==nil)
+selected[#selected+1]='sweep-11/camera-360-left'
+local below=assert(I.scope_reference(sweeps,selected))
+assert(below.valid_face_count==9 and #below.fraction_face_ids==11 and #below.full_selected_sweep_ids==12)
+assert(not below.valid_image_fraction_passed)
+local none=assert(I.scope_reference(sweeps,{'sweep-1/camera-360-front'}))
+assert(#none.full_selected_sweep_ids==1 and #none.fraction_face_ids==0 and not none.valid_image_fraction_passed)
+local _,unknown=I.scope_reference(sweeps,{'sweep-1/camera-360-blank'})
+assert(unknown=='unknown_reference_face')
+sweeps[12]=sweeps[1]
+local _,duplicate=I.scope_reference(sweeps,selected)
+assert(duplicate=='invalid_reference_sweep_id')
+sweeps[12]=nil
+sweeps[1].observation.faces[4].technical_quality=nil
+local _,no_quality=I.scope_reference(sweeps,selected)
+assert(no_quality=='missing_reference_technical_quality')
+sweeps[1].observation.source='unverified_live'
+local _,foreign=I.scope_reference(sweeps,selected)
+assert(foreign=='invalid_reference_observation')
+print('GSA_MTA_BUS_REFERENCE_FRACTION_PASS: 9/10 passes, 9/11 fails; no approvals issued')

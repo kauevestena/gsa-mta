@@ -59,9 +59,26 @@ local function review(protected_view, recorded)
 
     local coverage = GSA.tunnel_coverage.evaluate('tunnel_road', cells, counts)
     local vertical = GSA.tunnel_vertical.evaluate(residuals)
+    local passed = custody.format_valid and custody.portal_stops_passed and coverage.coverage_passed
+        and coverage.density_passed and vertical.absolute_passed and vertical.relative_passed
+    local sections = {}
+    if not passed then
+        -- Original Office guidance groups sparse cells by their clipped west edge.
+        -- These full-size cells start at west + east_index * cell_size, in route order.
+        local section_length, last = 20, -1
+        for _, cell in ipairs(cells) do
+            local id = string.format('tunnel_road:c_%d_%d', cell.east_index, cell.north_index)
+            if coverage.recollection_areas[id] then
+                local start_m = math.floor(cell.east_index * cell_size / section_length) * section_length
+                if start_m ~= last then
+                    sections[#sections + 1] = {start_m = start_m, end_m = start_m + section_length}
+                    last = start_m
+                end
+            end
+        end
+    end
     return {reviewed = true, custody = custody, coverage = coverage, vertical = vertical,
-        passes_checks = custody.format_valid and custody.portal_stops_passed and coverage.coverage_passed
-            and coverage.density_passed and vertical.absolute_passed and vertical.relative_passed}
+        recollection_sections = sections, passes_checks = passed}
 end
 
 function Office.review(protected_view)

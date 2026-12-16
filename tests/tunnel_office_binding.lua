@@ -47,7 +47,15 @@ local accepted = private_fixture({0,0,0})
 local good = review(accepted)
 assert(good.reviewed and good.passes_checks and #good.custody.distinct_zupt_portals == 2
     and good.coverage.coverage_fraction == 1 and good.coverage.mean_density_pts_per_m2 > 5)
+assert(#good.recollection_sections == 0)
 assert(#accepted.artifacts[1].lidar_slices[1].samples == 0 and #accepted.artifacts[2].lidar_slices[1].samples == 0)
+
+-- A sparse cell below the permitted loss does not show a failed-delivery hint.
+local tolerated = private_fixture({0,0,0})
+table.remove(tolerated.artifacts[1].lidar_slices[2].samples, 1)
+local passed_with_gap = review(tolerated)
+assert(passed_with_gap.passes_checks and passed_with_gap.coverage.recollection_areas['tunnel_road:c_0_0']
+    and #passed_with_gap.recollection_sections == 0)
 
 local pending = private_fixture({0,0,0})
 -- Leave both genuine tags inside the accepted view, but move the excellent east samples into a pending batch.
@@ -68,11 +76,39 @@ assert(fresh.custody.portal_stops_passed and not fresh.passes_checks and fresh.c
 assert(table.concat(fresh.custody.protected_lidar_batch_ids, ',') == table.concat(good.custody.protected_lidar_batch_ids, ',')
     and table.concat(fresh.custody.eligible_slice_ticks, ',') == table.concat(good.custody.eligible_slice_ticks, ','))
 
+-- Same coverage and density, different places to resurvey. Include the
+-- 20 m boundaries, and require one hint for all sparse cells in each section.
+local function missing_end(west_gap)
+    local snapshot = private_fixture({0,0,0})
+    local slice = snapshot.artifacts[west_gap and 1 or 2].lidar_slices[2]
+    local keep = {}
+    for _, point in ipairs(slice.samples) do
+        if west_gap and point.east >= west+40 or not west_gap and point.east < east-40 then
+            keep[#keep + 1] = point
+        end
+    end
+    slice.samples = keep
+    return review(snapshot)
+end
+local west_gap, east_gap = missing_end(true), missing_end(false)
+assert(west_gap.coverage.coverage_fraction == .8 and east_gap.coverage.coverage_fraction == .8
+    and west_gap.coverage.mean_density_pts_per_m2 == east_gap.coverage.mean_density_pts_per_m2)
+local function ranges(report, first)
+    assert(report.reviewed and not report.passes_checks and #report.recollection_sections == 2)
+    for index, section in ipairs(report.recollection_sections) do
+        assert(section.start_m == first+(index-1)*20 and section.end_m == first+index*20)
+    end
+end
+ranges(west_gap, 0)
+ranges(east_gap, 160)
+print('GSA_MTA_TUNNEL_RECOLLECTION_SECTIONS_PASS')
+
 local repeated = private_fixture({0,0,0})
 repeated.artifacts[2].lidar_slices[1].zupt_portal = 0
 local repeat_result = review(repeated)
 assert(repeat_result.coverage.coverage_passed and repeat_result.vertical.absolute_passed
-    and repeat_result.custody.format_valid and not repeat_result.custody.portal_stops_passed and not repeat_result.passes_checks)
+    and repeat_result.custody.format_valid and not repeat_result.custody.portal_stops_passed
+    and not repeat_result.passes_checks and #repeat_result.recollection_sections == 0)
 
 local absolute = review(private_fixture({.21,.21,.21}))
 assert(not absolute.vertical.absolute_passed and absolute.vertical.relative_passed and not absolute.passes_checks)
@@ -80,7 +116,8 @@ local relative = review(private_fixture({0,.11,0}))
 assert(relative.vertical.absolute_passed and not relative.vertical.relative_passed and not relative.passes_checks)
 
 local no_batch = review({machine_protected_batch_ids = {}, manifest_batch_ids = {}, artifacts = {}})
-assert(not no_batch.reviewed and no_batch.passes_checks == nil and no_batch.custody.format_valid == nil)
+assert(not no_batch.reviewed and no_batch.passes_checks == nil and no_batch.custody.format_valid == nil
+    and no_batch.recollection_sections == nil)
 local ineligible = private_fixture({0,0,0})
 for _, batch in ipairs(ineligible.artifacts) do
     for _, slice in ipairs(batch.lidar_slices) do slice.rack_calibrated = false end

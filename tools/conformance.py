@@ -169,6 +169,7 @@ def main():
     run(args.lua, str(ROOT / "tests/panoramic_mounts.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/panoramic_exposure.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/panoramic_visibility.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/panoramic_motion.lua"), str(resource))
     run(sys.executable, str(ROOT / "tests/tunnel_chunk_store_sql.py"))
     run(args.lua, str(ROOT / "tests/tunnel_full_route.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_slice.lua"), str(resource))

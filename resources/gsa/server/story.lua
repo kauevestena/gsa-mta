@@ -94,7 +94,7 @@ local function tell(player, message)
 end
 
 function Story.tellActOneUnlocks(player)
-    tell(player, 'Campaign unlocks recorded: car purchase, Port and Waterfront. Car buying and travel to those sectors are not playable in this build.')
+    tell(player, 'Campaign unlocks recorded: car purchase, Port and Waterfront. Car buying and travel to those sectors are not playable in this build. Briefing: /gsastory hist-05.')
 end
 
 local function loadSurvey(account)
@@ -308,7 +308,12 @@ local followups = {
 }
 
 local unavailable_chapters = {
-    ['HIST-05'] = {title = 'Bus Corridor'},
+    ['HIST-05'] = {title = 'Bus Corridor', brief = {
+        'Original City Hall assignment: survey six blue bus-stop signs along the marked lanes in the Port and Waterfront. Use a car with panoramic cameras.',
+        'Initialize navigation, then make six-face panoramas from separated positions between 10:00 and before 16:00. Offload the observations for Office review.',
+        'The intermediate Office inventory checks all six stops, at least 90% usable stop photos, independent checks within 6 m RMSE, privacy redaction and valid format.',
+        'This is the original briefing, not a playable route or the full corridor delivery. Use /gsasurveywindow to check the clock.'
+    }},
     ['HIST-06'] = {title = 'The Harbor Tunnel', brief = {
         'Original assignment: scan the 200 m Port tunnel with Kombi LiDAR. There are no GNSS fixes under the roof.',
         'Record a zero-velocity update at each portal. Use protected LiDAR with calibrated mounting and recorded range observations.',

@@ -53,16 +53,35 @@ end
 assert(commands.gsastory and commands.gsastorystart)
 local before_bus = writes
 local original_account = GSA.codec.encode(player.account)
-for _, name in ipairs({'gsastory', 'gsastorystart'}) do
-    local before = #chat
-    commands[name](false, name, 'hist-05')
-    assert(#chat == before)
-    commands[name](player, name, 'hist-05')
-    commands[name](guest, name, 'HIST-05', 'calm')
-    assert(#chat == before + 2 and chat[before + 1].recipient == player and chat[before + 2].recipient == guest)
-    assert(chat[before + 1].message == '[GSA Story] HIST-05: Bus Corridor is not playable in MTA yet.'
-        and chat[before + 2].message == chat[before + 1].message)
+local before = #chat
+local guest_account_before = GSA.codec.encode(guest.account)
+commands.gsastory(false, 'gsastory', 'hist-05')
+commands.gsastorystart(false, 'gsastorystart', 'hist-05')
+assert(#chat == before)
+commands.gsastory(player, 'gsastory', 'hist-05')
+assert(#chat == before + 5)
+assert(chat[before + 1].message == '[GSA Story] HIST-05: Bus Corridor is not playable in MTA yet.'
+    and chat[before + 2].message:find('Original City Hall assignment', 1, true)
+    and chat[before + 2].message:find('six blue bus-stop signs', 1, true)
+    and chat[before + 2].message:find('Port and Waterfront', 1, true)
+    and chat[before + 3].message:find('Initialize navigation', 1, true)
+    and chat[before + 3].message:find('10:00 and before 16:00', 1, true)
+    and chat[before + 4].message:find('intermediate Office inventory', 1, true)
+    and chat[before + 4].message:find('90% usable stop photos', 1, true)
+    and chat[before + 4].message:find('6 m RMSE', 1, true)
+    and chat[before + 4].message:find('privacy redaction and valid format', 1, true)
+    and chat[before + 5].message:find('not a playable route or the full corridor delivery', 1, true))
+for i = before + 1, #chat do assert(chat[i].recipient == player and #chat[i].message < 200) end
+commands.gsastory(guest, 'gsastory', 'HIST-05')
+assert(#chat == before + 10 and chat[before + 6].recipient == guest)
+for i = 1, 5 do
+    assert(chat[before + 5 + i].message == chat[before + i].message
+        and chat[before + 5 + i].recipient == guest)
 end
+commands.gsastorystart(guest, 'gsastorystart', 'HIST-05', 'calm')
+assert(#chat == before + 11 and chat[#chat].recipient == guest
+    and chat[#chat].message == chat[before + 1].message)
+assert(GSA.codec.encode(guest.account) == guest_account_before)
 chat = {}
 commands.gsastory(player, 'gsastory', 'bus-corridor')
 assert(#chat == 3 and chat[1].recipient == player and chat[1].message:find('HIST-01', 1, true))
@@ -70,7 +89,7 @@ commands.gsastorystart(player, 'gsastorystart', 'bus-corridor')
 assert(#chat == 4 and chat[4].recipient == player and chat[4].message:find('Usage:', 1, true))
 assert(writes == before_bus and GSA.codec.encode(player.account) == original_account and not guest.account[key])
 chat = {}
-print('PASS named HIST-05 request: private unavailable reply, unchanged fallback and no writes')
+print('GSA_MTA_BUS_BRIEFING_PASS: original City Hall assignment, private briefing, no mission start or writes')
 
 local before_tunnel_writes = writes
 local tunnel_player_bytes = GSA.codec.encode(player.account)
@@ -880,7 +899,8 @@ assert(#chat == before_completion_chat + 3 and chat[#chat - 1].recipient == aven
 local unlocks_notice = chat[#chat].message
 assert(chat[#chat].recipient == avenue
     and unlocks_notice:find('Campaign unlocks recorded: car purchase, Port and Waterfront', 1, true)
-    and unlocks_notice:find('Car buying and travel to those sectors are not playable', 1, true))
+    and unlocks_notice:find('Car buying and travel to those sectors are not playable', 1, true)
+    and unlocks_notice:find('Briefing: /gsastory hist-05.', 1, true))
 local final_save = avenue.account[hist04_key]
 local act = P.view(P.restore(final_save))
 assert(act.story_coords == 900 and act.story_xp == 180 and act.story_reputation == 10 and act.act_1_complete)

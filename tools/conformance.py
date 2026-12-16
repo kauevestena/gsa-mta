@@ -201,6 +201,9 @@ def main():
         str(serra_suite / "inputs.json"), str(serra_suite / "expected.json"))
     run(args.lua, str(ROOT / "tests/serra_practice_boundary.lua"), str(resource))
     works_suite = spec / "fixtures/hist-10-works-delivery/0.1.0"
+    works_transfer = spec / "fixtures/hist-10-field-transfer/0.1.0"
+    run(args.lua, str(ROOT / "tests/port_works_transfer.lua"), str(resource),
+        str(works_transfer / "inputs.json"), str(works_transfer / "expected.json"))
     run(args.lua, str(ROOT / "tests/port_works_review.lua"), str(resource),
         str(works_suite / "inputs.json"), str(works_suite / "expected.json"))
     run(args.lua, str(ROOT / "tests/port_works_practice_boundary.lua"), str(resource))

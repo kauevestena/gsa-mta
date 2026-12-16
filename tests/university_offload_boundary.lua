@@ -173,7 +173,7 @@ p.x=23
 action(p,'submit','Field desk at the setup point')
 desk()
 p.vehicle=true
-action(p,'submit','Field desk at the setup point')
+action(p,'submit','Get off the vehicle and retry on foot')
 p.vehicle=false
 p.dimension=5
 action(p,'submit','original dimension and interior')
@@ -218,7 +218,7 @@ expose(5,1,'read-only')
 action(p,'claim','Field desk at the setup point')
 desk()
 p.vehicle=true
-action(p,'claim','Field desk at the setup point')
+action(p,'claim','Get off the vehicle and retry on foot')
 p.vehicle=false
 for _,failure in ipairs({'deny','pretend'}) do
     policy=failure
@@ -384,10 +384,24 @@ for _,i in ipairs({0,1,2,4}) do expose2(i,1); expose2(i,2) end
 action(at7,'status','3/3 segments',nil,'2')
 at7.x,at7.y,at7.z=162,-30,5.5
 action(at7,'redact','Field copies redacted',nil,'2')
+local before_dismount, saved_mounted = writes, at7.account[key2]
+at7.x=165
+action(at7,'offload','east -3.0 m',nil,'2')
+at7.x,at7.z=162,7.1
 action(at7,'offload','Field desk at the setup point',nil,'2')
+at7.z=5.5
+at7.dimension=3
+action(at7,'review','original dimension and interior',nil,'2')
+at7.dimension=2
+for _,verb in ipairs({'offload','review','submit','claim'}) do
+    action(at7,verb,'Get off the vehicle and retry on foot',nil,'2')
+end
+assert(writes==before_dismount and at7.account[key2]==saved_mounted)
 bike.driver=nil
 at7.vehicle=false
 action(at7,'offload','Protected copy verified',nil,'2')
+assert(writes==before_dismount+1)
+print('GSA_MTA_UNIVERSITY_DESK_DISMOUNT_PASS mounted reach, directional and world guards, then on-foot offload')
 action(at7,'review','MTA quality quote: 295 Coords, 90 XP and 1 University reputation',nil,'2')
 action(at7,'submit','Submission accepted',nil,'2')
 action(at7,'claim','Career award recorded: 295 Coords, 90 XP and 1 University reputation',nil,'2')

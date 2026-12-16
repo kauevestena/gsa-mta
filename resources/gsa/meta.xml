@@ -41,6 +41,7 @@
     <script src="core/serra_boundary_pair.lua" type="server" />
     <script src="core/port_works_review.lua" type="server" />
     <script src="core/port_works_transfer.lua" type="server" />
+    <script src="core/port_works_geometry.lua" type="server" />
     <script src="core/finale_sector_review.lua" type="server" />
     <script src="server/main.lua" type="server" />
     <script src="server/facades.lua" type="server" />

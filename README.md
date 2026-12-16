@@ -185,3 +185,12 @@ are not implemented by the buffer.
 The [original buffer](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Engine/World/CityLidarCapture.cs)
 clears pending storage only after [atomic offload at an eligible unload point](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Engine/World/CityFactionHazards.cs#L291-L341);
 the buffer does not bypass that boundary.
+
+The [HIST-06 offload protocol](resources/gsa/core/tunnel_offload.lua)
+separates authoritative unload/contract eligibility, staged custody, and
+verified committed readback. It retains the pending buffer on failed writes
+or mismatched bytes, and a retry of the same batch is safe when a successful
+commit had an uncertain acknowledgement; new captures wait for that same-ID
+retry. The protocol takes a store adapter;
+it does not open an account database or mark campaign protection. Office
+still independently requires machine protection and the committed manifest.

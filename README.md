@@ -229,3 +229,14 @@ agree. If confirmation is interrupted, the same batch ID can be retried.
 Callbacks from a lost vehicle cannot release a newer vehicle's buffer.
 For now the coordinator takes an injected server unload predicate and
 campaign persistence callback; it does not register a live input or unlock.
+
+The HIST-05 [intermediate bus-stop inventory](resources/gsa/core/bus_inventory.lua)
+checks the six original stop IDs, the open-window panoramic image fraction,
+privacy and format on the full selected sweep, and at least three
+independent absolute checks (6 m RMSE limit). Distinct stop-bearing faces
+from 10:00 inclusive to 16:00 exclusive count toward the fraction. This is
+the [original intermediate Office test](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Engine/World/CityContractDelivery.cs#L52-L59),
+not the full corridor product, payout or entry to HIST-06. Original
+[shared fixture](https://github.com/kauevestena/gsa-spec/tree/501ec0b77d10c31a184b8b5123e69fd29ccef047/fixtures/hist-05-intermediate-face-scope/0.1.0)
+outcomes can be replayed through the same scope function. Inputs are already
+reviewed evidence; no native acquisition or unlock is added.

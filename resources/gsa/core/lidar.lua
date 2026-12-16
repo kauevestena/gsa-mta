@@ -149,6 +149,20 @@ local function closestHit(origin, dir, surfaces, t_min, t_max)
     return {t = bestT, normal = bestN, surface = bestSurf}
 end
 
+-- Geometry only, in metres: useful to native server samplers that do not
+-- have access to client streaming or a visual-scene collision callback.
+function L.first_surface_hit(origin, direction, surfaces, max_range_m)
+    assert(type(origin) == 'table' and type(direction) == 'table'
+        and finite(max_range_m) and max_range_m > 0, 'invalid LiDAR ray')
+    for axis=1,3 do
+        assert(finite(origin[axis]) and finite(direction[axis]), 'nonfinite LiDAR ray')
+    end
+    local unit = assert(unit3(direction), 'zero LiDAR ray direction')
+    local hit = closestHit(origin, unit, surfaces, 1e-6, max_range_m)
+    if not hit then return nil end
+    return {distance_m=hit.t, normal_enu=hit.normal, surface_id=hit.surface.id}
+end
+
 function L.acquire(profile_or_name, truth_trajectory, truth_mount, surfaces, rays, options)
     local p = resolveProfile(profile_or_name)
     local opts = options or {}

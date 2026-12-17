@@ -120,6 +120,25 @@ assert(writes == before_tunnel_writes and GSA.codec.encode(player.account) == tu
 print('PASS HIST-06: original tunnel rules, private unavailable notice, no alias or writes')
 chat = {}
 
+local before_viaduct_writes = writes
+local viaduct_account = GSA.codec.encode(player.account)
+local viaduct_guest = GSA.codec.encode(guest.account)
+commands.gsastory(player, 'gsastory', 'hist-07')
+assert(#chat == 5 and chat[1].message:find('Viaduct Inspection is not playable in MTA yet', 1, true)
+    and chat[2].message:find('100 m below the Port viaduct deck', 1, true) and chat[2].message:find('Kombi', 1, true)
+    and chat[3].message:find('cloud check panels separate', 1, true) and chat[3].message:find('V01–V03', 1, true)
+    and chat[4].message:find('H = h - N_g', 1, true) and chat[4].message:find('0.02 m', 1, true)
+    and chat[4].message:find('Calm City', 1, true)
+    and chat[5].message:find('same protected upload', 1, true) and chat[5].message:find('cannot approve an incomplete cloud', 1, true)
+    and chat[5].message:find('/gsaheightpractice', 1, true))
+for _, line in ipairs(chat) do assert(line.recipient == player and #line.message <= 256) end
+commands.gsastorystart(guest, 'gsastorystart', 'HIST-07', 'calm')
+assert(#chat == 6 and chat[6].recipient == guest and chat[6].message == chat[1].message)
+assert(writes == before_viaduct_writes and GSA.codec.encode(player.account) == viaduct_account
+    and GSA.codec.encode(guest.account) == viaduct_guest)
+print('GSA_MTA_HIST07_REFERENCE_BRIEF_PASS original viaduct form recovery and no mission writes')
+chat = {}
+
 local before_rain_writes = writes
 local rain_account = GSA.codec.encode(player.account)
 local rain_guest = GSA.codec.encode(guest.account)

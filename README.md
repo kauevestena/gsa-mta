@@ -109,7 +109,7 @@ Use `/gsacontrolpractice` to see two public East references and synthetic observ
 
 ## Standalone height-reference practice
 
-Use `/gsaheightpractice` for the published h and N_g values at V01–V03 and the relationship H = h − N_g. Then use `/gsaheightpractice V01 <h> <H>` (or another control) with two decimal heights in metres. The exercise replies only to you and does not reveal the expected answer, save your attempt, or affect the campaign. It is not an office form or a playable viaduct mission. The command path is tested with MTA API doubles; native client interaction is unverified.
+Read the [original Viaduct Inspection briefing](https://github.com/kauevestena/gsa-spec/blob/0492d3ef14d2e65929db11041db465bb2602fb88/specs/progression.md#hist-07--viaduct-inspection--height-form-handoff) with `/gsastory hist-07`. It cannot start the mission. Use `/gsaheightpractice` for the published h and N_g values at V01–V03 and the relationship H = h − N_g. Then use `/gsaheightpractice V01 <h> <H>` (or another control) with two decimal heights in metres. The exercise replies only to you and does not reveal the expected answer, save your attempt, or affect the campaign. It is not an office form or a playable viaduct mission. The command path is tested with MTA API doubles; native client interaction is unverified.
 
 ## Standalone Night of Rain practice
 

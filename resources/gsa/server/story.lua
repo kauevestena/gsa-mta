@@ -320,6 +320,12 @@ local unavailable_chapters = {
         'Original delivery calls for 90% of useful 2 m grid cells at 5 returns/m² or more, and mean density at least 5 returns/m².',
         'Each of three independent check plates must have vertical RMSE at most 0.20 m. Adjacent plate height-difference RMSE must be at most 0.10 m.'
     }},
+    ['HIST-07'] = {title = 'Viaduct Inspection', brief = {
+        'Survey 100 m below the Port viaduct deck. The original job requires a Kombi or a higher compatible platform.',
+        'Keep underside cloud check panels separate from the published height-form controls V01–V03. Report ellipsoidal h and orthometric H in separate fields.',
+        'Calculate H = h - N_g using the supplied fictional geoid separation, not the northing. Each height has its own 0.02 m tolerance, even in Calm City.',
+        'An accepted cloud with incorrect heights needs only a form correction against the same protected upload. A valid form cannot approve an incomplete cloud. Try the separate /gsaheightpractice drill.'
+    }},
     ['HIST-08'] = {title = 'Night of Rain', brief = {
         'City Hall needs a roadway point cloud. Inspector Bia leads the assignment. The original survey starts at 21:00 in rain and requires a pickup.',
         'Calm City removes hostile interruptions, not the rain, the effect on the observations, or the required survey product.',

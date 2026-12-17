@@ -47,6 +47,7 @@
     <script src="core/port_works_surfaces.lua" type="server" />
     <script src="core/port_works_capture.lua" type="server" />
     <script src="core/port_works_returns.lua" type="server" />
+    <script src="core/finale_sector_geometry.lua" type="server" />
     <script src="core/finale_sector_review.lua" type="server" />
     <script src="server/main.lua" type="server" />
     <script src="server/facades.lua" type="server" />

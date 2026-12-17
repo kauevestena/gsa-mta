@@ -82,17 +82,18 @@ local function rounded_probability(prob)
     return floor/10000
 end
 
-function R.sampler(rng)
+-- Original opaque concrete response, with the geometry limit kept independent
+-- of effective range for the detector, noise and rain.
+function R.opaque_sampler(cast,rng)
     rng=rng or R.random()
-    local G=GSA.tunnel_surfaces
-    return function(src,dir,nominal_range_m,sigma_m,rain)
+    return function(src,dir,nominal_range_m,ray_limit_m,sigma_m,rain)
         local range=nominal_range_m*(rain and 0.8 or 1)
         if rain and rng:uniform()<0.02 then
             return {{range_m=math.max(0.5,rng:uniform()*range*0.95),
                 number=1,total=1,intensity=0.15,rain=true}}
         end
         if range<=0.01 then return {} end
-        local hit=G.cast(src,dir,range)
+        local hit=cast(src,dir,math.min(range,ray_limit_m))
         if not hit then return {} end
         -- The original City raycaster's unregistered deck/tunnel boxes use
         -- the opaque concrete fallback, not the corresponding paint color.
@@ -103,5 +104,13 @@ function R.sampler(rng)
         if rng:uniform()>prob then return {} end
         local observed=math.max(0.05,math.min(range,hit.distance_m+rng:normal()*sigma_m))
         return {{range_m=observed,intensity=rounded_probability(prob),number=1,total=1,rain=false}}
+    end
+end
+
+-- Keep the original tunnel callback and its uncapped geometry path unchanged.
+function R.sampler(rng)
+    local pulse=R.opaque_sampler(GSA.tunnel_surfaces.cast,rng)
+    return function(src,dir,nominal_range_m,sigma_m,rain)
+        return pulse(src,dir,nominal_range_m,nominal_range_m,sigma_m,rain)
     end
 end

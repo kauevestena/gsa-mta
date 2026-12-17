@@ -211,6 +211,7 @@ def main():
         str(works_range / "inputs.json"), str(works_range / "expected.json"))
     run(args.lua, str(ROOT / "tests/port_works_surfaces.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/port_works_capture.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/port_works_returns.lua"), str(resource))
     works_transfer = spec / "fixtures/hist-10-field-transfer/0.1.0"
     run(args.lua, str(ROOT / "tests/port_works_transfer.lua"), str(resource),
         str(works_transfer / "inputs.json"), str(works_transfer / "expected.json"))

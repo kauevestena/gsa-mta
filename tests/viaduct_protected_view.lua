@@ -1,7 +1,9 @@
 local root=assert(arg[1])
 for _,n in ipairs({'codec','science','calibration','lidar','tunnel_pose','tunnel_slice','tunnel_capture',
         'tunnel_returns','viaduct_field_range','viaduct_capture','viaduct_surfaces','viaduct_returns',
-        'viaduct_pending','viaduct_chunks','viaduct_chunk_decoder','viaduct_read_batch','viaduct_protected_view'}) do
+        'viaduct_pending','viaduct_chunks','viaduct_chunk_decoder','viaduct_read_batch','viaduct_protected_view',
+        'viaduct_lidar_slice','viaduct_ordered_points','viaduct_height_form','port_works_review',
+        'finale_sector_cloud_grid','viaduct_underside_grid','viaduct_prepared_office','viaduct_recorded_office'}) do
     dofile(root..'/core/'..n..'.lua')
 end
 local J,B,V=GSA.codec,GSA.viaduct_pending,GSA.viaduct_protected_view
@@ -19,7 +21,7 @@ local west,west_slices=batch('west',116,500670)
 local east,east_slices=batch('east',118,500690)
 local hidden=batch('unlisted',117,500680)
 local fragments={west=west,east=east,unlisted=hidden}
-local function harness(ids,opts)
+local function harness(ids,opts,start)
     opts=opts or {}
     local queue,opened,res={}, {}, {}
     local stable,done_calls=true,0
@@ -39,19 +41,21 @@ local function harness(ids,opts)
             end})
     end
     local function current(a,r) return stable and a==assignment and r==rev end
-    V.start(open,assignment,rev,ids,schedule,current,function(ok,result)
+    (start or V.start)(open,assignment,rev,ids,schedule,current,function(ok,result)
         done_calls=done_calls+1
+        assert(done_calls==1)
         res={ok,result}
     end)
     local step=0
     while #queue>0 do
         local work=table.remove(queue,1)
+        if opts.change_at and step==opts.change_at then stable=false end
         work()
         step=step+1
         assert(step<200)
     end
     assert(done_calls==1)
-    return res,opened
+    return res,opened,step
 end
 local complete,opened=harness({'east','west'})
 assert(complete[1] and complete[2].assignment_id==assignment and complete[2].revision==rev)
@@ -89,3 +93,29 @@ local stepped=harness(many)
 assert(stepped[1] and #stepped[2].batches==130 and stepped[2].return_count==130)
 GSA.viaduct_read_batch.start=start
 print('GSA_MTA_VIADUCT_PROTECTED_VIEW_PASS')
+
+local O=GSA.viaduct_recorded_office
+local controls={{id='V01',h_m=101,n_g_m=4},{id='V02',h_m=102,n_g_m=4},{id='V03',h_m=103,n_g_m=4}}
+local submitted={}
+for _,c in ipairs(controls) do
+    submitted[#submitted+1]={id=c.id,bound_control=c.id,reported_h_m=c.h_m,reported_orthometric_m=c.h_m-c.n_g_m}
+end
+local function start_office(open,a,r,ids,schedule,current,done)
+    return O.start_protected(open,a,r,ids,controls,submitted,schedule,current,done)
+end
+local reviewed,read,spent=harness({'east','west'},nil,start_office)
+assert(reviewed[1] and #read==2 and read[1]=='east' and read[2]=='west')
+local expected=assert(O.review({contract='HIST-07',machine_protected_batch_ids={'east','west'},artifacts={
+    {id='east',contract='HIST-07',stage='protected',lidar_slices=east_slices},
+    {id='west',contract='HIST-07',stage='protected',lidar_slices=west_slices},
+}},controls,submitted))
+assert(J.encode(reviewed[2])==J.encode(expected))
+for _,cut in ipairs({0,math.floor(spent/2),spent-1}) do
+    local stale=harness({'east','west'},{change_at=cut},start_office)
+    assert(stale[1]==false and type(stale[2])=='string')
+end
+local without=harness({},nil,start_office)
+assert(without[1] and not without[2].reviewed and without[2].checks==nil)
+local absent=harness({'east','west'},{missing='west'},start_office)
+assert(not absent[1] and absent[2]=='incomplete_selection')
+print('GSA_MTA_VIADUCT_OFFICE_PROTECTED_READ_PASS')

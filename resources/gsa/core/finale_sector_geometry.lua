@@ -6,10 +6,10 @@ GSA.finale_sector_geometry = F
 local length, drive_half_width, surface_half_width = 64, .85, 1.25
 local lane_extension, lane_half_height, pad_extension, pad_radius = 3, 1, 9, 5
 local sectors = {
-    {id='final_sector_old_center', east=500560, north=7400596, grade=0, crossfall=.015},
-    {id='final_sector_port', east=500540, north=7401556, grade=0, crossfall=-.018},
-    {id='final_sector_waterfront', east=501560, north=7400716, grade=0, crossfall=.020},
-    {id='final_sector_serra', east=501520, north=7401608, grade=.028, crossfall=.028, serra=true},
+    {id='final_sector_old_center', check_tag='old', east=500560, north=7400596, grade=0, crossfall=.015},
+    {id='final_sector_port', check_tag='port', east=500540, north=7401556, grade=0, crossfall=-.018},
+    {id='final_sector_waterfront', check_tag='waterfront', east=501560, north=7400716, grade=0, crossfall=.020},
+    {id='final_sector_serra', check_tag='serra', east=501520, north=7401608, grade=.028, crossfall=.028, serra=true},
 }
 local by_id = {}
 for _, sector in ipairs(sectors) do by_id[sector.id] = sector end
@@ -65,6 +65,22 @@ function F.surface_up(id, east, north)
     if not s or not finite(east) or not finite(north) then return nil end
     return drive_up(s, s.east) + (s.serra and .12 or .06)
         + s.grade*(east-s.east) + s.crossfall*(north-s.north)
+end
+
+function F.cloud_check_patches(id)
+    local s = by_id[id]
+    if not s then return nil end
+    local anchor = F.anchors(id)
+    local length_normal = math.sqrt(1+s.grade*s.grade+s.crossfall*s.crossfall)
+    local checks = {}
+    for index, chainage in ipairs(anchor.check_chainages_m) do
+        local e = s.east+chainage
+        checks[index] = {id=string.format('cp_final_%s_%02d',s.check_tag,index),
+            chainage_m=chainage,center_enu_m={e,s.north,F.surface_up(id,e,s.north)},
+            normal_enu={-s.grade/length_normal,-s.crossfall/length_normal,1/length_normal},
+            half_width_m=surface_half_width}
+    end
+    return checks
 end
 
 function F.lane_at(p, tolerance)

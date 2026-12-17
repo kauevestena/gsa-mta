@@ -223,6 +223,9 @@ def main():
     works_office_density = spec / "fixtures/hist-10-works-office-density/0.1.0"
     run(args.lua, str(ROOT / "tests/port_works_office_density.lua"), str(resource),
         str(works_office_density / "inputs.json"), str(works_office_density / "expected.json"))
+    works_office_panels = spec / "fixtures/hist-10-works-office-panels/0.1.0"
+    run(args.lua, str(ROOT / "tests/port_works_office_panels.lua"), str(resource),
+        str(works_office_panels / "inputs.json"), str(works_office_panels / "expected.json"))
     run(args.lua, str(ROOT / "tests/port_works_practice_boundary.lua"), str(resource))
     finale_suite = spec / "fixtures/hist-11-sector-delivery/0.1.0"
     run(args.lua, str(ROOT / "tests/finale_sector_review.lua"), str(resource),

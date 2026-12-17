@@ -149,6 +149,12 @@ incidence response, seeded range noise and rain returns. Wet nominal range
 is 40 m, but the ray still stops at 6 m; a rain or noise return beyond 6 m
 is excluded from the captured worksite slice.
 
+The isolated [Office panel review](https://github.com/kauevestena/gsa-spec/blob/91223a37bd8d5b343373c1428c867d31c38420c1/specs/hist-10-works-office-panels-reference.md)
+checks absolute per-panel RMSE separately from signed height differences between
+adjacent panels. Shared numerical cases exercise both sample populations; a
+measured single-strip replay cannot certify all panels. This is not a playable
+mission or connected to live Office acceptance.
+
 ### HIST-11 · The Great Survey reference
 
 Read Arnaldo's original finale briefing with `/gsastory hist-11`. In the private `/gsafinalepractice` drill, compare `before`, `after`, and `profile`. Four uploads can still leave Serra uncovered, and a point cloud can pass while its pavement profile fails. The [shared four-sector witness](https://github.com/kauevestena/gsa-spec/blob/a3f04849ee3211756390a690ba9c3e2283b42e05/specs/hist-11-sector-delivery-conformance.md) drives the same bounded Office review. This does not capture or upload real surveys, settle the finale or unlock anything.

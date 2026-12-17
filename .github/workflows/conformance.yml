@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: kauevestena/gsa-spec
-          ref: 9d6d995adae0f847980216cd56e3d5fdc5be33ee
+          ref: df0fd6c5533d8317a41377ca21cbf514a82b033a
           path: shared-spec
           persist-credentials: false
       - uses: actions/setup-python@v5

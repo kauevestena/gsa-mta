@@ -11,7 +11,10 @@ local function finite(v)
 end
 
 function F.review(sector_id, unique_points)
-    local refs = assert(G.cloud_check_patches(sector_id), 'unknown finale sector')
+    return F.review_patches(assert(G.cloud_check_patches(sector_id), 'unknown finale sector'),unique_points)
+end
+
+function F.review_patches(refs, unique_points)
     local result = {passes=true, patches={}, recollect={}}
     for _, ref in ipairs(refs) do
         local e, n, z = ref.center_enu_m[1], ref.center_enu_m[2], ref.center_enu_m[3]

@@ -241,6 +241,7 @@ def main():
     run(args.lua, str(ROOT / "tests/viaduct_recollection.lua"), str(resource), str(viaduct_input),
         str(viaduct_recollection / "inputs.json"), str(viaduct_recollection / "expected.json"))
     run(args.lua, str(ROOT / "tests/viaduct_grid_practice_boundary.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/viaduct_capture.lua"), str(resource))
     works_office_panels = spec / "fixtures/hist-10-works-office-panels/0.1.0"
     run(args.lua, str(ROOT / "tests/port_works_office_panels.lua"), str(resource),
         str(works_office_panels / "inputs.json"), str(works_office_panels / "expected.json"))

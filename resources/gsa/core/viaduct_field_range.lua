@@ -4,6 +4,8 @@ local V = {}
 GSA.viaduct_field_range = V
 local beacon = assert(GSA.tunnel_pose)
 local AREA = 'port_viaduct'
+local PAD_EASTING = {west=500620,east=500740}
+local PAD_NORTHING, PAD_HEIGHT = 7401200, 100
 
 local function finite(v)
     return type(v) == 'number' and v == v and math.abs(v) < math.huge
@@ -18,12 +20,19 @@ end
 -- nor a tunnel stop follows from standing on a pad.
 function V.field_pad_at(p)
     if type(p) ~= 'table' or not finite(p[1]) or not finite(p[2]) or not finite(p[3]) then return nil end
-    local n, u = p[2]-7401200, p[3]-100
+    local n, u = p[2]-PAD_NORTHING, p[3]-PAD_HEIGHT
     local cross_section = n*n + u*u
-    local west, east = p[1]-500620, p[1]-500740
+    local west, east = p[1]-PAD_EASTING.west, p[1]-PAD_EASTING.east
     if west*west + cross_section <= 64 then return 'west' end
     if east*east + cross_section <= 64 then return 'east' end
     return nil
+end
+
+-- The practice entry point takes local ENU offsets, not raw world positions.
+function V.field_position_from_pad_offset(side, east, north, up)
+    local easting = PAD_EASTING[side]
+    if not easting or not finite(east) or not finite(north) or not finite(up) then return nil end
+    return {easting+east,PAD_NORTHING+north,PAD_HEIGHT+up}
 end
 
 local function nearest(east)

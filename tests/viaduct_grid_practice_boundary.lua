@@ -1,6 +1,6 @@
 local resource = assert(arg[1])
 local fixture_path = assert(arg[2])
-for _, name in ipairs({'codec','viaduct_height_form','port_works_review','finale_sector_cloud_grid',
+for _, name in ipairs({'codec','tunnel_pose','viaduct_field_range','viaduct_height_form','port_works_review','finale_sector_cloud_grid',
     'viaduct_underside_grid','viaduct_prepared_office'}) do
     dofile(resource .. '/core/' .. name .. '.lua')
 end
@@ -92,6 +92,21 @@ has(protected,'Same synthetic drive: Office sees 90/100 cells and 2000 returns.'
 has(protected,'Cloud passes with both protected halves. The height form still needs its own check.')
 has(protected,'no campaign credit')
 assert(run(player,2,'handoff','pending')==pending and views==2 and #observed==4)
+has(run(player,1,'pad'),'offsets in metres')
+has(run(other,1,'pad','roof','0','0','0'),'offsets in metres')
+has(run(player,1,'pad','east','0','1e0','0'),'offsets in metres')
+has(run(player,1,'pad','west','0','0','0','extra'),'offsets in metres')
+local rim=run(player,2,'pad','west','0','8','0')
+has(rim,'8.000 m horizontal, 8.000 m in 3D')
+has(rim,'Inside the west field pad. Location only')
+local abroad=run(other,2,'pad','west','3','4','7')
+has(abroad,'5.000 m horizontal, 8.602 m in 3D')
+has(abroad,'Outside both field pads')
+has(run(other,2,'pad','east','0','0','8,001'),'Outside both field pads')
+has(run(player,2,'pad','east','0','0','8'),'Inside the east field pad')
+has(run(other,2,'pad','west','120','0','0'),'Inside the east field pad')
+assert(views==2 and #observed==4)
+print('GSA_MTA_VIADUCT_PAD_PRACTICE_PASS')
 print('GSA_MTA_VIADUCT_HANDOFF_PRACTICE_PASS')
 print('GSA_MTA_VIADUCT_OFFICE_PRACTICE_PASS')
 print('GSA_MTA_VIADUCT_GRID_PRACTICE_PASS private east/west comparisons, no campaign writes')

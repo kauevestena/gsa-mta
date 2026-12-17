@@ -49,6 +49,12 @@ function F.evaluate(grid, unique_rows, target_density, min_coverage)
             bins[key] = (bins[key] or 0)+1
         end
     end
+    return F.summarize_bins(grid,bins,#unique_rows>0,target_density,min_coverage)
+end
+
+-- Reuse the exact raster order and thresholds for bounded point intake.
+function F.summarize_bins(grid,bins,had_rows,target_density,min_coverage)
+    local east,north=grid.east,grid.north
     local area_m2, point_count, covered = 0, 0, 0
     local sparse_cells = {}
     for j=1,north.cells do
@@ -67,6 +73,6 @@ function F.evaluate(grid, unique_rows, target_density, min_coverage)
     local total_cells = east.cells*north.cells
     local coverage, density = covered/total_cells, point_count/area_m2
     return {area_m2=area_m2, point_count=point_count, total_cells=total_cells, covered_cells=covered,
-        coverage=coverage, mean_density=density, coverage_pass=#unique_rows > 0 and coverage+eps >= min_coverage,
-        density_pass=#unique_rows > 0 and density+eps >= target_density, sparse_cells=sparse_cells}
+        coverage=coverage, mean_density=density, coverage_pass=had_rows and coverage+eps >= min_coverage,
+        density_pass=had_rows and density+eps >= target_density, sparse_cells=sparse_cells}
 end

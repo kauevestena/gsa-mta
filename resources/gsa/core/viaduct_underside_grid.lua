@@ -43,6 +43,40 @@ function V.evaluate_prepared(unique_rows)
     return rectangular.evaluate(grid, selected, 5, .90)
 end
 
+-- Bounded density-only intake for an already ordered protected reply.
+-- The caller must finish checking custody/EOF before finalizing this
+-- tentative accumulator. Check panels still need independent sample IDs.
+function V.density_accumulator()
+    local distinct=assert(GSA.port_works_review).office_deduper()
+    local bins, any, closed={},false,false
+    local invalid='invalid_viaduct_grid_observations'
+    return {
+        add=function(p)
+            if closed then return nil,invalid end
+            if type(p)~='table' or not finite(p.east) or not finite(p.north)
+                    or not finite(p.up) or type(p.spurious_rain)~='boolean' then
+                closed=true
+                return nil,invalid
+            end
+            if p.spurious_rain then return false end
+            local i,j=V.cell_at({p.east,p.north,p.up})
+            if not i then return false end
+            local accepted=distinct(p)
+            if accepted==nil then closed=true; return nil,invalid end
+            if not accepted then return false end
+            local key=j*grid.east.cells+i+1
+            bins[key]=(bins[key] or 0)+1
+            any=true
+            return true
+        end,
+        finish=function()
+            if closed then return nil,invalid end
+            closed=true
+            return rectangular.summarize_bins(grid,bins,any,5,.90)
+        end
+    }
+end
+
 -- Sparse cells already follow the original south-to-north raster order.
 -- Return each 20 m span only once and never after a passing cloud.
 function V.recollection_sections(sparse_cells, cloud_passed)

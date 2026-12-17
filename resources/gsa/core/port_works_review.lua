@@ -165,14 +165,9 @@ end
 
 -- This input order is supplied by the caller; the original octree traversal
 -- itself is not an ordering contract. Consume an ID before testing its key.
-function W.unique_office_samples(samples)
-    if type(samples) ~= 'table' then return nil, 'invalid_worksite_samples' end
-    for i in pairs(samples) do
-        if not count(i) or i == 0 or i > #samples then return nil, 'invalid_worksite_samples' end
-    end
-    local ids, keys, result = {}, {}, {}
-    for i = 1, #samples do
-        local p = samples[i]
+function W.office_deduper()
+    local ids, keys = {}, {}
+    return function(p)
         if type(p) ~= 'table' or not finite(p.id) or p.id < 0 or p.id > max_exact_integer
                 or p.id % 1 ~= 0 or not count(p.number) or p.number == 0 then
             return nil, 'invalid_worksite_samples'
@@ -180,14 +175,25 @@ function W.unique_office_samples(samples)
         local t, x = rounded_key(p.time_s, 1e9), rounded_key(p.east, 1e5)
         local y, z = rounded_key(p.north, 1e5), rounded_key(p.up, 1e5)
         if not (t and x and y and z) then return nil, 'invalid_worksite_samples' end
-        if not ids[p.id] then
-            ids[p.id] = true
-            local key = string.format('%.0f:%.0f:%.0f:%.0f:%.0f', t, x, y, z, p.number)
-            if not keys[key] then
-                keys[key] = true
-                result[#result + 1] = p
-            end
-        end
+        if ids[p.id] then return false end
+        ids[p.id] = true
+        local key = string.format('%.0f:%.0f:%.0f:%.0f:%.0f', t, x, y, z, p.number)
+        if keys[key] then return false end
+        keys[key] = true
+        return true
+    end
+end
+
+function W.unique_office_samples(samples)
+    if type(samples) ~= 'table' then return nil, 'invalid_worksite_samples' end
+    for i in pairs(samples) do
+        if not count(i) or i == 0 or i > #samples then return nil, 'invalid_worksite_samples' end
+    end
+    local distinct, result = W.office_deduper(), {}
+    for i = 1, #samples do
+        local admitted, reason = distinct(samples[i])
+        if admitted == nil then return nil, reason end
+        if admitted then result[#result + 1] = samples[i] end
     end
     return result
 end

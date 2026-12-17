@@ -231,6 +231,7 @@ def main():
     run(args.lua, str(ROOT / "tests/viaduct_underside_panels.lua"), str(resource),
         str(viaduct_underside_panels / "inputs.json"), str(viaduct_underside_panels / "expected.json"))
     run(args.lua, str(ROOT / "tests/viaduct_prepared_office.lua"), str(resource), str(viaduct_input))
+    run(args.lua, str(ROOT / "tests/viaduct_density_stream.lua"), str(resource), str(viaduct_input))
     viaduct_buffer = spec / "fixtures/hist-07-viaduct-buffer/0.1.0"
     run(args.lua, str(ROOT / "tests/viaduct_pending.lua"), str(resource),
         str(viaduct_buffer / "inputs.json"), str(viaduct_buffer / "expected.json"))

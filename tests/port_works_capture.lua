@@ -83,3 +83,17 @@ local none, reason=O.collect_protected_returns({office,{id='bad',field_pad=0,sli
 assert(none==nil and reason=='invalid_worksite_slice')
 assert(O.collect_protected_returns({office,office})==nil)
 print('GSA_MTA_PORT_WORKS_PROTECTED_RETURNS_PASS measured mixed-custody Office inputs')
+
+local reviewed=assert(O.office_input({office,mixed,not_qualifying}))
+-- The dry replay contains worksite road points. The subsequent two wet
+-- synthetic controls use .2 response and sit below the Office cutoff.
+assert(#reviewed.samples>0 and #reviewed.samples<=#replay.samples)
+assert(reviewed.qualifying_field_uploads==1 and #reviewed.batch_ids==3)
+for _, point in ipairs(reviewed.samples) do
+    assert(point.time_s==slice.time_s and point.intensity==.6)
+    assert(math.abs(point.up-99.575)<=.4+1e-12)
+end
+assert(#assert(O.office_input({office})).samples==0)
+assert(#assert(O.office_input({})).samples==0)
+assert(O.office_input({office,{id='bad',field_pad=0,slices={malformed}}})==nil)
+print('GSA_MTA_PORT_WORKS_OFFICE_WINDOW_CAPTURE_PASS selected measured protected returns only')

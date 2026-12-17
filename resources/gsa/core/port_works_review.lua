@@ -97,6 +97,53 @@ function W.collect_protected_returns(protected_batches)
     return {batch_ids = result, samples = points, qualifying_field_uploads = qualifying}
 end
 
+-- Original PortWorksQuality.Evaluate: inclusive scientific query, not
+-- the driving lane or side strips. Keep projected coordinates in binary64.
+local worksite_road_up = 99.575
+local worksite_width = 2
+local worksite_window = .4
+-- The original compares a binary32 Intensity with .22f. With round-to-
+-- nearest-even, a binary64 response exactly half way between 0x3e6147ad
+-- and 0x3e6147ae rounds to the accepted even binary32 value (0x3e6147ae).
+local minimum_unrounded_intensity = 0.219999991357326507568359375
+
+local function finite(x)
+    return type(x) == 'number' and x == x and x > -math.huge and x < math.huge
+end
+
+function W.office_samples(samples)
+    if type(samples) ~= 'table' then return nil, 'invalid_worksite_samples' end
+    for index in pairs(samples) do
+        if not count(index) or index == 0 or index > #samples then return nil, 'invalid_worksite_samples' end
+    end
+    local selected = {}
+    for i = 1, #samples do
+        local point = samples[i]
+        if type(point) ~= 'table' or not finite(point.east) or not finite(point.north)
+                or not finite(point.up) or not finite(point.intensity) then
+            return nil, 'invalid_worksite_samples'
+        end
+        if point.east >= 500220-worksite_width and point.east <= 500320+worksite_width
+                and point.north >= 7401360-worksite_width and point.north <= 7401460+worksite_width
+                and point.up >= worksite_road_up-worksite_window and point.up <= worksite_road_up+worksite_window
+                and point.intensity >= minimum_unrounded_intensity then
+            -- Unlike the tunnel's filter, this query has no rain-flag gate.
+            selected[#selected + 1] = point
+        end
+    end
+    return selected
+end
+
+function W.office_input(protected_batches)
+    local input, reason = W.collect_protected_returns(protected_batches)
+    if not input then return nil, reason end
+    local selected
+    selected, reason = W.office_samples(input.samples)
+    if not selected then return nil, reason end
+    input.samples = selected
+    return input
+end
+
 function W.review(evidence)
     if type(evidence) ~= 'table' or type(evidence.base_cloud_passed) ~= 'boolean'
             or not count(evidence.qualifying_field_uploads) or not count(evidence.protected_batches)

@@ -171,6 +171,8 @@ Run lua5.1 tests/camera.lua resources/gsa and lua5.1 tests/facades.lua resources
 
 The test-only [Office fit replay](https://github.com/kauevestena/gsa-spec/blob/7e928e3350b542ed56df09513c2854921de10f1b/specs/hist-11-sector-pavement-fit.md) takes prepared LiDAR stations and the extractor’s gap and rut output. It reproduces the centred east grade, north crossfall, station-centre height and simulated roughness without starting a live Office review or changing campaign progress.
 
+The [centre-strip support replay](https://github.com/kauevestena/gsa-spec/blob/f4f137ccb88cd77a4adc6dd0c67a35949dfde465/specs/hist-11-sector-strip-support.md) distinguishes absent LiDAR, missing usable camera evidence and obscured views before the wider fit. The two replays remain separate and are not connected to live Office or payout.
+
 ### Leaving before the first exposure
 
 For a logged-in player, starting the training contract saves its location immediately. Reconnect and press F5 to restore the same training area even if the observation log is empty. A cyan marker on the radar and F11 map guides you to the survey start in its original interior and dimension. Outside the capture area, the HUD shows the horizontal distance back to the start.

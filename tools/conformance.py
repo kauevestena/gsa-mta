@@ -239,6 +239,9 @@ def main():
     finale_office = spec / "fixtures/hist-11-sector-office-preparation/0.1.0"
     run(args.lua, str(ROOT / "tests/finale_sector_office_preparation.lua"), str(resource),
         str(finale_office / "inputs.json"), str(finale_office / "expected.json"))
+    finale_support = spec / "fixtures/hist-11-sector-strip-support/0.1.0"
+    run(args.lua, str(ROOT / "tests/finale_sector_strip_support.lua"), str(resource),
+        str(finale_support / "inputs.json"), str(finale_support / "expected.json"))
     finale_fit = spec / "fixtures/hist-11-sector-pavement-fit/0.1.0"
     run(args.lua, str(ROOT / "tests/finale_sector_pavement_fit.lua"), str(resource),
         str(finale_fit / "inputs.json"), str(finale_fit / "expected.json"))

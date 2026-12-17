@@ -42,3 +42,19 @@ function V.evaluate_prepared(unique_rows)
     end
     return rectangular.evaluate(grid, selected, 5, .90)
 end
+
+-- Sparse cells already follow the original south-to-north raster order.
+-- Return each 20 m span only once and never after a passing cloud.
+function V.recollection_sections(sparse_cells, cloud_passed)
+    local sections, listed = {}, {}
+    if not cloud_passed then
+        for _,cell in ipairs(sparse_cells) do
+            local start = math.floor(cell.east_index * 2 / 20) * 20
+            if not listed[start] then
+                sections[#sections+1] = {start_m=start,end_m=start+20}
+                listed[start] = true
+            end
+        end
+    end
+    return sections
+end

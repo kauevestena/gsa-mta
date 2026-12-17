@@ -56,19 +56,7 @@ function V.review(input, controls, submissions)
         and vertical.absolute == 'passed' and vertical.relative == 'passed'
     -- The original format predicate is simply an available submitted batch ID.
     local format = #input.batch_ids > 0
-    local sections, listed = {}, {}
-    if not cloud then
-        -- Sparse cells are already ordered south row then north, west to
-        -- east in each. Keep the original first sighting of each 20 m span.
-        for _,cell in ipairs(density.sparse_cells) do
-            local start = math.floor(cell.east_index * 2 / 20) * 20
-            if not listed[start] then
-                sections[#sections+1] = {start_m=start,end_m=start+20}
-                listed[start] = true
-            end
-        end
-    end
     return {grid=density, panels=vertical, heights=heights, cloud_passed=cloud,
-        recollection_sections=sections, format_valid=format,
+        recollection_sections=grid.recollection_sections(density.sparse_cells,cloud), format_valid=format,
         all_checks_pass=cloud and heights.height_gate_passed and format}
 end

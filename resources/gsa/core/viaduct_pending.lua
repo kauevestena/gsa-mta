@@ -1,5 +1,6 @@
 -- Vehicle-side HIST-07 raw buffer. A snapshot here is pending evidence,
--- not a storage receipt or an Office input. There is no transfer API yet.
+-- not a storage receipt or an Office input. A lease is only a bounded
+-- handoff to the future server-side custody coordinator.
 GSA = GSA or {}
 local B = {}
 GSA.viaduct_pending = B
@@ -55,8 +56,11 @@ end
 
 function B.new()
     local pending, count, latest, skipped = {}, 0, 0, 0
+    local active, unresolved_id
     return {
         append=function(_, s, protected_count, free_units, autonomy, fled)
+            if active then return nil,'offloading' end
+            if unresolved_id then return nil,'resolve_prior_offload' end
             if type(s)~='table' or not Polar.valid_return_array(s.returns,0,SLOTS) then return nil,'invalid_slice' end
             if #s.returns==0 then return nil,'empty' end
             if not integer(s.tick,1,2^43-1) or s.time_s~=s.tick/60
@@ -82,6 +86,47 @@ function B.new()
             local snapshot={}
             for i,s in ipairs(pending) do snapshot[i]=copy(s) end
             return snapshot
+        end,
+        -- The coordinator must check pad/contract eligibility separately.
+        -- Its ID must identify this exact batch in durable storage. An
+        -- unverified write freezes these same bytes for a same-ID retry.
+        lease_pending=function(_, id)
+            if type(id)~='string' or #id<1 or #id>96 or not id:match('^[%w_-]+$') then
+                return nil,'invalid_transfer'
+            end
+            if active then return nil,'offloading' end
+            if unresolved_id and id~=unresolved_id then return nil,'resolve_prior_offload' end
+            if count==0 then return nil,'empty' end
+            local token, n, slices, size = {}, count, #pending, units(count)
+            active=token
+            local function current() return active==token end
+            return {
+                id=id, return_count=n, slice_count=slices, storage_units=size, current=current,
+                read_slice=function(i)
+                    if not current() or not integer(i,1,slices) then return nil end
+                    return copy(pending[i])
+                end,
+                pause=function()
+                    if not current() then return false end
+                    active,unresolved_id=nil,id
+                    return true
+                end,
+                -- Only for a first attempt known not to have started a
+                -- write. A paused attempt may already exist on disk.
+                cancel_unwritten=function()
+                    if not current() or unresolved_id then return false end
+                    active=nil
+                    return true
+                end,
+                -- Only the server coordinator calls this, after confirming
+                -- both the durable copy and the active contract's matching
+                -- protected-batch mark. No custody is performed here.
+                release_verified=function()
+                    if not current() then return nil,'stale_lease' end
+                    active,unresolved_id,pending,count=nil,nil,{},0
+                    return size
+                end,
+            }
         end,
     }
 end

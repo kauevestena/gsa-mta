@@ -1,6 +1,19 @@
 local resource = assert(arg[1])
-dofile(resource .. '/core/finale_sector_cloud_grid.lua')
-dofile(resource .. '/core/viaduct_underside_grid.lua')
+local fixture_path = assert(arg[2])
+for _, name in ipairs({'codec','viaduct_height_form','port_works_review','finale_sector_cloud_grid',
+    'viaduct_underside_grid','viaduct_prepared_office'}) do
+    dofile(resource .. '/core/' .. name .. '.lua')
+end
+local f=assert(io.open(fixture_path,'rb'))
+local fixture=GSA.codec.decode(f:read('*a'))
+assert(f:close())
+assert(GSA.codec.encode(GSA.viaduct_height_form.published_controls())==GSA.codec.encode(fixture.published_controls))
+local views=0
+local accumulator=GSA.viaduct_prepared_office.accumulator
+GSA.viaduct_prepared_office.accumulator=function()
+    views=views+1
+    return accumulator()
+end
 local Grid, messages, command, observed = GSA.viaduct_underside_grid, {}, nil, {}
 local player, other, vehicle = {kind='player'},{kind='player'},{kind='vehicle'}
 local eval = Grid.evaluate_prepared
@@ -52,4 +65,21 @@ has(pass,'No campaign credit')
 assert(not pass:find('Recollect',1,true))
 has(density,'1999 returns · 90/100 covered (pass) · mean 4.9975 returns/m² (fail)')
 assert(run(other,2,'west')==west and #observed==4)
+local lesson=run(player,3,'office')
+has(lesson,'V02: h 101.0 m, N_g 11.2815 m')
+assert(not lesson:find('89.7185',1,true) and views==0)
+has(run(other,1,'office','1e2','89.7185'),'<h> <H>')
+has(run(other,1,'office','101','89.7185','extra'),'<h> <H>')
+assert(views==0)
+local crossed=run(other,2,'office','89.7185','101')
+has(crossed,'h and H are swapped')
+has(crossed,'on the same cloud; do not rescan')
+local corrected=run(player,2,'office','101','89,7185')
+has(corrected,'Height form passed. No new scan needed.')
+has(corrected,'no campaign credit')
+assert(crossed:match('^[^\n]+')==corrected:match('^[^\n]+') and views==1)
+has(corrected,'90/100 cells, 5.0000 returns/m²; underside panels passed')
+has(run(player,2,'office','101.021','89.7185'),'Height form outside 0.02 m')
+assert(views==1 and #observed==4)
+print('GSA_MTA_VIADUCT_OFFICE_PRACTICE_PASS')
 print('GSA_MTA_VIADUCT_GRID_PRACTICE_PASS private east/west comparisons, no campaign writes')

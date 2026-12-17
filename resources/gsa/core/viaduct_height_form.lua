@@ -11,6 +11,15 @@ local incomplete = 'city.viaduct.incomplete_heights'
 local swapped = 'cq.error.vertical_reference_h_and_orthometric_H_swapped'
 local outside = 'cq.error.vertical_reference_tolerance_exceeded'
 
+-- Fresh public cues only. Practice must not expose the calculated answer.
+function F.published_controls()
+    return {
+        {id='V01',h_m=100.8,n_g_m=11.2235},
+        {id='V02',h_m=101.0,n_g_m=11.2815},
+        {id='V03',h_m=101.2,n_g_m=11.3395}
+    }
+end
+
 local function finite(value)
     return type(value) == 'number' and math.abs(value) < math.huge
 end

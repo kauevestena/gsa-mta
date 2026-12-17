@@ -1,5 +1,5 @@
 -- Prepared examples only. No live artifact, account, upload or settlement.
-local Grid = GSA.viaduct_underside_grid
+local Grid, Office, Form = GSA.viaduct_underside_grid, GSA.viaduct_prepared_office, GSA.viaduct_height_form
 local examples = {west=true,east=true,pass=true,density=true}
 local reports = {}
 local usage = 'Use /gsaviaductpractice [west|east|pass|density].'
@@ -48,12 +48,74 @@ local function summary(mode)
     return reports[mode]
 end
 
+local office_usage = 'Use /gsaviaductpractice office <h> <H> for V02.'
+local controls = Form.published_controls()
+local fixed_cloud
+local function reviewed_cloud()
+    if fixed_cloud then return fixed_cloud end
+    local worker, id = Office.accumulator(), 0
+    local function point(east, north, up)
+        id = id + 1
+        assert(worker.add({id=id,time_s=id*.001,number=1,east=east,north=north,up=up,spurious_rain=false}))
+    end
+    for cell=0,89 do
+        local east, north = 500631+2*(cell%50),7401199+2*math.floor(cell/50)
+        for _=1,(cell==0 and 205 or 20) do point(east,north,105.60) end
+    end
+    -- These observations evaluate the underside panels, not vertical form controls.
+    for panel=1,3 do
+        for _=1,5 do point(500620+30*panel,7401200,105.60-.04*(panel+1)) end
+    end
+    fixed_cloud = assert(worker.finish({'synthetic-practice-only'},controls,{}))
+    return fixed_cloud
+end
+
+local function decimal(text)
+    if type(text) ~= 'string' or #text > 18 then return nil end
+    text = text:gsub(',','.')
+    if not (text:match('^[+-]?%d+%.?%d*$') or text:match('^[+-]?%.%d+$')) then return nil end
+    return tonumber(text)
+end
+
+local function office(player, count, raw_h, raw_H)
+    local h,H = decimal(raw_h),decimal(raw_H)
+    if count == 1 then
+        local cue = controls[2]
+        tell(player,'Office practice: the synthetic cloud has passed. Keep it and correct the height form.')
+        tell(player,string.format('V02: h %.1f m, N_g %.4f m. Enter h, then H = h - N_g. The other two controls are already filled.',
+            cue.h_m,cue.n_g_m))
+        tell(player,office_usage)
+        return
+    end
+    if count ~= 3 or not h or not H then return tell(player,office_usage) end
+    local cloud = reviewed_cloud()
+    local rows = {}
+    for i,c in ipairs(controls) do
+        rows[i]={id=c.id,bound_control=c.id,reported_h_m=c.h_m,reported_orthometric_m=c.h_m-c.n_g_m}
+    end
+    rows[2].reported_h_m, rows[2].reported_orthometric_m = h,H
+    local result = Form.evaluate(controls,rows)
+    tell(player,string.format('Same synthetic cloud: %d/100 cells, %.4f returns/m²; underside panels %s.',
+        cloud.grid.covered_cells,cloud.grid.mean_density,cloud.cloud_passed and 'passed' or 'did not pass'))
+    if not cloud.cloud_passed then
+        return tell(player,'Practice data unavailable. No campaign credit.')
+    end
+    if result.height_gate_passed then
+        return tell(player,'Height form passed. No new scan needed. Practice only; no campaign credit.')
+    end
+    if result.reason_key=='cq.error.vertical_reference_h_and_orthometric_H_swapped' then
+        return tell(player,'h and H are swapped. Correct V02 on the same cloud; do not rescan.')
+    end
+    return tell(player,'Height form outside 0.02 m. Correct V02 on the same cloud; do not rescan.')
+end
+
 addCommandHandler('gsaviaductpractice',function(player, _, ...)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
-    local mode = ...
+    local mode, raw_h, raw_H = ...
+    if mode == 'office' then return office(player,select('#',...),raw_h,raw_H) end
     if select('#',...) == 0 then
         tell(player,'Standalone exercise: can the same 2,000 returns leave a gap in two different places?')
-        tell(player,usage)
+        tell(player,usage .. ' Try /gsaviaductpractice office for height-form rework.')
         return
     end
     if select('#',...) ~= 1 or type(mode) ~= 'string' or not examples[mode] then

@@ -66,20 +66,29 @@ end
 
 -- Shared projection for already validated headers, mounts and solved poses.
 -- Each mission owns its raw positioning observation and gating.
-function Slice.project_returns(s, pose)
+function Slice.prepare_return_projection(s, pose)
     local mount, returns = s.mount, s.returns
+    local tick, time, count = s.tick, s.time_s, #returns
     local transform=GSA.science.prepare_fixed_pose_transform(pose,mount.lever_arm_body_m,mount.sensor_to_body_xyzw)
-    local samples = {}
-    for i=1,#returns do
-        local r = returns[i]
-        assert(Slice.valid_measurement(r) and finite(r.azimuth_rad) and finite(r.elevation_rad),
-            'invalid measured LiDAR return')
-        local cos_el = math.cos(r.elevation_rad)
-        local p = transform({r.range_m * cos_el * math.cos(r.azimuth_rad),
-            r.range_m * cos_el * math.sin(r.azimuth_rad), r.range_m * math.sin(r.elevation_rad)})
-        assert(finite(p[1]) and finite(p[2]) and finite(p[3]), 'nonfinite reconstructed LiDAR point')
-        samples[i] = {id=s.tick*slots+i-1, east=p[1], north=p[2], up=p[3], time_s=s.time_s,
-            intensity=r.intensity, number=r.number, rain=r.rain}
+    return function(first,last)
+        if first==1 and last==0 and count==0 then return {} end
+        assert(integer(first,1,count) and integer(last,first,count),'invalid return window')
+        local samples = {}
+        for i=first,last do
+            local r = returns[i]
+            assert(Slice.valid_measurement(r) and finite(r.azimuth_rad) and finite(r.elevation_rad),
+                'invalid measured LiDAR return')
+            local cos_el = math.cos(r.elevation_rad)
+            local p = transform({r.range_m * cos_el * math.cos(r.azimuth_rad),
+                r.range_m * cos_el * math.sin(r.azimuth_rad), r.range_m * math.sin(r.elevation_rad)})
+            assert(finite(p[1]) and finite(p[2]) and finite(p[3]), 'nonfinite reconstructed LiDAR point')
+            samples[i-first+1] = {id=tick*slots+i-1, east=p[1], north=p[2], up=p[3], time_s=time,
+                intensity=r.intensity, number=r.number, rain=r.rain}
+        end
+        return samples
     end
-    return samples
+end
+
+function Slice.project_returns(s, pose)
+    return Slice.prepare_return_projection(s, pose)(1,#s.returns)
 end

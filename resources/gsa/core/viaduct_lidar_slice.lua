@@ -1,23 +1,51 @@
 -- HIST-07 replay from measured angles/ranges and the saved mount.
 -- The caller, not the geometry replay, must verify protected custody.
 GSA = GSA or {}
-local V = {}
+local V = {max_projection_returns=128}
 GSA.viaduct_lidar_slice = V
 local Polar = assert(GSA.tunnel_slice)
 local Range = assert(GSA.viaduct_field_range)
 local AREA = 'port_viaduct'
 local invalid = 'invalid_viaduct_protected_slice_input'
 
-function V.reconstruct(slice)
+local function prepare(slice)
     assert(Polar.valid_calibrated_header(slice), 'invalid calibrated viaduct slice')
     assert(Polar.valid_mount(slice.mount), 'invalid capture-time viaduct mount')
     assert(Polar.valid_return_array(slice.returns, 1, 1024), 'invalid viaduct return count')
     local solved = Range.solve(slice.viaduct_ranges, slice.time_s)
-    local rows = Polar.project_returns(slice, solved)
+    return Polar.prepare_return_projection(slice,solved)
+end
+
+local function viaduct_rows(rows)
     for _, row in ipairs(rows) do
         row.spurious_rain, row.rain = row.rain, nil
     end
-    return {tick=slice.tick, samples=rows}
+    return rows
+end
+
+function V.reconstruct(slice)
+    return {tick=slice.tick,samples=viaduct_rows(prepare(slice)(1,#slice.returns))}
+end
+
+-- One calibrated slice from an already verified immutable snapshot.
+-- Windows keep the original physical tick and return ordinal, rather than
+-- synthesizing shorter captures that would restart sample IDs at zero.
+function V.prepare_slice(slice)
+    local project=prepare(slice)
+    local first,count=1,#slice.returns
+    return {
+        tick=slice.tick,
+        step=function(limit)
+            if type(limit)~='number' or limit<1 or limit>V.max_projection_returns or limit%1~=0 then
+                return nil,'invalid_projection_budget'
+            end
+            if first>count then return {},true end
+            local last=math.min(first+limit-1,count)
+            local rows=viaduct_rows(project(first,last))
+            first=last+1
+            return rows,first>count
+        end
+    }
 end
 
 -- Accept only the already-protected LiDAR batch list of the active contract.

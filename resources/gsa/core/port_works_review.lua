@@ -1,4 +1,4 @@
--- Original HIST-10 Office evidence and prepared review.
+-- Original HIST-10 Office evidence and shared prepared corridor panel review.
 GSA = GSA or {}
 local W = {}
 GSA.port_works_review = W
@@ -230,16 +230,16 @@ local panels = {
     {500220, 7401410, worksite_road_up+.06},
 }
 
-local function in_panel(p, ref)
+local function in_panel(p, ref, nominal_up, window)
     return p.east >= ref[1]-.8 and p.east <= ref[1]+.8
         and p.north >= ref[2]-.8 and p.north <= ref[2]+.8
-        and p.up >= worksite_road_up-worksite_window and p.up <= worksite_road_up+worksite_window
+        and p.up >= nominal_up-window and p.up <= nominal_up+window
 end
 
 -- Already eligible Office points, in order. Do not feed the fully
 -- deduplicated cloud to the relative calculation: it needs five IDs,
 -- not five spatiotemporal keys, within each window.
-function W.office_panels(samples)
+local function review_panels(samples, panels, nominal_up, window)
     local unique, reason = W.unique_office_samples(samples)
     if not unique then return nil, reason end
     local heights = {}
@@ -247,7 +247,7 @@ function W.office_panels(samples)
     for i, ref in ipairs(panels) do
         local count, sum2 = 0, 0
         for _, p in ipairs(unique) do
-            if in_panel(p, ref) then
+            if in_panel(p, ref, nominal_up, window) then
                 local error = p.up - ref[3]
                 count, sum2 = count+1, sum2+error*error
             end
@@ -256,7 +256,7 @@ function W.office_panels(samples)
         if count == 0 or math.sqrt(sum2/count) > .20+1e-12 then result.absolute = 'failed' end
         local ids, n, sum = {}, 0, 0
         for _, p in ipairs(samples) do
-            if in_panel(p, ref) and not ids[p.id] then
+            if in_panel(p, ref, nominal_up, window) and not ids[p.id] then
                 ids[p.id], n, sum = true, n+1, sum+p.up
             end
         end
@@ -271,6 +271,25 @@ function W.office_panels(samples)
     result.relative_rmse_m = math.sqrt(sum2/result.relative_pair_count)
     result.relative = result.relative_rmse_m <= .10+1e-12 and 'passed' or 'failed'
     return result
+end
+
+function W.office_panels(samples)
+    return review_panels(samples, panels, worksite_road_up, worksite_window)
+end
+
+-- HIST-07 receives already eligible underside observations. The caller
+-- still owns capture, the window query, custody and delivery. These are
+-- independent check panels, not the player's V01–V03 height-form bindings.
+local underside_up = 105.6
+local viaduct_panels = {
+    {500650, 7401200, underside_up-.08},
+    {500680, 7401200, underside_up-.12},
+    {500710, 7401200, underside_up-.16},
+}
+
+GSA.viaduct_underside_review = {}
+function GSA.viaduct_underside_review.office_panels(samples)
+    return review_panels(samples, viaduct_panels, underside_up, .4)
 end
 
 function W.review(evidence)

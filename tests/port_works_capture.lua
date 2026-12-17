@@ -97,3 +97,11 @@ assert(#assert(O.office_input({office})).samples==0)
 assert(#assert(O.office_input({})).samples==0)
 assert(O.office_input({office,{id='bad',field_pad=0,slices={malformed}}})==nil)
 print('GSA_MTA_PORT_WORKS_OFFICE_WINDOW_CAPTURE_PASS selected measured protected returns only')
+
+local density=assert(O.office_density(reviewed.samples))
+assert(density.scientific_count>0 and density.scientific_count<=#reviewed.samples)
+assert(density.total_cells==400 and density.summed_cell_points==density.scientific_count)
+for cell in pairs(density.cells) do assert(cell:sub(1,6)=='south:') end
+assert(density.covered_by_side[2]==0 and density.covered_by_side[3]==0 and density.covered_by_side[4]==0)
+assert(O.office_density(assert(O.office_input({office})).samples).scientific_count==0)
+print('GSA_MTA_PORT_WORKS_OFFICE_DENSITY_CAPTURE_PASS measured southern worksite strip only')

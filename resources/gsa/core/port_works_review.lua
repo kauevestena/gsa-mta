@@ -144,6 +144,84 @@ function W.office_input(protected_batches)
     return input
 end
 
+-- Original two metre cells, independent strips, no exclusion zones.
+local strips = {
+    {'south', 500220, 7401358, 500320, 7401362},
+    {'east', 500318, 7401360, 500322, 7401460},
+    {'north', 500220, 7401458, 500320, 7401462},
+    {'west', 500218, 7401360, 500222, 7401460},
+}
+local max_exact_integer = 9007199254740991
+
+local function rounded_key(x, scale)
+    if not finite(x) then return nil end
+    local scaled = x * scale
+    if math.abs(scaled) > max_exact_integer then return nil end
+    local low = math.floor(scaled)
+    local half = scaled - low
+    if half > .5 or (half == .5 and low % 2 ~= 0) then low = low + 1 end
+    return low == 0 and 0 or low
+end
+
+-- This input order is supplied by the caller; the original octree traversal
+-- itself is not an ordering contract. Consume an ID before testing its key.
+function W.unique_office_samples(samples)
+    if type(samples) ~= 'table' then return nil, 'invalid_worksite_samples' end
+    for i in pairs(samples) do
+        if not count(i) or i == 0 or i > #samples then return nil, 'invalid_worksite_samples' end
+    end
+    local ids, keys, result = {}, {}, {}
+    for i = 1, #samples do
+        local p = samples[i]
+        if type(p) ~= 'table' or not finite(p.id) or p.id < 0 or p.id > max_exact_integer
+                or p.id % 1 ~= 0 or not count(p.number) or p.number == 0 then
+            return nil, 'invalid_worksite_samples'
+        end
+        local t, x = rounded_key(p.time_s, 1e9), rounded_key(p.east, 1e5)
+        local y, z = rounded_key(p.north, 1e5), rounded_key(p.up, 1e5)
+        if not (t and x and y and z) then return nil, 'invalid_worksite_samples' end
+        if not ids[p.id] then
+            ids[p.id] = true
+            local key = string.format('%.0f:%.0f:%.0f:%.0f:%.0f', t, x, y, z, p.number)
+            if not keys[key] then
+                keys[key] = true
+                result[#result + 1] = p
+            end
+        end
+    end
+    return result
+end
+
+function W.office_density(samples)
+    local selected, reason = W.unique_office_samples(samples)
+    if not selected then return nil, reason end
+    local occupied, covered_by_side, total_by_side = {}, {}, {}
+    local total, covered, points = 0, 0, 0
+    for side, strip in ipairs(strips) do
+        local name, west, south, east, north = strip[1], strip[2], strip[3], strip[4], strip[5]
+        local nx, ny = (east - west) / 2, (north - south) / 2
+        local hits = {}
+        for _, p in ipairs(selected) do
+            if p.east >= west and p.east <= east and p.north >= south and p.north <= north then
+                local x = math.min(nx - 1, math.floor((p.east - west) / 2))
+                local y = math.min(ny - 1, math.floor((p.north - south) / 2))
+                local key = string.format('%s:%d:%d', name, x, y)
+                hits[key] = (hits[key] or 0) + 1
+                points = points + 1
+            end
+        end
+        local side_covered = 0
+        for key, n in pairs(hits) do
+            occupied[key] = n
+            if n >= 20 then side_covered = side_covered + 1 end
+        end
+        covered_by_side[side], total_by_side[side] = side_covered, nx * ny
+        covered, total = covered + side_covered, total + nx * ny
+    end
+    return {scientific_count=#selected, covered_cells=covered, total_cells=total,
+        summed_cell_points=points, cells=occupied, covered_by_side=covered_by_side, total_by_side=total_by_side}
+end
+
 function W.review(evidence)
     if type(evidence) ~= 'table' or type(evidence.base_cloud_passed) ~= 'boolean'
             or not count(evidence.qualifying_field_uploads) or not count(evidence.protected_batches)

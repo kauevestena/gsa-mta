@@ -135,6 +135,9 @@ The [isolated Office replay](https://github.com/kauevestena/gsa-spec/blob/85da9f
 
 In `/gsaworkspractice`, compare `gap` with `even`: both have 360 of 400 cells, but one is short on the south side. Compare `office` with `field` to see why a passing point cloud still needs a protected field upload. The drill is private and awards nothing.
 
+The [original authored worksite scan surfaces](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Engine/World/CityPortWorksSurvey.cs#L126-L175)
+also have an isolated ENU ray reference. It includes the Port deck, four check panels, columns and unfinished deck, but not the painted roads or upload pads. The ray limit is six metres or the shorter sensor limit. This is not a full city raycast, a capture adapter, or a deployed MTA map.
+
 ### HIST-11 · The Great Survey reference
 
 Read Arnaldo's original finale briefing with `/gsastory hist-11`. In the private `/gsafinalepractice` drill, compare `before`, `after`, and `profile`. Four uploads can still leave Serra uncovered, and a point cloud can pass while its pavement profile fails. The [shared four-sector witness](https://github.com/kauevestena/gsa-spec/blob/a3f04849ee3211756390a690ba9c3e2283b42e05/specs/hist-11-sector-delivery-conformance.md) drives the same bounded Office review. This does not capture or upload real surveys, settle the finale or unlock anything.

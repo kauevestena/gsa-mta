@@ -44,6 +44,7 @@
     <script src="core/viaduct_pending.lua" type="server" />
     <script src="core/viaduct_chunks.lua" type="server" />
     <script src="core/viaduct_async_transfer.lua" type="server" />
+    <script src="server/viaduct_protection.lua" type="server" />
     <script src="core/viaduct_height_form.lua" type="server" />
     <script src="core/rain_recipe.lua" type="server" />
     <script src="core/serra_boundary_pair.lua" type="server" />

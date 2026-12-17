@@ -1,5 +1,6 @@
 -- Prepared examples only. No live artifact, account, upload or settlement.
 local Grid, Office, Form = GSA.viaduct_underside_grid, GSA.viaduct_prepared_office, GSA.viaduct_height_form
+local Pads = GSA.viaduct_field_range
 local examples = {west=true,east=true,pass=true,density=true}
 local reports = {}
 local usage = 'Use /gsaviaductpractice [west|east|pass|density].'
@@ -98,6 +99,22 @@ local function decimal(text)
     return tonumber(text)
 end
 
+local pad_usage = 'Use /gsaviaductpractice pad <west|east> <east> <north> <up> (offsets in metres).'
+
+local function pad(player, count, side, raw_e, raw_n, raw_u)
+    if count ~= 5 then return tell(player,pad_usage) end
+    local e,n,u = decimal(raw_e),decimal(raw_n),decimal(raw_u)
+    local p = Pads.field_position_from_pad_offset(side,e,n,u)
+    if not p then return tell(player,pad_usage) end
+    local eligible = Pads.field_pad_at(p)
+    tell(player,string.format('From the %s center: %.3f m horizontal, %.3f m in 3D (rounded). The limit is 8 m in 3D.',
+        side,math.sqrt(e*e+n*n),math.sqrt(e*e+n*n+u*u)))
+    if not eligible then
+        return tell(player,'Outside both field pads. Move closer in 3D. Scans stay in the recorder.')
+    end
+    return tell(player,'Inside the ' .. eligible .. ' field pad. Location only: no scan was uploaded in this practice.')
+end
+
 local function office(player, count, raw_h, raw_H)
     local h,H = decimal(raw_h),decimal(raw_H)
     if count == 1 then
@@ -134,10 +151,11 @@ addCommandHandler('gsaviaductpractice',function(player, _, ...)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
     local mode, raw_h, raw_H = ...
     if mode == 'office' then return office(player,select('#',...),raw_h,raw_H) end
+    if mode == 'pad' then return pad(player,select('#',...),select(2,...)) end
     if mode == 'handoff' then return handoff(player,raw_h,select('#',...)) end
     if select('#',...) == 0 then
         tell(player,'Standalone exercise: can the same 2,000 returns leave a gap in two different places?')
-        tell(player,usage .. ' Try office for height-form rework or handoff to compare offloads.')
+        tell(player,usage .. ' Try office for forms, handoff for uploads, or pad for 3D distance.')
         return
     end
     if select('#',...) ~= 1 or type(mode) ~= 'string' or not examples[mode] then

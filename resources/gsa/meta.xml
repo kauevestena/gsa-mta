@@ -32,6 +32,7 @@
     <script src="core/tunnel_slice.lua" type="server" />
     <script src="core/viaduct_lidar_slice.lua" type="server" />
     <script src="core/tunnel_capture.lua" type="server" />
+    <script src="core/viaduct_capture.lua" type="server" />
     <script src="core/tunnel_buffer.lua" type="server" />
     <script src="core/tunnel_offload.lua" type="server" />
     <script src="core/tunnel_chunks.lua" type="server" />

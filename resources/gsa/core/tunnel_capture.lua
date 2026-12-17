@@ -38,23 +38,13 @@ function Capture.sweep(profile_id, tick)
     return rays
 end
 
--- sample_pulse receives one true ray for simulation and returns an array of
--- measured {range_m,intensity,number,total,rain}, never world hit coordinates.
-function Capture.record(tick, profile_id, at, yaw_rad, rack, nav_state, weather_rain, sample_pulse)
+-- A shared sensor sweep: only the server simulation callback sees the
+-- physical ray. Returned rows carry measured polar data, not world hits.
+function Capture.measure_pulses(tick, profile_id, at, yaw_rad, mount, rain, sample_pulse)
     local p = assert(profiles[profile_id], 'unknown original LiDAR profile')
-    local nav = nav_state and GSA.navigation.stationary_evidence(nav_state)
-    local ranges = GSA.tunnel_pose.capture(at, yaw_rad, tick, nav)
-    if not ranges then return nil end
-    assert(type(sample_pulse) == 'function' and type(weather_rain) == 'boolean'
-        and type(rack) == 'table' and type(rack.calibrated) == 'boolean'
-        and GSA.tunnel_slice.valid_mount(rack.estimate) and GSA.tunnel_slice.valid_mount(rack.physical),
-        'invalid tunnel capture sampler or rack')
     local yaw = {0,0,math.sin(yaw_rad/2),math.cos(yaw_rad/2)}
-    local mount = rack.physical
     local source_enu = S.add(at, S.rotate(yaw, mount.lever_arm_body_m))
     local optical_to_enu = S.compose_rotation(yaw,mount.sensor_to_body_xyzw)
-    local under_roof = at[1] > 500680 and at[1] < 500880 and math.abs(at[2]-7401820) <= 5
-    local rain = weather_rain and not under_roof
     local time = tick / hz
     local returns = {}
     for _,ray in ipairs(Capture.sweep(profile_id,tick)) do
@@ -68,7 +58,23 @@ function Capture.record(tick, profile_id, at, yaw_rad, rack, nav_state, weather_
                 number=observed.number,total=observed.total,rain=observed.rain}
         end
     end
+    return returns
+end
+
+function Capture.record(tick, profile_id, at, yaw_rad, rack, nav_state, weather_rain, sample_pulse)
+    assert(profiles[profile_id], 'unknown original LiDAR profile')
+    local nav = nav_state and GSA.navigation.stationary_evidence(nav_state)
+    local ranges = GSA.tunnel_pose.capture(at, yaw_rad, tick, nav)
+    if not ranges then return nil end
+    assert(type(sample_pulse) == 'function' and type(weather_rain) == 'boolean'
+        and type(rack) == 'table' and type(rack.calibrated) == 'boolean'
+        and GSA.tunnel_slice.valid_mount(rack.estimate) and GSA.tunnel_slice.valid_mount(rack.physical),
+        'invalid tunnel capture sampler or rack')
+    local under_roof = at[1] > 500680 and at[1] < 500880 and math.abs(at[2]-7401820) <= 5
+    local returns = Capture.measure_pulses(tick,profile_id,at,yaw_rad,rack.physical,
+        weather_rain and not under_roof,sample_pulse)
     if #returns == 0 then return nil end
+    local time = tick / hz
     -- Copy calibrated parameters and raw returns; no truth pose or map hits leave capture.
     local estimate = rack.estimate
     return {tick=tick,time_s=time,profile_id=profile_id,rack_calibrated=rack.calibrated,

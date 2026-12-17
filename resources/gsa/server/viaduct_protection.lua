@@ -10,6 +10,13 @@ end
 local function sha(s)
     return type(s)=='string' and #s==64 and not s:find('[^0-9a-f]')
 end
+local function marker_key(digest,assignment,batch)
+    -- Fixed-length key and separate entries avoid rewriting an entire history.
+    return 'gsa.story.hist07.protected.v1.'..digest(assignment..'/'..batch)
+end
+local function canonical_marker(assignment,batch,digest)
+    return {assignment_id=assignment,id=batch,sha256=digest,stage='protected'}
+end
 local function active(assignment,a)
     return type(a)=='table' and a.id==assignment and a.contract=='HIST-07'
         and (a.state=='accepted' or a.state=='collecting' or a.state=='rework')
@@ -34,7 +41,7 @@ function P.bind(player,bind_store,current_assignment)
             and active(assignment,current_assignment(player,owner))
     end
     local function digest(bytes) return hash('sha256',bytes) end
-    return function(assignment,batch,want,done)
+    local function mark(assignment,batch,want,done)
         if not id(assignment) or not id(batch) or not sha(want) or not owns(assignment) then
             return done(nil)
         end
@@ -46,10 +53,8 @@ function P.bind(player,bind_store,current_assignment)
             replied=true
             if not ok or not owns(assignment) or not C.check_manifest(durable,assignment,digest)
                     or durable.manifest.id~=batch or durable.sha256~=want then return done(nil) end
-            local marker={assignment_id=assignment,id=batch,sha256=want,stage='protected'}
-            -- Fixed-size account key even for maximum-length assignment IDs.
-            -- Separate entries avoid rewriting the assignment history on each offload.
-            local key='gsa.story.hist07.protected.v1.'..digest(assignment..'/'..batch)
+            local marker=canonical_marker(assignment,batch,want)
+            local key=marker_key(digest,assignment,batch)
             local expected=J.encode(marker)
             local raw=getAccountData(owner,key)
             if raw~=false and raw~=nil and raw~=expected then return done(nil) end
@@ -58,4 +63,54 @@ function P.bind(player,bind_store,current_assignment)
             done(marker)
         end)
     end
+
+    -- Only batches in both the persistent contract record and verified
+    -- custody are readable. Consume one chunk at a time in manifest order.
+    -- A consumer must finish the stream before treating bytes as evidence.
+    local function open_protected(assignment,batch,done)
+        if not id(assignment) or not id(batch) or not owns(assignment) then return done(nil) end
+        local key=marker_key(digest,assignment,batch)
+        local raw=getAccountData(owner,key)
+        if type(raw)~='string' or #raw>512 then return done(nil) end
+        local decoded,m=pcall(J.decode,raw)
+        if not decoded or type(m)~='table' or not sha(m.sha256)
+                or J.encode(canonical_marker(assignment,batch,m.sha256))~=raw then return done(nil) end
+        local store=bind_store(career,assignment)
+        if not store then return done(nil) end
+        local function current()
+            return owns(assignment) and getAccountData(owner,key)==raw
+        end
+        local replied=false
+        store.read(batch,function(ok,durable)
+            if replied then return end
+            replied=true
+            if not ok or not current() or not C.check_manifest(durable,assignment,digest)
+                    or durable.manifest.id~=batch or durable.sha256~=m.sha256 then return done(nil) end
+            local chunks=durable.manifest.chunks
+            local i,busy,closed=1,false,false
+            done({
+                read_next=function(callback)
+                    if closed or busy then return callback(false) end
+                    if not current() then closed=true; return callback(false) end
+                    local entry=chunks[i]
+                    if not entry then closed=true; return callback(true,nil) end
+                    busy=true
+                    local answered=false
+                    store.read_chunk(durable,i,function(valid,bytes)
+                        if answered then return end
+                        answered=true
+                        busy=false
+                        if not current() or not valid or type(bytes)~='string' or #bytes~=entry.bytes
+                                or digest(bytes)~=entry.sha256 then
+                            closed=true
+                            return callback(false)
+                        end
+                        i=i+1
+                        callback(true,bytes)
+                    end)
+                end
+            })
+        end)
+    end
+    return mark,open_protected
 end

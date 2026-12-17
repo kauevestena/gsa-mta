@@ -172,6 +172,7 @@ def main():
     run(args.lua, str(ROOT / "tests/panoramic_visibility.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/panoramic_motion.lua"), str(resource))
     run(sys.executable, str(ROOT / "tests/tunnel_chunk_store_sql.py"))
+    run(sys.executable, str(ROOT / "tests/viaduct_chunk_store_sql.py"))
     run(args.lua, str(ROOT / "tests/tunnel_full_route.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_slice.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_fixed_transform.lua"), str(resource))
@@ -234,6 +235,7 @@ def main():
     run(args.lua, str(ROOT / "tests/viaduct_pending.lua"), str(resource),
         str(viaduct_buffer / "inputs.json"), str(viaduct_buffer / "expected.json"))
     run(args.lua, str(ROOT / "tests/viaduct_chunks.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/viaduct_store_callbacks.lua"), str(resource))
     viaduct_pads = spec / "fixtures/hist-07-viaduct-pads/0.1.0"
     run(args.lua, str(ROOT / "tests/viaduct_field_pads.lua"), str(resource),
         str(viaduct_pads / "inputs.json"), str(viaduct_pads / "expected.json"))

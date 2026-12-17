@@ -230,6 +230,9 @@ def main():
     run(args.lua, str(ROOT / "tests/viaduct_underside_panels.lua"), str(resource),
         str(viaduct_underside_panels / "inputs.json"), str(viaduct_underside_panels / "expected.json"))
     run(args.lua, str(ROOT / "tests/viaduct_prepared_office.lua"), str(resource), str(viaduct_input))
+    viaduct_pads = spec / "fixtures/hist-07-viaduct-pads/0.1.0"
+    run(args.lua, str(ROOT / "tests/viaduct_field_pads.lua"), str(resource),
+        str(viaduct_pads / "inputs.json"), str(viaduct_pads / "expected.json"))
     viaduct_field_range = spec / "fixtures/hist-07-viaduct-range/0.1.0"
     run(args.lua, str(ROOT / "tests/viaduct_field_range.lua"), str(resource),
         str(viaduct_field_range / "inputs.json"), str(viaduct_field_range / "expected.json"))

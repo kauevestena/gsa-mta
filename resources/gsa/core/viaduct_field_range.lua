@@ -14,6 +14,18 @@ function V.in_recording_lane(p)
         and p[1] >= 500620 and p[1] <= 500740 and math.abs(p[2]-7401200) <= 2 and p[3] > 98 and p[3] < 103
 end
 
+-- This is only local field eligibility. Neither a protected receipt
+-- nor a tunnel stop follows from standing on a pad.
+function V.field_pad_at(p)
+    if type(p) ~= 'table' or not finite(p[1]) or not finite(p[2]) or not finite(p[3]) then return nil end
+    local n, u = p[2]-7401200, p[3]-100
+    local cross_section = n*n + u*u
+    local west, east = p[1]-500620, p[1]-500740
+    if west*west + cross_section <= 64 then return 'west' end
+    if east*east + cross_section <= 64 then return 'east' end
+    return nil
+end
+
 local function nearest(east)
     local x = (east - 500630)/10
     local floor = math.floor(x)

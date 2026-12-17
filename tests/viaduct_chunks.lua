@@ -50,6 +50,20 @@ local bytes,manifest,steps,chunks=finish(assert(C.prepare(lease,assignment,hash,
 local expected={schema_version=1,assignment_id=assignment,contract='HIST-07',id=id,
     lidar_slices=raw,return_count=count,storage_units=units}
 assert(bytes==J.encode(expected) and steps>0 and chunks>2)
+assert(C.check_manifest(manifest,assignment,hash)
+    and not C.check_manifest(manifest,'another-episode',hash))
+local corrupted=J.decode(J.encode(manifest))
+corrupted.manifest.chunks[2].bytes=corrupted.manifest.chunks[2].bytes+1
+corrupted.sha256=hash(J.encode(corrupted.manifest))
+assert(not C.check_manifest(corrupted,assignment,hash))
+local wrong=J.decode(J.encode(manifest))
+wrong.manifest.contract='HIST-06'
+wrong.sha256=hash(J.encode(wrong.manifest))
+assert(not C.check_manifest(wrong,assignment,hash))
+local extras=J.decode(J.encode(manifest))
+extras.manifest.chunks[1].truth='not an evidence field'
+extras.sha256=hash(J.encode(extras.manifest))
+assert(not C.check_manifest(extras,assignment,hash))
 local decoded=J.decode(bytes)
 assert(not decoded.lidar_slices[2].rack_calibrated and decoded.lidar_slices[2].truth_enu==nil
     and decoded.lidar_slices[2].tunnel_ranges==nil)

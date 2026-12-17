@@ -100,3 +100,35 @@ function C.prepare(lease, assignment, hash, cap)
         end,
     }
 end
+
+function C.check_manifest(receipt, assignment, hash)
+    if type(receipt)~='table' or type(receipt.manifest)~='table' or not valid_id(assignment)
+            or type(hash)~='function' then return false end
+    local m=receipt.manifest
+    if m.kind~=kind or m.contract~=contract or m.assignment_id~=assignment or not valid_id(m.id)
+            or type(m.chunks)~='table' or not integer(#m.chunks,1,max_chunks)
+            or not integer(m.total_bytes,1,max_chunks*C.max_chunk_bytes) then return false end
+    local actual,total=0,0
+    for i,row in pairs(m.chunks) do
+        if not integer(i,1,#m.chunks) or type(row)~='table' or not integer(row.bytes,1,C.max_chunk_bytes)
+                or type(row.sha256)~='string' or #row.sha256~=64 or row.sha256:find('[^0-9a-f]') then
+            return false
+        end
+        local fields=0
+        for k in pairs(row) do
+            if k~='bytes' and k~='sha256' then return false end
+            fields=fields+1
+        end
+        if fields~=2 then return false end
+        actual,total=actual+1,total+row.bytes
+    end
+    local fields=0
+    for _ in pairs(m) do fields=fields+1 end
+    if fields~=6 or actual~=#m.chunks or total~=m.total_bytes then return false end
+    local ok,sha=pcall(function() return digest(hash,J.encode(m)) end)
+    return ok and sha==receipt.sha256
+end
+
+function C.chunk_ordinal(i)
+    return integer(i,1,max_chunks)
+end

@@ -173,6 +173,8 @@ The test-only [Office fit replay](https://github.com/kauevestena/gsa-spec/blob/7
 
 The [centre-strip support replay](https://github.com/kauevestena/gsa-spec/blob/f4f137ccb88cd77a4adc6dd0c67a35949dfde465/specs/hist-11-sector-strip-support.md) distinguishes absent LiDAR, missing usable camera evidence and obscured views before the wider fit. The two replays remain separate and are not connected to live Office or payout.
 
+The test-only [pavement quality replay](https://github.com/kauevestena/gsa-spec/blob/d289bc8b0cf0c6090296059fcc42006fec27d1f2/specs/hist-11-sector-pavement-qc.md) applies the original coverage and separate RMSE checks to prepared measurements. A sector’s pavement can pass while individual sparse sections still carry recollection guidance.
+
 ### Leaving before the first exposure
 
 For a logged-in player, starting the training contract saves its location immediately. Reconnect and press F5 to restore the same training area even if the observation log is empty. A cyan marker on the radar and F11 map guides you to the survey start in its original interior and dimension. Outside the capture area, the HUD shows the horizontal distance back to the start.

@@ -53,6 +53,7 @@
     <script src="core/finale_sector_office_preparation.lua" type="server" />
     <script src="core/finale_sector_strip_support.lua" type="server" />
     <script src="core/finale_sector_pavement_fit.lua" type="server" />
+    <script src="core/finale_sector_pavement_qc.lua" type="server" />
     <script src="core/finale_sector_review.lua" type="server" />
     <script src="server/main.lua" type="server" />
     <script src="server/facades.lua" type="server" />

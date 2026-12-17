@@ -119,3 +119,108 @@ assert(without[1] and not without[2].reviewed and without[2].checks==nil)
 local absent=harness({'east','west'},{missing='west'},start_office)
 assert(not absent[1] and absent[2]=='incomplete_selection')
 print('GSA_MTA_VIADUCT_OFFICE_PROTECTED_READ_PASS')
+
+-- Chain the real account-marker reader and Office adapter together. Only the
+-- MTA account calls and database scheduling are stood in for here.
+dofile(root..'/server/viaduct_protection.lua')
+dofile(root..'/server/viaduct_office_read.lua')
+local C=GSA.viaduct_chunks
+local player,alice,bob={},{name='alice'},{name='bob'}
+local who,online=alice,true
+local career_state={id=assignment,contract='HIST-07',state='collecting',expired=false,office_revision=rev}
+local account_data={[alice]={},[bob]={}}
+local reads,writes=0,0
+function isElement(p) return online and p==player end
+function getElementType() return 'player' end
+function getPlayerAccount() return who end
+function getAccountName(a) return a.name end
+function isGuestAccount() return false end
+function getAccountData(a,k) return account_data[a][k] or false end
+function setAccountData(a,k,v) writes=writes+1; account_data[a][k]=v; return true end
+function hash(kind,bytes)
+    assert(kind=='sha256')
+    local n=29
+    for i=1,#bytes do n=(n*131+bytes:byte(i))%2147483647 end
+    return string.rep(string.format('%08x',n),8)
+end
+local function digest(bytes) return hash('sha256',bytes) end
+local function current_assignment(p,a)
+    assert(p==player and a==who)
+    return career_state
+end
+local receipts,parts={},{}
+for id,bytes in pairs(fragments) do
+    parts[id]={}
+    local manifest={kind='gsa-mta-hist07-chunks/1',contract='HIST-07',assignment_id=assignment,
+        id=id,total_bytes=#bytes,chunks={}}
+    for i=1,#bytes,8192 do
+        local part=bytes:sub(i,i+8191)
+        parts[id][#parts[id]+1]=part
+        manifest.chunks[#manifest.chunks+1]={bytes=#part,sha256=digest(part)}
+    end
+    receipts[id]={manifest=manifest,sha256=digest(J.encode(manifest)),saved_at=1}
+    assert(C.check_manifest(receipts[id],assignment,digest))
+end
+local queue
+local function schedule(fn) queue[#queue+1]=fn; assert(#queue<=1) end
+local function store(career,a)
+    assert(career==who.name and a==assignment)
+    return {
+        read=function(id,done)
+            reads=reads+1
+            schedule(function() done(true,receipts[id]) end)
+        end,
+        read_chunk=function(r,index,done)
+            schedule(function() done(true,parts[r.manifest.id][index]) end)
+        end
+    }
+end
+queue={}
+local mark=assert(GSA.viaduct_protection.bind(player,store,current_assignment))
+for _,id in ipairs({'west','east'}) do
+    mark(assignment,id,receipts[id].sha256,function(m) assert(m and m.id==id) end)
+    table.remove(queue,1)()
+end
+assert(writes==2)
+local function office(ids,interrupt,cut)
+    local result,calls=nil,0
+    queue={}
+    GSA.viaduct_office_read.start(player,store,current_assignment,{
+        owner=alice,assignment_id=assignment,revision=rev,protected_ids=ids,controls=controls,submissions=submitted
+    },schedule,function(ok,value)
+        calls=calls+1
+        assert(calls==1)
+        result={ok,value}
+    end)
+    local count=0
+    while #queue>0 do
+        local run=table.remove(queue,1)
+        if interrupt and count==cut then interrupt() end
+        run()
+        count=count+1
+        assert(count<400)
+    end
+    assert(calls==1 and writes==2)
+    return result,count
+end
+local accounted,last=office({'east','west'})
+assert(accounted[1] and J.encode(accounted[2])==J.encode(expected))
+local before=reads
+local unmarked=office({'unlisted'})
+assert(not unmarked[1] and unmarked[2]=='incomplete_selection' and reads==before)
+local relog=office({'east','west'},function() who=bob end,last-1)
+assert(not relog[1])
+who=alice
+local replaced=office({'east','west'},function() career_state.office_revision='another-form' end,last-1)
+assert(not replaced[1])
+career_state.office_revision=rev
+who=bob
+local wrong_owner=office({})
+assert(not wrong_owner[1] and wrong_owner[2]=='selection_changed')
+who=alice
+local expired=office({},function() career_state.expired=true end,0)
+assert(not expired[1] and expired[2]=='selection_changed')
+career_state.expired=false
+local disconnected=office({},function() online=false end,0)
+assert(not disconnected[1] and disconnected[2]=='selection_changed')
+print('GSA_MTA_VIADUCT_OFFICE_ACCOUNT_PASS')

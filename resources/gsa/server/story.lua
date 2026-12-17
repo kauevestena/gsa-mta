@@ -320,6 +320,12 @@ local unavailable_chapters = {
         'Original delivery calls for 90% of useful 2 m grid cells at 5 returns/m² or more, and mean density at least 5 returns/m².',
         'Each of three independent check plates must have vertical RMSE at most 0.20 m. Adjacent plate height-difference RMSE must be at most 0.10 m.'
     }},
+    ['HIST-08'] = {title = 'Night of Rain', brief = {
+        'City Hall needs a roadway point cloud. Inspector Bia leads the assignment. The original survey starts at 21:00 in rain and requires a pickup.',
+        'Calm City removes hostile interruptions, not the rain, the effect on the observations, or the required survey product.',
+        'Offload in the field. In the Office, apply the rain filter to the protected observations. It uses intensity and support from nearby returns, not hidden weather labels.',
+        'If the filter is the only missing step, reprocess the same upload. If sections still have gaps, recollect them and upload again. Try the separate /gsarainpractice drill.'
+    }},
     ['HIST-09'] = {title = 'Serra Boundary Survey', brief = {
         'City Hall commissions Elias to survey six suspected moved boundary marks. Mestre Bastos leads the briefing.',
         'Compare the field readings with the historical cadastre and report discrepancies. Do not overwrite the recorded marks.',

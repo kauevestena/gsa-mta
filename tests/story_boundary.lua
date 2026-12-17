@@ -120,6 +120,25 @@ assert(writes == before_tunnel_writes and GSA.codec.encode(player.account) == tu
 print('PASS HIST-06: original tunnel rules, private unavailable notice, no alias or writes')
 chat = {}
 
+local before_rain_writes = writes
+local rain_account = GSA.codec.encode(player.account)
+local rain_guest = GSA.codec.encode(guest.account)
+commands.gsastory(player, 'gsastory', 'hist-08')
+assert(#chat == 5 and chat[1].message:find('Night of Rain is not playable in MTA yet', 1, true)
+    and chat[2].message:find('City Hall', 1, true) and chat[2].message:find('Inspector Bia', 1, true)
+    and chat[2].message:find('21:00 in rain', 1, true) and chat[2].message:find('pickup', 1, true)
+    and chat[3].message:find('Calm City removes hostile interruptions, not the rain', 1, true)
+    and chat[4].message:find('protected observations', 1, true) and chat[4].message:find('not hidden weather labels', 1, true)
+    and chat[5].message:find('reprocess the same upload', 1, true) and chat[5].message:find('recollect', 1, true)
+    and chat[5].message:find('/gsarainpractice', 1, true))
+for _, line in ipairs(chat) do assert(line.recipient == player and #line.message <= 256) end
+commands.gsastorystart(guest, 'gsastorystart', 'HIST-08', 'calm')
+assert(#chat == 6 and chat[6].recipient == guest and chat[6].message == chat[1].message)
+assert(writes == before_rain_writes and GSA.codec.encode(player.account) == rain_account
+    and GSA.codec.encode(guest.account) == rain_guest)
+print('GSA_MTA_HIST08_REFERENCE_BRIEF_PASS original rain recovery and no mission writes')
+chat = {}
+
 commands.gsastory(player, 'gsastory', 'hist-09')
 assert(#chat == 4 and chat[1].message:find('not playable in MTA yet', 1, true)
     and chat[2].message:find('City Hall', 1, true) and chat[2].message:find('Mestre Bastos', 1, true)

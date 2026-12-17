@@ -238,6 +238,7 @@ def main():
     run(args.lua, str(ROOT / "tests/viaduct_chunk_decoder.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/viaduct_read_batch.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/viaduct_protected_view.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/viaduct_projection_windows.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/viaduct_store_callbacks.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/viaduct_async_transfer.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/viaduct_protection.lua"), str(resource))

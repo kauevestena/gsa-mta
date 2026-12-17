@@ -104,7 +104,7 @@ function D.new(assignment,batch)
             local ok,status,value=coroutine.resume(parser)
             if not ok then closed=true; return 'invalid' end
             if status=='complete' then closed=true end
-            return status,value
+            return status,value,limit-budget
         end
     }
 end

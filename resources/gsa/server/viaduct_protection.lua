@@ -89,6 +89,7 @@ function P.bind(player,bind_store,current_assignment)
             local chunks=durable.manifest.chunks
             local i,busy,closed=1,false,false
             done({
+                is_current=current,
                 read_next=function(callback)
                     if closed or busy then return callback(false) end
                     if not current() then closed=true; return callback(false) end

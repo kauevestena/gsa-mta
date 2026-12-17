@@ -242,6 +242,18 @@ local function in_panel(p, ref, nominal_up, window)
         and p.up >= nominal_up-window and p.up <= nominal_up+window
 end
 
+local function finish_panel_heights(result, heights, panels)
+    local sum2 = 0
+    for i = 1, #panels-1 do
+        if not heights[i] or not heights[i+1] then return result end
+        local error = (heights[i+1]-heights[i]) - (panels[i+1][3]-panels[i][3])
+        sum2, result.relative_pair_count = sum2+error*error, i
+    end
+    result.relative_rmse_m = math.sqrt(sum2/result.relative_pair_count)
+    result.relative = result.relative_rmse_m <= .10+1e-12 and 'passed' or 'failed'
+    return result
+end
+
 -- Already eligible Office points, in order. Do not feed the fully
 -- deduplicated cloud to the relative calculation: it needs five IDs,
 -- not five spatiotemporal keys, within each window.
@@ -268,15 +280,7 @@ local function review_panels(samples, panels, nominal_up, window)
         end
         if n >= 5 then heights[i] = sum/n end
     end
-    local sum2 = 0
-    for i = 1, #panels-1 do
-        if not heights[i] or not heights[i+1] then return result end
-        local error = (heights[i+1]-heights[i]) - (panels[i+1][3]-panels[i][3])
-        sum2, result.relative_pair_count = sum2+error*error, i
-    end
-    result.relative_rmse_m = math.sqrt(sum2/result.relative_pair_count)
-    result.relative = result.relative_rmse_m <= .10+1e-12 and 'passed' or 'failed'
-    return result
+    return finish_panel_heights(result, heights, panels)
 end
 
 function W.office_panels(samples)
@@ -296,6 +300,54 @@ local viaduct_panels = {
 GSA.viaduct_underside_review = {}
 function GSA.viaduct_underside_review.office_panels(samples)
     return review_panels(samples, viaduct_panels, underside_up, .4)
+end
+
+-- One eligible point at a time, in the protected view's established order.
+-- The caller filters the rain/window and owns custody, EOF and publication.
+function GSA.viaduct_underside_review.panel_accumulator()
+    local distinct = W.office_deduper()
+    local states, closed = {}, false
+    for i = 1, #viaduct_panels do
+        states[i] = {count=0, squared=0, n=0, sum=0, ids={}}
+    end
+    local invalid = 'invalid_worksite_samples'
+    return {
+        add=function(p)
+            if closed then return nil, invalid end
+            local admitted = distinct(p)
+            if admitted == nil then closed=true; return nil, invalid end
+            for i, ref in ipairs(viaduct_panels) do
+                if in_panel(p, ref, underside_up, .4) then
+                    local st = states[i]
+                    if admitted then
+                        local error = p.up - ref[3]
+                        st.count, st.squared = st.count+1, st.squared+error*error
+                    end
+                    -- Independent panel-local ID population, including an ID
+                    -- whose rounded content was already retained elsewhere.
+                    if not st.ids[p.id] then
+                        st.ids[p.id], st.n, st.sum = true, st.n+1, st.sum+p.up
+                    end
+                end
+            end
+            return true
+        end,
+        finish=function()
+            if closed then return nil, invalid end
+            closed = true
+            local result = {plane_counts={}, absolute='passed',
+                relative='insufficient_data', relative_pair_count=0}
+            local heights = {}
+            for i, st in ipairs(states) do
+                result.plane_counts[i] = st.count
+                if st.count == 0 or math.sqrt(st.squared/st.count) > .20+1e-12 then
+                    result.absolute = 'failed'
+                end
+                if st.n >= 5 then heights[i] = st.sum/st.n end
+            end
+            return finish_panel_heights(result, heights, viaduct_panels)
+        end
+    }
 end
 
 function W.review(evidence)

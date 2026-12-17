@@ -267,6 +267,9 @@ def main():
     finale_suite = spec / "fixtures/hist-11-sector-delivery/0.1.0"
     run(args.lua, str(ROOT / "tests/finale_sector_review.lua"), str(resource),
         str(finale_suite / "inputs.json"), str(finale_suite / "expected.json"))
+    finale_rollup = spec / "fixtures/hist-11-sector-report-rollup/0.1.0"
+    run(args.lua, str(ROOT / "tests/finale_sector_report_rollup.lua"), str(resource),
+        str(finale_rollup / "inputs.json"), str(finale_rollup / "expected.json"))
     run(args.lua, str(ROOT / "tests/finale_practice_boundary.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/camera.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/calibration.lua"), str(resource))

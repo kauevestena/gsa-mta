@@ -88,3 +88,42 @@ function Office.begin_protected(view, controls, submissions, current)
         end
     }
 end
+
+-- Host-injected read-only handoff. The caller supplies a trusted protected
+-- reader and detached inputs, plus a revision that binds the entire review.
+-- Schedule must queue future ticks rather than recursively execute work.
+function Office.start_protected(open_protected, assignment, revision, ids,
+        controls, submissions, schedule, current, done)
+    if type(done) ~= 'function' then return end
+    if type(open_protected) ~= 'function' or type(schedule) ~= 'function'
+            or type(current) ~= 'function' or type(controls) ~= 'table'
+            or type(submissions) ~= 'table' then return done(false,invalid) end
+    local engine=assert(GSA.viaduct_protected_view)
+    local finished,queued,job=false,false,nil
+    local function finish(ok,value)
+        if finished then return end
+        finished,job=true,nil
+        return done(ok,value)
+    end
+    local wake
+    wake=function()
+        if queued or finished then return end
+        queued=true
+        schedule(function()
+            queued=false
+            if finished then return end
+            local phase, report=job.step(GSA.viaduct_ordered_points.max_step)
+            if phase=='progress' then return wake() end
+            if phase~='complete' then return finish(false,phase) end
+            if current(assignment,revision)~=true then return finish(false,'stale') end
+            return finish(true,report)
+        end)
+    end
+    engine.start(open_protected,assignment,revision,ids,schedule,current,function(ok,value)
+        if finished or job then return end
+        if not ok then return finish(false,value) end
+        job=Office.begin_protected(value,controls,submissions,current)
+        if not job then return finish(false,invalid) end
+        return wake()
+    end)
+end

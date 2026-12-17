@@ -113,5 +113,5 @@ function P.bind(player,bind_store,current_assignment)
             })
         end)
     end
-    return mark,open_protected
+    return mark,open_protected,owns
 end

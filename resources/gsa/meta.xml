@@ -61,6 +61,7 @@
     <script src="core/finale_sector_cloud_grid.lua" type="server" />
     <script src="core/viaduct_underside_grid.lua" type="server" />
     <script src="core/viaduct_prepared_office.lua" type="server" />
+    <script src="core/viaduct_recorded_office.lua" type="server" />
     <script src="core/finale_sector_cloud_replay.lua" type="server" />
     <script src="core/finale_sector_cloud_planes.lua" type="server" />
     <script src="core/finale_sector_review.lua" type="server" />

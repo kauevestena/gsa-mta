@@ -236,6 +236,7 @@ def main():
         str(viaduct_buffer / "inputs.json"), str(viaduct_buffer / "expected.json"))
     run(args.lua, str(ROOT / "tests/viaduct_chunks.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/viaduct_store_callbacks.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/viaduct_async_transfer.lua"), str(resource))
     viaduct_pads = spec / "fixtures/hist-07-viaduct-pads/0.1.0"
     run(args.lua, str(ROOT / "tests/viaduct_field_pads.lua"), str(resource),
         str(viaduct_pads / "inputs.json"), str(viaduct_pads / "expected.json"))

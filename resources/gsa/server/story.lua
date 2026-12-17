@@ -324,7 +324,10 @@ local unavailable_chapters = {
         'Survey 100 m below the Port viaduct deck. The original job requires a Kombi or a higher compatible platform.',
         'Keep underside cloud check panels separate from the published height-form controls V01–V03. Report ellipsoidal h and orthometric H in separate fields.',
         'Calculate H = h - N_g using the supplied fictional geoid separation, not the northing. Each height has its own 0.02 m tolerance, even in Calm City.',
-        'An accepted cloud with incorrect heights needs only a form correction against the same protected upload. A valid form cannot approve an incomplete cloud. Try the separate /gsaheightpractice drill.'
+        'An accepted cloud with incorrect heights needs only a form correction against the same protected upload. A valid form cannot approve an incomplete cloud.',
+        'For field offload at either viaduct pad, get within 8 m in 3D. Pending LiDAR does not count in the Office. Successful offload protects the scan; it does not mean approval.',
+        'Only approved Office delivery unlocks Serra and pickup purchase eligibility in the original story. The pickup still requires 40 global reputation to buy.',
+        'Try /gsaviaductpractice office to correct the form, or /gsaheightpractice for one control. Neither starts the mission.'
     }},
     ['HIST-08'] = {title = 'Night of Rain', brief = {
         'City Hall needs a roadway point cloud. Inspector Bia leads the assignment. The original survey starts at 21:00 in rain and requires a pickup.',

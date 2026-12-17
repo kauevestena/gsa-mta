@@ -46,6 +46,7 @@
     <script src="core/viaduct_chunk_decoder.lua" type="server" />
     <script src="core/viaduct_read_batch.lua" type="server" />
     <script src="core/viaduct_protected_view.lua" type="server" />
+    <script src="core/viaduct_ordered_points.lua" type="server" />
     <script src="core/viaduct_async_transfer.lua" type="server" />
     <script src="server/viaduct_protection.lua" type="server" />
     <script src="core/viaduct_height_form.lua" type="server" />

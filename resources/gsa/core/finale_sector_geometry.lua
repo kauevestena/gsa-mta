@@ -49,6 +49,7 @@ function F.anchors(id)
         finish=drive_position(s, s.east + length),
         upload=drive_position(s, s.east + length + pad_extension),
         view_half_width_m=surface_half_width,
+        crossfall_fraction=s.crossfall,
         check_chainages_m={16, 48},
     }
 end

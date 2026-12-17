@@ -248,6 +248,9 @@ def main():
     finale_pavement_qc = spec / "fixtures/hist-11-sector-pavement-qc/0.1.0"
     run(args.lua, str(ROOT / "tests/finale_sector_pavement_qc.lua"), str(resource),
         str(finale_pavement_qc / "inputs.json"), str(finale_pavement_qc / "expected.json"))
+    finale_replay = spec / "fixtures/hist-11-sector-pavement-replay/0.1.0"
+    run(args.lua, str(ROOT / "tests/finale_sector_pavement_replay.lua"), str(resource),
+        str(finale_replay / "inputs.json"), str(finale_replay / "expected.json"))
     finale_suite = spec / "fixtures/hist-11-sector-delivery/0.1.0"
     run(args.lua, str(ROOT / "tests/finale_sector_review.lua"), str(resource),
         str(finale_suite / "inputs.json"), str(finale_suite / "expected.json"))

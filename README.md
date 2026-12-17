@@ -49,6 +49,8 @@ The [HIST-07 prepared coverage replay](https://github.com/kauevestena/gsa-spec/b
 
 The prepared Viaduct Office replay checks coverage, mean density, absolute and relative panels, the separate h/H form, and the original batch-ID predicate together. A passing cloud cannot hide a swapped height entry, and correct heights cannot approve a sparse cloud. This consumes prepared Office evidence; it does not verify storage custody, launch the field route, pay Coords, or unlock Serra.
 
+The [original Viaduct field-range reference](https://github.com/kauevestena/gsa-spec/blob/01b109f59a04616f0f823d87ccb7f63025e3fac5/specs/hist-07-viaduct-field-reference.md) now has an MTA numerical replay for the actual recording lane, the eleven stations, and the range-only pose estimate. It neither accepts tunnel stop tags nor selects an MTA map route. It does not yet capture or reconstruct players’ mission slices.
+
 The [HIST-08 rain-filter replay](https://github.com/kauevestena/gsa-spec/blob/30ac81a95e12beb5214a12e755fbd67f6d022ab0/specs/hist-08-rain-filter-conformance.md) is a bounded Lua calculation on already-georeferenced samples, shared with the standalone rain practice. It preserves the raw upload, counts 3D support using all raw returns, applies the original binary32 intensity cutoff, and separately clips a synthetic box. It does not validate acquisition, real storage, mission geometry, acceptance, settlement or native play.
 
 ## MTA server and client smoke tests

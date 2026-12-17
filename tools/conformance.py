@@ -257,7 +257,7 @@ def main():
     viaduct_recollection = spec / "fixtures/hist-07-viaduct-recollection/0.1.0"
     run(args.lua, str(ROOT / "tests/viaduct_recollection.lua"), str(resource), str(viaduct_input),
         str(viaduct_recollection / "inputs.json"), str(viaduct_recollection / "expected.json"))
-    run(args.lua, str(ROOT / "tests/viaduct_grid_practice_boundary.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/viaduct_grid_practice_boundary.lua"), str(resource), str(viaduct_input))
     run(args.lua, str(ROOT / "tests/viaduct_capture.lua"), str(resource))
     viaduct_surfaces = spec / "fixtures/hist-07-viaduct-surface/0.1.0"
     run(args.lua, str(ROOT / "tests/viaduct_surfaces.lua"), str(resource),

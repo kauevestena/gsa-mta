@@ -1,11 +1,9 @@
 -- Standalone teaching exercise, not an office form or a campaign command.
 local F = GSA.viaduct_height_form
--- Published h and N_g match the pinned HIST-07 height-form fixture. Never store displayed H here.
-local controls = {
-    V01 = {h_m = 100.8, n_g_m = 11.2235},
-    V02 = {h_m = 101.0, n_g_m = 11.2815},
-    V03 = {h_m = 101.2, n_g_m = 11.3395}
-}
+-- Never store displayed H here.
+local published = F.published_controls()
+local controls = {}
+for _, control in ipairs(published) do controls[control.id] = control end
 
 local function tell(player, message)
     outputChatBox('[GSA Height Practice] ' .. message, player, 180, 230, 255)

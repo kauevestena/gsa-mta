@@ -332,8 +332,10 @@ local unavailable_chapters = {
         'Only Office approval clears the story gate for the MMS van and the finale prerequisite. The van still requires reputation. Compare /gsaworkspractice.'
     }},
     ['HIST-11'] = {title = 'The Great Survey', brief = {
-        'City Hall commissions a pavement profile of the contracted roads. Arnaldo leads the assignment.',
+        'City Hall asks Elias to survey the contracted roads for a citywide pavement profile. Arnaldo leads the proposal and delivery.',
         'Old Center, Port, Waterfront and Serra each need their own protected upload, point-cloud review and pavement-profile review.',
+        'Ordinary finale: at least 90% of useful 2 m grid cells must reach 20 distinct returns per m². The entire useful footprint must also average 20 returns per m².',
+        'Each of the two independent road patches has its own 0.050 m plane RMSE limit. A good patch cannot replace a failed or missing check.',
         'Only approved Office delivery completes the original campaign. Try the separate /gsafinalepractice drill.'
     }}
 }

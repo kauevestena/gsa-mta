@@ -175,9 +175,47 @@ def prepare(archive_path, expected, scratch):
     (probe / "meta.xml").write_text('<meta><script src="probe.lua" type="server"/></meta>\n', encoding="utf-8")
     (probe / "probe.lua").write_text(PROBE, encoding="utf-8")
     print(f"GSA {revision}; local archive SHA-256 {expected}; {len(blob)} bytes", flush=True)
+    return revision
 
 
-def smoke(scratch):
+def prepare_viaduct(scratch, spec, revision):
+    """Extend only the disposable resource with committed fixtures and code."""
+    pin = "df0fd6c5533d8317a41377ca21cbf514a82b033a"
+    rev = subprocess.check_output(["/usr/bin/git", "-C", spec, "rev-parse", "HEAD"], text=True).strip()
+    if rev != pin:
+        raise ValueError("native viaduct smoke requires gsa-spec " + pin)
+    data = scratch / "deathmatch"
+    resource = data / "resources/gsa"
+    # Read from Git objects, never from uncommitted scripts or the live server.
+    assets = {
+        "qa-viaduct-ranges.json": (spec, pin + ":fixtures/hist-07-viaduct-range/0.1.0/expected.json"),
+        "qa-viaduct-heights.json": (spec, pin + ":fixtures/hist-07-height-form/0.1.0/inputs.json"),
+        "qa-viaduct-fixture.lua": (ROOT, revision + ":tests/viaduct_office_fixture.lua"),
+        "qa-viaduct-probe.lua": (ROOT, revision + ":tests/viaduct_office_native.lua"),
+    }
+    for name, (checkout, blob) in assets.items():
+        contents = subprocess.check_output(["/usr/bin/git", "-C", checkout, "show", blob])
+        if not contents or len(contents) > 64 * 1024:
+            raise ValueError("unexpected native viaduct fixture size: " + name)
+        (resource / name).write_bytes(contents)
+    meta = resource / "meta.xml"
+    content = meta.read_text(encoding="utf-8")
+    if content.count("</meta>") != 1:
+        raise ValueError("invalid GSA resource metadata")
+    entries = "".join(f'<script src="{name}" type="server"/>\n'
+                      for name in ("qa-viaduct-fixture.lua", "qa-viaduct-probe.lua"))
+    meta.write_text(content.replace("</meta>", entries + "</meta>"), encoding="utf-8")
+    (data / "acl.xml").write_text(ACL.replace(
+        '<object name="resource.clock_probe"/>',
+        '<object name="resource.clock_probe"/><object name="resource.gsa"/>'), encoding="utf-8")
+    (data / "resources/clock_probe/probe.lua").write_text(PROBE.replace(
+        "shutdown('Disposable GSA native clock smoke complete')",
+        "-- Wait for the separate Office replay to finish."), encoding="utf-8")
+
+
+def smoke(scratch, *, viaduct=False):
+    budget = 70 if viaduct else 25
+    guard = GUARD.replace("'25s'", f"'{budget}s'")
     host_net, host_pid = [os.readlink("/proc/self/ns/" + ns) for ns in ("net", "pid")]
     engine, data = scratch / "engine", scratch / "deathmatch"
     cmd = [
@@ -192,15 +230,19 @@ def smoke(scratch):
         "--setenv", "HOME", "/private-home", "--setenv", "XDG_CONFIG_HOME", "/private-home/config",
         "--setenv", "XDG_DATA_HOME", "/private-home/data", "--setenv", "PATH", "/usr/bin:/usr/sbin",
         "--setenv", "LC_ALL", "C", "--setenv", "TERM", "dumb", "--chdir", "/server",
-        "/usr/bin/python3", "-I", "-c", GUARD, host_net, host_pid,
+        "/usr/bin/python3", "-I", "-c", guard, host_net, host_pid,
     ]
     result = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            text=True, errors="replace", timeout=35)
+                            text=True, errors="replace", timeout=budget + 10)
     print(result.stdout, end="")
     required = ["GSA_CLOCK_GUARD PASS", "Resources: 2 loaded, 0 failed", "GSA mobile mapping training loaded.",
                 "GSA_CLOCK_NATIVE registered; no players", "GSA_CLOCK_NATIVE PASS (no player command invoked)",
-                "Server shutdown as requested by resource clock_probe", "Server stopped!"] + [
+                "Server shutdown as requested by resource " + ("gsa" if viaduct else "clock_probe"),
+                "Server stopped!"] + [
                     "GSA_CLOCK_NATIVE " + case for case in CASES]
+    if viaduct:
+        required += ["gsaviaductpractice registered on native server", "NATIVE_REVIEW_PENDING_1980",
+                     "NATIVE_REVIEW_PROTECTED_2000", "NATIVE_REVIEW_SAME_CLOUD_CORRECTED"]
     debug = data / "logs/scripts.log"
     if (result.returncode or not all(s in result.stdout for s in required)
             or not re.search(r"HTTP port\s*:\s*0\b", result.stdout)
@@ -214,6 +256,8 @@ def main():
     parser.add_argument("archive", type=Path, help="existing locally trusted MTA Linux x86-64 server .tar.gz")
     parser.add_argument("--sha256", required=True, help="expected local archive pin, not a publisher signature")
     parser.add_argument("--scratch", required=True, type=Path, help="existing writable parent for private disposable data")
+    parser.add_argument("--viaduct-spec", type=Path,
+                        help="run the separate native viaduct replay using this pinned gsa-spec checkout")
     args = parser.parse_args()
     if not re.fullmatch("[0-9a-f]{64}", args.sha256):
         parser.error("expected SHA-256 must be 64 lowercase hexadecimal characters")
@@ -221,8 +265,10 @@ def main():
     try:
         with tempfile.TemporaryDirectory(prefix="gsa-native-clock-", dir=args.scratch.resolve(strict=True)) as path:
             scratch = Path(path)
-            prepare(args.archive, args.sha256, scratch)
-            smoke(scratch)
+            revision = prepare(args.archive, args.sha256, scratch)
+            if args.viaduct_spec:
+                prepare_viaduct(scratch, args.viaduct_spec, revision)
+            smoke(scratch, viaduct=args.viaduct_spec is not None)
     except subprocess.TimeoutExpired as err:
         if err.stdout:
             print(err.stdout.decode("utf-8", "replace"), end="")

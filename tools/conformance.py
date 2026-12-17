@@ -254,6 +254,9 @@ def main():
     finale_unique = spec / "fixtures/hist-11-sector-cloud-unique/0.1.0"
     run(args.lua, str(ROOT / "tests/finale_sector_cloud_unique.lua"), str(resource),
         str(finale_unique / "inputs.json"), str(finale_unique / "expected.json"))
+    finale_grid = spec / "fixtures/hist-11-sector-cloud-grid/0.1.0"
+    run(args.lua, str(ROOT / "tests/finale_sector_cloud_grid.lua"), str(resource),
+        str(finale_grid / "inputs.json"), str(finale_grid / "expected.json"))
     finale_planes = spec / "fixtures/hist-11-sector-cloud-planes/0.1.0"
     run(args.lua, str(ROOT / "tests/finale_sector_cloud_planes.lua"), str(resource),
         str(finale_planes / "inputs.json"), str(finale_planes / "expected.json"),

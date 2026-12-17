@@ -27,15 +27,21 @@ function setAccountData(account,key,val)
 end
 function hash(kind,bytes) assert(kind=='sha256'); return digest(bytes) end
 
-local reads,callbacks,markers={},{},{}
+local reads,callbacks,markers,chunk_callbacks={},{},{},{}
 local career_step={id='a1',contract='HIST-07',state='accepted',expired=false}
 local function active(p,who) assert(p==player and who==owner); return career_step end
 local function bind_store(career,assignment)
     assert(career==owner.name and assignment==career_step.id)
-    return {read=function(batch,done)
-        reads[#reads+1]={career,assignment,batch}
-        callbacks[#callbacks+1]=done
-    end}
+    return {
+        read=function(batch,done)
+            reads[#reads+1]={career,assignment,batch}
+            callbacks[#callbacks+1]=done
+        end,
+        read_chunk=function(receipt,index,done)
+            assert(receipt.manifest.assignment_id==assignment)
+            chunk_callbacks[#chunk_callbacks+1]={index,done}
+        end
+    }
 end
 local function record(assignment,batch,raw)
     local manifest={kind='gsa-mta-hist07-chunks/1',contract='HIST-07',assignment_id=assignment,
@@ -108,3 +114,67 @@ assert(reads[#reads][1]=='bob' and markers[#markers].assignment_id=='a2' and wri
 owner={name='guest',guest=true}
 assert(not P.bind(player,bind_store,active))
 print('GSA_MTA_VIADUCT_PROTECTION_PASS')
+
+owner=b
+local mark,open=assert(P.bind(player,bind_store,active))
+-- A committed batch with no independent mark is not selectable.
+local pending_record=record('a2','pending-only','raw')
+pending_record.manifest.chunks={{bytes=2,sha256=digest('ra')},{bytes=1,sha256=digest('w')}}
+pending_record.sha256=digest(J.encode(pending_record.manifest))
+local stream=false
+local function opened(value) stream=value or false end
+open('a2','pending-only',opened)
+assert(not stream and #callbacks==0)
+attempt(mark,pending_record); respond(true,pending_record)
+assert(markers[#markers] and writes==6)
+open('a2','pending-only',opened); respond(true,second)
+assert(not stream)
+open('a2','pending-only',opened); owner=a; respond(true,pending_record); owner=b
+assert(not stream)
+
+local delivered={}
+local function bytes(ok,data) delivered[#delivered+1]={ok,data} end
+local function chunk(index, payload, accepted)
+    local call=assert(table.remove(chunk_callbacks,1))
+    assert(call[1]==index)
+    call[2](accepted,payload)
+    call[2](accepted,payload)
+end
+open('a2','pending-only',opened); respond(true,pending_record)
+assert(stream)
+stream.read_next(bytes); stream.read_next(bytes)
+assert(#chunk_callbacks==1 and delivered[1][1]==false)
+chunk(1,'ra',true)
+stream.read_next(bytes)
+chunk(2,'w',true)
+stream.read_next(bytes)
+assert(#delivered==4 and delivered[2][1] and delivered[2][2]=='ra'
+    and delivered[3][1] and delivered[3][2]=='w' and delivered[4][1] and delivered[4][2]==nil)
+stream.read_next(bytes)
+assert(not delivered[5][1] and #chunk_callbacks==0)
+
+open('a2','pending-only',opened); respond(true,pending_record)
+stream.read_next(bytes); chunk(1,'no',true) -- bytes must still agree with the manifest
+assert(not delivered[#delivered][1])
+stream.read_next(bytes)
+assert(not delivered[#delivered][1] and #chunk_callbacks==0)
+open('a2','pending-only',opened); respond(true,pending_record)
+stream.read_next(bytes); career_step.expired=true; chunk(1,'ra',true)
+assert(not delivered[#delivered][1])
+career_step.expired=false
+open('a2','pending-only',opened); respond(true,pending_record)
+stream.read_next(bytes); chunk(1,nil,false)
+assert(not delivered[#delivered][1])
+open('a2','pending-only',opened); respond(true,pending_record)
+stream.read_next(bytes)
+local function account_marker()
+    for k,v in pairs(values[b]) do
+        if J.decode(v).id=='pending-only' then return k end
+    end
+end
+values[b][assert(account_marker())]=nil
+chunk(1,'ra',true)
+assert(not delivered[#delivered][1])
+open('a2','pending-only',opened)
+assert(not stream and #callbacks==0 and writes==6)
+print('GSA_MTA_VIADUCT_PROTECTED_STREAM_PASS')

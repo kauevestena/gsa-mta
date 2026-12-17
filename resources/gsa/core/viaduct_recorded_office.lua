@@ -52,3 +52,39 @@ function Office.review(view, controls, submissions)
     if not checks then return nil,invalid end
     return {reviewed=true,batch_ids=replay.batch_ids,checks=checks}
 end
+
+-- The decoded view and bound form are detached snapshots from the server.
+-- 'current' must bind the account, assignment, batch selection and form
+-- revision until this report is returned. This does not protect batches,
+-- persist evidence, settle delivery, or register a player command.
+function Office.begin_protected(view, controls, submissions, current)
+    if type(controls) ~= 'table' or type(submissions) ~= 'table' then return nil,invalid end
+    local worker = assert(GSA.viaduct_ordered_points).new(view,current)
+    if not worker then return nil,invalid end
+    local review, closed = Prepared.accumulator(), false
+    local assignment, revision = view.assignment_id, view.revision
+    local function finish(phase, report)
+        closed, worker, review = true, nil, nil
+        return phase, report
+    end
+    return {
+        step=function(limit)
+            if closed then return 'closed' end
+            local phase, data = worker.step(limit)
+            if phase == 'progress' or phase == 'invalid_budget' then return phase end
+            if phase == 'points' then
+                for _,point in ipairs(data) do
+                    if review.add(point) == nil then return finish('invalid') end
+                end
+                return 'progress'
+            end
+            if phase ~= 'complete' then return finish(phase) end
+            if current(assignment,revision) ~= true then return finish('stale') end
+            if #data.batch_ids == 0 then return finish('complete',{reviewed=false,batch_ids={}}) end
+            local ok, checks = pcall(review.finish,data.batch_ids,controls,submissions)
+            if not ok or not checks then return finish('invalid') end
+            if current(assignment,revision) ~= true then return finish('stale') end
+            return finish('complete',{reviewed=true,batch_ids=data.batch_ids,checks=checks})
+        end
+    }
+end

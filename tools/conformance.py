@@ -217,6 +217,9 @@ def main():
         str(works_transfer / "inputs.json"), str(works_transfer / "expected.json"))
     run(args.lua, str(ROOT / "tests/port_works_review.lua"), str(resource),
         str(works_suite / "inputs.json"), str(works_suite / "expected.json"))
+    works_office_window = spec / "fixtures/hist-10-works-office-window/0.1.0"
+    run(args.lua, str(ROOT / "tests/port_works_office_window.lua"), str(resource),
+        str(works_office_window / "inputs.json"), str(works_office_window / "expected.json"))
     run(args.lua, str(ROOT / "tests/port_works_practice_boundary.lua"), str(resource))
     finale_suite = spec / "fixtures/hist-11-sector-delivery/0.1.0"
     run(args.lua, str(ROOT / "tests/finale_sector_review.lua"), str(resource),

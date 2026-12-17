@@ -1,7 +1,7 @@
 local root=assert(arg[1])
 for _,m in ipairs({'codec','science','calibration','lidar','navigation','tunnel_pose','tunnel_slice',
     'tunnel_capture','port_works_geometry','port_works_range','port_works_slice','port_works_surfaces',
-    'port_works_capture'}) do dofile(root..'/core/'..m..'.lua') end
+    'port_works_capture','port_works_review'}) do dofile(root..'/core/'..m..'.lua') end
 local C,W,P,S=GSA.port_works_capture,GSA.port_works_surfaces,GSA.port_works_slice,GSA.tunnel_capture
 local q=math.sqrt(.5)
 local pose={500270,7401360,100}
@@ -47,3 +47,39 @@ rack.calibrated=false
 local invalid=assert(C.record(123,pose,0,rack,true,only_edges))
 assert(not pcall(P.reconstruct,invalid))
 print('GSA_MTA_PORT_WORKS_CAPTURE_PASS L4 slice, exact cutoff, measured-only replay')
+
+-- Synthetic protected snapshots: a vehicle-only slice is not in the input.
+-- Office accepts measured points from both normal and field-pad transfers.
+local O=GSA.port_works_review
+local function collect(batches) return assert(O.collect_protected_returns(batches)) end
+rack.calibrated=true
+local office_slice=assert(C.record(125,pose,0,rack,true,only_edges))
+local second_field_slice=assert(C.record(124,pose,0,rack,true,only_edges))
+local office={id='office',slices={office_slice}}
+local foreign={rack_calibrated=true,worksite_ranges={corridor='port_tunnel'}}
+local invalid_rack={rack_calibrated=false,worksite_ranges=slice.worksite_ranges}
+local mixed={id='pad-zero',field_pad=0,slices={foreign,invalid_rack,second_field_slice,slice}}
+local not_qualifying={id='pad-one-foreign',field_pad=1,slices={foreign}}
+local before=GSA.codec.encode({office,mixed,not_qualifying})
+local empty=collect({})
+assert(#empty.samples==0 and #empty.batch_ids==0 and empty.qualifying_field_uploads==0)
+local office_result=collect({office})
+assert(#office_result.samples==#office_slice.returns and office_result.qualifying_field_uploads==0)
+local joined=collect({office,mixed,not_qualifying})
+assert(table.concat(joined.batch_ids,',')=='office,pad-zero,pad-one-foreign')
+assert(joined.qualifying_field_uploads==1 and #joined.samples==#replay.samples+#office_slice.returns+#second_field_slice.returns)
+for i, point in ipairs(replay.samples) do
+    assert(GSA.codec.encode(joined.samples[i])==GSA.codec.encode(point))
+end
+for i, point in ipairs(P.reconstruct(second_field_slice).samples) do
+    assert(GSA.codec.encode(joined.samples[i+#replay.samples])==GSA.codec.encode(point))
+end
+for i, point in ipairs(P.reconstruct(office_slice).samples) do
+    assert(GSA.codec.encode(joined.samples[i+#replay.samples+#second_field_slice.returns])==GSA.codec.encode(point))
+end
+assert(GSA.codec.encode({office,mixed,not_qualifying})==before)
+local malformed={rack_calibrated=true,worksite_ranges=slice.worksite_ranges}
+local none, reason=O.collect_protected_returns({office,{id='bad',field_pad=0,slices={malformed}}})
+assert(none==nil and reason=='invalid_worksite_slice')
+assert(O.collect_protected_returns({office,office})==nil)
+print('GSA_MTA_PORT_WORKS_PROTECTED_RETURNS_PASS measured mixed-custody Office inputs')

@@ -41,6 +41,7 @@
     <script src="core/tunnel_surfaces.lua" type="server" />
     <script src="core/tunnel_returns.lua" type="server" />
     <script src="core/viaduct_returns.lua" type="server" />
+    <script src="core/viaduct_pending.lua" type="server" />
     <script src="core/viaduct_height_form.lua" type="server" />
     <script src="core/rain_recipe.lua" type="server" />
     <script src="core/serra_boundary_pair.lua" type="server" />

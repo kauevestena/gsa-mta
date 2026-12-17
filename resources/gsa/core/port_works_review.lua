@@ -222,6 +222,57 @@ function W.office_density(samples)
         summed_cell_points=points, cells=occupied, covered_by_side=covered_by_side, total_by_side=total_by_side}
 end
 
+-- The original S/E/N/W reference panels share the road-centred Up window.
+local panels = {
+    {500270, 7401360, worksite_road_up+.04},
+    {500320, 7401410, worksite_road_up+.08},
+    {500270, 7401460, worksite_road_up+.12},
+    {500220, 7401410, worksite_road_up+.06},
+}
+
+local function in_panel(p, ref)
+    return p.east >= ref[1]-.8 and p.east <= ref[1]+.8
+        and p.north >= ref[2]-.8 and p.north <= ref[2]+.8
+        and p.up >= worksite_road_up-worksite_window and p.up <= worksite_road_up+worksite_window
+end
+
+-- Already eligible Office points, in order. Do not feed the fully
+-- deduplicated cloud to the relative calculation: it needs five IDs,
+-- not five spatiotemporal keys, within each window.
+function W.office_panels(samples)
+    local unique, reason = W.unique_office_samples(samples)
+    if not unique then return nil, reason end
+    local heights = {}
+    local result = {plane_counts={}, absolute='passed', relative='insufficient_data', relative_pair_count=0}
+    for i, ref in ipairs(panels) do
+        local count, sum2 = 0, 0
+        for _, p in ipairs(unique) do
+            if in_panel(p, ref) then
+                local error = p.up - ref[3]
+                count, sum2 = count+1, sum2+error*error
+            end
+        end
+        result.plane_counts[i] = count
+        if count == 0 or math.sqrt(sum2/count) > .20+1e-12 then result.absolute = 'failed' end
+        local ids, n, sum = {}, 0, 0
+        for _, p in ipairs(samples) do
+            if in_panel(p, ref) and not ids[p.id] then
+                ids[p.id], n, sum = true, n+1, sum+p.up
+            end
+        end
+        if n >= 5 then heights[i] = sum/n end
+    end
+    local sum2 = 0
+    for i = 1, #panels-1 do
+        if not heights[i] or not heights[i+1] then return result end
+        local error = (heights[i+1]-heights[i]) - (panels[i+1][3]-panels[i][3])
+        sum2, result.relative_pair_count = sum2+error*error, i
+    end
+    result.relative_rmse_m = math.sqrt(sum2/result.relative_pair_count)
+    result.relative = result.relative_rmse_m <= .10+1e-12 and 'passed' or 'failed'
+    return result
+end
+
 function W.review(evidence)
     if type(evidence) ~= 'table' or type(evidence.base_cloud_passed) ~= 'boolean'
             or not count(evidence.qualifying_field_uploads) or not count(evidence.protected_batches)

@@ -105,3 +105,8 @@ for cell in pairs(density.cells) do assert(cell:sub(1,6)=='south:') end
 assert(density.covered_by_side[2]==0 and density.covered_by_side[3]==0 and density.covered_by_side[4]==0)
 assert(O.office_density(assert(O.office_input({office})).samples).scientific_count==0)
 print('GSA_MTA_PORT_WORKS_OFFICE_DENSITY_CAPTURE_PASS measured southern worksite strip only')
+
+local panels=assert(O.office_panels(reviewed.samples))
+assert(panels.plane_counts[2]==0 and panels.plane_counts[3]==0 and panels.plane_counts[4]==0)
+assert(panels.absolute=='failed' and panels.relative=='insufficient_data' and panels.relative_rmse_m==nil)
+print('GSA_MTA_PORT_WORKS_OFFICE_PANELS_CAPTURE_PASS a measured single strip cannot certify all panels')

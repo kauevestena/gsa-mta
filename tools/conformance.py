@@ -235,6 +235,7 @@ def main():
     run(args.lua, str(ROOT / "tests/viaduct_pending.lua"), str(resource),
         str(viaduct_buffer / "inputs.json"), str(viaduct_buffer / "expected.json"))
     run(args.lua, str(ROOT / "tests/viaduct_chunks.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/viaduct_chunk_decoder.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/viaduct_store_callbacks.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/viaduct_async_transfer.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/viaduct_protection.lua"), str(resource))

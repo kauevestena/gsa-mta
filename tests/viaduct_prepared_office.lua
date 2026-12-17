@@ -31,7 +31,13 @@ end
 local exact, protocol = fixture(90,2000,{0,0,0}), {'protected-01'}
 local before = J.encode(exact)
 local function review(rows, ids, mode)
-    return assert(V.review({samples=rows,batch_ids=ids},height.published_controls,forms[mode]))
+    local original = assert(V.review({samples=rows,batch_ids=ids},height.published_controls,forms[mode]))
+    local stream = V.accumulator()
+    for _, point in ipairs(rows) do assert(stream.add(point) ~= nil) end
+    local streamed = assert(stream.finish(ids,height.published_controls,forms[mode]))
+    assert(J.encode(original) == J.encode(streamed), mode)
+    assert(stream.finish(ids,height.published_controls,forms[mode]) == nil)
+    return original
 end
 local pass = review(exact,protocol,'correct')
 assert(pass.all_checks_pass and pass.cloud_passed and pass.format_valid and pass.grid.point_count == 2000)
@@ -59,3 +65,13 @@ table.insert(exact,1,{id=1,time_s=.001,number=1,east=500631,north=7401199,up=104
 table.insert(exact,1,{id=2,time_s=.002,number=1,east=500631,north=7401199,up=105.6,spurious_rain=true})
 assert(review(exact,protocol,'correct').grid.point_count == 2000)
 print('GSA_MTA_VIADUCT_PREPARED_OFFICE_PASS independent gates, no settlement')
+
+local broken = V.accumulator()
+assert(broken.add(exact[3]))
+assert(broken.add({east=500650, north=7401200, up=105.52, spurious_rain=false}) == nil)
+assert(broken.finish(protocol,height.published_controls,forms.correct) == nil)
+local malformed = V.accumulator()
+assert(malformed.finish({[1]='protected-1', [3]='protected-2'},height.published_controls,forms.correct) == nil)
+assert(malformed.finish(protocol,height.published_controls,forms.correct) == nil)
+assert(review({}, {}, 'correct').all_checks_pass == false)
+print('GSA_MTA_VIADUCT_PREPARED_OFFICE_STREAM_PASS')

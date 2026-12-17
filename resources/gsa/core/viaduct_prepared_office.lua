@@ -24,15 +24,31 @@ local function finite(x)
     return type(x) == 'number' and x == x and math.abs(x) < math.huge
 end
 
+local function valid_inputs(batch_ids, controls, submissions)
+    if not dense(batch_ids) or type(controls) ~= 'table' or type(submissions) ~= 'table' then return false end
+    for _, id in ipairs(batch_ids) do
+        if type(id) ~= 'string' or id == '' then return false end
+    end
+    return true
+end
+
+local function assemble(density, vertical, batch_ids, controls, submissions)
+    local heights = form.evaluate(controls, submissions)
+    local cloud = density.coverage_pass and density.density_pass
+        and vertical.absolute == 'passed' and vertical.relative == 'passed'
+    -- The original format predicate is simply an available submitted batch ID.
+    local format = #batch_ids > 0
+    return {grid=density, panels=vertical, heights=heights, cloud_passed=cloud,
+        recollection_sections=grid.recollection_sections(density.sparse_cells,cloud), format_valid=format,
+        all_checks_pass=cloud and heights.height_gate_passed and format}
+end
+
 -- The caller provides the batch IDs from the protected upload, its
 -- reconstructed sample rows, and already bound form controls. Unoffloaded
 -- rows must not reach this function. Never treat caller metadata as storage.
 function V.review(input, controls, submissions)
-    if type(input) ~= 'table' or not dense(input.batch_ids) or not dense(input.samples)
-            or type(controls) ~= 'table' or type(submissions) ~= 'table' then return nil, invalid end
-    for _, id in ipairs(input.batch_ids) do
-        if type(id) ~= 'string' or id == '' then return nil, invalid end
-    end
+    if type(input) ~= 'table' or not dense(input.samples)
+            or not valid_inputs(input.batch_ids, controls, submissions) then return nil, invalid end
     local eligible = {}
     for _, point in ipairs(input.samples) do
         if type(point) ~= 'table' or not finite(point.east) or not finite(point.north)
@@ -51,12 +67,36 @@ function V.review(input, controls, submissions)
     local density = assert(grid.evaluate_prepared(rows))
     -- Relative checks use original distinct IDs, not these unique keys.
     local vertical = assert(panels.office_panels(eligible))
-    local heights = form.evaluate(controls, submissions)
-    local cloud = density.coverage_pass and density.density_pass
-        and vertical.absolute == 'passed' and vertical.relative == 'passed'
-    -- The original format predicate is simply an available submitted batch ID.
-    local format = #input.batch_ids > 0
-    return {grid=density, panels=vertical, heights=heights, cloud_passed=cloud,
-        recollection_sections=grid.recollection_sections(density.sparse_cells,cloud), format_valid=format,
-        all_checks_pass=cloud and heights.height_gate_passed and format}
+    return assemble(density, vertical, input.batch_ids, controls, submissions)
+end
+
+-- Each result remains tentative until its caller verifies the final protected
+-- view, complete EOF and current assignment. No storage or writes occur here.
+function V.accumulator()
+    local density, vertical = grid.density_accumulator(), panels.panel_accumulator()
+    local closed = false
+    return {
+        add=function(point)
+            if closed then return nil, invalid end
+            if type(point) ~= 'table' or not finite(point.east) or not finite(point.north)
+                    or not finite(point.up) or type(point.spurious_rain) ~= 'boolean' then
+                closed = true
+                return nil, invalid
+            end
+            if point.spurious_rain or grid.cell_at({point.east, point.north, point.up}) == nil then
+                return false
+            end
+            if density.add(point) == nil or vertical.add(point) == nil then
+                closed = true
+                return nil, invalid
+            end
+            return true
+        end,
+        finish=function(batch_ids, controls, submissions)
+            if closed then return nil, invalid end
+            closed = true
+            if not valid_inputs(batch_ids, controls, submissions) then return nil, invalid end
+            return assemble(assert(density.finish()), assert(vertical.finish()), batch_ids, controls, submissions)
+        end
+    }
 end

@@ -18,39 +18,83 @@ local function only_sides(value)
     return true
 end
 
--- Read only batches already committed by custody. A pending batch is not
--- eligible for this API. A batch with two matching slices is still one upload.
--- Original predicate: CityPortWorksSurvey.ProcessWorksDelivery, lines 88–102.
-function W.field_upload_count(protected_batches)
+-- The caller supplies only LiDAR batches confirmed by custody and the
+-- active contract. A batch with two matching slices is still one upload.
+local function scan_protected(protected_batches, classify)
     if type(protected_batches) ~= 'table' then return nil, 'invalid_protected_batches' end
     local qualifying = 0
-    local seen = {}
-    local batch_count = 0
-    for index, batch in pairs(protected_batches) do
-        if not count(index) or index == 0 or index > #protected_batches
-                or type(batch) ~= 'table' or type(batch.id) ~= 'string' or batch.id == ''
+    local seen, ids = {}, {}
+    for index in pairs(protected_batches) do
+        if not count(index) or index == 0 or index > #protected_batches then
+            return nil, 'invalid_protected_batches'
+        end
+    end
+    for index = 1, #protected_batches do
+        local batch = protected_batches[index]
+        if type(batch) ~= 'table' or type(batch.id) ~= 'string' or batch.id == ''
                 or seen[batch.id] or type(batch.slices) ~= 'table'
                 or (batch.field_pad ~= nil and batch.field_pad ~= 0 and batch.field_pad ~= 1) then
             return nil, 'invalid_protected_batches'
         end
-        seen[batch.id] = true
-        batch_count = batch_count + 1
+        seen[batch.id], ids[index] = true, batch.id
         local calibrated = false
-        local slice_count = 0
-        for slice_index, slice in pairs(batch.slices) do
-            if not count(slice_index) or slice_index == 0 or slice_index > #batch.slices
-                    or type(slice) ~= 'table' or type(slice.rack_calibrated) ~= 'boolean'
-                    or (slice.ranges_corridor ~= nil and type(slice.ranges_corridor) ~= 'string') then
+        for slice_index in pairs(batch.slices) do
+            if not count(slice_index) or slice_index == 0 or slice_index > #batch.slices then
                 return nil, 'invalid_protected_batches'
             end
-            slice_count = slice_count + 1
-            calibrated = calibrated or (slice.rack_calibrated and slice.ranges_corridor == area_id)
         end
-        if slice_count ~= #batch.slices then return nil, 'invalid_protected_batches' end
+        for slice_index = 1, #batch.slices do
+            local slice = batch.slices[slice_index]
+            if type(slice) ~= 'table' or type(slice.rack_calibrated) ~= 'boolean' then
+                return nil, 'invalid_protected_batches'
+            end
+            local matching, reason = classify(slice)
+            if matching == nil then return nil, reason end
+            calibrated = calibrated or matching
+        end
         if batch.field_pad ~= nil and calibrated then qualifying = qualifying + 1 end
     end
-    if batch_count ~= #protected_batches then return nil, 'invalid_protected_batches' end
+    return qualifying, ids
+end
+
+function W.field_upload_count(protected_batches)
+    local qualifying, result = scan_protected(protected_batches, function(slice)
+        if slice.ranges_corridor ~= nil and type(slice.ranges_corridor) ~= 'string' then
+            return nil, 'invalid_protected_batches'
+        end
+        return slice.rack_calibrated and slice.ranges_corridor == area_id
+    end)
+    if qualifying == nil then return nil, result end
     return qualifying
+end
+
+-- Match the original Office input boundary: all protected batch IDs, only
+-- calibrated local returns, and one upload per qualifying field-pad batch.
+-- An Office-only batch can supply points but cannot satisfy the field gate.
+-- This is not a storage API and does not perform geometric acceptance.
+function W.collect_protected_returns(protected_batches)
+    local replays = {}
+    local qualifying, result = scan_protected(protected_batches, function(slice)
+        local ranges = slice.worksite_ranges
+        if ranges ~= nil and (type(ranges) ~= 'table' or type(ranges.corridor) ~= 'string') then
+            return nil, 'invalid_protected_batches'
+        end
+        if not slice.rack_calibrated or not ranges or ranges.corridor ~= area_id then return false end
+        local ok, replay = pcall(GSA.port_works_slice.reconstruct, slice)
+        if not ok then return nil, 'invalid_worksite_slice' end
+        replays[#replays + 1] = {tick = replay.tick, samples = replay.samples, order = #replays + 1}
+        return true
+    end)
+    if qualifying == nil then return nil, result end
+    table.sort(replays, function(a, b)
+        if a.tick == b.tick then return a.order < b.order end
+        return a.tick < b.tick
+    end)
+    local points = {}
+    for _, replay in ipairs(replays) do
+        for _, point in ipairs(replay.samples) do points[#points + 1] = point end
+    end
+    return {batch_ids = result, samples = points, qualifying_field_uploads = qualifying}
 end
 
 function W.review(evidence)

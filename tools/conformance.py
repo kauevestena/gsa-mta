@@ -233,6 +233,9 @@ def main():
     finale_range = spec / "fixtures/hist-11-sector-range/0.1.0"
     run(args.lua, str(ROOT / "tests/finale_sector_range.lua"), str(resource),
         str(finale_range / "inputs.json"), str(finale_range / "expected.json"))
+    finale_field = spec / "fixtures/hist-11-sector-field/0.1.0"
+    run(args.lua, str(ROOT / "tests/finale_sector_field.lua"), str(resource),
+        str(finale_field / "inputs.json"), str(finale_field / "expected.json"))
     finale_suite = spec / "fixtures/hist-11-sector-delivery/0.1.0"
     run(args.lua, str(ROOT / "tests/finale_sector_review.lua"), str(resource),
         str(finale_suite / "inputs.json"), str(finale_suite / "expected.json"))

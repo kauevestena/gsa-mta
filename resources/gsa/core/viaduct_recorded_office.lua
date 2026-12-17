@@ -1,0 +1,54 @@
+-- Original HIST-07 Office acquires one protected LiDAR view, then filters
+-- calibrated viaduct measurements in that view. Not a persistence boundary
+-- or a player entry point: the server must supply its inspected snapshot.
+GSA = GSA or {}
+local Office = {}
+GSA.viaduct_recorded_office = Office
+local Polar = assert(GSA.tunnel_slice)
+local Replay = assert(GSA.viaduct_lidar_slice)
+local Prepared = assert(GSA.viaduct_prepared_office)
+local invalid = 'invalid_viaduct_recorded_office_view'
+
+local function valid_id(id)
+    return type(id) == 'string' and id ~= ''
+end
+
+local function id_set(ids)
+    if not Polar.valid_return_array(ids,0,math.huge) then return nil end
+    local set = {}
+    for _,id in ipairs(ids) do
+        if not valid_id(id) or set[id] then return nil end
+        set[id] = true
+    end
+    return set
+end
+
+function Office.review(view, controls, submissions)
+    if type(view) ~= 'table' or view.contract ~= 'HIST-07'
+            or not Polar.valid_return_array(view.artifacts,0,math.huge) then return nil,invalid end
+    local protected = id_set(view.machine_protected_batch_ids)
+    if not protected then return nil,invalid end
+
+    -- Match the original lookup: intersect the active machine's receipts
+    -- with protected, same-contract, non-empty LiDAR artifacts.
+    local accepted, seen = {}, {}
+    for _,artifact in ipairs(view.artifacts) do
+        if type(artifact) ~= 'table' or not valid_id(artifact.id) or seen[artifact.id] then
+            return nil,invalid
+        end
+        seen[artifact.id] = true
+        if protected[artifact.id] and artifact.contract == view.contract and artifact.stage == 'protected'
+                and artifact.lidar_slices ~= nil then
+            if not Polar.valid_return_array(artifact.lidar_slices,0,math.huge) then return nil,invalid end
+            if #artifact.lidar_slices > 0 then
+                accepted[#accepted+1] = {id=artifact.id,slices=artifact.lidar_slices}
+            end
+        end
+    end
+    if #accepted == 0 then return {reviewed=false,batch_ids={}} end
+    local replay = Replay.replay_already_protected_batches(accepted)
+    if not replay then return nil,invalid end
+    local checks = Prepared.review(replay,controls,submissions)
+    if not checks then return nil,invalid end
+    return {reviewed=true,batch_ids=replay.batch_ids,checks=checks}
+end

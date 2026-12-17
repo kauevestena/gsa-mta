@@ -50,12 +50,15 @@ end
 
 local office_usage = 'Use /gsaviaductpractice office <h> <H> for V02.'
 local controls = Form.published_controls()
-local fixed_cloud
-local function reviewed_cloud()
-    if fixed_cloud then return fixed_cloud end
+local fixed_clouds = {}
+local function reviewed_cloud(mode)
+    if fixed_clouds[mode] then return fixed_clouds[mode] end
     local worker, id = Office.accumulator(), 0
     local function point(east, north, up)
         id = id + 1
+        -- The same synthetic survey was driven in both cases. Before the
+        -- second pad offload, the east observations are still in the recorder.
+        if mode == 'pending' and east >= 500680 then return end
         assert(worker.add({id=id,time_s=id*.001,number=1,east=east,north=north,up=up,spurious_rain=false}))
     end
     for cell=0,89 do
@@ -66,8 +69,26 @@ local function reviewed_cloud()
     for panel=1,3 do
         for _=1,5 do point(500620+30*panel,7401200,105.60-.04*(panel+1)) end
     end
-    fixed_cloud = assert(worker.finish({'synthetic-practice-only'},controls,{}))
-    return fixed_cloud
+    local batch_ids = {'synthetic-west-only'}
+    if mode == 'protected' then batch_ids[2] = 'synthetic-east-only' end
+    fixed_clouds[mode] = assert(worker.finish(batch_ids,controls,{}))
+    return fixed_clouds[mode]
+end
+
+local function handoff(player, mode, count)
+    if count ~= 2 or (mode ~= 'pending' and mode ~= 'protected') then
+        return tell(player,'Use /gsaviaductpractice handoff pending, then /gsaviaductpractice handoff protected.')
+    end
+    local cloud = reviewed_cloud(mode)
+    tell(player,string.format('Same synthetic drive: Office sees %d/100 cells and %d returns.',
+        cloud.grid.covered_cells,cloud.grid.point_count))
+    if mode == 'pending' and not cloud.cloud_passed then
+        return tell(player,'Cloud needs rework. East scans are still in the recorder. Compare handoff protected after the east pad offload.')
+    end
+    if mode == 'protected' and cloud.cloud_passed then
+        return tell(player,'Cloud passes with both protected halves. The height form still needs its own check. Practice only; no campaign credit.')
+    end
+    return tell(player,'Practice data unavailable. No campaign credit.')
 end
 
 local function decimal(text)
@@ -88,7 +109,7 @@ local function office(player, count, raw_h, raw_H)
         return
     end
     if count ~= 3 or not h or not H then return tell(player,office_usage) end
-    local cloud = reviewed_cloud()
+    local cloud = reviewed_cloud('protected')
     local rows = {}
     for i,c in ipairs(controls) do
         rows[i]={id=c.id,bound_control=c.id,reported_h_m=c.h_m,reported_orthometric_m=c.h_m-c.n_g_m}
@@ -113,9 +134,10 @@ addCommandHandler('gsaviaductpractice',function(player, _, ...)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
     local mode, raw_h, raw_H = ...
     if mode == 'office' then return office(player,select('#',...),raw_h,raw_H) end
+    if mode == 'handoff' then return handoff(player,raw_h,select('#',...)) end
     if select('#',...) == 0 then
         tell(player,'Standalone exercise: can the same 2,000 returns leave a gap in two different places?')
-        tell(player,usage .. ' Try /gsaviaductpractice office for height-form rework.')
+        tell(player,usage .. ' Try office for height-form rework or handoff to compare offloads.')
         return
     end
     if select('#',...) ~= 1 or type(mode) ~= 'string' or not examples[mode] then

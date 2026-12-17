@@ -56,6 +56,7 @@
     <script src="core/finale_sector_pavement_qc.lua" type="server" />
     <script src="core/finale_sector_pavement_replay.lua" type="server" />
     <script src="core/finale_sector_cloud_unique.lua" type="server" />
+    <script src="core/finale_sector_cloud_grid.lua" type="server" />
     <script src="core/finale_sector_cloud_planes.lua" type="server" />
     <script src="core/finale_sector_review.lua" type="server" />
     <script src="server/main.lua" type="server" />

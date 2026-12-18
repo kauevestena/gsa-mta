@@ -289,6 +289,7 @@ def main():
     finale_field = spec / "fixtures/hist-11-sector-field/0.1.0"
     run(args.lua, str(ROOT / "tests/finale_sector_field.lua"), str(resource),
         str(finale_field / "inputs.json"), str(finale_field / "expected.json"))
+    run(args.lua, str(ROOT / "tests/finale_sector_camera.lua"), str(resource))
     finale_office = spec / "fixtures/hist-11-sector-office-preparation/0.1.0"
     run(args.lua, str(ROOT / "tests/finale_sector_office_preparation.lua"), str(resource),
         str(finale_office / "inputs.json"), str(finale_office / "expected.json"))

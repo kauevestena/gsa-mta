@@ -194,6 +194,8 @@ The internal Office review can now give separate cloud and pavement results from
 
 Recorded finale slices can now be reconstructed from their stored station ranges, polar LiDAR returns and capture-time mount, not stored ground-truth positions. The same review also retains a synchronized downward-camera frame when its calibrated slice has no LiDAR returns. A replay accepts already-protected batches only; this does not start a live survey or create protected data.
 
+The isolated finale camera observer follows the [original three-ray camera model](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Engine/World/CityFinalPavementSurvey.cs#L155-L183). It probes the authored road directly below the physical van at three lateral offsets on every fifteenth eligible physics tick. Saved chainage, cross-track position and elevation are calculated from the same tick’s measured range solution. An obstructed or missing probe is preserved as occluded. This is a server-side observation adapter, not a live capture route, pending buffer or protected upload.
+
 The original's optional point-cloud view after the finale samples the city scene, not the player's collected or protected LiDAR. It is a display filter, not a scientific product. In MTA the distinction is explained in the briefing; the display mode is not implemented.
 
 The server core also reproduces the [original four-strip geometry](https://github.com/kauevestena/gsa-spec/blob/414d9e42674edb6992dccbca875b5e0752ac60dc/specs/hist-11-sector-geometry-reference.md): the surveyed surface, driving height, independent check locations, and separate three-dimensional upload radius. It does not place the strips in the game world or connect them to the practice drill.

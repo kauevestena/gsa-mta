@@ -49,6 +49,23 @@ local function practice_batch(player, same)
     end
 end
 
+local function practice_thin_grid(player)
+    -- Exact prepared 'coverage_pass_mean_fail' from the shared
+    -- ordinary finale grid witness. The north row really is clipped.
+    local grid = CloudGrid.grid({120, -87.25, 184, -84.75}, 2)
+    local bins = {}
+    for i=1,32 do
+        bins[i] = i <= 6 and 0 or 80
+        bins[32+i] = 20
+    end
+    bins[32] = 559
+    local result = CloudGrid.summarize_bins(grid, bins, true, 20, .90)
+    tell(player, string.format('%d returns over %.0f m² | mean %.5f returns/m²: %s | useful cells meeting target: %d/%d: %s.',
+        result.point_count, result.area_m2, result.mean_density, result.density_pass and 'pass' or 'fail',
+        result.covered_cells, result.total_cells, result.coverage_pass and 'pass' or 'fail'))
+    tell(player, 'Enough cells pass, but the cloud is one return short of the mean-density minimum. The two checks are independent; this is only practice.')
+end
+
 local function practice_grid(player, even)
     -- Same 800 distinct prepared returns over the same 40 m². Only
     -- their assignment to ten useful 2 m cells changes.
@@ -75,8 +92,12 @@ addCommandHandler('gsafinalepractice', function(player, _, ...)
     local mode, horizontal, vertical = ...
     if select('#', ...) == 0 then
         tell(player, 'Arnaldo | Great Survey practice: four batches arrived from the contracted roads. Do they cover all four sectors? This drill does not affect the campaign.')
-        tell(player, 'Try before, after, cloud or profile for Office practice; grid-even and grid-clustered compare coverage with the same mean density.')
+        tell(player, 'Try before, after, cloud or profile for Office practice; grid-even and grid-clustered compare coverage; grid-thin shows the reverse failure.')
         tell(player, 'Use pad 3 4 for position, or same-sector and other-sector to check a pending batch.')
+        return
+    end
+    if select('#', ...) == 1 and mode == 'grid-thin' then
+        practice_thin_grid(player)
         return
     end
     if select('#', ...) == 1 and (mode == 'grid-even' or mode == 'grid-clustered') then
@@ -93,7 +114,7 @@ addCommandHandler('gsafinalepractice', function(player, _, ...)
         return
     end
     if select('#', ...) ~= 1 or (mode ~= 'before' and mode ~= 'after' and mode ~= 'cloud' and mode ~= 'profile') then
-        tell(player, 'Use /gsafinalepractice [before|after|cloud|profile], pad <horizontal_m> <vertical_m>, same-sector, other-sector, grid-even or grid-clustered.')
+        tell(player, 'Use /gsafinalepractice [before|after|cloud|profile], pad <horizontal_m> <vertical_m>, same-sector, other-sector, grid-even, grid-clustered or grid-thin.')
         return
     end
     local batches = {}

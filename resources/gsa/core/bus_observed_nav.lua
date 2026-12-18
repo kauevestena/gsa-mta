@@ -64,3 +64,13 @@ function B.reference_sweep(session,physical,occluded,environment)
     if not estimate then return nil,why end
     return GSA.bus_reference_sweep.observe('car',physical,estimate,occluded,environment)
 end
+
+
+-- Unlike the original aligned-clock replay entry, this requires the caller
+-- to provide calendar seconds explicitly, never inferred from sensor uptime.
+function B.reference_sweep_at_calendar(session,physical,second_of_day,occluded,environment)
+    if type(physical)~='table' then return nil,'physical_pose_required' end
+    local estimate,why=B.at_shutter(session,physical.time_s)
+    if not estimate then return nil,why end
+    return GSA.bus_reference_sweep.observe_at_calendar('car',physical,estimate,second_of_day,occluded,environment)
+end

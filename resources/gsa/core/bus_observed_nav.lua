@@ -33,6 +33,20 @@ function B.update(session,row)
     end
     if fix and fix.time_s~=nil and fix.time_s~=row.time_s then return nil,'gnss_epoch_mismatch' end
     local bearing=row.heading_cw_from_north_rad
+    local measurement=row.heading_observation
+    if measurement~=nil then
+        if bearing~=nil or type(measurement)~='table' or measurement.time_s~=row.time_s
+            or (measurement.solution~='observed' and measurement.solution~='unavailable') then
+            return nil,'invalid_heading_sample'
+        end
+        if measurement.solution=='observed' then
+            if not fix or fix.solution~='observed' or not finite(measurement.heading_cw_from_north_rad)
+                or not finite(measurement.sigma_rad) or measurement.sigma_rad<=0 then
+                return nil,'invalid_heading_sample'
+            end
+            bearing=measurement.heading_cw_from_north_rad
+        end
+    end
     if bearing~=nil and not finite(bearing) then return nil,'invalid_heading_sample' end
     local nav=clone(session.nav)
     local ok,why=N.predict_imu(nav,{time_s=row.time_s,specific_force_body_mps2=row.accel_body_mps2,

@@ -9,7 +9,7 @@ local function finite(x)
     return type(x) == 'number' and x == x and math.abs(x) < math.huge
 end
 
-local function camera_frame(frame, slice)
+function F.validate_camera(frame, slice)
     assert(type(frame) == 'table' and slice.tick % 15 == 0
         and frame.sample_id == 'final_camera_' .. string.format('%.0f', slice.tick)
         and frame.timestamp_s == slice.time_s and frame.camera_slot_id == 'van_pavement_down'
@@ -22,21 +22,31 @@ local function camera_frame(frame, slice)
     return frame
 end
 
--- Keep a bounded pending packet independent of the writer's scratch data.
--- An uncalibrated packet is still vehicle data; only the Office rejects it.
-function F.copy_raw(slice)
+-- These validators are shared by live capture and bounded Office decode.
+function F.validate_raw_header(slice)
     assert(type(slice) == 'table' and finite(slice.tick) and slice.tick >= 1
         and slice.tick < 2^43 and slice.tick % 1 == 0 and slice.time_s == slice.tick/60
         and slice.profile_id == 'lidar-l6' and type(slice.rack_calibrated) == 'boolean'
         and Polar.valid_mount(slice.mount), 'invalid raw finale slice')
     local ranges = slice.finale_ranges
     Range.solve(ranges, slice.time_s)
-    local camera = slice.pavement_frame ~= nil and camera_frame(slice.pavement_frame, slice) or nil
+    local camera = slice.pavement_frame ~= nil and F.validate_camera(slice.pavement_frame, slice) or nil
+    return ranges,camera
+end
+
+function F.valid_raw_return(row)
+    return Polar.valid_measurement(row) and row.range_m <= 5
+        and finite(row.azimuth_rad) and finite(row.elevation_rad)
+end
+
+-- Keep a bounded pending packet independent of the writer's scratch data.
+-- An uncalibrated packet is still vehicle data; only the Office rejects it.
+function F.copy_raw(slice)
+    local ranges,camera=F.validate_raw_header(slice)
     assert(Polar.valid_return_array(slice.returns, camera and 0 or 1, 1024), 'invalid finale return count')
     local rows = {}
     for i,r in ipairs(slice.returns) do
-        assert(Polar.valid_measurement(r) and r.range_m <= 5
-            and finite(r.azimuth_rad) and finite(r.elevation_rad), 'invalid pending finale range')
+        assert(F.valid_raw_return(r), 'invalid pending finale range')
         rows[i] = {azimuth_rad=r.azimuth_rad,elevation_rad=r.elevation_rad,range_m=r.range_m,
             intensity=r.intensity,number=r.number,total=r.total,rain=r.rain}
     end
@@ -62,7 +72,7 @@ function F.reconstruct(slice, sector_id)
     assert(Polar.valid_mount(slice.mount), 'invalid captured finale mount')
     assert(type(slice.finale_ranges) == 'table' and slice.finale_ranges.corridor == sector_id,
         'finale range sector does not match protected batch')
-    local camera = slice.pavement_frame ~= nil and camera_frame(slice.pavement_frame, slice) or nil
+    local camera = slice.pavement_frame ~= nil and F.validate_camera(slice.pavement_frame, slice) or nil
     assert(Polar.valid_return_array(slice.returns, camera and 0 or 1, 1024), 'invalid finale return count')
 
     local pose = Range.solve(slice.finale_ranges, slice.time_s)

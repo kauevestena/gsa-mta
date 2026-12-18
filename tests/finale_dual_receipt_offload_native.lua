@@ -64,27 +64,46 @@ GSA.finale_chunk_staging.open(function(ok,stage,db,publish,read,open_stream)
                     selected=true
                     open_stream('native-career',result,owns,function(fresh,why)
                         assert(fresh,why)
-                        local chunks={}
-                        local function step()
-                            fresh.read_next(function(item,err)
-                                assert(item,err)
-                                if item.complete then
-                                    local body=J.decode(table.concat(chunks))
-                                    assert(body.id==result.id and body.assignment_id==result.assignment_id
-                                        and body.slice_count==2 and body.return_count==500)
-                                    assert(body.slices[1].pavement_frame.sample_id=='final_camera_15'
-                                        and #body.slices[1].returns==0 and #body.slices[2].returns==500)
-                                    fresh.read_next(function(extra,closed) assert(not extra and closed=='closed') end)
-                                    outputServerLog('NATIVE_FINALE_OFFICE_CHUNK_STREAM_PASS')
-                                    return
+                        local decoder=assert(GSA.finale_office_decoder.new(result,digest))
+                        local ordinal,slices,reads=0,0,0
+                        local function run_decode()
+                            local status,body,spent=decoder.step(4096)
+                            assert(not spent or spent<=4096)
+                            if status=='input' then
+                                fresh.read_next(function(item,err)
+                                    assert(item,err)
+                                    if item.complete then
+                                        assert(decoder.feed())
+                                    else
+                                        assert(item.ordinal==ordinal+1 and #item.bytes<=32768)
+                                        ordinal=item.ordinal
+                                        assert(decoder.feed(item.bytes))
+                                    end
+                                    assert(setTimer(run_decode,10,1))
+                                end)
+                                if reads==0 then
+                                    fresh.read_next(function(extra,busy) assert(not extra and busy=='busy') end)
                                 end
-                                assert(item.ordinal==#chunks+1 and #item.bytes<=32768)
-                                chunks[#chunks+1]=item.bytes
-                                step()
-                            end)
+                                reads=reads+1
+                            elseif status=='slice' then
+                                slices=slices+1
+                                if slices==1 then
+                                    assert(body.pavement_frame.sample_id=='final_camera_15' and #body.returns==0)
+                                else
+                                    assert(slices==2 and #body.returns==500 and body.tick==16)
+                                end
+                                assert(setTimer(run_decode,10,1))
+                            elseif status=='complete' then
+                                assert(body.id==result.id and body.assignment_id==result.assignment_id
+                                    and body.slice_count==2 and body.return_count==500 and body.frame_count==1 and slices==2)
+                                fresh.read_next(function(extra,closed) assert(not extra and closed=='closed') end)
+                                outputServerLog('NATIVE_FINALE_OFFICE_DECODE_PASS')
+                            else
+                                assert(status=='progress',status)
+                                assert(setTimer(run_decode,10,1))
+                            end
                         end
-                        step()
-                        fresh.read_next(function(extra,busy) assert(not extra and busy=='busy') end)
+                        run_decode()
                     end)
                 end)
                 selected=false -- Change after SELECT submission, before its callback.

@@ -40,7 +40,7 @@ local changed,other,different=make('finale-a',2.1)
 local sibling_chunks,sibling,sibling_id=make('finale-b',2.1)
 assert(different.sha256~=identity.sha256 and changed[1]~=chunks[1])
 addEventHandler('onResourceStart',resourceRoot,function()
-    Store.open(function(ok,begin)
+    Store.open(function(ok,begin,db,publish)
         assert(ok)
         if phase=='stage' then
             begin('career-a',receipt,identity,function(bound,session)
@@ -48,7 +48,10 @@ addEventHandler('onResourceStart',resourceRoot,function()
                 session.push(1,chunks[1],function(wrote)
                     assert(wrote)
                     assert(select(2,session.finish())=='incomplete')
-                    outputServerLog('NATIVE_FINALE_STAGE_PARTIAL')
+                    publish('career-a',receipt,identity,11,function() return true end,function(partial,err)
+                        assert(not partial and err=='missing_chunk')
+                        outputServerLog('NATIVE_FINALE_STAGE_PARTIAL')
+                    end)
                 end)
             end)
             return
@@ -70,7 +73,31 @@ addEventHandler('onResourceStart',resourceRoot,function()
                                         local stage=assert(session.finish())
                                         assert(stage.staged_chunks==#chunks and stage.sha256==identity.sha256
                                             and stage.durable==nil and stage.protected==nil)
-                                        outputServerLog('NATIVE_FINALE_STAGE_RESTART_EXACT')
+                                        publish('career-a',receipt,identity,16,function() return false end,
+                                            function(stale,reason)
+                                            assert(not stale and reason=='stale_lease')
+                                            -- Damage an isolated fixture row only. The next read
+                                            -- must not turn it into a durable package.
+                                            assert(dbExec(db,'UPDATE staged_chunks SET payload=? WHERE scope=? AND ordinal=?',
+                                                'wrong raw bytes','career-a/finale-a',1))
+                                            publish('career-a',receipt,identity,20,function() return true end,
+                                                function(corrupt,why)
+                                                assert(not corrupt and why=='wrong_chunk')
+                                                assert(dbExec(db,'UPDATE staged_chunks SET payload=? WHERE scope=? AND ordinal=?',
+                                                    chunks[1],'career-a/finale-a',1))
+                                                publish('career-a',receipt,identity,23,function() return true end,function(saved)
+                                                    assert(saved and saved.durable and saved.protected==nil
+                                                        and saved.stored_at==23 and saved.sha256==identity.sha256
+                                                        and saved.return_count==identity.return_count)
+                                                    publish('career-a',receipt,identity,99,function() return true end,function(retry)
+                                                        assert(retry and retry.durable and retry.stored_at==23
+                                                            and retry.sha256==saved.sha256)
+                                                        outputServerLog('NATIVE_FINALE_STAGE_RESTART_EXACT')
+                                                        outputServerLog('NATIVE_FINALE_PUBLISH_EXACT')
+                                                    end)
+                                                end)
+                                            end)
+                                        end)
                                         return
                                     end
                                     session.push(i,chunks[i],function(verified)

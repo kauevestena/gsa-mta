@@ -67,12 +67,14 @@ local function inspect(store,protected,mode,done)
 end
 addEventHandler('onResourceStart',resourceRoot,function()
     setTimer(function()
-        local found=false
+        local found,tunnel=false,false
         for _,name in pairs(getCommandHandlers(getThisResource())) do
             if name=='gsaviaductpractice' then found=true end
+            if name=='gsatunnelpractice' then tunnel=true end
         end
-        assert(found and #getElementsByType('player')==0)
+        assert(found and tunnel and #getElementsByType('player')==0)
         outputServerLog('gsaviaductpractice registered on native server')
+        outputServerLog('gsatunnelpractice registered on native server')
         local west,east=distill('west',baseline),distill('east',last_cell)
         Sql.open(function(ok,bind)
             assert(ok)

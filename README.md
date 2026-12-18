@@ -154,7 +154,7 @@ Use `/gsastory hist-10` for the original [briefing handoff](https://github.com/k
 
 The [isolated Office replay](https://github.com/kauevestena/gsa-spec/blob/85da9f5dedb9186f243b72b9f3bd77125508299a/specs/hist-10-works-delivery-conformance.md) checks prepared side counts, cloud quality, protection, and input presence. A missing side can fail despite 90% overall coverage. This replay does not take live scans or process a campaign delivery.
 
-In `/gsaworkspractice`, compare `gap` with `even`: both have 360 of 400 cells, but one is short on the south side. Compare `office` with `field` to see why a passing point cloud still needs a protected field upload. The drill is private and awards nothing.
+In `/gsaworkspractice`, compare `gap` with `even`: both have 360 of 400 cells, but one is short on the south side. Compare `office` with `field` to see why a passing point cloud still needs a protected field upload. The drill is private and awards nothing. The `transfer` and `moved` scenarios use the original four-second field-pad reducer: 0.50 m/s stays eligible, 0.51 m/s interrupts; a completed countdown only requests a commit. Nothing is protected or credited in this drill.
 
 The [original authored worksite scan surfaces](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Engine/World/CityPortWorksSurvey.cs#L126-L175)
 also have an isolated ENU ray reference. It includes the Port deck, four check panels, columns and unfinished deck, but not the painted roads or upload pads. The ray limit is six metres or the shorter sensor limit. This is not a full city raycast, a capture adapter, or a deployed MTA map.

@@ -10,6 +10,9 @@ local event,commands,timers,ship={},{},{},{}
 local fail_at
 local vehicles,cancelled,ejected={},false,nil
 local chat={}
+local native_clock=4294966296
+function getTickCount() return native_clock%4294967296 end
+function isVehicleOnGround(v) return v.ground==true end
 local function fire(name,element,actor,...)
     local previous_source,previous_actor=source,client
     source,client=element,actor
@@ -126,6 +129,25 @@ van.vx=0/0;command(player,'guide');assert(chat[#chat][1]:find('unavailable',1,tr
 van.vx=0.06
 van.dimension=60007;command(player,'guide');assert(chat[#chat][1]:match('driver seat'));van.dimension=60001
 other.vehicle=van;command(other,'guide');assert(chat[#chat][2]==other and chat[#chat][1]:match('driver seat'));other.vehicle=nil
+command(other,'probe');assert(chat[#chat][2]==other and chat[#chat][1]:match('driver seat'))
+command(player,'probe');local watch=timers[#timers];assert(watch.ms==50 and watch.reps==0)
+command(player,'probe');assert(timers[#timers]==watch and chat[#chat][1]:match('already running'))
+for i=1,40 do
+    native_clock=native_clock+50
+    van.ground=i%4~=0
+    watch.cb()
+end
+assert(not isTimer(watch) and chat[#chat-1][1]:find('30/40 callbacks over 2.00 s; largest sample gap 50 ms',1,true))
+assert(chat[#chat][1]:find('No continuous contact, survey stop, or scan was measured.',1,true))
+command(player,'probe');watch=timers[#timers]
+native_clock=native_clock+225;watch.cb()
+assert(not isTimer(watch) and chat[#chat][1]:find('interrupted',1,true))
+command(player,'probe');watch=timers[#timers]
+player.vehicle=nil;native_clock=native_clock+50;watch.cb()
+assert(not isTimer(watch))
+player.vehicle=van
+command(player,'probe');local active_probe=timers[#timers]
+print('GSA_MTA_HARBOR_PREVIEW_GROUND_DIAGNOSTIC_PASS')
 print('GSA_MTA_HARBOR_PREVIEW_GUIDE_PASS')
 
 command(player,'drive');assert(#vehicles==2)
@@ -143,7 +165,7 @@ local second=ship[#ship]
 fire(c.report,resourceRoot,other,second[3],false)
 restored(other,11)
 player.vehicle=van
-command(player,'stop');restored(player,1);assert(not isElement(van) and ejected==player and not player.vehicle)
+command(player,'stop');restored(player,1);assert(not isElement(van) and ejected==player and not player.vehicle and not isTimer(active_probe))
 command(player,'start');timers[#timers].cb();restored(player,1)
 command(player,'start')
 setElementDimension(player,64)

@@ -1,0 +1,23 @@
+local root=assert(arg[1])
+GSA={}
+dofile(root..'/core/optional_contract_clock.lua')
+local C=GSA.optional_contract_clock
+local start=assert(C.new(1000))
+assert(C.game_seconds(start)==0)
+local due=assert(C.sample(start,12,480012))
+assert(C.game_seconds(due)==28800 and C.game_seconds(start)==0)
+-- Start the new local interval at reconnect, not at the previous local reading.
+local expiry=assert(C.sample(due,3980002,4220002))
+assert(C.game_seconds(expiry)==43200 and C.game_seconds(due)==28800)
+assert(C.game_seconds(assert(C.sample(expiry,5,6)))>43200)
+local wrapped=assert(C.sample(start,4294967280,4))
+assert(wrapped.real_online_ms==20)
+assert(C.sample(start,2147483637,-2147483639).real_online_ms==20)
+assert(C.sample(start,23,23).real_online_ms==0)
+assert(not C.sample(start,101,100))
+assert(not C.sample(start,0/0,100))
+assert(not C.sample(start,0,2147483648))
+assert(not C.new(0) and not C.new(1.5) and not C.new(math.huge))
+local slow=assert(C.new(2000))
+assert(C.game_seconds(assert(C.sample(slow,0,480000)))==14400)
+print('GSA_MTA_OPTIONAL_CONTRACT_CLOCK_PASS')

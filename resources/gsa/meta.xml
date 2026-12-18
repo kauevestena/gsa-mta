@@ -21,6 +21,8 @@
     <script src="core/bus_reference_sweep.lua" type="server" />
     <script src="core/bus_inventory.lua" type="server" />
     <script src="core/drainage.lua" type="server" />
+    <script src="core/optional_contract_clock.lua" type="server" />
+    <script src="core/drainage_receipt.lua" type="server" />
     <script src="core/sidewalk.lua" type="server" />
     <script src="core/signs.lua" type="server" />
     <script src="core/tunnel_vertical.lua" type="server" />

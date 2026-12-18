@@ -53,5 +53,20 @@ for _,case in ipairs(tests) do
     assert(D.evaluate_optional(result,id).reason=='image_quality')
     result.valid_image_fraction=1; result.feature_ids[1]=string.format('manhole_%02d',wrong)
     assert(D.evaluate_optional(result,id).reason=='missing_features')
+    result.feature_ids[1]=info.target_ids[1]
+    result.absolute_rmse_m=2; result.valid_image_fraction=0.8
+    local minimum=assert(D.optional_quote(result,id,28800))
+    assert(minimum.coords==256 and minimum.xp==76 and minimum.stars==1 and minimum.city_hall_reputation==1)
+    result.absolute_rmse_m=0.5; result.valid_image_fraction=0.98
+    local excellent=assert(D.optional_quote(result,id,28800))
+    assert(excellent.coords==320 and excellent.xp==95 and excellent.stars==5 and excellent.city_hall_reputation==3)
+    local on_expiry=assert(D.optional_quote(result,id,43200))
+    assert(on_expiry.coords==256 and on_expiry.xp==95)
+    local after, why=D.optional_quote(result,id,43200.01)
+    assert(after==nil and why=='expired')
+    assert(not D.optional_quote(result,id,-1) and not D.optional_quote(result,id))
+    result.format_valid=false
+    assert(not D.optional_quote(result,id,0))
 end
 print('GSA_MTA_OPTIONAL_DRAINAGE_SCOPE_PASS')
+print('GSA_MTA_OPTIONAL_DRAINAGE_QUOTE_PASS')

@@ -391,14 +391,14 @@ bad({a,b,c,unexpected=true})
 bad({a,b,a})
 local outsider=copy(c); outsider.assignment_id='other-assignment'
 bad({a,b,outsider})
-local cap={}
+local capacity_manifest={}
 for i,count in ipairs({48000,48000,48000,16000}) do
-    cap[i]=copy(a); cap[i].id='capacity-'..i; cap[i].return_count=count; cap[i].storage_units=count/1000
+    capacity_manifest[i]=copy(a); capacity_manifest[i].id='capacity-'..i; capacity_manifest[i].return_count=count; capacity_manifest[i].storage_units=count/1000
 end
-local accepted,full=planning(cap,port,2)
+local accepted,full=planning(capacity_manifest,port,2)
 assert(accepted=='complete' and full.contract_return_count==160000 and #full.expected==4)
-cap[4].return_count,cap[4].storage_units=16001,17
-bad(cap,'selection_too_large')
+capacity_manifest[4].return_count,capacity_manifest[4].storage_units=16001,17
+bad(capacity_manifest,'selection_too_large')
 local current_calls=0
 local stale,leak=planning(manifest,port,1,function(id,revision)
     assert(id==a.assignment_id and revision=='office-a')
@@ -407,3 +407,87 @@ local stale,leak=planning(manifest,port,1,function(id,revision)
 end)
 assert(stale=='selection_changed' and not leak)
 print('GSA_MTA_FINALE_OFFICE_MANIFEST_PLAN_PASS dense ordered snapshot, exact inclusive cap, no stale or partial plan')
+
+-- A second separately sealed Port package, with point and camera order
+-- continuing from the first. Interleave a different sector's identity.
+local scope_assignment=other_identity.assignment_id
+local second=B.new()
+assert(second:append(packet(30,port,true),cap)==0 and second:append(packet(31,port,false),cap)==1)
+local second_id='offload-2'
+local second_bytes,second_receipt=finish(assert(C.prepare(assert(second:lease_pending(second_id,state,G.anchors(port).upload)),
+    scope_assignment,hash_bytes)),C.max_rows_per_step,C.max_chunk_bytes)
+local secondary=copy(other_identity)
+secondary.id,secondary.sha256=second_id,second_receipt.sha256
+local ignored=copy(identity)
+ignored.id='offload-elsewhere'
+local first_batch=assert(replay_package(other_bytes,other_identity))
+local second_batch=assert(replay_package(second_bytes,secondary))
+local exact_sector=GSA.finale_sector_office_preparation.review_sector({first_batch,second_batch},port)
+assert(exact_sector.uploaded and not exact_sector.passes)
+local function run_sector(fault,sector)
+    local pending,requested={},{}
+    local ended,result,why,calls=false,nil,nil,0
+    local live,in_qc=true,false
+    local qc=GSA.finale_sector_office_preparation
+    local old_begin=qc.begin_sector
+    qc.begin_sector=function(...)
+        in_qc=true
+        return old_begin(...)
+    end
+    local function schedule(fn) pending[#pending+1]=fn end
+    local function current(want,rev)
+        assert(want==scope_assignment and rev=='manifest-2')
+        return live
+    end
+    local function open(binding,active,reply)
+        assert(active())
+        requested[#requested+1]=binding.id
+        assert(binding.id==other_identity.id or binding.id==secondary.id)
+        local later=binding.id==secondary.id
+        binding.id='mutated-opener-copy'
+        schedule(function()
+            if later and fault=='stale_on_open' then live=false end
+            if later and fault=='missing_second' then return reply(nil,'missing_package') end
+            local payload=later and second_bytes or other_bytes
+            if later and fault=='corrupt_second' then payload=payload..' ' end
+            local offset,ordinal=1,1
+            local stream={current=active,read_next=function(done)
+                schedule(function()
+                    if offset>#payload then
+                        if later then ended=true end
+                        return done({complete=true})
+                    end
+                    local chunk=payload:sub(offset,offset+31)
+                    local i=ordinal
+                    offset,ordinal=offset+#chunk,ordinal+1
+                    return done({ordinal=i,bytes=chunk})
+                end)
+            end}
+            reply(stream)
+            reply(stream) -- Late duplicate stream-open must not replay twice.
+        end)
+    end
+    Office.review_manifest({other_identity,ignored,secondary},scope_assignment,sector,'manifest-2',
+        hash_bytes,schedule,current,open,function(value,err) result,why,calls=value,err,calls+1 end)
+    for i=1,6000 do
+        if not pending[i] then break end
+        pending[i]()
+        if (fault=='stale_after_eof' and ended) or (fault=='stale_in_qc' and in_qc) then live=false end
+        if #requested==1 and calls>0 then error('partial sector escaped') end
+    end
+    qc.begin_sector=old_begin
+    assert(calls==1)
+    return result,why,requested
+end
+local result,why,requested=run_sector(nil,port)
+assert(result and not why and result.scope=='protected_sector_only' and result.batch_count==2 and result.sector==port
+    and J.encode(result.review)==J.encode(exact_sector))
+assert(requested[1]==other_identity.id and requested[2]==secondary.id and #requested==2)
+for fault,reason in pairs({missing_second='missing_package',corrupt_second='recorded_decode_failed',
+        stale_on_open='selection_changed',stale_after_eof='selection_changed',stale_in_qc='selection_changed'}) do
+    local absent,error_name,attempts=run_sector(fault,port)
+    assert(not absent and error_name==reason and #attempts==2,error_name)
+end
+local nothing,err,opens=run_sector(nil,'final_sector_waterfront')
+assert(nothing and not err and nothing.batch_count==0 and not nothing.review.uploaded and not nothing.review.passes and #opens==0)
+print('GSA_MTA_FINALE_OFFICE_COMPLETE_SECTOR_PASS exact combined checks; no report for stale, corrupt or missing evidence')

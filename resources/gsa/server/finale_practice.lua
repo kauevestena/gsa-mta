@@ -3,6 +3,7 @@ local F = GSA.finale_sector_review
 local G = GSA.finale_sector_geometry
 local Field = GSA.finale_sector_field
 local CloudGrid = GSA.finale_sector_cloud_grid
+local CloudPlanes = GSA.finale_sector_cloud_planes
 local old, port, waterfront, serra =
     'final_sector_old_center', 'final_sector_port', 'final_sector_waterfront', 'final_sector_serra'
 
@@ -66,6 +67,32 @@ local function practice_thin_grid(player)
     tell(player, 'Enough cells pass, but the cloud is one return short of the mean-density minimum. The two checks are independent; this is only practice.')
 end
 
+local function practice_planes(player, sample)
+    -- Two Old Center witnesses from the shared hist-11-sector-cloud-planes
+    -- suite. Prepared offsets are not capture, trajectory control, or coverage.
+    local refs = G.cloud_check_patches(old)
+    local west, east = refs[1].center_enu_m, refs[2].center_enu_m
+    local points
+    if sample == 'gap' then
+        points = {{west[1], west[2], west[3]+.05}, {west[1], west[2], west[3]-.05},
+            {east[1]+1.000001, east[2], east[3]}}
+    else
+        points = {{west[1], west[2], west[3]+.05000562468362934}, {east[1], east[2], east[3]-.05003}}
+    end
+    local result = CloudPlanes.review(old, points)
+    tell(player, 'Old Center | two independent road checks; the RMSE limit is 0.05000 m per patch.')
+    for i, patch in ipairs(result.patches) do
+        local chainage = refs[i].chainage_m
+        if patch.sample_count == 0 then
+            tell(player, string.format('%d m patch: no samples inside the check box. Recollect this patch; there is no RMSE.', chainage))
+        else
+            tell(player, string.format('%d m patch: %d sample(s), RMSE %.5f m: %s.', chainage, patch.sample_count,
+                patch.rmse_m, patch.passed and 'pass' or 'above limit; recollect this patch'))
+        end
+    end
+    tell(player, 'A passing patch cannot cover a failed one. This checks prepared samples only; no offload, Office approval, or credit.')
+end
+
 local function practice_grid(player, even)
     -- Same 800 distinct prepared returns over the same 40 m². Only
     -- their assignment to ten useful 2 m cells changes.
@@ -93,7 +120,7 @@ addCommandHandler('gsafinalepractice', function(player, _, ...)
     if select('#', ...) == 0 then
         tell(player, 'Arnaldo | Great Survey practice: four batches arrived from the contracted roads. Do they cover all four sectors? This drill does not affect the campaign.')
         tell(player, 'Try before, after, cloud or profile for Office practice; grid-even and grid-clustered compare coverage; grid-thin shows the reverse failure.')
-        tell(player, 'Use pad 3 4 for position, or same-sector and other-sector to check a pending batch.')
+        tell(player, 'Use planes gap or planes limit for road checks, pad 3 4 for position, or same-sector and other-sector for a pending batch.')
         return
     end
     if select('#', ...) == 1 and mode == 'grid-thin' then
@@ -102,6 +129,14 @@ addCommandHandler('gsafinalepractice', function(player, _, ...)
     end
     if select('#', ...) == 1 and (mode == 'grid-even' or mode == 'grid-clustered') then
         practice_grid(player, mode == 'grid-even')
+        return
+    end
+    if mode == 'planes' then
+        if select('#', ...) == 2 and (horizontal == 'gap' or horizontal == 'limit') then
+            practice_planes(player, horizontal)
+        else
+            tell(player, 'Use /gsafinalepractice planes gap or /gsafinalepractice planes limit.')
+        end
         return
     end
     if mode == 'pad' then

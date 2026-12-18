@@ -65,10 +65,18 @@ function F.evaluate(footprint,refs,prepared)
     end
 end
 
-function F.review(sector_id, prepared)
+function F.begin_sector(sector_id, prepared)
     local G = GSA.finale_sector_geometry
     local anchors = assert(G.anchors(sector_id),'unknown finale sector')
     local north, half = anchors.start[2], anchors.view_half_width_m
     local footprint = {anchors.start[1],north-half,anchors.finish[1],north+half}
-    return F.evaluate(footprint,G.cloud_check_patches(sector_id),prepared)
+    return F.begin(footprint,G.cloud_check_patches(sector_id),prepared)
+end
+
+function F.review(sector_id,prepared)
+    local runner=F.begin_sector(sector_id,prepared)
+    while true do
+        local event,result=runner.step(F.max_step)
+        if event=='complete' then return result end
+    end
 end

@@ -11,12 +11,14 @@ end
 
 -- Only already-protected batches belong here. The supplied records are
 -- georeferenced by the caller; this function neither uploads nor copies them.
-function F.select(protected_batches, sector_id)
+local function select_rows(protected_batches, sector_id, spend)
     assert(G.anchors(sector_id), 'unknown finale sector')
     local result = {uploaded=false, samples={}, frames={}, frame_ids={}}
     for _, batch in ipairs(protected_batches) do
+        if spend then spend() end
         if batch.sector == sector_id then
             for _, slice in ipairs(batch.slices) do
+                if spend then spend() end
                 result.uploaded = true
                 if slice.rack_needs_calibration == false then
                     if type(slice.frame_id) == 'string' then result.frame_ids[#result.frame_ids+1] = slice.frame_id end
@@ -24,6 +26,7 @@ function F.select(protected_batches, sector_id)
                         result.frames[#result.frames+1] = slice.pavement_frame
                     end
                     for _, sample in ipairs(slice.samples) do
+                        if spend then spend() end
                         local p = sample.position_enu_m
                         if sample.synthetic_rain == false and finite(p[1]) and finite(p[2]) and finite(p[3])
                                 and math.abs(p[3]-G.surface_up(sector_id,p[1],p[2])) <= .4 then
@@ -35,6 +38,10 @@ function F.select(protected_batches, sector_id)
         end
     end
     return result
+end
+
+function F.select(protected_batches, sector_id)
+    return select_rows(protected_batches,sector_id)
 end
 
 function F.prepare(batches, sector_id)
@@ -70,4 +77,65 @@ function F.review_sector(protected_batches, sector_id)
     local pavement = GSA.finale_sector_pavement_replay.review(sector_id, prepared.samples, prepared.frames)
     return {id=sector_id, uploaded=prepared.uploaded, cloud=cloud, pavement=pavement,
         passes=prepared.uploaded and cloud.passes and pavement.pavement.passes}
+end
+
+
+F.max_step=256
+
+-- Run the two existing quality checks on one already-protected,
+-- detached selection. The caller supplies the live account/assignment
+-- revision guard; no partial result is returned to the Office.
+function F.begin_sector(batches,sector_id,current)
+    if type(batches)~='table' or not G.anchors(sector_id) or type(current)~='function'
+            or current()~=true then return nil,'invalid_selection' end
+    local budget,spent=0,0
+    local phase,closed='selection',false
+    local prepared,cloud,road
+    local filter=coroutine.create(function()
+        return select_rows(batches,sector_id,function()
+            if spent>=budget then coroutine.yield() end
+            spent=spent+1
+        end)
+    end)
+    local function close(status,result)
+        closed,filter,prepared,cloud,road=true,nil,nil,nil,nil
+        return status,result
+    end
+    return {
+        step=function(limit)
+            if closed then return 'closed' end
+            if type(limit)~='number' or limit<1 or limit>F.max_step or limit%1~=0 then
+                return 'invalid_budget'
+            end
+            if current()~=true then return close('selection_changed') end
+            if phase=='selection' then
+                budget,spent=limit,0
+                local ok,result=coroutine.resume(filter)
+                if not ok then return close('invalid_selection') end
+                if coroutine.status(filter)=='dead' then
+                    prepared=result
+                    filter=nil
+                    cloud=GSA.finale_sector_cloud_replay.begin_sector(sector_id,prepared.samples)
+                    phase='cloud'
+                end
+            elseif phase=='cloud' then
+                local ok,status,value=pcall(cloud.step,limit)
+                if not ok then return close('invalid_cloud') end
+                if status=='complete' then
+                    cloud=value
+                    road=GSA.finale_sector_pavement_replay.begin(sector_id,prepared.samples,prepared.frames)
+                    phase='pavement'
+                elseif status~='progress' then return close('invalid_cloud') end
+            else
+                local status,pavement=road.step(limit)
+                if status=='complete' then
+                    if current()~=true then return close('selection_changed') end
+                    return close('complete',{id=sector_id,uploaded=prepared.uploaded,cloud=cloud,pavement=pavement,
+                        passes=prepared.uploaded and cloud.passes and pavement.pavement.passes})
+                elseif status~='progress' then return close('invalid_pavement') end
+            end
+            if current()~=true then return close('selection_changed') end
+            return 'progress',nil,phase
+        end,
+    }
 end

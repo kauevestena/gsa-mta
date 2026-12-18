@@ -55,7 +55,7 @@ function P.open_office(player,open_stream,current_assignment,expected,revision,d
     if not current() then return done(nil,'selection_changed') end
     return open_stream(career,binding,current,function(stream,reason)
         if not current() then return done(nil,'selection_changed') end
-        return done(stream,reason)
+        return done(stream,reason,current)
     end)
 end
 
@@ -69,5 +69,48 @@ function P.replay_office(player,open_stream,current_assignment,expected,revision
     return P.open_office(player,open_stream,current_assignment,binding,revision,function(stream,reason)
         if not stream then return done(nil,reason) end
         return GSA.finale_office_replay.start(stream,binding,digest,schedule,done)
+    end)
+end
+
+
+-- Read-only witness for one explicitly selected, protected batch. This
+-- does not certify the whole sector: the Office may have more protected
+-- batches, and mission approval is not a responsibility of this adapter.
+function P.review_office_batch(player,open_stream,current_assignment,expected,revision,schedule,done)
+    if type(done)~='function' then return end
+    if type(schedule)~='function' then return done(nil,'invalid_office_schedule') end
+    local function digest(bytes) return hash('sha256',bytes) end
+    local binding,why=Receipt.protected_marker(expected,digest)
+    if not binding then return done(nil,why) end
+    local opened,closed=false,false
+    local function finish(value,reason)
+        if closed then return end
+        closed=true
+        return done(value,reason)
+    end
+    return P.open_office(player,open_stream,current_assignment,binding,revision,function(stream,reason,current)
+        if opened or closed then return end
+        opened=true
+        if not stream then return finish(nil,reason) end
+        if type(stream)~='table' or type(stream.current)~='function' then return finish(nil,'invalid_office_stream') end
+        local storage_current=stream.current
+        local function selected() return current() and storage_current()==true end
+        return GSA.finale_office_replay.start(
+            {current=selected,read_next=stream.read_next},binding,digest,schedule,function(batch,error_name)
+                if not batch then return finish(nil,error_name) end
+                if not selected() then return finish(nil,'selection_changed') end
+                local evaluation=GSA.finale_sector_office_preparation
+                local worker,status=evaluation.begin_sector({batch},binding.sector,selected)
+                if not worker then return finish(nil,status) end
+                local function step()
+                    if closed then return end
+                    local state,report=worker.step(evaluation.max_step)
+                    if state=='progress' then return schedule(step) end
+                    if state~='complete' then return finish(nil,state) end
+                    if not selected() then return finish(nil,'selection_changed') end
+                    return finish({scope='protected_batch_only',batch_id=binding.id,review=report})
+                end
+                return schedule(step)
+            end)
     end)
 end

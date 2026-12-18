@@ -259,3 +259,98 @@ for fault,want in pairs({before_completion='selection_changed',
     assert(not absent and why==want,why)
 end
 print('GSA_MTA_FINALE_OFFICE_REPLAY_PASS delayed until sealed EOF, raw calibration and camera retained')
+
+-- Join the real chunk/decoder and the two original Office checks through
+-- the server adapter. Only MTA account calls and SQLite delivery are faked.
+for _,name in ipairs({'finale_sector_office_preparation','finale_sector_strip_support',
+        'finale_sector_pavement_fit','finale_sector_pavement_qc','finale_sector_pavement_replay',
+        'finale_sector_cloud_unique','finale_sector_cloud_grid','finale_sector_cloud_planes',
+        'finale_sector_cloud_replay'}) do
+    dofile(root..'/core/'..name..'.lua')
+end
+dofile(root..'/server/finale_campaign_protection.lua')
+local witness=assert(replay_package(other_bytes,other_identity))
+local reference=GSA.finale_sector_office_preparation.review_sector({witness},port)
+assert(reference.uploaded and not reference.passes)
+local marker_data={}
+local player,owner,other={},{},{}
+local account=owner
+local assignment={id=other_identity.assignment_id,contract='HIST-11',area='sao_datum_final_corridors',
+    product='pavement_profile',mode='van',state='collecting',expired=false,office_revision='rev1'}
+local function current_assignment(p,a1)
+    assert(p==player and a1==owner)
+    return assignment
+end
+function isElement(x) return x==player end
+function getElementType() return 'player' end
+function getPlayerAccount() return account end
+function isGuestAccount() return false end
+function getAccountName(x) return x==owner and 'career' or 'other' end
+function getAccountData(x,k) return x==owner and marker_data[k] or false end
+local _,key,marker=GSA.finale_campaign_receipt.protected_marker(other_identity,hash_bytes)
+-- MTA hash shim matching this standalone fixture’s deterministic digest.
+local function simulate_hash(_,bytes1)
+    local n=0
+    for i=1,#bytes1 do n=(n*31+bytes1:byte(i))%2147483647 end
+    return string.rep(string.format('%08x',n),8)
+end
+hash=simulate_hash
+local function batch_review(fault)
+    local pending,offset,ordinal={},1,0
+    local result,reason,done_calls,open_calls=nil,nil,0,0
+    local storage_live,started_qc=true,false
+    local sector_qc=GSA.finale_sector_office_preparation
+    local begin=sector_qc.begin_sector
+    sector_qc.begin_sector=function(...)
+        started_qc=true
+        return begin(...)
+    end
+    account,assignment.office_revision,marker_data[key]=owner,'rev1',marker
+    if fault=='missing_marker' then marker_data[key]=nil end
+    local function schedule(fn) pending[#pending+1]=fn end
+    local function open(career,binding,selected,done)
+        assert(career=='career' and J.encode(binding)==J.encode(other_identity) and selected())
+        open_calls=open_calls+1
+        local wire=fault=='tampered' and other_bytes..' ' or other_bytes
+        local function next_chunk(reply)
+            schedule(function()
+                if offset>#wire then return reply({complete=true}) end
+                ordinal=ordinal+1
+                local payload=wire:sub(offset,offset+62)
+                offset=offset+#payload
+                reply({ordinal=ordinal,bytes=payload})
+            end)
+        end
+        local handle={current=function() return storage_live end,read_next=next_chunk}
+        done(handle)
+        done(handle)
+    end
+    GSA.finale_campaign_protection.review_office_batch(player,open,current_assignment,other_identity,
+        'rev1',schedule,function(v,w) result,reason,done_calls=v,w,done_calls+1 end)
+    for i=1,10000 do
+        if not pending[i] then break end
+        pending[i]()
+        if started_qc and done_calls==0 then
+            if fault=='revision' then assignment.office_revision='rev2'
+            elseif fault=='account' then account=other
+            elseif fault=='marker' then marker_data[key]=false
+            elseif fault=='storage' then storage_live=false end
+        end
+    end
+    sector_qc.begin_sector=begin
+    assert(done_calls==1)
+    return result,reason,open_calls,started_qc
+end
+local reviewed=assert(batch_review())
+assert(reviewed.scope=='protected_batch_only' and reviewed.batch_id==other_identity.id
+    and J.encode(reviewed.review)==J.encode(reference))
+for _,fault in ipairs({'revision','account','marker','storage','missing_marker','tampered'}) do
+    local result,why,opens,qc=batch_review(fault)
+    if fault=='tampered' then
+        assert(not result and why=='recorded_decode_failed' and opens==1 and not qc)
+    else
+        assert(not result and why=='selection_changed',why)
+        assert(opens==(fault=='missing_marker' and 0 or 1) and qc==(fault~='missing_marker'))
+    end
+end
+print('GSA_MTA_FINALE_PROTECTED_BATCH_REVIEW_PASS sealed inputs, exact separate QC, stale selection returns no result')

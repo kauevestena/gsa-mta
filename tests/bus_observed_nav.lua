@@ -1,0 +1,55 @@
+local path=assert(arg[1])
+for _,n in ipairs({'codec','science','navigation','camera','panoramic_visibility','panoramic_quality','bus_lane',
+    'bus_reference_sweep','bus_observed_nav'}) do dofile(path..'/core/'..n..'.lua') end
+local B,N,J=GSA.bus_observed_nav,GSA.navigation,GSA.codec
+local sqrt=math.sqrt(.5)
+local T=36000
+local function row(t,fix,heading,omega)
+    return {time_s=t,gnss=fix,heading_cw_from_north_rad=heading,
+        accel_body_mps2={0,0,N.gravity_mps2},gyro_body_rps={0,0,omega or 0}}
+end
+local function no_block() return false end
+local physical={time_s=T,position_enu_m={500900,7401030,100},
+    body_to_map_xyzw={0,0,-sqrt,sqrt},velocity_enu_mps={0,0,0}}
+local nav=B.new()
+assert(B.update(nav,row(T-0.2,{solution='unavailable'})))
+local missing,reason=B.reference_sweep(nav,physical,no_block)
+assert(not missing and reason=='navigation_not_initialized')
+local raw={solution='observed',position_enu_m={500901.25,7401029.5,101},sigma_m=1.40}
+assert(B.update(nav,row(T-0.1,raw)))
+assert(not B.at_shutter(nav,T-0.1)) -- GNSS position alone has not observed heading.
+raw.position_enu_m[1]=1 -- The accepted record no longer aliases caller input.
+assert(B.update(nav,row(T,{solution='unavailable'},math.pi/2-0.05)))
+local estimate=assert(B.at_shutter(nav,T))
+assert(estimate.position_enu_m[1]==500901.25 and estimate.position_enu_m[2]==7401029.5)
+assert(estimate.last_gnss_age_s>0 and estimate.position_sigma_m>=1.40)
+assert(estimate.body_to_map_xyzw[3]~=physical.body_to_map_xyzw[3])
+local result=assert(B.reference_sweep(nav,physical,no_block))
+assert(result.estimated_body_pose.position_enu_m[1]==500901.25 and #result.faces==6)
+local observed=false
+for _,f in ipairs(result.faces) do for _,t in ipairs(f.features) do
+    if t.target_id=='bus_stop_port_01' then observed=true end
+end end
+assert(observed)
+-- Altering the terrain truth shifts which image feature is seen but
+-- cannot silently rewrite the estimated solution subsequently consumed.
+local other=J.decode(J.encode(physical)); other.position_enu_m[2]=7401070
+local shifted=assert(B.reference_sweep(nav,other,no_block))
+assert(J.encode(result.faces)~=J.encode(shifted.faces))
+assert(J.encode(result.estimated_body_pose)==J.encode(shifted.estimated_body_pose))
+estimate.position_enu_m[1]=0
+assert(B.at_shutter(nav,T).position_enu_m[1]==500901.25)
+assert(not B.at_shutter(nav,T+1/20) and not B.at_shutter(nav,T-1/20))
+local prior=J.encode(nav)
+assert(not B.update(nav,row(T,{solution='unavailable'})))
+assert(not B.update(nav,row(T+0.02,{solution='observed',position_enu_m={1,2,3},sigma_m=-1})))
+assert(J.encode(nav)==prior)
+assert(B.update(nav,row(T+0.04,{solution='unavailable'},nil,0.01)))
+assert(B.at_shutter(nav,T+0.04).last_gnss_age_s>estimate.last_gnss_age_s)
+assert(not B.reference_sweep(nav,physical,no_block)) -- No reuse of last shutter's pose.
+local late=B.new()
+assert(B.update(late,row(57600,{solution='observed',position_enu_m={500900,7401030,100},sigma_m=1.4},math.pi/2)))
+local timed=J.decode(J.encode(physical)); timed.time_s=57600
+local closed,why=B.reference_sweep(late,timed,no_block)
+assert(not closed and why=='survey_window_closed')
+print('GSA_MTA_BUS_OBSERVED_NAVIGATION_PASS')

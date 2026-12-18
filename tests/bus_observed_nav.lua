@@ -1,6 +1,6 @@
 local path=assert(arg[1])
 for _,n in ipairs({'codec','science','navigation','camera','panoramic_visibility','panoramic_quality','bus_lane',
-    'bus_reference_sweep','bus_observed_nav'}) do dofile(path..'/core/'..n..'.lua') end
+    'bus_reference_sweep','bus_gnss_observation','bus_observed_nav'}) do dofile(path..'/core/'..n..'.lua') end
 local B,N,J=GSA.bus_observed_nav,GSA.navigation,GSA.codec
 local sqrt=math.sqrt(.5)
 local T=36000
@@ -84,3 +84,35 @@ realtime.time_s=sec+.25
 local at_same_minute=assert(B.reference_sweep_at_calendar(separate,realtime,36000,no_block))
 assert(at_same_minute.estimated_body_pose.time_s==sec+.25)
 print('GSA_MTA_BUS_INDEPENDENT_CLOCKS_PASS')
+
+local G=GSA.bus_gnss_observation
+local input={500900,7401030,100}
+local sky={openness=.5,signal_available=true,multipath_enu_m={-.25,.5,1}}
+local shared={.75,1,-.25}
+local noise={.5,-.5,0}
+local modeled=assert(G.synthesize(4.25,input,sky,shared,noise))
+assert(modeled.solution=='observed' and modeled.profile=='gnss_navigation')
+assert(modeled.time_s==4.25 and modeled.dop==3 and modeled.sigma_m==4.5)
+assert(modeled.position_enu_m[1]==500902.75 and modeled.position_enu_m[2]==7401029.25 and modeled.position_enu_m[3]==100.75)
+assert(modeled.truth_enu_m==nil and modeled.unit_draw==nil and modeled.multipath_enu_m==nil)
+local receiver=B.new()
+assert(B.update(receiver,row(4.25,modeled,math.pi/2)))
+local estimate_actual=assert(B.at_shutter(receiver,4.25))
+assert(J.encode(estimate_actual.position_enu_m)==J.encode(modeled.position_enu_m))
+assert(J.encode(estimate_actual.position_enu_m)~=J.encode(input))
+local prior_receiver=J.encode(receiver)
+local rejected,error_reason=B.update(receiver,row(4.5,modeled))
+assert(not rejected and error_reason=='gnss_epoch_mismatch' and J.encode(receiver)==prior_receiver)
+local unusable={openness=.0999,signal_available=true}
+local dropout=assert(G.synthesize(4.5,input,unusable))
+assert(dropout.solution=='unavailable' and dropout.position_enu_m==nil and dropout.sigma_m==nil)
+assert(B.update(receiver,row(4.5,dropout)) and B.at_shutter(receiver,4.5).last_gnss_age_s==.25)
+local disabled=assert(G.synthesize(4.75,input,{openness=1,signal_available=false}))
+assert(disabled.solution=='unavailable' and disabled.dop==1)
+sky.openness=.1
+local edge=assert(G.synthesize(5,input,sky,shared,noise))
+assert(edge.solution=='observed' and math.abs(edge.sigma_m-6.9)<1e-12)
+assert(not G.synthesize(5,input,sky,shared) and not G.synthesize(5,input,sky,shared,{0/0,0,0}))
+assert(not G.synthesize(-1,input,sky,shared,noise))
+assert(not G.synthesize(5,input,{openness=1.01,signal_available=true},shared,noise))
+print('GSA_MTA_BUS_MODELED_GNSS_PASS')

@@ -148,6 +148,9 @@ Use `/gsauniversity accept` for the separate starter commission with protected e
 
 Loop A seed 2 uses the campaign bicycle and surveys segments 01, 02 and 04. Use `/gsastorybike` to deploy the bicycle you own, then mount it as the rider. On level outdoor ground, use `/gsauniversity 2 accept` to set up the route and its field desk. Follow `/gsauniversity 2 status` and use `/gsauniversity 2 capture` while riding your own bicycle, stopping at each station so the image stays sharp. Cover both passes and the published controls. Use the same prefix for `redact`, `offload`, `review`, `submit` and `claim`; dismount at the original desk for offload, review, submission and claiming. A borrowed bicycle or passenger seat does not qualify. For seed 8, use the same commands with `/gsauniversity 8`. It adds segment 03 and tracks a separate setup, protected batch, and receipt. The Lua regression covers this workflow; a native client ride is still pending.
 
+The remaining original target selections are also available. Loop B on foot: seeds 1 (06/07/08), 5 (05/06/08), and 17 (05/06/07). Loop A on your owned bicycle: seeds 14 (01/03/04), 32 (02/03/04), and 62 (01/02/03). Use the seed prefix for every command. Every offer keeps its own field desk, protected batch and one-time award; an earlier upload on the same street cannot satisfy a new offer.
+
+
 ### HIST-10 · Ghost Construction reference
 
 Use `/gsastory hist-10` for the original [briefing handoff](https://github.com/kauevestena/gsa-spec/blob/e3566d37c54a8111849685f1282f4101468d86aa/specs/progression.md#hist-10--ghost-construction--briefing-handoff). City Hall is the client and Dona Clara leads. The original Calm City upload has the same survey and delivery checks without the Cement Cartel pursuit. Reading this reference does not start HIST-10, unlock the van or finale, or write campaign state.

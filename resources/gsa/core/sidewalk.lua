@@ -4,7 +4,7 @@ local B = GSA.story_bundle
 local W = {contract_id = 'contract_hist_03', target_count = 8, capture_limit = 100, spacing = 25}
 GSA.sidewalk = W
 
--- The first optional slices use the four reviewed source offers. Do not
+-- Optional slices pin every distinct source target subset. Do not
 -- approximate the original unsigned 64-bit seed generator with Lua doubles.
 local function feature_id(index)
     return string.format('sidewalk_seg_%02d', index)
@@ -22,6 +22,12 @@ end
 
 local story_route = route(nil, nil, {1, 2, 3, 4, 5, 6, 7, 8})
 local optional_routes = {
+    proc_calcadas_sidewalks_loop_a_62 = route('sidewalks_loop_a', 1, {1, 2, 3}),
+    proc_calcadas_sidewalks_loop_a_32 = route('sidewalks_loop_a', 1, {2, 3, 4}),
+    proc_calcadas_sidewalks_loop_b_17 = route('sidewalks_loop_b', 0, {5, 6, 7}),
+    proc_calcadas_sidewalks_loop_a_14 = route('sidewalks_loop_a', 1, {1, 3, 4}),
+    proc_calcadas_sidewalks_loop_b_5 = route('sidewalks_loop_b', 0, {5, 6, 8}),
+    proc_calcadas_sidewalks_loop_b_1 = route('sidewalks_loop_b', 0, {6, 7, 8}),
     proc_calcadas_sidewalks_loop_a_2 = route('sidewalks_loop_a', 1, {1, 2, 4}),
     proc_calcadas_sidewalks_loop_b_3 = route('sidewalks_loop_b', 0, {5, 7, 8}),
     proc_calcadas_sidewalks_loop_b_7 = route('sidewalks_loop_b', 0, {5, 6, 7, 8}),

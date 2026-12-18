@@ -117,9 +117,10 @@ end
 
 -- A disposable physical walk-through of the original pad spacing and
 -- membership, translated to an outdoor point the player explicitly chooses.
--- It is not São Datum geometry, a capture route, offload, or a saved mission.
+-- The walk-through may protect two prepared examples in memory. It is not
+-- São Datum geometry, a capture route, a real offload, or a saved mission.
 local field_starts = {}
-local field_usage = 'Use /gsaviaductpractice field start, field status, or field stop.'
+local field_usage = 'Use /gsaviaductpractice field start, status, offload, review, or stop.'
 local west_center = assert(Pads.field_position_from_pad_offset('west',0,0,0))
 local east_center = assert(Pads.field_position_from_pad_offset('east',0,0,0))
 
@@ -159,7 +160,7 @@ end
 
 local function field(player,mode,count)
     if mode==nil and count==1 then mode='status'; count=2 end
-    if count~=2 or (mode~='start' and mode~='status' and mode~='stop') then
+    if count~=2 or (mode~='start' and mode~='status' and mode~='stop' and mode~='offload' and mode~='review') then
         return tell(player,field_usage)
     end
     if mode=='stop' then
@@ -181,15 +182,15 @@ local function field(player,mode,count)
     end
     if mode=='start' then
         clear_field(player)
-        local start={x=x,y=y,z=z,dimension=dimension,blips={}}
+        local start={x=x,y=y,z=z,dimension=dimension,blips={},protected_samples=0}
         local has_blips=make_pad_blips(player,start)
         field_starts[player]=start
         tell(player,string.format('West practice pad anchored here. East is %.0f m along map +X at the same height. Avoid obstacles.',
             east_center[1]-west_center[1]))
         if has_blips then
-            return tell(player,'Radar: amber west, blue east. Use field status for 3D distance. No scanning or campaign credit.')
+            return tell(player,'Radar: amber west, blue east. Use field status for 3D distance or field offload to try the synthetic handoff.')
         end
-        return tell(player,'Radar unavailable. Use /gsaviaductpractice field status for 3D distance. No scanning or campaign credit.')
+        return tell(player,'Radar unavailable. Use field status for 3D distance or field offload to try the synthetic handoff.')
     end
     local start=field_starts[player]
     if not start or start.dimension~=dimension then
@@ -202,6 +203,25 @@ local function field(player,mode,count)
         return math.sqrt(a*a+b*b+c*c)
     end
     local actual=Pads.field_pad_at(pos)
+    if mode=='offload' then
+        if not actual then return tell(player,'Outside both 3D pads. Nothing protected; the prepared samples stay pending.') end
+        if start.protected_samples>=2 then return tell(player,'No prepared samples remain pending. Use field review.') end
+        start.protected_samples=start.protected_samples+1
+        return tell(player,string.format('Synthetic handoff at %s: %d/2 prepared batches protected. Use field review. No real upload or campaign credit.',
+            actual,start.protected_samples))
+    end
+    if mode=='review' then
+        if start.protected_samples==0 then return tell(player,'Office sees 0/100 cells and 0 returns. No synthetic handoff yet.') end
+        local cloud=reviewed_cloud(start.protected_samples==1 and 'pending' or 'protected')
+        tell(player,string.format('Practice Office sees %d/100 cells and %d returns.',cloud.grid.covered_cells,cloud.grid.point_count))
+        if start.protected_samples==1 and not cloud.cloud_passed then
+            return tell(player,'Cloud needs rework: one prepared batch is pending. Either 3D pad can protect it.')
+        end
+        if start.protected_samples==2 and cloud.cloud_passed then
+            return tell(player,'Cloud passes; the height form still needs its own check. Practice only; no campaign credit.')
+        end
+        return tell(player,'Practice data unavailable. No campaign credit.')
+    end
     tell(player,string.format('3D distance: west %.2f m, east %.2f m (rounded).',distance(west_center),distance(east_center)))
     if actual then
         return tell(player,'Inside the ' .. actual .. ' practice pad. Location only; no scan was uploaded.')

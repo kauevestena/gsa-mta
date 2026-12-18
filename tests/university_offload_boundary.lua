@@ -6,6 +6,15 @@ local key = 'gsa.university.commission.loop_b_3.v1'
 local key7 = 'gsa.university.commission.loop_b_7.v1'
 local key2 = 'gsa.university.commission.loop_a_2.v1'
 local key8 = 'gsa.university.commission.loop_a_8.v1'
+local more = {
+    {'1', 'b', {6,7,8}}, {'5', 'b', {5,6,8}}, {'17', 'b', {5,6,7}},
+    {'14', 'a', {1,3,4}}, {'32', 'a', {2,3,4}}, {'62', 'a', {1,2,3}},
+}
+local extra_keys = {}
+for _, offer in ipairs(more) do
+    offer[4] = string.format('gsa.university.commission.loop_%s_%s.v1', offer[2], offer[1])
+    extra_keys[offer[4]] = true
+end
 local handlers, chat = {}, {}
 local policy, writes = 'normal', 0
 local next_read_unverified
@@ -36,7 +45,7 @@ function getAccountData(ac,k)
     return ac[k] or false
 end
 function setAccountData(ac,k,v)
-    assert(k == key or k == key7 or k == key2 or k == key8)
+    assert(k == key or k == key7 or k == key2 or k == key8 or extra_keys[k])
     if policy == 'deny' then return false end
     if policy == 'pretend' then return true end
     ac[k]=v
@@ -455,3 +464,55 @@ local total8=University.earned(at7.account)
 assert(total8.coords==1230 and total8.xp==370 and total8.university_reputation==4)
 assert(at7.account[key8]==receipt8 and at7.account[key2]==receipt2 and at7.account[key7]==receipt7 and at7.account[key]==prior3)
 print('GSA_MTA_UNIVERSITY_LOOP_A8_PASS four-segment bicycle route, failure at 3/4, and independent credit')
+
+-- All six original three-target subsets omitted by the initial release.
+-- Each must use a fresh accepted field, the actual acquisition platform,
+-- independently redacted/offloaded evidence, and a separate settled receipt.
+action(at7, 'offers', 'seed 1 (06/07/08)')
+action(at7, 'offers', 'seed 14 (01/03/04)')
+action(at7, 'accept', 'Playable offers:', nil, '999999999')
+for index, offer in ipairs(more) do
+    local seed, loop, expected, field_key = offer[1], offer[2], offer[3], offer[4]
+    local base_x, base_y = 400+index*30, -100-index*20
+    at7.x,at7.y,at7.z=base_x,base_y,4
+    if loop == 'a' then
+        action(at7,'accept','Ride your owned campaign bicycle outdoors',nil,seed)
+        assert(at7.account[field_key]==nil)
+        bike.driver,at7.vehicle=at7,bike
+        bike.x,bike.y,bike.z=base_x,base_y,4
+    end
+    action(at7,'accept','Commission accepted',nil,seed)
+    action(at7,'status','0/3 segments',nil,seed)
+    local platform=loop=='a' and bike or at7
+    local omitted
+    for n=loop=='a' and 1 or 5,loop=='a' and 4 or 8 do
+        if n~=expected[1] and n~=expected[2] and n~=expected[3] then omitted=n; break end
+    end
+    platform.x=base_x-2+omitted*25
+    action(at7,'capture','not assigned',nil,seed)
+    local segments={0,expected[1],expected[2],expected[3]}
+    for _,segment in ipairs(segments) do
+        for offset=0,2,2 do
+            platform.x,platform.y=base_x-2+segment*25,base_y+offset
+            action(at7,'capture','saved.',nil,seed)
+        end
+    end
+    action(at7,'status','3/3 segments',nil,seed)
+    action(at7,'redact','Field copies redacted',nil,seed)
+    bike.driver,at7.vehicle=nil,false
+    at7.x,at7.y,at7.z=base_x,base_y,4
+    action(at7,'offload','Protected copy verified',nil,seed)
+    action(at7,'submit','Submission accepted',nil,seed)
+    action(at7,'claim','Career award recorded: 295 Coords, 90 XP and 1 University reputation',nil,seed)
+    local saved=at7.account[field_key]
+    local payload=J.decode(saved)
+    assert(payload.field.offer_id==string.format('proc_calcadas_sidewalks_loop_%s_%s',loop,seed))
+    for i,segment in ipairs(expected) do
+        assert(payload.submission.feature_ids[i]==string.format('sidewalk_seg_%02d',segment))
+    end
+    action(at7,'claim','already claimed',nil,seed)
+    assert(at7.account[field_key]==saved and University.earned(at7.account).coords==1230+295*index)
+end
+assert(at7.account[key8]==receipt8 and at7.account[key2]==receipt2
+    and at7.account[key7]==receipt7 and at7.account[key]==prior3)
+print('GSA_MTA_UNIVERSITY_ORIGINAL_SUBSETS_PASS ten distinct selected routes and receipts')

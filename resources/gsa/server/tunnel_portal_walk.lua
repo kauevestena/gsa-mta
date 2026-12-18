@@ -2,7 +2,7 @@
 -- authored tunnel, a native LiDAR scan, a ZUPT, or an upload/campaign receipt.
 local Pose = GSA.tunnel_pose
 local sessions = {}
-local usage = 'Use /gsatunnelwalk <start|align|status|park|stop>. Start outdoors on clear ground.'
+local usage = 'Use /gsatunnelwalk <start|align|guide|status|park|stop>. Start outdoors on clear ground.'
 local function say(player,message)
     outputChatBox('[GSA Tunnel Walk] '..message,player,180,230,255)
 end
@@ -38,10 +38,35 @@ local function place(player,session,layout)
 end
 local function finite(v) return type(v)=='number' and v==v and math.abs(v)<math.huge end
 
-local function position_in_course(session,x,y,z)
+local function course_offsets(session,x,y,z)
     local dx,dy=x-session.x,y-session.y
-    return Pose.portal_walk_position(dx*session.east_x+dy*session.east_y,
-        dy*session.east_x-dx*session.east_y,z-session.z)
+    return dx*session.east_x+dy*session.east_y,dy*session.east_x-dx*session.east_y,z-session.z
+end
+
+local function position_in_course(session,x,y,z)
+    return Pose.portal_walk_position(course_offsets(session,x,y,z))
+end
+
+local function drive_guide(player,session)
+    local vehicle=getPedOccupiedVehicle(player)
+    if not isElement(vehicle) or getVehicleOccupant(vehicle,0)~=player
+        or getElementInterior(vehicle)~=0 or getElementDimension(vehicle)~=session.dimension then
+        return say(player,'Use guide from the driver seat on this practice course.')
+    end
+    local x,y,z=getElementPosition(vehicle)
+    local vx,vy,vz=getElementVelocity(vehicle)
+    if not finite(x) or not finite(y) or not finite(z)
+        or not finite(vx) or not finite(vy) or not finite(vz) then
+        return say(player,'Vehicle position or speed is unavailable.')
+    end
+    local along,cross,up=course_offsets(session,x,y,z)
+    local forward=(vx*session.east_x+vy*session.east_y)*50
+    local flat=math.sqrt(vx*vx+vy*vy)*50
+    if not finite(along) or not finite(cross) or not finite(up) or not finite(forward) or not finite(flat) then
+        return say(player,'Vehicle position or speed is unavailable.')
+    end
+    say(player,string.format('Practice course: %+.1f m from west, %+.1f m sideways (left positive), %+.1f m in height.',along,cross,up))
+    return say(player,string.format('Ground speed %.2f m/s; signed along-course speed %+.2f m/s. Original driving cue: about 3 m/s; this is not survey evidence.',flat,forward))
 end
 
 local function aligned_axis(player,dimension)
@@ -124,7 +149,7 @@ end
 addCommandHandler('gsatunnelwalk',function(player,_,...)
     if not isElement(player) or getElementType(player)~='player' then return end
     local mode=...
-    if select('#',...)~=1 or mode~='start' and mode~='align' and mode~='status' and mode~='stop' and mode~='park' then
+    if select('#',...)~=1 or mode~='start' and mode~='align' and mode~='guide' and mode~='status' and mode~='stop' and mode~='park' then
         return say(player,usage)
     end
     if mode=='stop' then
@@ -164,6 +189,7 @@ addCommandHandler('gsatunnelwalk',function(player,_,...)
         return say(player,'No walk-through here. Use /gsatunnelwalk start.')
     end
     if mode=='park' then return rehearse_park(player,session) end
+    if mode=='guide' then return drive_guide(player,session) end
     local result=position_in_course(session,x,y,z)
     if not result then return say(player,'Position not available.') end
     say(player,string.format('3D distance (rounded): west %.3f m, east %.3f m, blue midpoint %.3f m.',

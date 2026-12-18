@@ -71,6 +71,16 @@ car.x,p.x=8,8;cmd(p,'park');t=timers[8]
 for i=1,40 do tick(t,50) end
 assert(not t.active);last(p,'west pending, east done')
 cmd(o,'align');last(o,'As the driver')
+-- The same north-facing practice uses server position/velocity, not
+-- camera heading or estimated GNSS/DMI. Height is reported separately.
+car.x,p.x,car.z,p.z=7,7,2.4,2.4;car.vx,car.vy,car.vz=.018,.06,.5
+cmd(p,'guide')
+assert(chat[#chat-1][2]:find('+248.0 m from west, +1.0 m sideways (left positive), +0.4 m',1,true))
+last(p,'Ground speed 3.13 m/s; signed along-course speed +3.00 m/s')
+car.vy=-.06;cmd(p,'guide');last(p,'signed along-course speed -3.00 m/s')
+car.vx=0/0;cmd(p,'guide');last(p,'unavailable')
+cmd(o,'guide');last(o,'Use guide from the driver seat')
+print('GSA_MTA_TUNNEL_DRIVE_GUIDE_PASS')
 print('GSA_MTA_TUNNEL_ALIGNED_PRACTICE_PASS')
 print('GSA_MTA_TUNNEL_PARK_REHEARSAL_PASS')
 print('GSA_MTA_TUNNEL_TWO_PORTAL_REHEARSAL_PASS')

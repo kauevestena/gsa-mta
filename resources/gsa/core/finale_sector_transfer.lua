@@ -105,3 +105,51 @@ function T.store(lease,career,assignment,when,hash,stage,publish,pump,current_si
     end
     wake()
 end
+
+-- Acquire the original matching-pad lease, then clear pending data only
+-- after both independent receipts have matched. The site guard covers the
+-- approach while writing; the vehicle guard covers player/account/assignment
+-- and vehicle identity during reconciliation. Leaving the pad after storage
+-- need not invalidate that write.
+function T.offload(buffer,id,state,position,context,done)
+    if type(buffer)~='table' or type(buffer.lease_pending)~='function' or type(context)~='table'
+            or not clock(context.calendar_s) or type(context.site_current)~='function'
+            or type(context.vehicle_current)~='function' or type(context.mark_campaign)~='function'
+            or type(context.hash)~='function' or type(context.stage)~='function'
+            or type(context.publish)~='function' or type(context.pump)~='function' then
+        return done(nil,'invalid_transfer')
+    end
+    local site,vehicle,mark=context.site_current,context.vehicle_current,context.mark_campaign
+    if vehicle()~=true or site()~=true then return done(nil,'unload_ineligible') end
+    local lease,error_name=buffer:lease_pending(id,state,position)
+    if not lease then return done(nil,error_name) end
+    local finished=false
+    local function finish(value,why)
+        if finished then return end
+        finished=true
+        if not value and lease.current() then lease.pause() end
+        done(value,why)
+    end
+    local function current_site()
+        return vehicle()==true and site()==true
+    end
+    T.store(lease,context.career,context.assignment_id,context.calendar_s,context.hash,
+        context.stage,context.publish,context.pump,current_site,function(durable,why)
+            if finished then return end
+            if not durable then return finish(nil,why) end
+            if not lease.current() or vehicle()~=true then return finish(nil,'interrupted') end
+            local received=false
+            mark(durable,function(campaign,error_reason)
+                if finished or received then return end
+                received=true
+                if not lease.current() or vehicle()~=true then return finish(nil,'interrupted') end
+                if type(campaign)~='table' or campaign.assignment_id~=durable.assignment_id
+                        or campaign.durable~=nil then return finish(nil,error_reason or 'campaign_unverified') end
+                local released,reason=lease.release_verified(durable,campaign)
+                if released==nil then return finish(nil,reason) end
+                finish({assignment_id=durable.assignment_id,id=durable.id,sector=durable.sector,
+                    sha256=durable.sha256,return_count=durable.return_count,
+                    released_storage_units=released,stored_at=durable.stored_at})
+            end)
+        end)
+end

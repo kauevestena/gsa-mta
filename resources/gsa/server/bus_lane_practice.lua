@@ -1,6 +1,6 @@
 -- Read-only in-game pilot: no world objects, movement changes, images,
 -- persistent campaign changes, navigation estimate or delivery.
-local A=GSA.bus_lane_adapter
+local A,M=GSA.bus_lane_adapter,GSA.bus_wagon_motion
 local plans={}
 local cmd='gsabuslane'
 local function tell(player,message) outputChatBox('[GSA Bus Lane] '..message,player,180,230,255) end
@@ -27,9 +27,9 @@ addCommandHandler(cmd,function(player,_,action)
         tell(player,'Modeled lane cleared.')
         return
     end
-    if not action or (action~='start' and action~='check') then
+    if not action or (action~='start' and action~='check' and action~='pose') then
         tell(player,'In your owned survey wagon on a clear, level outdoor site, use /'..cmd..' start.')
-        tell(player,'Your starting direction defines local north. Use /'..cmd..' check or cancel. No campaign credit.')
+        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose or cancel. No campaign credit.')
         return
     end
     local vehicle=is_driver(player)
@@ -61,6 +61,18 @@ addCommandHandler(cmd,function(player,_,action)
     if not plan then tell(player,'Set the modeled lane with /'..cmd..' start first.'); return end
     if plan.account~=account or plan.vehicle~=vehicle or plan.dimension~=dimension then
         tell(player,'This modeled lane belongs to the original wagon and dimension. Cancel to set another.')
+        return
+    end
+    if action=='pose' then
+        local hour,minute=getTime()
+        local view=A.read(plan.frame,position(vehicle),hour,minute)
+        if not view then tell(player,'This position or in-game clock reading is unavailable.'); return end
+        local motion=M.read(plan.frame,getElementMatrix(vehicle,false),{getElementVelocity(vehicle)},hour*3600+minute*60)
+        if not motion then tell(player,'The vehicle pose or motion could not be read.'); return end
+        local vel=motion.velocity_enu_mps
+        tell(player,string.format('Physical pose: heading %.1f°, pitch %+.1f°; velocity E %+.2f / N %+.2f / U %+.2f m/s.',
+            math.deg(motion.heading_cw_from_north_rad)%360,math.deg(motion.pitch_rad),vel[1],vel[2],vel[3]))
+        tell(player,'Modeled frame from this wagon, not a GNSS estimate or a photo.')
         return
     end
     show(player,plan,vehicle)

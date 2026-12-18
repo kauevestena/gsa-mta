@@ -1,6 +1,9 @@
 local resource=assert(arg[1])
 dofile(resource..'/core/bus_lane.lua')
 dofile(resource..'/core/bus_lane_adapter.lua')
+dofile(resource..'/core/codec.lua')
+dofile(resource..'/core/science.lua')
+dofile(resource..'/core/bus_wagon_motion.lua')
 local A=GSA.bus_lane_adapter
 local frame=assert(A.new({20,60,3},{-0.8,0.6,0}))
 local function at(e,n)
@@ -38,7 +41,10 @@ function getElementPosition(v) return v.point[1],v.point[2],v.point[3] end
 function getElementDimension(v) return v.dimension end
 function getElementInterior(v) return v.interior end
 function getElementVelocity(v) return v.vx,0,0 end
-function getElementMatrix(v,legacy) assert(legacy==false); return {false,v.forward,{0,0,v.up,0}} end
+function getElementMatrix(v,legacy)
+    assert(legacy==false)
+    return {v.right or {0.6,0.8,0,0},v.forward,{0,0,v.up,0},{v.point[1],v.point[2],v.point[3],1}}
+end
 function setAccountData() error('A practice cannot change the career') end
 function createVehicle() error('A practice cannot change the world') end
 function setElementPosition() error('A practice cannot move the player') end
@@ -60,6 +66,10 @@ wagon.vx=0.02; ask(player,'start','Stop on a clear'); wagon.vx=0
 ask(player,'check','start first')
 ask(player,'start','230 m ahead','inside the modeled lane','window open','no images or credit')
 ask(player,'start','Cancel the existing')
+ask(player,'pose','heading 0.0°','not a GNSS estimate or a photo')
+wagon.forward={0.6,0.8,0,0}; wagon.right={0.8,-0.6,0,0}
+ask(player,'pose','heading 90.0°','velocity E +0.00')
+wagon.forward={-0.8,0.6,0,0}; wagon.right=nil
 wagon.point=at(2.25,130)
 ask(player,'check','inside the modeled lane')
 wagon.point=at(2.251,130)
@@ -80,3 +90,32 @@ ask(player,'cancel','Modeled lane cleared')
 ask(player,'check','start first')
 assert(player.account.race=='unchanged' and visitor.account.race=='other')
 print('GSA_MTA_BUS_LANE_OWNED_WAGON_PRACTICE_PASS')
+
+-- Independent projection of the expected rotated basis, including tilt,
+-- MTA-unit scaling, no translation in vectors and the 180-degree branch.
+local M,S=GSA.bus_wagon_motion,GSA.science
+local function near(a,b)
+    for i=1,3 do assert(math.abs(a[i]-b[i])<1e-8,tostring(a[i])..' vs '..tostring(b[i])) end
+end
+local level={{.6,.8,0},{-.8,.6,0},{0,0,1},at(0,0)}
+local sample=assert(M.read(frame,level,{-.026,.032,.01},36000))
+near(sample.position_enu_m,{500900,7400900,100.2})
+near(sample.velocity_enu_mps,{.5,2,.5})
+near(S.rotate(sample.body_to_map_xyzw,{0,1,0}),{0,1,0})
+local turn={{-.6,-.8,0},{.8,-.6,0},{0,0,1},at(10,2)}
+local back=assert(M.read(frame,turn,{0,0,0},36000))
+near(S.rotate(back.body_to_map_xyzw,{0,1,0}),{0,-1,0})
+assert(math.abs(back.heading_cw_from_north_rad-math.pi)<1e-8)
+local c,t=math.cos(.28),math.sin(.28)
+local bank={{.6*c,.8*c,-t},{-.8,.6,0},{.6*t,.8*t,c},at(0,0)}
+local body=assert(M.read(frame,bank,{0,0,0},36000))
+near(S.rotate(body.body_to_map_xyzw,{1,0,0}),{c,0,-t})
+near(S.rotate(body.body_to_map_xyzw,{0,0,1}),{t,0,c})
+local climb={{.6,.8,0},{-.8*c,.6*c,t},{.8*t,-.6*t,c},at(0,0)}
+local raised=assert(M.read(frame,climb,{0,0,0},36000))
+assert(math.abs(raised.pitch_rad-.28)<1e-8)
+near(S.rotate(raised.body_to_map_xyzw,{0,1,0}),{0,c,t})
+level[3][3]=-1
+assert(not M.read(frame,level,{0,0,0},36000))
+assert(not M.read(frame,bank,{false,0,0},36000) and not M.read(frame,bank,{0,0,0},86400))
+print('GSA_MTA_BUS_WAGON_PHYSICAL_POSE_PASS')

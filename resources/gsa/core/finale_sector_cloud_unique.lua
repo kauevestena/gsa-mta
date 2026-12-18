@@ -37,20 +37,26 @@ local function spatial_key(row)
         round_even(p[1],1e5), round_even(p[2],1e5), round_even(p[3],1e5),ret)
 end
 
-function F.select(submitted)
-    local seen_ids, seen_keys, kept = {}, {}, {}
-    for _, row in ipairs(submitted) do
-        if row ~= false then
-            assert(type(row) == 'table' and canonical_id(row.sample_id), 'expected canonical signed 64-bit sample ID')
-            if not seen_ids[row.sample_id] then
-                seen_ids[row.sample_id] = true
-                local key = spatial_key(row)
-                if not seen_keys[key] then
-                    seen_keys[key] = true
-                    kept[#kept+1] = row
-                end
-            end
-        end
+-- The earliest submitted ID claims its identity even when its spatial
+-- key is already taken. Keep that order across server work slices.
+function F.selector()
+    local seen_ids, seen_keys = {}, {}
+    return function(row)
+        if row == false then return false end
+        assert(type(row) == 'table' and canonical_id(row.sample_id), 'expected canonical signed 64-bit sample ID')
+        if seen_ids[row.sample_id] then return false end
+        seen_ids[row.sample_id] = true
+        local key = spatial_key(row)
+        if seen_keys[key] then return false end
+        seen_keys[key] = true
+        return true
     end
-    return {raw_count=#submitted, unique_count=#kept, kept=kept}
+end
+
+function F.select(submitted)
+    local admit,kept=F.selector(),{}
+    for _,row in ipairs(submitted) do
+        if admit(row) then kept[#kept+1]=row end
+    end
+    return {raw_count=#submitted,unique_count=#kept,kept=kept}
 end

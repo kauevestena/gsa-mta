@@ -63,4 +63,28 @@ end
 record.corridor = 'other'
 rejected(record)
 rejected(measure(west,0,0),math.huge)
+-- Bind the same authored course to independent world placements. A
+-- west-facing vehicle must remain west-facing in local ENU after rotation.
+local normal=assert(Pose.bind_authored_site(10,20,30,5,0))
+local rotated=assert(Pose.bind_authored_site(-30,100,80,.6,.8))
+local w,head=normal(10,20,30,1,0)
+assert(w[1]==500656 and w[2]==north and w[3]==100 and head==0)
+local e,back=rotated(-30+.6*248,100+.8*248,80,-.6,-.8)
+close(e[1],500904,1e-8);close(e[2],north,1e-8);close(e[3],100,1e-8)
+close(math.abs(back),math.pi,1e-8)
+local pe,ph=normal(135,19.32,30.54,.8,.6)
+-- Rotate the forward vector (.8,.6) by the same rigid frame.
+local qe,qh=rotated(-30+.6*125+.8*.68,100+.8*125-.6*.68,80.54,0,1)
+for i=1,3 do close(pe[i],qe[i],1e-8) end
+close(qh,ph,1e-8)
+local r1,r2=Pose.capture(pe,ph,174),Pose.capture(qe,qh,174)
+assert(r1 and r2 and r1.station==r2.station and r1.zupt_portal==nil and r2.zupt_portal==nil)
+for _,side in ipairs({'front','rear'}) do
+    for _,key in ipairs({'origin','east','north','up'}) do close(r1[side][key],r2[side][key],1e-8) end
+end
+assert(not Pose.bind_authored_site(0,0,0,0,0) and not Pose.bind_authored_site(0,0,0,1,0/0))
+assert(not normal(10,20,30,0,0) and not normal(10,20,math.huge,1,0))
+local outside,oh=normal(135,24,30.54,1,0)
+assert(Pose.capture(outside,oh,174)==nil)
+print('GSA_MTA_TUNNEL_AUTHORED_SITE_FRAME_PASS')
 print('PASS HIST-06 tunnel pose: recorded ranges, ENU/yaw, lever arm, original baseline and portal rejection')

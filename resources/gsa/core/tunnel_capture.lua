@@ -83,3 +83,12 @@ function Capture.record(tick, profile_id, at, yaw_rad, rack, nav_state, weather_
             sensor_to_body_xyzw={estimate.sensor_to_body_xyzw[1],estimate.sensor_to_body_xyzw[2],
                 estimate.sensor_to_body_xyzw[3],estimate.sensor_to_body_xyzw[4]}}}
 end
+
+-- Server-only entry point for a future authored tunnel, not the radar
+-- rehearsal. Only the original measured range/pulse packet may leave capture.
+function Capture.record_at_site(site,tick,profile_id,x,y,z,forward_x,forward_y,rack,nav_state,weather_rain,sample_pulse)
+    if type(site)~='function' then return nil end
+    local at,yaw=site(x,y,z,forward_x,forward_y)
+    if not at then return nil end
+    return Capture.record(tick,profile_id,at,yaw,rack,nav_state,weather_rain,sample_pulse)
+end

@@ -70,3 +70,69 @@ function Office.start(stream,expected,digest,schedule,done)
     end
     wake()
 end
+
+Office.max_plan_step=64
+local max_contract_returns=160000
+
+-- Prepare one sector from the host's detached, ordered manifest for the
+-- whole active assignment. This is a plan only: neither these identities
+-- nor the revision check replace each batch's durable and campaign receipts.
+function Office.begin_plan(manifest,assignment,sector,revision,digest,current)
+    if type(assignment)~='string' or #assignment<1 or #assignment>96 or not assignment:match('^[%w_-]+$')
+            or not GSA.finale_sector_geometry.anchors(sector)
+            or type(revision)~='string' or revision==''
+            or type(manifest)~='table' or #manifest>max_contract_returns
+            or type(digest)~='function' or type(current)~='function' then
+        return nil,'invalid_selection'
+    end
+    if current(assignment,revision)~=true then return nil,'selection_changed' end
+    local size=#manifest
+    local validated,position,total=0,1,0
+    local key,scanning,closed=nil,true,false
+    local canonical,seen,selected={},{},{}
+    local function finish(status,value)
+        closed,manifest,canonical,seen,selected=true,nil,nil,nil,nil
+        return status,value
+    end
+    return {
+        step=function(limit)
+            if closed then return 'closed' end
+            if type(limit)~='number' or limit<1 or limit>Office.max_plan_step or limit%1~=0 then
+                return 'invalid_budget'
+            end
+            if current(assignment,revision)~=true then return finish('selection_changed') end
+            for _=1,limit do
+                if scanning then
+                    local candidate,expected=next(manifest,key)
+                    if candidate==nil then
+                        if validated~=size then return finish('invalid_manifest') end
+                        scanning,manifest,seen=false,nil,nil
+                    else
+                        if type(candidate)~='number' or candidate<1 or candidate>size or candidate%1~=0 then
+                            return finish('invalid_manifest')
+                        end
+                        local identity=Receipt.protected_marker(expected,digest)
+                        if not identity or identity.assignment_id~=assignment or seen[identity.id] then
+                            return finish('invalid_manifest')
+                        end
+                        total=total+identity.return_count
+                        if total>max_contract_returns then return finish('selection_too_large') end
+                        key,validated=candidate,validated+1
+                        seen[identity.id],canonical[candidate]=true,identity
+                    end
+                else
+                    local identity=canonical[position]
+                    if identity==nil then
+                        if current(assignment,revision)~=true then return finish('selection_changed') end
+                        return finish('complete',{scope='manifest_plan_only',assignment_id=assignment,
+                            revision=revision,sector=sector,expected=selected,contract_return_count=total})
+                    end
+                    if identity.sector==sector then selected[#selected+1]=identity end
+                    position=position+1
+                end
+            end
+            if current(assignment,revision)~=true then return finish('selection_changed') end
+            return 'progress'
+        end,
+    }
+end

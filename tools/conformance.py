@@ -166,6 +166,7 @@ def main():
     run(sys.executable, str(ROOT / "tests/tunnel_course_export.py"), args.lua)
     run(sys.executable, str(ROOT / "tests/harbor_tunnel_models.py"))
     run(args.lua, str(ROOT / "tests/harbor_tunnel_asset_kit.lua"), str(ROOT / "resources/gsa_harbor_tunnel"))
+    run(args.lua, str(ROOT / "tests/harbor_preview.lua"), str(ROOT / "resources/gsa_harbor_preview"))
     run(args.lua, str(ROOT / "tests/tunnel_surfaces.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_returns.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_pending_buffer.lua"), str(resource))

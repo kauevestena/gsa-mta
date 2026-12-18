@@ -22,6 +22,23 @@ Grid.evaluate_prepared = function(rows)
     observed[#observed+1] = r
     return r
 end
+local hooks={}
+root={}
+function addEventHandler(name,at,fn)
+    assert(at==root and not hooks[name])
+    hooks[name]=fn
+end
+local positions={[player]={45,-82,6},[other]={-20,26,18}}
+local interiors,dimensions,dead={},{},{}
+function getElementPosition(p) return (table.unpack or unpack)(positions[p]) end
+function getElementInterior(p) return interiors[p] or 0 end
+function getElementDimension(p) return dimensions[p] or 7 end
+function isPedDead(p) return dead[p]==true end
+local function event(name,p)
+    source=p
+    hooks[name]()
+    source=nil
+end
 function addCommandHandler(name,handler)
     assert(name=='gsaviaductpractice' and not command)
     command=handler
@@ -106,6 +123,43 @@ has(run(other,2,'pad','east','0','0','8,001'),'Outside both field pads')
 has(run(player,2,'pad','east','0','0','8'),'Inside the east field pad')
 has(run(other,2,'pad','west','120','0','0'),'Inside the east field pad')
 assert(views==2 and #observed==4)
+has(run(player,1,'field'),'No active walk-through here')
+has(run(player,2,'field','start'),'120 m along map +X')
+has(run(player,2,'field','status'),'Inside the west practice pad')
+has(run(other,1,'field','status'),'No active walk-through here')
+positions[player]={165,-82,14}
+local boundary=run(player,2,'field')
+has(boundary,'east 8.00 m')
+has(boundary,'Inside the east practice pad')
+positions[player]={165,-82,14.01}
+has(run(player,2,'field','status'),'Outside both practice pads')
+positions[player]={165,-82,14}
+dimensions[player]=11
+has(run(player,1,'field','status'),'No active walk-through here')
+dimensions[player]=7
+has(run(player,1,'field'),'No active walk-through here')
+has(run(other,2,'field','start'),'West practice pad anchored here')
+event('onPlayerWasted',other)
+has(run(other,1,'field','status'),'No active walk-through here')
+has(run(other,2,'field','start'),'West practice pad anchored here')
+event('onElementDimensionChange',other)
+has(run(other,1,'field','status'),'No active walk-through here')
+has(run(other,2,'field','start'),'West practice pad anchored here')
+event('onElementInteriorChange',other)
+has(run(other,1,'field','status'),'No active walk-through here')
+has(run(other,2,'field','start'),'West practice pad anchored here')
+event('onPlayerQuit',other)
+has(run(other,1,'field','status'),'No active walk-through here')
+interiors[other]=3
+has(run(other,1,'field','start'),'outdoors on clear ground')
+dead[player]=true
+has(run(player,1,'field','start'),'Spawn before')
+dead[player]=false
+has(run(player,2,'field','start'),'West practice pad anchored here')
+has(run(player,1,'field','stop'),'Nothing was uploaded or saved')
+has(run(player,1,'field','status'),'No active walk-through here')
+assert(views==2 and #observed==4)
+print('GSA_MTA_VIADUCT_LIVE_PAD_WALK_PASS')
 print('GSA_MTA_VIADUCT_PAD_PRACTICE_PASS')
 print('GSA_MTA_VIADUCT_HANDOFF_PRACTICE_PASS')
 print('GSA_MTA_VIADUCT_OFFICE_PRACTICE_PASS')

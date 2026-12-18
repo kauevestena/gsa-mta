@@ -115,6 +115,69 @@ local function pad(player, count, side, raw_e, raw_n, raw_u)
     return tell(player,'Inside the ' .. eligible .. ' field pad. Location only: no scan was uploaded in this practice.')
 end
 
+-- A disposable physical walk-through of the original pad spacing and
+-- membership, translated to an outdoor point the player explicitly chooses.
+-- It is not São Datum geometry, a capture route, offload, or a saved mission.
+local field_starts = {}
+local field_usage = 'Use /gsaviaductpractice field start, field status, or field stop.'
+local west_center = assert(Pads.field_position_from_pad_offset('west',0,0,0))
+local east_center = assert(Pads.field_position_from_pad_offset('east',0,0,0))
+
+local function finite_position(x,y,z)
+    return type(x)=='number' and type(y)=='number' and type(z)=='number'
+        and math.abs(x)<math.huge and math.abs(y)<math.huge and math.abs(z)<math.huge
+end
+
+local function field(player,mode,count)
+    if mode==nil and count==1 then mode='status'; count=2 end
+    if count~=2 or (mode~='start' and mode~='status' and mode~='stop') then
+        return tell(player,field_usage)
+    end
+    if mode=='stop' then
+        field_starts[player]=nil
+        return tell(player,'Walk-through ended. Nothing was uploaded or saved.')
+    end
+    if isPedDead(player) then return tell(player,'Spawn before using the pad walk-through.') end
+    local interior,dimension=getElementInterior(player),getElementDimension(player)
+    if interior~=0 then
+        field_starts[player]=nil
+        return tell(player,'Use the pad walk-through outdoors on clear ground.')
+    end
+    local x,y,z=getElementPosition(player)
+    if type(dimension)~='number' or not finite_position(x,y,z) then
+        return tell(player,'Position unavailable. Try again once you are outdoors.')
+    end
+    if mode=='start' then
+        field_starts[player]={x=x,y=y,z=z,dimension=dimension}
+        tell(player,string.format('West practice pad anchored here. East is %.0f m along map +X at the same height. Avoid obstacles.',
+            east_center[1]-west_center[1]))
+        return tell(player,'Walk or drive, then use /gsaviaductpractice field status. No scanning or campaign credit.')
+    end
+    local start=field_starts[player]
+    if not start or start.dimension~=dimension then
+        field_starts[player]=nil
+        return tell(player,'No active walk-through here. Use /gsaviaductpractice field start on clear ground.')
+    end
+    local pos=assert(Pads.field_position_from_pad_offset('west',x-start.x,y-start.y,z-start.z))
+    local function distance(center)
+        local a,b,c=pos[1]-center[1],pos[2]-center[2],pos[3]-center[3]
+        return math.sqrt(a*a+b*b+c*c)
+    end
+    local actual=Pads.field_pad_at(pos)
+    tell(player,string.format('3D distance: west %.2f m, east %.2f m (rounded).',distance(west_center),distance(east_center)))
+    if actual then
+        return tell(player,'Inside the ' .. actual .. ' practice pad. Location only; no scan was uploaded.')
+    end
+    return tell(player,'Outside both practice pads. Get within 8 m in 3D, including any height difference.')
+end
+
+local function clear_field_walkthrough()
+    field_starts[source]=nil
+end
+for _,event in ipairs({'onPlayerQuit','onPlayerWasted','onElementDimensionChange','onElementInteriorChange'}) do
+    addEventHandler(event,root,clear_field_walkthrough)
+end
+
 local function office(player, count, raw_h, raw_H)
     local h,H = decimal(raw_h),decimal(raw_H)
     if count == 1 then
@@ -152,10 +215,11 @@ addCommandHandler('gsaviaductpractice',function(player, _, ...)
     local mode, raw_h, raw_H = ...
     if mode == 'office' then return office(player,select('#',...),raw_h,raw_H) end
     if mode == 'pad' then return pad(player,select('#',...),select(2,...)) end
+    if mode == 'field' then return field(player,raw_h,select('#',...)) end
     if mode == 'handoff' then return handoff(player,raw_h,select('#',...)) end
     if select('#',...) == 0 then
         tell(player,'Standalone exercise: can the same 2,000 returns leave a gap in two different places?')
-        tell(player,usage .. ' Try office for forms, handoff for uploads, or pad for 3D distance.')
+        tell(player,usage .. ' Try office for forms, handoff for uploads, or field for a live walk-through.')
         return
     end
     if select('#',...) ~= 1 or type(mode) ~= 'string' or not examples[mode] then

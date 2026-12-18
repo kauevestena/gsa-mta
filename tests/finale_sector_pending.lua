@@ -1,6 +1,6 @@
 local root=assert(arg[1])
 for _,name in ipairs({'codec','science','tunnel_pose','tunnel_slice','finale_sector_geometry',
-    'finale_sector_range','finale_sector_slice','finale_sector_pending'}) do
+    'finale_sector_range','finale_sector_slice','finale_sector_field','finale_sector_pending'}) do
     dofile(root..'/core/'..name..'.lua')
 end
 local J,G,R,B=GSA.codec,GSA.finale_sector_geometry,GSA.finale_sector_range,GSA.finale_sector_pending

@@ -184,6 +184,7 @@ def main():
     run(sys.executable, str(ROOT / "tests/viaduct_chunk_store_sql.py"))
     run(args.lua, str(ROOT / "tests/tunnel_full_route.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_tick_window.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/tunnel_ground_bracket.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_slice.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_fixed_transform.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_recorded_office.lua"), str(resource))

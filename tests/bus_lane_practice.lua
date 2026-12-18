@@ -4,6 +4,8 @@ dofile(resource..'/core/bus_lane_adapter.lua')
 dofile(resource..'/core/codec.lua')
 dofile(resource..'/core/science.lua')
 dofile(resource..'/core/bus_wagon_motion.lua')
+dofile(resource..'/core/bus_gnss_observation.lua')
+dofile(resource..'/core/bus_signal_lesson.lua')
 local A=GSA.bus_lane_adapter
 local frame=assert(A.new({20,60,3},{-0.8,0.6,0}))
 local function at(e,n)
@@ -67,6 +69,22 @@ ask(player,'check','start first')
 ask(player,'start','230 m ahead','inside the modeled lane','window open','no images or credit')
 ask(player,'start','Cancel the existing')
 ask(player,'pose','heading 0.0°','not a GNSS estimate or a photo')
+local function signal_examples()
+    return {
+        'not your current fix or campaign progress',
+        'Open sky, moving forward (32/32): GNSS noise σ 1.5 m per coordinate; fresh heading.',
+        'Partly blocked, moving forward (8/32): GNSS noise σ 6.0 m per coordinate; fresh heading.',
+        'Mostly blocked, moving forward (3/32): GNSS unavailable; no fresh heading.',
+        'Open sky, reversing (32/32): GNSS noise σ 1.5 m per coordinate; no fresh heading.',
+    }
+end
+local function verify_signals()
+    local examples=signal_examples()
+    ask(player,'signals',examples[1],examples[2],examples[3],examples[4],examples[5])
+end
+verify_signals()
+ask(visitor,'signals','wagon you own')
+
 wagon.forward={0.6,0.8,0,0}; wagon.right={0.8,-0.6,0,0}
 ask(player,'pose','heading 90.0°','velocity E +0.00')
 wagon.forward={-0.8,0.6,0,0}; wagon.right=nil
@@ -79,9 +97,12 @@ hour,minute=15,59
 ask(player,'check','inside the modeled lane','window open')
 hour,minute=16,0
 ask(player,'check','inside the modeled lane','window closed')
+verify_signals() -- The fixed lesson is not a capture attempt.
+
 wagon.dimension=5; ask(player,'check','outdoors'); wagon.dimension=4
 player.vehicle,player.owned=wrong,wrong
 ask(player,'check','original wagon and dimension')
+ask(player,'signals','original wagon and dimension')
 player.vehicle,player.owned=wagon,wagon
 source=player; events.onPlayerLogout(); source=nil
 ask(player,'check','start first')
@@ -90,6 +111,7 @@ ask(player,'cancel','Modeled lane cleared')
 ask(player,'check','start first')
 assert(player.account.race=='unchanged' and visitor.account.race=='other')
 print('GSA_MTA_BUS_LANE_OWNED_WAGON_PRACTICE_PASS')
+print('GSA_MTA_BUS_SIGNAL_LESSON_PASS')
 
 -- Independent projection of the expected rotated basis, including tilt,
 -- MTA-unit scaling, no translation in vectors and the 180-degree branch.

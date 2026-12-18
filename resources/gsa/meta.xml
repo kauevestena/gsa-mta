@@ -22,6 +22,7 @@
     <script src="core/bus_wagon_motion.lua" type="server" />
     <script src="core/bus_reference_sweep.lua" type="server" />
     <script src="core/bus_gnss_observation.lua" type="server" />
+    <script src="core/bus_signal_lesson.lua" type="server" />
     <script src="core/bus_observed_nav.lua" type="server" />
     <script src="core/bus_inventory.lua" type="server" />
     <script src="core/drainage.lua" type="server" />

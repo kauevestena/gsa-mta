@@ -2,7 +2,7 @@
 GSA = GSA or {}
 local B = {}
 GSA.finale_sector_pending = B
-local Slice = GSA.finale_sector_slice
+local Slice, Field = GSA.finale_sector_slice, GSA.finale_sector_field
 local max_pending, max_contract = 48000, 160000
 
 local function whole(n,max)
@@ -15,10 +15,13 @@ end
 
 function B.new()
     local packet_list, returns, frames, newest, sector = {},0,0,0,nil
+    local active, unresolved_id, unresolved_digest, last_released_id
     return {
         -- capacity is authoritative vehicle/contract state at capture.
         -- The caller consumes the returned incremental storage that tick.
         append=function(_,slice,capacity)
+            if active then return nil,'offloading' end
+            if unresolved_id then return nil,'resolve_prior_offload' end
             if type(capacity)~='table' or not whole(capacity.protected_returns,max_contract)
                     or not whole(capacity.free_storage,2^53-1)
                     or type(capacity.autonomy_s)~='number' or capacity.autonomy_s~=capacity.autonomy_s
@@ -52,6 +55,72 @@ function B.new()
         end,
         read_slice=function(_,index)
             if whole(index,#packet_list) and index>0 then return Slice.copy_raw(packet_list[index]) end
+        end,
+        -- Only the future server coordinator sees this bounded read
+        -- handle. It does not perform I/O or claim storage/progression.
+        lease_pending=function(_,id,state,position)
+            if type(id)~='string' or #id==0 or #id>96 or not id:match('^[%w_-]+$') then
+                return nil,'invalid_transfer'
+            end
+            if active then return nil,'offloading' end
+            if unresolved_id and unresolved_id~=id then return nil,'resolve_prior_offload' end
+            if id==last_released_id then return nil,'already_released' end
+            if returns==0 then return nil,'empty' end
+            if type(state)~='table' then return nil,'unload_ineligible' end
+            -- The selected sector and evidence counts are owned by
+            -- this buffer, never supplied by a caller's claimed pad.
+            local gate={contract=state.contract,area=state.area,product=state.product,mode=state.mode,
+                state=state.state,speed_m_s=state.speed_m_s,now_s=state.now_s,expires_s=state.expires_s,
+                first_slice_corridor=sector,pending_lidar_returns=returns}
+            if Field.offload_sector(gate,position)~=sector then return nil,'unload_ineligible' end
+            local token, n, count, bound_sector, charge = {},returns,#packet_list,sector,units(returns)
+            active=token
+            local sealed=unresolved_digest
+            local function current() return active==token end
+            local function matches(receipt)
+                return type(receipt)=='table' and receipt.id==id and receipt.sector==bound_sector
+                    and receipt.return_count==n and receipt.slice_count==count and receipt.storage_units==charge
+                    and receipt.sha256==sealed
+            end
+            return {
+                id=id, sector=bound_sector, return_count=n, slice_count=count, storage_units=charge,
+                current=current,
+                read_slice=function(index)
+                    if current() and whole(index,count) and index>0 then return Slice.copy_raw(packet_list[index]) end
+                end,
+                -- The coordinator computes this from the immutable lease
+                -- bytes before dispatching any write. A retry must use
+                -- the same digest and ID, not any other durable record.
+                seal=function(sha256)
+                    if not current() or type(sha256)~='string' or #sha256~=64
+                            or not sha256:match('^[0-9a-f]+$') or (sealed and sealed~=sha256) then return false end
+                    sealed=sha256
+                    return true
+                end,
+                cancel_unwritten=function()
+                    if not current() or unresolved_id or sealed then return false end
+                    active=nil
+                    return true
+                end,
+                pause=function()
+                    if not current() then return false end
+                    active,unresolved_id,unresolved_digest=nil,id,sealed
+                    return true
+                end,
+                -- Both receipts are supplied by trusted server adapters.
+                -- No caller-provided success flag or old handle clears data.
+                release_verified=function(durable,campaign)
+                    if not current() then return nil,'stale_lease' end
+                    if not sealed then return nil,'unsealed_lease' end
+                    if not matches(durable) or durable.durable~=true or not matches(campaign)
+                            or campaign.protected~=true or durable.sha256~=campaign.sha256 then
+                        active,unresolved_id,unresolved_digest=nil,id,sealed
+                        return nil,'commit_unverified'
+                    end
+                    active,unresolved_id,unresolved_digest,last_released_id,packet_list,returns,frames,sector=nil,nil,nil,id,{},0,0,nil
+                    return charge
+                end,
+            }
         end,
     }
 end

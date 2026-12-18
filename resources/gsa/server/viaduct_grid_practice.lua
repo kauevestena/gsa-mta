@@ -120,7 +120,9 @@ end
 -- The walk-through may protect two prepared examples in memory. It is not
 -- São Datum geometry, a capture route, a real offload, or a saved mission.
 local field_starts = {}
-local field_usage = 'Use /gsaviaductpractice field start, status, offload, review, or stop.'
+local field_usage = 'Use /gsaviaductpractice field start, status, offload, review, form, or stop.'
+local field_form_usage = 'Use /gsaviaductpractice field form <h> <H> for V02.'
+local office
 local west_center = assert(Pads.field_position_from_pad_offset('west',0,0,0))
 local east_center = assert(Pads.field_position_from_pad_offset('east',0,0,0))
 
@@ -158,9 +160,10 @@ local function make_pad_blips(player,start)
     return true
 end
 
-local function field(player,mode,count)
+local function field(player,mode,count,raw_h,raw_H)
     if mode==nil and count==1 then mode='status'; count=2 end
-    if count~=2 or (mode~='start' and mode~='status' and mode~='stop' and mode~='offload' and mode~='review') then
+    if mode=='form' and count~=2 and count~=4 then return tell(player,field_form_usage) end
+    if mode~='form' and (count~=2 or (mode~='start' and mode~='status' and mode~='stop' and mode~='offload' and mode~='review')) then
         return tell(player,field_usage)
     end
     if mode=='stop' then
@@ -197,6 +200,12 @@ local function field(player,mode,count)
         clear_field(player)
         return tell(player,'No active walk-through here. Use /gsaviaductpractice field start on clear ground.')
     end
+    if mode=='form' then
+        if start.protected_samples<2 then
+            return tell(player,'The practice cloud has not passed yet. Use field review to see which evidence is protected.')
+        end
+        return office(player,count-1,raw_h,raw_H,field_form_usage)
+    end
     local pos=assert(Pads.field_position_from_pad_offset('west',x-start.x,y-start.y,z-start.z))
     local function distance(center)
         local a,b,c=pos[1]-center[1],pos[2]-center[2],pos[3]-center[3]
@@ -218,7 +227,7 @@ local function field(player,mode,count)
             return tell(player,'Cloud needs rework: one prepared batch is pending. Either 3D pad can protect it.')
         end
         if start.protected_samples==2 and cloud.cloud_passed then
-            return tell(player,'Cloud passes; the height form still needs its own check. Practice only; no campaign credit.')
+            return tell(player,'Cloud passes. Use field form to check the heights without rescanning. Practice only; no campaign credit.')
         end
         return tell(player,'Practice data unavailable. No campaign credit.')
     end
@@ -236,17 +245,18 @@ for _,event in ipairs({'onPlayerQuit','onPlayerWasted','onElementDimensionChange
     addEventHandler(event,root,clear_field_walkthrough)
 end
 
-local function office(player, count, raw_h, raw_H)
+office = function(player, count, raw_h, raw_H, form_usage)
+    form_usage=form_usage or office_usage
     local h,H = decimal(raw_h),decimal(raw_H)
     if count == 1 then
         local cue = controls[2]
         tell(player,'Office practice: the synthetic cloud has passed. Keep it and correct the height form.')
         tell(player,string.format('V02: h %.1f m, N_g %.4f m. Enter h, then H = h - N_g. The other two controls are already filled.',
             cue.h_m,cue.n_g_m))
-        tell(player,office_usage)
+        tell(player,form_usage)
         return
     end
-    if count ~= 3 or not h or not H then return tell(player,office_usage) end
+    if count ~= 3 or not h or not H then return tell(player,form_usage) end
     local cloud = reviewed_cloud('protected')
     local rows = {}
     for i,c in ipairs(controls) do
@@ -273,7 +283,7 @@ addCommandHandler('gsaviaductpractice',function(player, _, ...)
     local mode, raw_h, raw_H = ...
     if mode == 'office' then return office(player,select('#',...),raw_h,raw_H) end
     if mode == 'pad' then return pad(player,select('#',...),select(2,...)) end
-    if mode == 'field' then return field(player,raw_h,select('#',...)) end
+    if mode == 'field' then return field(player,raw_h,select('#',...),select(3,...)) end
     if mode == 'handoff' then return handoff(player,raw_h,select('#',...)) end
     if select('#',...) == 0 then
         tell(player,'Standalone exercise: can the same 2,000 returns leave a gap in two different places?')

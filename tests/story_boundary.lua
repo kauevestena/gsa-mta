@@ -213,7 +213,7 @@ print('GSA_MTA_GHOST_CONSTRUCTION_BRIEFING_PASS')
 chat = {}
 
 commands.gsastory(player, 'gsastory', 'hist-11')
-assert(#chat == 6 and chat[1].message:find('not playable in MTA yet', 1, true)
+assert(#chat == 7 and chat[1].message:find('not playable in MTA yet', 1, true)
     and chat[2].message:find('City Hall', 1, true) and chat[2].message:find('Elias', 1, true)
     and chat[2].message:find('Arnaldo', 1, true) and chat[2].message:find('contracted roads', 1, true)
     and chat[3].message:find('Old Center, Port, Waterfront and Serra', 1, true)
@@ -224,15 +224,19 @@ assert(#chat == 6 and chat[1].message:find('not playable in MTA yet', 1, true)
     and chat[5].message:find('two independent road patches', 1, true)
     and chat[5].message:find('0.050 m plane RMSE', 1, true)
     and chat[6].message:find('Only approved Office delivery', 1, true)
-    and chat[6].message:find('/gsafinalepractice', 1, true))
+    and chat[6].message:find('/gsafinalepractice', 1, true)
+    and chat[7].message:find('samples the city scene', 1, true)
+    and chat[7].message:find('not your LiDAR scans or uploads', 1, true)
+    and chat[7].message:find('not the survey product', 1, true))
 for _, line in ipairs(chat) do
     assert(line.recipient == player and #line.message <= 256)
 end
 commands.gsastorystart(guest, 'gsastorystart', 'HIST-11', 'calm')
-assert(#chat == 7 and chat[7].recipient == guest and chat[7].message == chat[1].message)
+assert(#chat == 8 and chat[8].recipient == guest and chat[8].message == chat[1].message)
 assert(writes == before_tunnel_writes and GSA.codec.encode(player.account) == tunnel_player_bytes
     and GSA.codec.encode(guest.account) == tunnel_guest_bytes)
 print('GSA_MTA_HIST11_REFERENCE_BRIEF_PASS original cloud gates and no mission writes')
+print('GSA_MTA_HIST11_SCENE_VIEW_LORE_PASS')
 chat = {}
 
 assert(Story.start(false) == 'player_required' and Story.start(guest) == 'login_required')

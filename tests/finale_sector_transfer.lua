@@ -106,3 +106,74 @@ run('ok')
 run('interrupt')
 run('wrong_receipt')
 print('GSA_MTA_FINALE_DURABLE_TRANSFER_PASS sealed before stage, current receipt, no release')
+
+local function run_offload(mode)
+    local buffer=B.new()
+    assert(buffer:append(packet(15,old,true),cap)==0)
+    assert(buffer:append(packet(16,old,false),cap)==1)
+    local queue,peak={},0
+    local car,on_pad=true,true
+    local sent,confirmed,calls=0,0,0
+    local result,reason
+    local function pump(fn) queue[#queue+1]=fn; peak=math.max(peak,#queue) end
+    T.offload(buffer,'dual-lease',state,mode=='wrong_pad' and b.upload or a.upload,{
+        career='career',assignment_id='episode',calendar_s=24,hash=hash_bytes,pump=pump,
+        site_current=function() return on_pad end,
+        vehicle_current=function() return car end,
+        stage=function(_,receipt,identity,done)
+            local v=assert(C.verifier(receipt,identity,hash_bytes))
+            done(true,{
+                push=function(i,bytes,reply)
+                    assert(v.push(i,bytes)); sent=sent+1; pump(function() reply(true) end)
+                end,
+                finish=function()
+                    local ready=assert(v.finish()); ready.staged_chunks=sent; return ready
+                end,
+            })
+        end,
+        publish=function(_,receipt,identity,stamp,valid,done)
+            assert(sent==#receipt.manifest.chunks and valid())
+            identity=J.decode(J.encode(identity))
+            identity.durable,identity.stored_at=true,stamp
+            pump(function() done(identity) end)
+        end,
+        mark_campaign=function(durable,done)
+            assert(durable.durable and buffer:status().return_count==1 and buffer:status().frame_count==1)
+            confirmed=confirmed+1
+            on_pad=false -- after storage, leaving the pad alone is not loss of the vehicle
+            pump(function()
+                local marker=J.decode(J.encode(durable))
+                marker.durable,marker.protected=nil,true
+                if mode=='bad_campaign' then marker.sector=port end
+                if mode=='late_vehicle' then car=false end
+                if mode=='same_receipt' then marker.durable=true end
+                done(marker)
+                done(marker)
+            end)
+        end,
+    },function(value,err)
+        result,reason=value,err
+        calls=calls+1
+    end)
+    while #queue>0 do assert(peak==1); table.remove(queue,1)() end
+    assert(calls==1)
+    if mode=='wrong_pad' then
+        assert(result==nil and reason=='unload_ineligible' and sent==0 and confirmed==0)
+        assert(buffer:status().return_count==1)
+        return
+    end
+    assert(confirmed==1)
+    if mode=='ok' then
+        assert(result and result.id=='dual-lease' and result.released_storage_units==1 and result.stored_at==24)
+        assert(buffer:status().return_count==0 and buffer:status().frame_count==0)
+        assert(select(2,buffer:lease_pending('dual-lease',state,a.upload))=='already_released')
+    else
+        assert(not result and buffer:status().return_count==1 and buffer:status().frame_count==1)
+        assert(reason==(mode=='late_vehicle' and 'interrupted'
+            or (mode=='same_receipt' and 'campaign_unverified' or 'commit_unverified')),reason)
+        assert(select(2,buffer:lease_pending('other',state,a.upload))=='resolve_prior_offload')
+        assert(buffer:lease_pending('dual-lease',state,a.upload))
+    end
+end
+for _,mode in ipairs({'ok','wrong_pad','bad_campaign','late_vehicle','same_receipt'}) do run_offload(mode) end
+print('GSA_MTA_FINALE_DUAL_OFFLOAD_PASS matching pad, independent receipts, one release')

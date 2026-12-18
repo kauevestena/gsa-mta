@@ -128,19 +128,51 @@ local function finite_position(x,y,z)
         and math.abs(x)<math.huge and math.abs(y)<math.huge and math.abs(z)<math.huge
 end
 
+local function clear_field(player)
+    local start=field_starts[player]
+    if not start then return end
+    field_starts[player]=nil
+    for _,blip in ipairs(start.blips) do
+        if isElement(blip) then destroyElement(blip) end
+    end
+end
+
+local function make_pad_blips(player,start)
+    local span=east_center[1]-west_center[1]
+    for _,pad in ipairs({{0,225,168,58},{span,85,181,221}}) do
+        -- The final argument scopes visibility at creation; never broadcast
+        -- the practice coordinates or rely on dimension alone for privacy.
+        local blip=createBlip(start.x+pad[1],start.y,start.z,0,2,pad[2],pad[3],pad[4],255,0,240,player)
+        if blip and setElementDimension(blip,start.dimension) then
+            start.blips[#start.blips+1]=blip
+        else
+            if blip then destroyElement(blip) end
+            for _,placed in ipairs(start.blips) do
+                if isElement(placed) then destroyElement(placed) end
+            end
+            start.blips={}
+            return false
+        end
+    end
+    return true
+end
+
 local function field(player,mode,count)
     if mode==nil and count==1 then mode='status'; count=2 end
     if count~=2 or (mode~='start' and mode~='status' and mode~='stop') then
         return tell(player,field_usage)
     end
     if mode=='stop' then
-        field_starts[player]=nil
+        clear_field(player)
         return tell(player,'Walk-through ended. Nothing was uploaded or saved.')
     end
-    if isPedDead(player) then return tell(player,'Spawn before using the pad walk-through.') end
+    if isPedDead(player) then
+        clear_field(player)
+        return tell(player,'Spawn before using the pad walk-through.')
+    end
     local interior,dimension=getElementInterior(player),getElementDimension(player)
     if interior~=0 then
-        field_starts[player]=nil
+        clear_field(player)
         return tell(player,'Use the pad walk-through outdoors on clear ground.')
     end
     local x,y,z=getElementPosition(player)
@@ -148,14 +180,20 @@ local function field(player,mode,count)
         return tell(player,'Position unavailable. Try again once you are outdoors.')
     end
     if mode=='start' then
-        field_starts[player]={x=x,y=y,z=z,dimension=dimension}
+        clear_field(player)
+        local start={x=x,y=y,z=z,dimension=dimension,blips={}}
+        local has_blips=make_pad_blips(player,start)
+        field_starts[player]=start
         tell(player,string.format('West practice pad anchored here. East is %.0f m along map +X at the same height. Avoid obstacles.',
             east_center[1]-west_center[1]))
-        return tell(player,'Walk or drive, then use /gsaviaductpractice field status. No scanning or campaign credit.')
+        if has_blips then
+            return tell(player,'Radar: amber west, blue east. Use field status for 3D distance. No scanning or campaign credit.')
+        end
+        return tell(player,'Radar unavailable. Use /gsaviaductpractice field status for 3D distance. No scanning or campaign credit.')
     end
     local start=field_starts[player]
     if not start or start.dimension~=dimension then
-        field_starts[player]=nil
+        clear_field(player)
         return tell(player,'No active walk-through here. Use /gsaviaductpractice field start on clear ground.')
     end
     local pos=assert(Pads.field_position_from_pad_offset('west',x-start.x,y-start.y,z-start.z))
@@ -172,7 +210,7 @@ local function field(player,mode,count)
 end
 
 local function clear_field_walkthrough()
-    field_starts[source]=nil
+    clear_field(source)
 end
 for _,event in ipairs({'onPlayerQuit','onPlayerWasted','onElementDimensionChange','onElementInteriorChange'}) do
     addEventHandler(event,root,clear_field_walkthrough)

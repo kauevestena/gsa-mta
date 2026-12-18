@@ -43,7 +43,34 @@ function addCommandHandler(name,handler)
     assert(name=='gsaviaductpractice' and not command)
     command=handler
 end
-function isElement(x) return x==player or x==other or x==vehicle end
+local blips, blip_failure = {}, nil
+function createBlip(x,y,z,icon,size,r,g,b,a,order,range,owner)
+    assert(owner==player or owner==other)
+    assert(icon==0 and size==2 and a==255 and order==0 and range==240)
+    if blip_failure=='create_east' and r==85 then return false end
+    local marker={kind='blip',owner=owner,x=x,y=y,z=z,r=r,g=g,b=b,alive=true}
+    blips[#blips+1]=marker
+    return marker
+end
+function setElementDimension(marker,dim)
+    assert(marker.kind=='blip' and marker.alive and dim==getElementDimension(marker.owner))
+    if blip_failure=='dimension_east' and marker.r==85 then return false end
+    marker.dimension=dim
+    return true
+end
+function destroyElement(marker)
+    assert(marker.kind=='blip' and marker.alive)
+    marker.alive=false
+    return true
+end
+function isElement(x)
+    return x==player or x==other or x==vehicle or (type(x)=='table' and x.kind=='blip' and x.alive)
+end
+local function active_blips(owner)
+    local found={}
+    for _,m in ipairs(blips) do if m.alive and m.owner==owner then found[#found+1]=m end end
+    return found
+end
 function getElementType(x) return x.kind end
 function outputChatBox(text,target)
     assert((target==player or target==other) and #text<200)
@@ -124,7 +151,14 @@ has(run(player,2,'pad','east','0','0','8'),'Inside the east field pad')
 has(run(other,2,'pad','west','120','0','0'),'Inside the east field pad')
 assert(views==2 and #observed==4)
 has(run(player,1,'field'),'No active walk-through here')
+has(run(player,2,'field','start'),'Radar: amber west, blue east')
+local placed=active_blips(player)
+assert(#placed==2 and #active_blips(other)==0)
+assert(placed[1].x==45 and placed[2].x==165 and placed[1].y==-82 and placed[2].y==-82)
+assert(placed[1].z==6 and placed[2].z==6 and placed[1].dimension==7 and placed[2].dimension==7)
+assert(placed[1].r==225 and placed[2].b==221)
 has(run(player,2,'field','start'),'120 m along map +X')
+assert(not placed[1].alive and not placed[2].alive and #active_blips(player)==2)
 has(run(player,2,'field','status'),'Inside the west practice pad')
 has(run(other,1,'field','status'),'No active walk-through here')
 positions[player]={165,-82,14}
@@ -136,19 +170,25 @@ has(run(player,2,'field','status'),'Outside both practice pads')
 positions[player]={165,-82,14}
 dimensions[player]=11
 has(run(player,1,'field','status'),'No active walk-through here')
+assert(#active_blips(player)==0)
 dimensions[player]=7
 has(run(player,1,'field'),'No active walk-through here')
 has(run(other,2,'field','start'),'West practice pad anchored here')
+assert(#active_blips(other)==2)
 event('onPlayerWasted',other)
+assert(#active_blips(other)==0)
 has(run(other,1,'field','status'),'No active walk-through here')
 has(run(other,2,'field','start'),'West practice pad anchored here')
 event('onElementDimensionChange',other)
+assert(#active_blips(other)==0)
 has(run(other,1,'field','status'),'No active walk-through here')
 has(run(other,2,'field','start'),'West practice pad anchored here')
 event('onElementInteriorChange',other)
+assert(#active_blips(other)==0)
 has(run(other,1,'field','status'),'No active walk-through here')
 has(run(other,2,'field','start'),'West practice pad anchored here')
 event('onPlayerQuit',other)
+assert(#active_blips(other)==0)
 has(run(other,1,'field','status'),'No active walk-through here')
 interiors[other]=3
 has(run(other,1,'field','start'),'outdoors on clear ground')
@@ -159,6 +199,22 @@ has(run(player,2,'field','start'),'West practice pad anchored here')
 has(run(player,1,'field','stop'),'Nothing was uploaded or saved')
 has(run(player,1,'field','status'),'No active walk-through here')
 assert(views==2 and #observed==4)
+assert(#active_blips(player)==0)
+for _,failure in ipairs({'create_east','dimension_east'}) do
+    blip_failure=failure
+    has(run(player,2,'field','start'),'Radar unavailable')
+    assert(#active_blips(player)==0)
+    has(run(player,2,'field','status'),'Inside the west practice pad')
+end
+blip_failure=nil
+interiors[other]=nil
+has(run(player,2,'field','start'),'Radar: amber west')
+has(run(other,2,'field','start'),'Radar: amber west')
+has(run(player,1,'field','stop'),'Nothing was uploaded or saved')
+assert(#active_blips(player)==0 and #active_blips(other)==2)
+event('onPlayerQuit',other)
+assert(#active_blips(other)==0)
+print('GSA_MTA_VIADUCT_PRIVATE_PAD_RADAR_PASS')
 print('GSA_MTA_VIADUCT_LIVE_PAD_WALK_PASS')
 print('GSA_MTA_VIADUCT_PAD_PRACTICE_PASS')
 print('GSA_MTA_VIADUCT_HANDOFF_PRACTICE_PASS')

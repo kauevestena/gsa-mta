@@ -58,3 +58,16 @@ function P.open_office(player,open_stream,current_assignment,expected,revision,d
         return done(stream,reason)
     end)
 end
+
+
+-- Finish replay only against the same protected Office selection. The
+-- caller supplies the usual bounded scheduler and runs QC separately.
+function P.replay_office(player,open_stream,current_assignment,expected,revision,schedule,done)
+    local function digest(bytes) return hash('sha256',bytes) end
+    local binding,why=Receipt.protected_marker(expected,digest)
+    if not binding then return done(nil,why) end
+    return P.open_office(player,open_stream,current_assignment,binding,revision,function(stream,reason)
+        if not stream then return done(nil,reason) end
+        return GSA.finale_office_replay.start(stream,binding,digest,schedule,done)
+    end)
+end

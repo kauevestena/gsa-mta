@@ -208,6 +208,7 @@ local function read_durable(db,career,expected,current,done,open_stream)
         local next_ordinal,busy,closed,count=1,false,false,#m.chunks
         local batch,digest=identity.id,identity.sha256
         return done({
+            current=current, -- Recheck during replay too, including after EOF.
             -- One bounded read in flight. Bytes are provisional until
             -- the final ordered digest check succeeds.
             read_next=function(reply)

@@ -2,6 +2,7 @@
 local F = GSA.finale_sector_review
 local G = GSA.finale_sector_geometry
 local Field = GSA.finale_sector_field
+local CloudGrid = GSA.finale_sector_cloud_grid
 local old, port, waterfront, serra =
     'final_sector_old_center', 'final_sector_port', 'final_sector_waterfront', 'final_sector_serra'
 
@@ -48,12 +49,38 @@ local function practice_batch(player, same)
     end
 end
 
+local function practice_grid(player, even)
+    -- Same 800 distinct prepared returns over the same 40 m². Only
+    -- their assignment to ten useful 2 m cells changes.
+    local grid = CloudGrid.grid({0, 0, 10, 4}, 2)
+    local bins = {}
+    if even then
+        for i=1,10 do bins[i] = 80 end
+    else
+        bins[1], bins[2] = 400, 400
+    end
+    local result = CloudGrid.summarize_bins(grid, bins, true, 20, .90)
+    tell(player, string.format('%d returns over %.0f m² | mean %.1f returns/m²: %s | useful cells meeting target: %d/%d (%d%%): %s.',
+        result.point_count, result.area_m2, result.mean_density, result.density_pass and 'pass' or 'fail',
+        result.covered_cells, result.total_cells, math.floor(result.coverage * 100 + .5), result.coverage_pass and 'pass' or 'fail'))
+    if result.coverage_pass then
+        tell(player, 'Spreading the same returns brings all ten cells up to target. This is cloud-grid practice only, not Office approval.')
+    else
+        tell(player, 'The mean passes but eight cells are empty. Recollect those cells; extra returns in the two covered cells cannot fill them.')
+    end
+end
+
 addCommandHandler('gsafinalepractice', function(player, _, ...)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
     local mode, horizontal, vertical = ...
     if select('#', ...) == 0 then
         tell(player, 'Arnaldo | Great Survey practice: four batches arrived from the contracted roads. Do they cover all four sectors? This drill does not affect the campaign.')
-        tell(player, 'Try before, after, cloud or profile for Office practice, pad 3 4 for position, or same-sector and other-sector to check a pending batch.')
+        tell(player, 'Try before, after, cloud or profile for Office practice; grid-even and grid-clustered compare coverage with the same mean density.')
+        tell(player, 'Use pad 3 4 for position, or same-sector and other-sector to check a pending batch.')
+        return
+    end
+    if select('#', ...) == 1 and (mode == 'grid-even' or mode == 'grid-clustered') then
+        practice_grid(player, mode == 'grid-even')
         return
     end
     if mode == 'pad' then
@@ -66,7 +93,7 @@ addCommandHandler('gsafinalepractice', function(player, _, ...)
         return
     end
     if select('#', ...) ~= 1 or (mode ~= 'before' and mode ~= 'after' and mode ~= 'cloud' and mode ~= 'profile') then
-        tell(player, 'Use /gsafinalepractice [before|after|cloud|profile], pad <horizontal_m> <vertical_m>, same-sector or other-sector.')
+        tell(player, 'Use /gsafinalepractice [before|after|cloud|profile], pad <horizontal_m> <vertical_m>, same-sector, other-sector, grid-even or grid-clustered.')
         return
     end
     local batches = {}

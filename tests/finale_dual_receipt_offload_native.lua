@@ -23,7 +23,7 @@ assert(buffer:append(packet(15,old,true),cap)==0)
 local raw=packet(16,old,false)
 for i=2,500 do raw.returns[i]=raw.returns[1] end
 assert(buffer:append(raw,cap)==1)
-GSA.finale_chunk_staging.open(function(ok,stage,_,publish,read)
+GSA.finale_chunk_staging.open(function(ok,stage,db,publish,read,open_stream)
     assert(ok)
     local account=assert(addAccount('native-career','offline-fixture-passphrase'))
     local current=true
@@ -51,6 +51,45 @@ GSA.finale_chunk_staging.open(function(ok,stage,_,publish,read)
         assert(protected_calls==1 and buffer:status().return_count==0)
         assert(select(2,buffer:lease_pending('transfer-qa-1',state,a.upload))=='already_released')
         outputServerLog('NATIVE_FINALE_DUAL_RECEIPT_OFFLOAD_PASS')
+        local marker,key,marker_bytes=GSA.finale_campaign_receipt.protected_marker(result,digest)
+        assert(marker and getAccountData(account,key)==marker_bytes)
+        local selected=true
+        local function owns() return selected and getAccountData(account,key)==marker_bytes end
+        open_stream('another-career',result,owns,function(absent,error_name)
+            assert(not absent and error_name=='missing_package')
+            open_stream('native-career',result,owns,function(stream,reason)
+                assert(stream,reason)
+                stream.read_next(function(first,error_name)
+                    assert(not first and error_name=='selection_changed')
+                    selected=true
+                    open_stream('native-career',result,owns,function(fresh,why)
+                        assert(fresh,why)
+                        local chunks={}
+                        local function step()
+                            fresh.read_next(function(item,err)
+                                assert(item,err)
+                                if item.complete then
+                                    local body=J.decode(table.concat(chunks))
+                                    assert(body.id==result.id and body.assignment_id==result.assignment_id
+                                        and body.slice_count==2 and body.return_count==500)
+                                    assert(body.slices[1].pavement_frame.sample_id=='final_camera_15'
+                                        and #body.slices[1].returns==0 and #body.slices[2].returns==500)
+                                    fresh.read_next(function(extra,closed) assert(not extra and closed=='closed') end)
+                                    outputServerLog('NATIVE_FINALE_OFFICE_CHUNK_STREAM_PASS')
+                                    return
+                                end
+                                assert(item.ordinal==#chunks+1 and #item.bytes<=32768)
+                                chunks[#chunks+1]=item.bytes
+                                step()
+                            end)
+                        end
+                        step()
+                        fresh.read_next(function(extra,busy) assert(not extra and busy=='busy') end)
+                    end)
+                end)
+                selected=false -- Change after SELECT submission, before its callback.
+            end)
+        end)
     end)
 end)
 end)

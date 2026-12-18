@@ -36,6 +36,13 @@ JOIN staged_packages p ON p.scope=c.scope AND p.batch=c.batch
 WHERE c.scope=? AND c.batch=? AND c.ordinal=? AND p.digest=?
 ]]
 
+local staged_for_office=[[
+SELECT c.payload FROM staged_chunks c
+JOIN staged_packages p ON p.scope=c.scope AND p.batch=c.batch
+WHERE c.scope=? AND c.batch=? AND c.ordinal=? AND p.digest=?
+AND LENGTH(CAST(c.payload AS BLOB)) BETWEEN 1 AND 32768
+]]
+
 local publish=[[
 INSERT OR IGNORE INTO published_packages(scope,batch,digest,body,stored_at)
 SELECT ?,?,?,?,?
@@ -171,7 +178,7 @@ end
 -- An independent reader for campaign storage confirmation, bound to the
 -- requesting account's scope and the already sealed batch identity. This
 -- does not load Office evidence, publish data, or change player state.
-local function read_durable(db,career,expected,current,done)
+local function read_durable(db,career,expected,current,done,open_stream)
     if not key(career) or type(expected)~='table' or not key(expected.assignment_id)
             or not key(expected.id) or type(current)~='function' then return done(nil,'invalid_lookup') end
     if not current() then return done(nil,'stale_lease') end
@@ -192,12 +199,40 @@ local function read_durable(db,career,expected,current,done)
         if not timestamp(row.stored_at) or type(row.body)~='string' or #row.body>196608
                 or row.digest~=identity.sha256 then return done(nil,'publication_unverified') end
         local decoded,m=pcall(J.decode,row.body)
-        if not decoded or not Chunks.verifier({manifest=m,sha256=row.digest},identity,sha)
-                or J.encode(m)~=row.body then return done(nil,'publication_unverified') end
+        local verify=decoded and Chunks.verifier({manifest=m,sha256=row.digest},identity,sha)
+        if not verify or J.encode(m)~=row.body then return done(nil,'publication_unverified') end
         identity.frame_count=m.frame_count
         identity.stored_at=row.stored_at
         identity.durable=true
-        done(identity)
+        if not open_stream then return done(identity) end
+        local next_ordinal,busy,closed,count=1,false,false,#m.chunks
+        local batch,digest=identity.id,identity.sha256
+        return done({
+            -- One bounded read in flight. Bytes are provisional until
+            -- the final ordered digest check succeeds.
+            read_next=function(reply)
+                if closed then return reply(nil,'closed') end
+                if busy then return reply(nil,'busy') end
+                if not current() then closed=true; return reply(nil,'selection_changed') end
+                local ordinal=next_ordinal
+                if ordinal>count then
+                    closed=true
+                    local result,reason=verify.finish()
+                    return reply(result and {complete=true} or nil,reason)
+                end
+                busy=true
+                query(db,function(read,records)
+                    busy=false
+                    if not current() then closed=true; return reply(nil,'selection_changed') end
+                    if not read then closed=true; return reply(nil,'database') end
+                    local record=records[1]
+                    local valid,reason=verify.push(ordinal,record and record.payload)
+                    if not valid then closed=true; return reply(nil,reason) end
+                    next_ordinal=ordinal+1
+                    return reply({ordinal=ordinal,bytes=record.payload})
+                end,staged_for_office,scope,batch,ordinal,digest)
+            end,
+        })
     end,published,scope,identity.id)
 end
 
@@ -212,7 +247,10 @@ function Store.open(done)
                 if not third then destroyElement(db); return done(false) end
                 done(true,function(...) return begin(db,...) end,db,
                     function(...) return publish_durable(db,...) end,
-                    function(...) return read_durable(db,...) end)
+                    function(...) return read_durable(db,...) end,
+                    function(career,expected,current,reply)
+                        return read_durable(db,career,expected,current,reply,true)
+                    end)
             end,create_publications)
         end,create_chunks)
     end,create_packages)

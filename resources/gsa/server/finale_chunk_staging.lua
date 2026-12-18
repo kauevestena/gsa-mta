@@ -43,6 +43,51 @@ JOIN published_packages p ON p.scope=r.scope AND p.batch=r.batch
 WHERE r.scope=? AND (r.registered_at,r.batch)>(?,?)
 ORDER BY r.registered_at,r.batch LIMIT 1
 ]]
+-- Registration and publication are insert-once. Advance the indexed
+-- scope revision in the same SQLite statement that creates either row.
+-- A duplicate receipt does not advance it; foreign scopes are independent.
+local create_office_revision=[[
+CREATE TABLE IF NOT EXISTS office_revision (
+ scope TEXT PRIMARY KEY, generation INTEGER NOT NULL
+)]]
+local trigger_registration_revision=[[
+CREATE TRIGGER IF NOT EXISTS office_registration_revision AFTER INSERT ON registered_batches
+BEGIN
+ INSERT INTO office_revision(scope,generation) VALUES(NEW.scope,1)
+ ON CONFLICT(scope) DO UPDATE SET generation=generation+1;
+END
+]]
+local trigger_publication_revision=[[
+CREATE TRIGGER IF NOT EXISTS office_publication_revision AFTER INSERT ON published_packages
+BEGIN
+ INSERT INTO office_revision(scope,generation) VALUES(NEW.scope,1)
+ ON CONFLICT(scope) DO UPDATE SET generation=generation+1;
+END
+]]
+-- On the first page reject legacy gaps rather than silently drop those
+-- durable rows. Later pages recheck the same generation, not the full gap
+-- scan; any new registration or publication invalidates an old cursor.
+local next_office_snapshot=[[
+WITH scope_key(scope,first_page) AS (VALUES (?,?)),
+ revision AS (
+  SELECT COALESCE(v.generation,0) AS generation,
+    CASE WHEN s.first_page=1 THEN EXISTS (
+      SELECT 1 FROM published_packages p
+      LEFT JOIN registered_batches r ON r.scope=p.scope AND r.batch=p.batch
+      WHERE p.scope=s.scope AND r.batch IS NULL
+    ) ELSE 0 END AS registration_gap
+  FROM scope_key s LEFT JOIN office_revision v ON v.scope=s.scope
+ ),
+ candidate AS (
+  SELECT r.batch,r.registered_at,p.digest,p.stored_at FROM registered_batches r
+  CROSS JOIN published_packages p
+  WHERE r.scope=(SELECT scope FROM scope_key) AND p.scope=r.scope AND p.batch=r.batch
+  AND (r.registered_at,r.batch)>(?,?)
+  ORDER BY r.registered_at,r.batch LIMIT 1
+ )
+SELECT revision.*,candidate.batch,candidate.registered_at,candidate.digest,candidate.stored_at
+FROM revision LEFT JOIN candidate ON 1=1
+]]
 local reserve=[[
 INSERT OR IGNORE INTO staged_packages(scope,batch,digest) VALUES (?,?,?)
 ]]
@@ -303,31 +348,61 @@ local function read_next_registration(db,career,assignment,cursor,current,done)
     end,next_registered_publication,career..'/'..assignment,t,id)
 end
 
+-- A caller can traverse a complete set of durable candidates only if
+-- every row is registered and the same insert-only generation still
+-- exists on each read. This is not proof that any row is protected.
+local function snapshot(db,career,assignment,cursor,current,done)
+    if not key(career) or not key(assignment) or type(current)~='function'
+            or (cursor~=nil and (type(cursor)~='table' or type(cursor.revision)~='string'
+                or #cursor.revision>32 or not timestamp(cursor.registered_at) or not key(cursor.batch))) then
+        return done(nil,'invalid_registration_cursor')
+    end
+    if current()~=true then return done(nil,'selection_changed') end
+    local t,id,previous=-1,'',nil
+    if cursor then t,id,previous=cursor.registered_at,cursor.batch,cursor.revision end
+    query(db,function(ok,rows)
+        if current()~=true then return done(nil,'selection_changed') end
+        if not ok then return done(nil,'database') end
+        local row=rows[1]
+        if not row or not timestamp(row.generation) or row.generation%1~=0 or row.generation>9007199254740991
+                or (row.registration_gap~=0 and row.registration_gap~=1) then
+            return done(nil,'invalid_snapshot')
+        end
+        local revision=string.format('%.0f',row.generation)
+        if previous and previous~=revision then return done(nil,'selection_changed') end
+        if row.registration_gap==1 then return done(nil,'registration_gap') end
+        if row.batch==nil or row.batch==false then return done({complete=true,revision=revision}) end
+        if not key(row.batch) or not timestamp(row.registered_at) or not timestamp(row.stored_at)
+                or type(row.digest)~='string' or #row.digest~=64 or row.digest:find('[^0-9a-f]') then
+            return done(nil,'invalid_registered_publication')
+        end
+        return done({batch=row.batch,registered_at=row.registered_at,stored_at=row.stored_at,
+            sha256=row.digest,revision=revision})
+    end,next_office_snapshot,career..'/'..assignment,cursor and 0 or 1,t,id)
+end
+
 function Store.open(done)
     local db=dbConnect('sqlite',DB,'','','share=0;batch=0;log=0')
     if not db then return done(false) end
-    query(db,function(first)
-        if not first then destroyElement(db); return done(false) end
-        query(db,function(second)
-            if not second then destroyElement(db); return done(false) end
-            query(db,function(third)
-                if not third then destroyElement(db); return done(false) end
-                query(db,function(fourth)
-                    if not fourth then destroyElement(db); return done(false) end
-                    query(db,function(fifth)
-                        if not fifth then destroyElement(db); return done(false) end
-                        done(true,function(...) return begin(db,...) end,db,
-                            function(...) return publish_durable(db,...) end,
-                            function(...) return read_durable(db,...) end,
-                            function(career,expected,current,reply)
-                                return read_durable(db,career,expected,current,reply,true)
-                            end,{
-                                remember=function(...) return register_batch(db,...) end,
-                                next=function(...) return read_next_registration(db,...) end,
-                            })
-                    end,create_registration_order)
-                end,create_registrations)
-            end,create_publications)
-        end,create_chunks)
-    end,create_packages)
+    local schema={create_packages,create_chunks,create_publications,create_registrations,
+        create_registration_order,create_office_revision,trigger_registration_revision,trigger_publication_revision}
+    local function setup(index)
+        if index>#schema then
+            return done(true,function(...) return begin(db,...) end,db,
+                function(...) return publish_durable(db,...) end,
+                function(...) return read_durable(db,...) end,
+                function(career,expected,current,reply)
+                    return read_durable(db,career,expected,current,reply,true)
+                end,{
+                    remember=function(...) return register_batch(db,...) end,
+                    next=function(...) return read_next_registration(db,...) end,
+                    snapshot=function(...) return snapshot(db,...) end,
+                })
+        end
+        return query(db,function(ok)
+            if not ok then destroyElement(db); return done(false) end
+            return setup(index+1)
+        end,schema[index])
+    end
+    return setup(1)
 end

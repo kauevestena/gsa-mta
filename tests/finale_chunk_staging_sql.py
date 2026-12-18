@@ -138,5 +138,48 @@ class FinaleStagingSQL(unittest.TestCase):
                 ])
 
 
+    def test_snapshot_reports_scope_generation_and_unregistered_durable_rows(self):
+        a, b = "account-a/assignment", "account-b/assignment"
+        seal = sha256(b"snapshot").hexdigest()
+        with closing(sqlite3.connect(":memory:")) as db:
+            for q in ("create_packages", "create_chunks", "create_publications",
+                      "create_registrations", "create_registration_order", "create_office_revision",
+                      "trigger_registration_revision", "trigger_publication_revision"):
+                db.execute(SQL[q])
+
+            def get(scope, cursor=(-1, "")):
+                return db.execute(SQL["next_office_snapshot"], (scope, int(cursor == (-1, "")), *cursor)).fetchone()
+
+            def register(scope, batch, when):
+                db.execute(SQL["remember_registration"], (scope, batch, when))
+
+            def publish(scope, batch):
+                db.execute(SQL["reserve"], (scope, batch, seal))
+                db.execute(SQL["stage"], (scope, batch, 1, "one", scope, batch, seal))
+                db.execute(SQL["publish"], (scope, batch, seal, "manifest", 9, scope, batch, seal, scope, batch, 1))
+
+            self.assertEqual(get(a), (0, 0, None, None, None, None))
+            register(a, "z", 3)
+            publish(a, "z")
+            register(a, "a", 3)
+            publish(a, "a")
+            register(a, "pending", 0)
+            publish(b, "newer")
+            self.assertEqual(get(a), (5, 0, "a", 3, seal, 9))
+            self.assertEqual(get(a, (3, "a")), (5, 0, "z", 3, seal, 9))
+            self.assertEqual(get(a, (3, "z")), (5, 0, None, None, None, None))
+            self.assertEqual(get(b), (1, 1, None, None, None, None))
+            register(b, "newer", 1)
+            self.assertEqual(get(a), (5, 0, "a", 3, seal, 9))
+            register(a, "z", 40)                 # Same key retains first registration.
+            publish(a, "z")                       # Duplicate durable receipt does not advance the revision.
+            self.assertEqual(get(a, (3, "a")), (5, 0, "z", 3, seal, 9))
+            publish(a, "pending")                # Appears before the old cursor.
+            self.assertEqual(get(a, (3, "a")), (6, 0, "z", 3, seal, 9))
+            self.assertEqual(get(a), (6, 0, "pending", 0, seal, 9))
+            publish(a, "legacy_unregistered")
+            self.assertEqual(get(a), (7, 1, "pending", 0, seal, 9))
+
+
 if __name__ == "__main__":
     unittest.main()

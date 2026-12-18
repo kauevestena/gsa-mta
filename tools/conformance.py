@@ -143,6 +143,7 @@ def main():
     run(args.lua, str(ROOT / "tests/tunnel_review_practice_boundary.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_stop_practice_boundary.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_portal_walk_boundary.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/tunnel_park_boundary.lua"), str(resource))
     coverage_checker = str(spec / "tools/check_tunnel_coverage.py")
     coverage_input = spec / "fixtures/hist-06-coverage-qc/0.1.0/inputs.json"
     coverage_output = str(args.tunnel_coverage_output.resolve())

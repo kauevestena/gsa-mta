@@ -2,14 +2,19 @@
 -- authored tunnel, a native LiDAR scan, a ZUPT, or an upload/campaign receipt.
 local Pose = GSA.tunnel_pose
 local sessions = {}
-local usage = 'Use /gsatunnelwalk <start|status|stop>. Start outdoors on clear ground.'
+local usage = 'Use /gsatunnelwalk <start|status|park|stop>. Start outdoors on clear ground.'
 local function say(player,message)
     outputChatBox('[GSA Tunnel Walk] '..message,player,180,230,255)
+end
+local function stop_park(session)
+    if session.park_timer and isTimer(session.park_timer) then killTimer(session.park_timer) end
+    session.park_timer=nil
 end
 local function clear(player)
     local session=sessions[player]
     if not session then return end
     sessions[player]=nil
+    stop_park(session)
     for _,blip in ipairs(session.blips) do
         if isElement(blip) then destroyElement(blip) end
     end
@@ -30,10 +35,65 @@ local function place(player,session,span)
 end
 local function finite(v) return type(v)=='number' and v==v and math.abs(v)<math.huge end
 
+-- Server position and velocity are a standstill rehearsal, not the
+-- instrument's IMU, wheel measurement, or protected portal capture.
+local function parked_sample(player, session, vehicle, initial)
+    if not isElement(player) or isPedDead(player) or getElementInterior(player)~=0
+        or getElementDimension(player)~=session.dimension or not isElement(vehicle)
+        or getPedOccupiedVehicle(player)~=vehicle or getVehicleOccupant(vehicle,0)~=player
+        or getElementInterior(vehicle)~=0 or getElementDimension(vehicle)~=session.dimension then
+        return nil
+    end
+    local x,y,z=getElementPosition(vehicle)
+    local vx,vy,vz=getElementVelocity(vehicle)
+    if not finite(x) or not finite(y) or not finite(z)
+        or not finite(vx) or not finite(vy) or not finite(vz)
+        or math.sqrt(vx*vx+vy*vy+vz*vz)*50 >= 0.05 then return nil end
+    local pos=Pose.portal_walk_position(x-session.x,y-session.y,z-session.z)
+    if not pos or pos.portal==nil then return nil end
+    if initial and (initial.portal~=pos.portal
+        or (x-initial.x)^2+(y-initial.y)^2+(z-initial.z)^2 > 0.10^2) then return nil end
+    return {portal=pos.portal,x=x,y=y,z=z}
+end
+
+local function rehearse_park(player,session)
+    if session.park_timer then return say(player,'A park check is already running.') end
+    local vehicle=getPedOccupiedVehicle(player)
+    local first=parked_sample(player,session,vehicle)
+    if not first then
+        return say(player,'Park as the driver inside one portal in 3D, then try park again.')
+    end
+    local wrap=4294967296
+    local elapsed,last=0,getTickCount()%wrap
+    session.park_timer=setTimer(function()
+        if sessions[player]~=session then return end
+        local now=getTickCount()%wrap
+        local step=(now-last)%wrap
+        last=now
+        if step==0 or step>200 or not parked_sample(player,session,vehicle,first) then
+            stop_park(session)
+            if isElement(player) then
+                say(player,'Park check interrupted by motion, missing samples, or a vehicle change. Try again.')
+            end
+            return
+        end
+        elapsed=elapsed+step
+        if elapsed>=2000 then
+            stop_park(session)
+            say(player,'Held still for 2 seconds in practice. No instrument update, scan or campaign credit was recorded.')
+        end
+    end,50,0)
+    if not session.park_timer then
+        session.park_timer=nil
+        return say(player,'Park check unavailable. Nothing was recorded.')
+    end
+    return say(player,'Hold still for 2 seconds. This checks practice movement only, not survey evidence.')
+end
+
 addCommandHandler('gsatunnelwalk',function(player,_,...)
     if not isElement(player) or getElementType(player)~='player' then return end
     local mode=...
-    if select('#',...)~=1 or mode~='start' and mode~='status' and mode~='stop' then
+    if select('#',...)~=1 or mode~='start' and mode~='status' and mode~='stop' and mode~='park' then
         return say(player,usage)
     end
     if mode=='stop' then
@@ -64,6 +124,7 @@ addCommandHandler('gsatunnelwalk',function(player,_,...)
         clear(player)
         return say(player,'No walk-through here. Use /gsatunnelwalk start.')
     end
+    if mode=='park' then return rehearse_park(player,session) end
     local result=Pose.portal_walk_position(x-session.x,y-session.y,z-session.z)
     if not result then return say(player,'Position not available.') end
     say(player,string.format('3D distance: west %.3f m, east %.3f m (rounded).',result.west_m,result.east_m))

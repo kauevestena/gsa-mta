@@ -1,0 +1,50 @@
+local r=assert(arg[1])
+dofile(r..'/core/tunnel_pose.lua')
+local car={x=8,y=10,z=2,dim=9,vx=0,vy=0,vz=0}
+local p={x=8,y=10,z=2,dim=9,vehicle=car};car.driver=p
+local o={x=8,y=10,z=2,dim=9,vehicle=car}
+local now,timers,chat,events,fn=0,{}, {},{}
+root={}
+function isElement(x) return x==p or x==o or x==car end
+function getElementType(x) return x==car and 'vehicle' or 'player' end
+function isPedDead(x) return x.dead or false end
+function getElementInterior(x) return x.interior or 0 end
+function getElementDimension(x) return x.dim end
+function getElementPosition(x) return x.x,x.y,x.z end
+function getElementVelocity(x) return x.vx,x.vy,x.vz end
+function getPedOccupiedVehicle(x) return x.vehicle end
+function getVehicleOccupant(x,i) assert(i==0);return x.driver end
+function getTickCount() return now end
+function createBlip() return false end
+function outputChatBox(s,player) assert(player==p or player==o);chat[#chat+1]={player,s} end
+function addCommandHandler(n,f) assert(n=='gsatunnelwalk');fn=f end
+function addEventHandler(n,at,f) assert(at==root);events[n]=f end
+function setTimer(f,interval,count)
+    assert(interval==50 and count==0)
+    local t={active=true,f=f};timers[#timers+1]=t;return t
+end
+function isTimer(t) return t.active end
+function killTimer(t) assert(t.active);t.active=false end
+function getPlayerAccount() error('read account') end
+function setAccountData() error('changed campaign') end
+function triggerClientEvent() error('recorded event') end
+dofile(r..'/server/tunnel_portal_walk.lua')
+local function cmd(w,mode) fn(w,'gsatunnelwalk',mode) end
+local function last(w,s) assert(chat[#chat][1]==w and chat[#chat][2]:find(s,1,true),chat[#chat][2]) end
+local function tick(t,delta) assert(t.active);now=now+delta;t.f() end
+cmd(p,'start');cmd(o,'start')
+cmd(o,'park');last(o,'as the driver');assert(#timers==0)
+car.x=10;cmd(p,'park');assert(#timers==0);car.x=8
+car.vz=.001;cmd(p,'park');assert(#timers==0);car.vz=0
+now=4294967246;cmd(p,'park');local t=timers[1]
+cmd(p,'park');last(p,'already running');assert(#timers==1)
+for i=1,39 do tick(t,50) end
+assert(t.active);tick(t,50);assert(not t.active)
+last(p,'No instrument update, scan or campaign credit')
+cmd(p,'park');t=timers[2];tick(t,201);assert(not t.active);last(p,'interrupted')
+cmd(p,'park');t=timers[3];car.x=8.12;tick(t,50);assert(not t.active);car.x=8
+cmd(p,'park');t=timers[4];car.driver=o;tick(t,50);assert(not t.active);car.driver=p
+cmd(p,'park');t=timers[5];source=p;events.onPlayerQuit();source=nil
+assert(not t.active)
+cmd(p,'park');last(p,'No walk-through')
+print('GSA_MTA_TUNNEL_PARK_REHEARSAL_PASS')

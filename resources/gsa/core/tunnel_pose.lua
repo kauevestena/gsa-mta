@@ -45,7 +45,8 @@ end
 
 -- Position-only field orientation. This does not observe a range or a ZUPT.
 function Pose.portal_walk_layout()
-    return {span_m=EAST_PORTAL-WEST_PORTAL, radius_m=PORTAL_RADIUS_M}
+    local span=EAST_PORTAL-WEST_PORTAL
+    return {span_m=span, midpoint_offset_m=span/2, radius_m=PORTAL_RADIUS_M}
 end
 
 function Pose.portal_walk_position(east, north, up)
@@ -54,6 +55,7 @@ function Pose.portal_walk_position(east, north, up)
     return {
         west_m=math.sqrt(east^2+north^2+up^2),
         east_m=math.sqrt((east-span)^2+north^2+up^2),
+        blue_m=math.sqrt((east-span/2)^2+north^2+up^2),
         portal=portal_at(WEST_PORTAL+east,CENTER_NORTH+north,100+up,PORTAL_RADIUS_M),
     }
 end

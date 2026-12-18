@@ -348,6 +348,7 @@ def main():
     run(args.lua, str(ROOT / "tests/optional_contract_clock.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/optional_drainage_receipt.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/optional_drainage_career.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/optional_drainage_paid.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/university_offload_boundary.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/signs.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/lidar.lua"), str(resource))

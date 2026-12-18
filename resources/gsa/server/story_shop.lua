@@ -31,8 +31,10 @@ local function loadPortfolio(player)
     local first = P.view(facades)
     local optional = GSA.university_commission.earned(account)
     if not optional then return nil, nil, 'invalid_university_award' end
-    -- Client-specific University standing never becomes story reputation or an unlock.
-    local earned, reputation = starter_coords + first.story_coords + optional.coords, first.story_reputation
+    local hall = GSA.drainage_commission.earned(account)
+    if not hall then return nil, nil, "invalid_drainage_award" end
+    -- Client-specific reputation never becomes story reputation or an unlock.
+    local earned, reputation = starter_coords + first.story_coords + optional.coords + hall.coords, first.story_reputation
     local unlocks = {}
     for _, mission in ipairs({'HIST-02', 'HIST-03', 'HIST-04'}) do
         local campaign, _, why = Story.load(player, mission)
@@ -86,6 +88,7 @@ local messages = {
     login_required = 'Log in to use the campaign shop.',
     invalid_save = 'Campaign save could not be loaded.',
     invalid_receipt = 'A campaign purchase receipt could not be loaded.',
+    invalid_drainage_award = 'City Hall career credit could not be verified.',
     invalid_university_award = 'University career credit could not be verified.',
     insufficient_funds = 'Insufficient campaign Coords.',
     save_failed = 'Purchase save failed. Your balance and ownership were kept.'

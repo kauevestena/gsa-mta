@@ -214,6 +214,37 @@ has(run(player,1,'field','stop'),'Nothing was uploaded or saved')
 assert(#active_blips(player)==0 and #active_blips(other)==2)
 event('onPlayerQuit',other)
 assert(#active_blips(other)==0)
+positions[player]={45,-82,6}
+has(run(player,2,'field','start'),'synthetic handoff')
+has(run(other,2,'field','start'),'synthetic handoff')
+has(run(player,1,'field','review'),'0/100 cells and 0 returns')
+has(run(player,2,'field','status'),'Inside the west practice pad')
+has(run(player,1,'field','review'),'0/100 cells and 0 returns')
+positions[player]={45,-82,14.01}
+has(run(player,1,'field','offload'),'prepared samples stay pending')
+has(run(player,1,'field','review'),'0/100 cells and 0 returns')
+positions[player]={45,-82,14}
+has(run(player,1,'field','offload'),'west: 1/2 prepared batches protected')
+positions[player]={95,-82,6}
+has(run(player,2,'field','review'),'50/100 cells and 1190 returns')
+has(run(player,1,'field','offload'),'prepared samples stay pending')
+has(run(other,1,'field','review'),'0/100 cells and 0 returns')
+positions[player]={165,-82,6}
+has(run(player,2,'field','review'),'one prepared batch is pending')
+-- The second handoff may use the same pad; east is not a required visit.
+positions[player]={45,-82,6}
+has(run(player,1,'field','offload'),'west: 2/2 prepared batches protected')
+has(run(player,2,'field','review'),'90/100 cells and 2000 returns')
+has(run(player,2,'field','review'),'height form still needs its own check')
+has(run(player,1,'field','offload'),'No prepared samples remain pending')
+assert(views==2 and #observed==4)
+event('onElementDimensionChange',player)
+has(run(player,1,'field','review'),'No active walk-through')
+has(run(player,2,'field','start'),'synthetic handoff')
+has(run(player,1,'field','review'),'0/100 cells and 0 returns')
+has(run(player,1,'field','stop'),'Nothing was uploaded or saved')
+has(run(other,1,'field','stop'),'Nothing was uploaded or saved')
+print('GSA_MTA_VIADUCT_LIVE_HANDOFF_PRACTICE_PASS')
 print('GSA_MTA_VIADUCT_PRIVATE_PAD_RADAR_PASS')
 print('GSA_MTA_VIADUCT_LIVE_PAD_WALK_PASS')
 print('GSA_MTA_VIADUCT_PAD_PRACTICE_PASS')

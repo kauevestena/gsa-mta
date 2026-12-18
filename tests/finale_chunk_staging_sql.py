@@ -97,5 +97,46 @@ class FinaleStagingSQL(unittest.TestCase):
                 self.assertEqual(db.execute(SQL["published"], (scope, batch)).fetchone(), (digest, body, 23))
 
 
+    def test_office_uses_registration_order_not_durable_write_order(self):
+        a, foreign, other = "career-a/assignment-1", "career-b/assignment-1", "career-a/assignment-2"
+        digest = sha256(b"sealed").hexdigest()
+
+        def store(db, scope, batch, registered_at, stored_at):
+            if registered_at is not None:
+                self.assertEqual(db.execute(SQL["remember_registration"], (scope, batch, registered_at)).rowcount, 1)
+            if stored_at is not None:
+                db.execute(SQL["reserve"], (scope, batch, digest))
+                db.execute(SQL["stage"], (scope, batch, 1, "chunk", scope, batch, digest))
+                self.assertEqual(db.execute(SQL["publish"], (scope, batch, digest, "manifest", stored_at,
+                    scope, batch, digest, scope, batch, 1)).rowcount, 1)
+
+        with tempfile.TemporaryDirectory(prefix="gsa-office-order-") as directory:
+            path = Path(directory) / "order.sqlite"
+            with closing(sqlite3.connect(path)) as db:
+                for q in ("create_packages", "create_chunks", "create_publications",
+                          "create_registrations", "create_registration_order"):
+                    db.execute(SQL[q])
+                store(db, a, "last", 4, 10)          # Published first, registered last.
+                store(db, a, "z-tie", 2, 20)         # Same registration time, different byte-order ID.
+                store(db, a, "A-tie", 2, 20)
+                store(db, a, "first", 0, 30)         # Registered first, published last.
+                store(db, a, "pending", 1, None)     # Registration alone is not durable.
+                store(db, a, "unregistered", None, 5)
+                store(db, foreign, "alien", 0, 5)
+                store(db, other, "foreign-assignment", 0, 5)
+                self.assertEqual(db.execute(SQL["remember_registration"], (a, "first", 99)).rowcount, 0)
+                db.commit()
+            with closing(sqlite3.connect(path)) as db:
+                self.assertEqual(db.execute(SQL["registration"], (a, "first")).fetchone(), (0,))
+                seen, cursor = [], (-1, "")
+                while row := db.execute(SQL["next_registered_publication"], (a, *cursor)).fetchone():
+                    seen.append(row)
+                    cursor = (row[1], row[0])
+                self.assertEqual(seen, [
+                    ("first", 0, digest, 30), ("A-tie", 2, digest, 20),
+                    ("z-tie", 2, digest, 20), ("last", 4, digest, 10),
+                ])
+
+
 if __name__ == "__main__":
     unittest.main()

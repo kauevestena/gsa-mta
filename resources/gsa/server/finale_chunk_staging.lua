@@ -19,6 +19,30 @@ CREATE TABLE IF NOT EXISTS published_packages (
  scope TEXT NOT NULL, batch TEXT NOT NULL, digest TEXT NOT NULL,
  body TEXT NOT NULL, stored_at REAL NOT NULL, PRIMARY KEY(scope,batch)
 )]]
+-- Office consumes protected batches in the original custody store's
+-- registration order, not in transfer/commit order. Keep the first trusted
+-- registration separate from both the durable seal and campaign proof.
+local create_registrations=[[
+CREATE TABLE IF NOT EXISTS registered_batches (
+ scope TEXT NOT NULL, batch TEXT COLLATE BINARY NOT NULL, registered_at REAL NOT NULL,
+ PRIMARY KEY(scope,batch)
+)]]
+local create_registration_order=[[
+CREATE INDEX IF NOT EXISTS registered_batches_order
+ON registered_batches(scope,registered_at,batch)
+]]
+local remember_registration=[[
+INSERT OR IGNORE INTO registered_batches(scope,batch,registered_at) VALUES (?,?,?)
+]]
+local registration=[[
+SELECT registered_at FROM registered_batches WHERE scope=? AND batch=?
+]]
+local next_registered_publication=[[
+SELECT r.batch,r.registered_at,p.digest,p.stored_at FROM registered_batches r
+JOIN published_packages p ON p.scope=r.scope AND p.batch=r.batch
+WHERE r.scope=? AND (r.registered_at,r.batch)>(?,?)
+ORDER BY r.registered_at,r.batch LIMIT 1
+]]
 local reserve=[[
 INSERT OR IGNORE INTO staged_packages(scope,batch,digest) VALUES (?,?,?)
 ]]
@@ -237,6 +261,48 @@ local function read_durable(db,career,expected,current,done,open_stream)
     end,published,scope,identity.id)
 end
 
+-- These are server-only primitives for the future assignment host.
+-- Listing one durable row never grants Office access: the independent
+-- account marker, selection revision, and storage proof are still required.
+local function register_batch(db,career,assignment,id,registered_at,current,done)
+    if not key(career) or not key(assignment) or not key(id) or not timestamp(registered_at)
+            or type(current)~='function' then return done(nil,'invalid_registration') end
+    if current()~=true then return done(nil,'selection_changed') end
+    local scope=career..'/'..assignment
+    query(db,function(ok)
+        if current()~=true then return done(nil,'selection_changed') end
+        if not ok then return done(nil,'database') end
+        query(db,function(read,rows)
+            if current()~=true then return done(nil,'selection_changed') end
+            if not read then return done(nil,'database') end
+            if not rows[1] or rows[1].registered_at~=registered_at then
+                return done(nil,'different_registration')
+            end
+            return done(true)
+        end,registration,scope,id)
+    end,remember_registration,scope,id,registered_at)
+end
+
+local function read_next_registration(db,career,assignment,cursor,current,done)
+    if not key(career) or not key(assignment) or type(current)~='function'
+            or (cursor~=nil and (type(cursor)~='table' or not timestamp(cursor.registered_at)
+                or not key(cursor.batch))) then return done(nil,'invalid_registration_cursor') end
+    if current()~=true then return done(nil,'selection_changed') end
+    local t,id=-1,''
+    if cursor then t,id=cursor.registered_at,cursor.batch end
+    query(db,function(ok,rows)
+        if current()~=true then return done(nil,'selection_changed') end
+        if not ok then return done(nil,'database') end
+        if not rows[1] then return done({complete=true}) end
+        local row=rows[1]
+        if not key(row.batch) or not timestamp(row.registered_at) or not timestamp(row.stored_at)
+                or type(row.digest)~='string' or #row.digest~=64 or row.digest:find('[^0-9a-f]') then
+            return done(nil,'invalid_registered_publication')
+        end
+        return done({batch=row.batch,registered_at=row.registered_at,stored_at=row.stored_at,sha256=row.digest})
+    end,next_registered_publication,career..'/'..assignment,t,id)
+end
+
 function Store.open(done)
     local db=dbConnect('sqlite',DB,'','','share=0;batch=0;log=0')
     if not db then return done(false) end
@@ -246,12 +312,21 @@ function Store.open(done)
             if not second then destroyElement(db); return done(false) end
             query(db,function(third)
                 if not third then destroyElement(db); return done(false) end
-                done(true,function(...) return begin(db,...) end,db,
-                    function(...) return publish_durable(db,...) end,
-                    function(...) return read_durable(db,...) end,
-                    function(career,expected,current,reply)
-                        return read_durable(db,career,expected,current,reply,true)
-                    end)
+                query(db,function(fourth)
+                    if not fourth then destroyElement(db); return done(false) end
+                    query(db,function(fifth)
+                        if not fifth then destroyElement(db); return done(false) end
+                        done(true,function(...) return begin(db,...) end,db,
+                            function(...) return publish_durable(db,...) end,
+                            function(...) return read_durable(db,...) end,
+                            function(career,expected,current,reply)
+                                return read_durable(db,career,expected,current,reply,true)
+                            end,{
+                                remember=function(...) return register_batch(db,...) end,
+                                next=function(...) return read_next_registration(db,...) end,
+                            })
+                    end,create_registration_order)
+                end,create_registrations)
             end,create_publications)
         end,create_chunks)
     end,create_packages)

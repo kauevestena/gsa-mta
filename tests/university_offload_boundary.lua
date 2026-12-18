@@ -517,3 +517,12 @@ end
 assert(at7.account[key8]==receipt8 and at7.account[key2]==receipt2
     and at7.account[key7]==receipt7 and at7.account[key]==prior3)
 print('GSA_MTA_UNIVERSITY_ORIGINAL_SUBSETS_PASS ten distinct selected routes and receipts')
+
+-- Imported only by the Act 1 economy witness inside an isolated Lua
+-- environment. These are the ten field evidence/award records actually
+-- produced by the command sequence above, never a balance override.
+local earned_records = {}
+for key, raw in pairs(at7.account) do
+    if key:match('^gsa%.university%.commission%.') then earned_records[key] = raw end
+end
+return earned_records, hash

@@ -106,7 +106,7 @@ After HIST-03 and the scooter purchase, use `/gsastorystart hist-04 [ordinary|ca
 
 Observe both published corridor controls to adjust the synthetic camera scale error. Separate adjacent sign spacings are checked at delivery. The private active status points to spacing or glare rework before suggesting review and submission, using the same field checks as delivery. Use `/gsasignsredact` and `/gsasignsdeliver`. Delivery requires all 12 signs, at least 85% usable sign images, relative spacing RMSE at most 0.15 m, and a valid, reviewed inventory. `/gsasignsreset confirm` clears exposures. `/gsasignssite relocate` replaces the site.
 
-Accepted delivery adds 900 Coords, 180 XP and 10 reputation once and records Act 1 completion, car purchase eligibility, and the Port and Waterfront unlocks. The car shop, sector travel, actual map geometry and a native MTA client ride remain pending.
+Accepted delivery adds 900 Coords, 180 XP and 10 reputation once and records Act 1 completion, car purchase eligibility, and the Port and Waterfront unlocks. Delivering Act 1 makes the car offer visible in `/gsastoryshop`; the original 4,500-Coord price before discounts and 10 global reputation still apply. With sufficient career earnings, `/gsastorybuy car` records one purchase and `/gsastorycar` deploys the owned MTA wagon. Act 1 and the University commissions alone do not cover the car at its original price. Verified paid City Hall drainage receipts can close that gap; unlocking the offer does not grant ownership. Sector travel, panoramic car survey, actual map geometry and a native MTA client ride remain pending.
 
 ## Bus Corridor clock check (training only)
 

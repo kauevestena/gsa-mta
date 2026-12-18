@@ -1,7 +1,7 @@
--- Each rider has one deployed campaign vehicle. Ownership follows the account receipt.
+-- Each player has one deployed campaign vehicle. Ownership follows the account receipt.
 local Shop = GSA.story_shop
 local deployments = {}
-local models = {bicycle = 481, scooter = 462}
+local models = {bicycle = 481, scooter = 462, car = 404}
 local Vehicles = {}
 GSA.story_vehicles = Vehicles
 
@@ -39,6 +39,8 @@ end)
 
 local messages = {
     login_required = 'Log in to deploy a campaign vehicle.',
+    invalid_drainage_award = 'City Hall career credit could not be verified.',
+    invalid_university_award = 'University career credit could not be verified.',
     invalid_receipt = 'A campaign purchase receipt could not be loaded.',
     invalid_save = 'Campaign save could not be loaded.'
 }
@@ -53,12 +55,14 @@ local function deploy(player, platform)
         tell(player, 'Buy the campaign ' .. platform .. ' before deploying it. /gsastoryshop')
         return
     end
-    if getElementInterior(player) ~= 0 or isPedDead(player) or not isPedOnGround(player) then
+    if getElementInterior(player) ~= 0 or isPedDead(player) or not isPedOnGround(player)
+        or (platform == 'car' and getPedOccupiedVehicle(player)) then
         tell(player, 'Stand outdoors on clear ground to deploy the ' .. platform .. '.')
         return
     end
     local x, y, z = getElementPosition(player)
-    local vehicle = createVehicle(models[platform], x + 2, y, z + 0.5)
+    local offset = platform == 'car' and 4 or 2
+    local vehicle = createVehicle(models[platform], x + offset, y, z + 0.5)
     local failure = 'Could not deploy the ' .. platform .. '. Retry in a clear area.'
     if not vehicle then tell(player, failure); return end
 
@@ -74,8 +78,10 @@ local function deploy(player, platform)
         return
     end
     deployments[player] = {vehicle = vehicle, account = account, platform = platform}
-    tell(player, 'Campaign ' .. platform .. ' deployed two metres east.')
+    tell(player, 'Campaign ' .. platform .. (platform == 'car' and ' deployed four metres east.' or ' deployed two metres east.'))
 end
 
 addCommandHandler('gsastorybike', function(player) deploy(player, 'bicycle') end)
 addCommandHandler('gsastoryscooter', function(player) deploy(player, 'scooter') end)
+
+addCommandHandler('gsastorycar', function(player) deploy(player, 'car') end)

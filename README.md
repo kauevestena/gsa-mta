@@ -182,6 +182,8 @@ Read Arnaldo's original finale briefing with `/gsastory hist-11`. It summarizes 
 
 For a separate geometry drill, use `/gsafinalepractice pad 3 4` and `/gsafinalepractice pad 3 4.001`. The first is exactly 5 m from the Old Center pad; a millimetre more vertical offset lies outside. The command uses horizontal and signed vertical offsets in metres, not your avatar position. It checks geometry only: no capture, transfer, or campaign change occurs.
 
+Use `/gsafinalepractice other-sector` then `/gsafinalepractice same-sector` to hold the prepared Old Center scan batch and speed fixed. The Port pad cannot relabel it; the Old Center pad qualifies to request transfer. Neither exercise moves or protects any data.
+
 The server core also reproduces the [original four-strip geometry](https://github.com/kauevestena/gsa-spec/blob/414d9e42674edb6992dccbca875b5e0752ac60dc/specs/hist-11-sector-geometry-reference.md): the surveyed surface, driving height, independent check locations, and separate three-dimensional upload radius. It does not place the strips in the game world or connect them to the practice drill.
 
 ## Synthetic MMS training (engine smoke pending)

@@ -1,6 +1,7 @@
 local resource = assert(arg[1])
 dofile(resource .. '/core/finale_sector_review.lua')
 dofile(resource .. '/core/finale_sector_geometry.lua')
+dofile(resource .. '/core/finale_sector_field.lua')
 local chat, handler = {}, nil
 local a, b, vehicle = {kind='player'}, {kind='player'}, {kind='vehicle'}
 function addCommandHandler(name, callback)
@@ -58,3 +59,24 @@ end
 assert(run(b, 2, 'pad', '3', '4') == edge)
 run(vehicle, 0, 'pad', '3', '4')
 print('GSA_MTA_FINALE_PAD_POSITION_PRACTICE_PASS')
+
+local reads = {}
+local offload_sector = GSA.finale_sector_field.offload_sector
+GSA.finale_sector_field.offload_sector = function(state, position)
+    local sector = state.first_slice_corridor
+    local result = offload_sector(state, position)
+    assert(state.pending_lidar_returns == 12 and state.first_slice_corridor == sector)
+    reads[#reads+1] = {state=state, position=GSA.finale_sector_geometry.upload_at(position), result=result}
+    return result
+end
+local wrong = run(a, 2, 'other-sector')
+local same = run(b, 2, 'same-sector')
+must(wrong, 'Port cannot relabel an Old Center batch')
+must(same, 'the batch qualifies to request offload')
+must(same, 'leaves the returns pending')
+assert(reads[1].position == 'final_sector_port' and reads[1].result == nil
+    and reads[2].position == 'final_sector_old_center' and reads[2].result == 'final_sector_old_center')
+for k, v in pairs(reads[1].state) do assert(reads[2].state[k] == v) end
+must(run(a, 1, 'same-sector', 'extra'), '[before|after|profile]')
+assert(#reads == 2 and run(a, 2, 'same-sector') == same)
+print('GSA_MTA_FINALE_MATCHING_PAD_PRACTICE_PASS')

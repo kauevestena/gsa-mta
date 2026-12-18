@@ -53,7 +53,7 @@ addCommandHandler('gsafinalepractice', function(player, _, ...)
     local mode, horizontal, vertical = ...
     if select('#', ...) == 0 then
         tell(player, 'Arnaldo | Great Survey practice: four batches arrived from the contracted roads. Do they cover all four sectors? This drill does not affect the campaign.')
-        tell(player, 'Try before, after or profile for Office practice, pad 3 4 for position, or same-sector and other-sector to check a pending batch.')
+        tell(player, 'Try before, after, cloud or profile for Office practice, pad 3 4 for position, or same-sector and other-sector to check a pending batch.')
         return
     end
     if mode == 'pad' then
@@ -65,8 +65,8 @@ addCommandHandler('gsafinalepractice', function(player, _, ...)
         practice_batch(player, mode == 'same-sector')
         return
     end
-    if select('#', ...) ~= 1 or (mode ~= 'before' and mode ~= 'after' and mode ~= 'profile') then
-        tell(player, 'Use /gsafinalepractice [before|after|profile], pad <horizontal_m> <vertical_m>, same-sector or other-sector.')
+    if select('#', ...) ~= 1 or (mode ~= 'before' and mode ~= 'after' and mode ~= 'cloud' and mode ~= 'profile') then
+        tell(player, 'Use /gsafinalepractice [before|after|cloud|profile], pad <horizontal_m> <vertical_m>, same-sector or other-sector.')
         return
     end
     local batches = {}
@@ -76,7 +76,8 @@ addCommandHandler('gsafinalepractice', function(player, _, ...)
     end
     local quality = {}
     for _, id in ipairs({old, port, waterfront, serra}) do
-        quality[#quality+1] = {id=id, cloud_pass=true, pavement_pass=not (mode == 'profile' and id == serra)}
+        quality[#quality+1] = {id=id, cloud_pass=not (mode == 'cloud' and id == waterfront),
+            pavement_pass=not (mode == 'profile' and id == serra)}
     end
     local report = F.review(batches, quality)
     tell(player, string.format('Protected batches: %d | sectors uploaded: %d/4 | sectors passing both reviews: %d/4.',
@@ -88,6 +89,8 @@ addCommandHandler('gsafinalepractice', function(player, _, ...)
     for _, sector in ipairs(report.sectors) do
         if sector.reason == 'missing_upload' then
             tell(player, sector.title .. ': no protected upload. Recollect and upload from this sector; a second batch from another sector cannot replace it.')
+        elseif sector.reason == 'cloud_review' then
+            tell(player, sector.title .. ': pavement profile passed, point cloud did not. Review the cloud result independently.')
         elseif sector.reason == 'pavement_review' then
             tell(player, sector.title .. ': point cloud passed, pavement profile did not. Review the pavement result independently.')
         end

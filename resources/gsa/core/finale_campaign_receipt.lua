@@ -16,6 +16,24 @@ local function integer(n,hi)
     return type(n)=='number' and n>=1 and n<=hi and n%1==0
 end
 
+-- Canonical marker identity, shared by the independent write/readback
+-- and the read-only Office authorization. Does not access an account.
+function P.protected_marker(input,digest)
+    if type(input)~='table' or not key(input.id) or not key(input.assignment_id)
+            or not sha(input.sha256) or type(input.sector)~='string' or not Geometry.anchors(input.sector)
+            or not integer(input.return_count,48000) or not integer(input.slice_count,48000)
+            or input.storage_units~=math.floor((input.return_count+999)/1000) then
+        return nil,'invalid_package'
+    end
+    local binding={assignment_id=input.assignment_id,id=input.id,sector=input.sector,sha256=input.sha256,
+        return_count=input.return_count,slice_count=input.slice_count,storage_units=input.storage_units}
+    local full_key=digest(binding.assignment_id..'/'..binding.id)
+    if not sha(full_key) then return nil,'invalid_digest' end
+    local marker=J.decode(J.encode(binding))
+    marker.protected=true
+    return binding,'gsa.story.hist11.protected.v1.'..full_key,J.encode(marker),marker
+end
+
 -- owns(assignment) is evaluated before and after asynchronous storage and
 -- account I/O. The supplied persistent reader must independently retrieve
 -- the storage marker, rather than reflecting a previous success argument.
@@ -24,20 +42,10 @@ function P.bind(career,owns,read_storage,load_account,save_account,digest)
             or type(load_account)~='function' or type(save_account)~='function'
             or type(digest)~='function' then return nil end
     return function(input,done)
-        if type(input)~='table' or not key(input.id) or not key(input.assignment_id)
-                or not sha(input.sha256) or type(input.sector)~='string' or not Geometry.anchors(input.sector)
-                or not integer(input.return_count,48000) or not integer(input.slice_count,48000)
-                or input.storage_units~=math.floor((input.return_count+999)/1000) then
-            return done(nil,'invalid_package')
-        end
-        local assignment,batch=input.assignment_id,input.id
-        local binding={assignment_id=assignment,id=batch,sector=input.sector,sha256=input.sha256,
-            return_count=input.return_count,slice_count=input.slice_count,storage_units=input.storage_units}
-        local function current() return owns(assignment)==true end
+        local binding,storage_key,raw,marker=P.protected_marker(input,digest)
+        if not binding then return done(nil,storage_key) end
+        local function current() return owns(binding.assignment_id)==true end
         if not current() then return done(nil,'stale_assignment') end
-        local full_key=digest(assignment..'/'..batch)
-        if not sha(full_key) then return done(nil,'invalid_digest') end
-        local storage_key='gsa.story.hist11.protected.v1.'..full_key
         local answered=false
         -- Give the reader its own expected-values table. The comparison
         -- below always uses the untouched scope and counts from this call.
@@ -53,9 +61,6 @@ function P.bind(career,owns,read_storage,load_account,save_account,digest)
             for k,v in pairs(binding) do if row[k]~=v then return done(nil,'storage_unverified') end end
             local old=load_account(storage_key)
             if not current() then return done(nil,'stale_assignment') end
-            local marker=J.decode(J.encode(binding))
-            marker.protected=true
-            local raw=J.encode(marker)
             if old~=nil and old~=false and old~=raw then return done(nil,'different_campaign_receipt') end
             if old~=raw and save_account(storage_key,raw)~=true then return done(nil,'not_persisted') end
             if not current() or load_account(storage_key)~=raw or not current() then

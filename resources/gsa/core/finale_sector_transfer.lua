@@ -149,6 +149,7 @@ function T.offload(buffer,id,state,position,context,done)
                 if released==nil then return finish(nil,reason) end
                 finish({assignment_id=durable.assignment_id,id=durable.id,sector=durable.sector,
                     sha256=durable.sha256,return_count=durable.return_count,
+                    slice_count=durable.slice_count,storage_units=durable.storage_units,
                     released_storage_units=released,stored_at=durable.stored_at})
             end)
         end)

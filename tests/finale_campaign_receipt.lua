@@ -80,3 +80,60 @@ account[slot]='foreign-package'
 local conflict=begin(expected); complete(stored)
 assert(conflict.reason=='different_campaign_receipt' and not conflict.reply and writes==3)
 print('GSA_MTA_FINALE_CAMPAIGN_RECEIPT_PASS durable match, account readback, stale rejection')
+
+-- The Office selector has no write or release path. Replace the MTA
+-- account getters with explicit selection transitions for conformance.
+dofile(root..'/server/finale_campaign_protection.lua')
+local player,owner,other={},{},{}
+local player_account=owner
+local selection={id=expected.assignment_id,contract='HIST-11',area='sao_datum_final_corridors',
+    product='pavement_profile',mode='van',state='collecting',expired=false,office_revision='office-a'}
+function isElement(x) return x==player end
+function getElementType(x) assert(x==player); return 'player' end
+function getPlayerAccount(x) assert(x==player); return player_account end
+function isGuestAccount(_) return false end
+function getAccountName(a) return a==owner and 'career-1' or 'career-2' end
+function getAccountData(a,k) return a==owner and account[k] or false end
+local pure_hash=fake_hash
+hash=function(_,bytes)
+    local n=0
+    for i=1,#bytes do n=(n*31+bytes:byte(i))%2147483647 end
+    return string.rep(string.format('%08x',n),8)
+end
+local _,marker_key,marker_data=P.protected_marker(expected,pure_hash)
+account={}
+local visits,callback,scope=0
+local function stream(career,binding,current,done)
+    assert(career=='career-1' and J.encode(binding)==J.encode(expected) and current())
+    visits,callback,scope=visits+1,done,current
+end
+local function read_selection()
+    local report={}
+    GSA.finale_campaign_protection.open_office(player,stream,function(p,a)
+        assert(p==player and a==owner); return selection
+    end,copy(expected),'office-a',function(value,reason) report.value,report.reason=value,reason end)
+    return report
+end
+assert(read_selection().reason=='selection_changed' and visits==0)
+account[marker_key]=marker_data
+local wrong_revision=read_selection()
+assert(visits==1 and scope())
+selection.office_revision='office-b'
+assert(not scope())
+callback({read_next=true})
+assert(wrong_revision.reason=='selection_changed' and wrong_revision.value==nil)
+selection.office_revision='office-a'
+local replaced=read_selection()
+assert(visits==2 and scope())
+player_account=other
+assert(not scope())
+callback({read_next=true})
+assert(replaced.reason=='selection_changed' and replaced.value==nil)
+player_account=owner
+local result=read_selection()
+local handle={read_next=function() end}
+callback(handle)
+assert(result.value==handle and scope())
+account[marker_key]=false
+assert(not scope())
+print('GSA_MTA_FINALE_OFFICE_SCOPE_PASS marker, revision and account rechecked')

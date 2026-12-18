@@ -15,4 +15,5 @@ HarborPreview = {
     mount='gsa.harborPreview.mount',
     dismiss='gsa.harborPreview.dismiss',
     report='gsa.harborPreview.report',
+    deck_probe='gsa.harborPreview.deckProbe',
 }

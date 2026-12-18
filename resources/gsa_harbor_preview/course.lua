@@ -4,6 +4,9 @@
 HarborPreview = {
     west_z=450,
     stage_x=-8,
+    drive_x=-2,
+    drive_y=-2,
+    drive_model=482,
     first_dimension=60000,
     last_dimension=60007,
     mount='gsa.harborPreview.mount',

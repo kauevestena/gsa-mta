@@ -1,13 +1,50 @@
 local c=HarborPreview
 local sessions={}
+local drivers={}
 local serial=0
 local function say(player,text)
     outputChatBox('[Harbor preview] '..text,player,220,195,125)
 end
+local function clear_vehicle(s,player)
+    local vehicle=s.vehicle
+    if not vehicle then return end
+    s.vehicle=nil
+    drivers[vehicle]=nil
+    if not isElement(vehicle) then return end
+    if isElement(player) and getPedOccupiedVehicle(player)==vehicle then removePedFromVehicle(player) end
+    destroyElement(vehicle)
+end
+
+local function stage_vehicle(player,s)
+    if not s or not s.ready or isPedDead(player) or isElementFrozen(player)
+        or getElementDimension(player)~=s.dimension or getElementInterior(player)~=0 then
+        return say(player,'Start the walk preview and wait for its collision check first.')
+    end
+    if s.vehicle and isElement(s.vehicle) then
+        return say(player,'Your preview van is already available.')
+    end
+    local x,y,z=getElementPosition(player)
+    if getPedOccupiedVehicle(player) or x < -12 or x > 0 or math.abs(y)>3 or math.abs(z-c.west_z)>2
+        or (x-c.drive_x)^2+(y-c.drive_y)^2<2.5^2 then
+        return say(player,'Stand clear on the west approach near where the preview began.')
+    end
+    clear_vehicle(s,player)
+    local vehicle=createVehicle(c.drive_model,c.drive_x,c.drive_y,c.west_z+1.0,0,0,270)
+    if not vehicle then return say(player,'Could not create the preview van.') end
+    s.vehicle=vehicle
+    drivers[vehicle]=player
+    if not setElementDimension(vehicle,s.dimension) then
+        clear_vehicle(s,player)
+        return say(player,'Could not place the preview van in your private slot.')
+    end
+    say(player,'Enter the van as driver and follow the tunnel. No survey is recorded.')
+end
+
 local function close(player,mode)
     local s=sessions[player]
     if not s then return end
     sessions[player]=nil
+    clear_vehicle(s,player)
     if s.timer and isTimer(s.timer) then killTimer(s.timer) end
     if mode=='quit' or not isElement(player) then return end
     triggerClientEvent(player,c.dismiss,resourceRoot,s.id)
@@ -39,9 +76,10 @@ end
 addCommandHandler('gsaharborpreview',function(player,_,...)
     if not isElement(player) or getElementType(player)~='player' then return end
     local mode=...
-    if select('#',...)~=1 or (mode~='start' and mode~='stop') then
-        return say(player,'Use /gsaharborpreview start or /gsaharborpreview stop.')
+    if select('#',...)~=1 or (mode~='start' and mode~='stop' and mode~='drive') then
+        return say(player,'Use /gsaharborpreview start, drive, or stop.')
     end
+    if mode=='drive' then return stage_vehicle(player,sessions[player]) end
     if mode=='stop' then
         if not sessions[player] then return say(player,'No preview is active.') end
         close(player,'restore')
@@ -101,8 +139,28 @@ addEventHandler(c.report,resourceRoot,function(id,ready)
     if s.timer and isTimer(s.timer) then killTimer(s.timer) end
     s.timer=nil
     say(player,'Walk east from the orange west stop, through the 200 m roof, to the orange east stop. Blue is the offload reference only.')
-    say(player,'Use /gsaharborpreview stop to return. This is a walk preview, not a survey mission.')
+    say(player,'Use /gsaharborpreview drive on the west approach, or stop to return. No survey is recorded.')
 end,false)
+
+local function allowed_driver(vehicle,ped,seat)
+    local owner=drivers[vehicle]
+    local s=owner and sessions[owner]
+    return s and s.vehicle==vehicle and s.ready and ped==owner and seat==0
+        and getElementDimension(ped)==s.dimension and getElementInterior(ped)==0
+        and getElementDimension(vehicle)==s.dimension and getElementInterior(vehicle)==0
+end
+addEventHandler('onVehicleStartEnter',root,function(ped,seat)
+    if drivers[source] and not allowed_driver(source,ped,seat) then cancelEvent() end
+end)
+addEventHandler('onVehicleEnter',root,function(ped,seat)
+    if drivers[source] and not allowed_driver(source,ped,seat) then removePedFromVehicle(ped) end
+end)
+addEventHandler('onElementDestroy',root,function()
+    local owner=drivers[source]
+    local s=owner and sessions[owner]
+    drivers[source]=nil
+    if s and s.vehicle==source then s.vehicle=nil end
+end)
 
 addEventHandler('onPlayerQuit',root,function() close(source,'quit') end)
 addEventHandler('onPlayerWasted',root,function() close(source,'restore') end)

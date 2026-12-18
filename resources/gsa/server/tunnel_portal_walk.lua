@@ -59,6 +59,12 @@ local function parked_sample(player, session, vehicle, initial)
     return {portal=pos.portal,x=x,y=y,z=z}
 end
 
+local function rehearsal_status(session)
+    local west,east=session.rehearsed[0],session.rehearsed[1]
+    return 'Practice standstill (not survey evidence): west '..(west and 'done' or 'pending')
+        ..', east '..(east and 'done' or 'pending')..'.'
+end
+
 local function rehearse_park(player,session)
     if session.park_timer then return say(player,'A park check is already running.') end
     local vehicle=getPedOccupiedVehicle(player)
@@ -83,7 +89,9 @@ local function rehearse_park(player,session)
         elapsed=elapsed+step
         if elapsed>=2000 then
             stop_park(session)
+            session.rehearsed[first.portal]=true
             say(player,'Held still for 2 seconds in practice. No instrument update, scan or campaign credit was recorded.')
+            say(player,rehearsal_status(session))
         end
     end,50,0)
     if not session.park_timer then
@@ -115,7 +123,7 @@ addCommandHandler('gsatunnelwalk',function(player,_,...)
     if mode=='start' then
         clear(player)
         local layout=Pose.portal_walk_layout()
-        local session={x=x,y=y,z=z,dimension=dimension,blips={}}
+        local session={x=x,y=y,z=z,dimension=dimension,blips={},rehearsed={}}
         sessions[player]=session
         say(player,string.format('West anchored here; east %.0f m along map +X at the same height. This is a practice translation, not a road route.',layout.span_m))
         return say(player,place(player,session,layout) and
@@ -132,8 +140,12 @@ addCommandHandler('gsatunnelwalk',function(player,_,...)
     if not result then return say(player,'Position not available.') end
     say(player,string.format('3D distance (rounded): west %.3f m, east %.3f m, blue midpoint %.3f m.',
         result.west_m,result.east_m,result.blue_m))
-    if result.portal==nil then return say(player,string.format('Outside both portal areas. Distance must be strictly under %.0f m in 3D.',Pose.portal_walk_layout().radius_m)) end
-    return say(player,'Inside the '..(result.portal==0 and 'west' or 'east')..' portal area. Position only; no stop or survey was recorded.')
+    if result.portal==nil then
+        say(player,string.format('Outside both portal areas. Distance must be strictly under %.0f m in 3D.',Pose.portal_walk_layout().radius_m))
+    else
+        say(player,'Inside the '..(result.portal==0 and 'west' or 'east')..' portal area. Position only; no stop or survey was recorded.')
+    end
+    return say(player,rehearsal_status(session))
 end)
 
 for _,event in ipairs({'onPlayerQuit','onPlayerWasted','onElementDimensionChange','onElementInteriorChange'}) do

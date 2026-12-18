@@ -2,6 +2,7 @@ local resource = assert(arg[1])
 dofile(resource .. '/core/finale_sector_review.lua')
 dofile(resource .. '/core/finale_sector_geometry.lua')
 dofile(resource .. '/core/finale_sector_field.lua')
+dofile(resource .. '/core/finale_sector_cloud_grid.lua')
 local chat, handler = {}, nil
 local a, b, vehicle = {kind='player'}, {kind='player'}, {kind='vehicle'}
 function addCommandHandler(name, callback)
@@ -31,7 +32,7 @@ end
 local function must(text, phrase) assert(text:find(phrase, 1, true), text) end
 run(false, 0, 'after')
 run(vehicle, 0, 'before')
-must(run(a, 2), 'Arnaldo')
+must(run(a, 3), 'Arnaldo')
 must(run(b, 1, 'start'), '[before|after|cloud|profile]')
 must(run(a, 1, 'after', 'extra'), '[before|after|cloud|profile]')
 local before = run(a, 2, 'before')
@@ -48,6 +49,18 @@ must(cloud, 'Protected batches: 4 | sectors uploaded: 4/4 | sectors passing both
 must(cloud, 'Waterfront: pavement profile passed, point cloud did not')
 assert(run(b, 2, 'cloud') == cloud)
 print('GSA_MTA_FINALE_CLOUD_PRACTICE_PASS')
+local clustered = run(b, 2, 'grid-clustered')
+local even = run(a, 2, 'grid-even')
+for _, witness in ipairs({clustered, even}) do
+    must(witness, '800 returns over 40 m² | mean 20.0 returns/m²: pass')
+end
+must(clustered, '2/10 (20%): fail')
+must(clustered, 'eight cells are empty')
+must(even, '10/10 (100%): pass')
+must(even, 'not Office approval')
+must(run(a, 1, 'grid-even', 'extra'), 'grid-clustered')
+assert(run(a, 2, 'grid-clustered') == clustered and run(b, 2, 'grid-even') == even)
+print('GSA_MTA_FINALE_GRID_PRACTICE_PASS')
 assert(run(a, 2, 'after') == after and run(b, 2, 'before') == before)
 print('GSA_MTA_FINALE_PRACTICE_PRIVATE_PASS four uploads do not guarantee four passing sectors')
 

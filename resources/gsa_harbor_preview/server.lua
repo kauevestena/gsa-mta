@@ -9,6 +9,7 @@ local function clear_vehicle(s,player)
     local vehicle=s.vehicle
     if not vehicle then return end
     s.vehicle=nil
+    s.rehearsed=nil
     drivers[vehicle]=nil
     if not isElement(vehicle) then return end
     if isElement(player) and getPedOccupiedVehicle(player)==vehicle then removePedFromVehicle(player) end
@@ -100,7 +101,7 @@ end
 local function ground_probe(player,s)
     local v=current_driver_vehicle(player,s)
     if not v then return say(player,'Use probe from the driver seat of your preview van.') end
-    if s.probe_timer then return say(player,'A ground diagnostic is already running.') end
+    if s.probe_timer then return say(player,'A ground diagnostic or parking check is already running.') end
     local wrap=4294967296
     local last=getTickCount()%wrap
     local elapsed,count,touched,longest=0,0,0,0
@@ -130,6 +131,54 @@ local function ground_probe(player,s)
     return say(player,'Sampling engine ground contact for about 2 seconds; nothing will be saved.')
 end
 
+-- Rehearse both original orange stops on the private model. The body-center
+-- and engine ground flag are practice cues only, never sensor/navigation proof.
+local function parking_sample(player,s,v)
+    if current_driver_vehicle(player,s)~=v or isVehicleOnGround(v)~=true then return nil end
+    local x,y,z=getElementPosition(v)
+    local vx,vy,vz=getElementVelocity(v)
+    if not finite(x) or not finite(y) or not finite(z)
+        or not finite(vx) or not finite(vy) or not finite(vz) then return nil end
+    if (vx*vx+vy*vy+vz*vz)*50^2 >= 0.05^2 then return nil end
+    local up=z-c.west_z
+    for _,mark in ipairs({{c.west_x,'west'},{c.east_x,'east'}}) do
+        if (x-mark[1])^2+y*y+up*up < 2^2 then return mark[2],x,y,z end
+    end
+end
+
+local function rehearse_park(player,s)
+    local v=current_driver_vehicle(player,s)
+    if not v then return say(player,'Use park from the driver seat of your preview van.') end
+    if s.probe_timer then return say(player,'A ground diagnostic or parking check is already running.') end
+    local mark,x,y,z=parking_sample(player,s,v)
+    if not mark then return say(player,'Stop on the deck within 2 m of an orange mark in 3D. Blue is not a stop.') end
+    local wrap=4294967296
+    local elapsed,last=0,getTickCount()%wrap
+    s.probe_timer=setTimer(function()
+        if sessions[player]~=s then return end
+        local now=getTickCount()%wrap
+        local step=(now-last)%wrap
+        last=now
+        local current,u,w,h=parking_sample(player,s,v)
+        if step==0 or step>200 or current~=mark or (u-x)^2+(w-y)^2+(h-z)^2>0.10^2 then
+            stop_probe(s)
+            if isElement(player) then say(player,'Parking rehearsal interrupted. No stop was counted.') end
+            return
+        end
+        elapsed=elapsed+step
+        if elapsed>=2000 then
+            stop_probe(s)
+            s.rehearsed=s.rehearsed or {}
+            s.rehearsed[mark]=true
+            say(player,'Preview parking only: west '..(s.rehearsed.west and 'done' or 'pending')
+                ..', east '..(s.rehearsed.east and 'done' or 'pending')
+                ..'. No survey stop, scan or campaign credit.')
+        end
+    end,50,0)
+    if not s.probe_timer then return say(player,'Parking check could not start.') end
+    return say(player,'Stay still on the deck for 2 seconds. This is a parking rehearsal, not an instrument check.')
+end
+
 -- Instantaneous engine pose relative to the actual collision-checked course.
 -- This is not a receiver fix, measured LiDAR range, or proof of a stop.
 local function drive_guide(player,s)
@@ -155,9 +204,10 @@ end
 addCommandHandler('gsaharborpreview',function(player,_,...)
     if not isElement(player) or getElementType(player)~='player' then return end
     local mode=...
-    if select('#',...)~=1 or (mode~='start' and mode~='stop' and mode~='drive' and mode~='guide' and mode~='probe') then
-        return say(player,'Use /gsaharborpreview start, drive, guide, probe, or stop.')
+    if select('#',...)~=1 or (mode~='start' and mode~='stop' and mode~='drive' and mode~='guide' and mode~='probe' and mode~='park') then
+        return say(player,'Use /gsaharborpreview start, drive, guide, probe, park, or stop.')
     end
+    if mode=='park' then return rehearse_park(player,sessions[player]) end
     if mode=='probe' then return ground_probe(player,sessions[player]) end
     if mode=='guide' then return drive_guide(player,sessions[player]) end
     if mode=='drive' then return stage_vehicle(player,sessions[player]) end
@@ -233,7 +283,11 @@ addEventHandler('onElementDestroy',root,function()
     local owner=drivers[source]
     local s=owner and sessions[owner]
     drivers[source]=nil
-    if s and s.vehicle==source then s.vehicle=nil end
+    if s and s.vehicle==source then
+        stop_probe(s)
+        s.vehicle=nil
+        s.rehearsed=nil
+    end
 end)
 
 addEventHandler('onPlayerQuit',root,function() close(source,'quit') end)

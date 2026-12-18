@@ -147,6 +147,37 @@ command(player,'probe');watch=timers[#timers]
 player.vehicle=nil;native_clock=native_clock+50;watch.cb()
 assert(not isTimer(watch))
 player.vehicle=van
+command(other,'park')
+assert(chat[#chat][2]==other and chat[#chat][1]:match('driver seat'))
+van.ground=true
+van.vx,van.vy,van.vz=0,0,0
+van.x,van.y,van.z=124,0,450
+local count=#timers
+command(player,'park')
+assert(#timers==count and chat[#chat][1]:find('Blue is not a stop.',1,true))
+van.x,van.z=0,452
+command(player,'park')
+assert(#timers==count)
+van.z=450
+command(player,'park');local park=timers[#timers]
+command(player,'probe');assert(timers[#timers]==park and chat[#chat][1]:match('already running'))
+native_clock=native_clock+50;van.vz=0.002;park.cb()
+assert(not isTimer(park) and chat[#chat][1]:find('No stop was counted.',1,true))
+van.vz=0
+command(player,'park');park=timers[#timers]
+native_clock=native_clock+201;park.cb()
+assert(not isTimer(park))
+command(player,'park');park=timers[#timers]
+for i=1,39 do native_clock=native_clock+50;park.cb() end
+assert(isTimer(park))
+native_clock=native_clock+50;park.cb()
+assert(not isTimer(park) and chat[#chat][1]:find('west done, east pending',1,true))
+van.x=248
+command(player,'park');park=timers[#timers]
+for i=1,40 do native_clock=native_clock+50;park.cb() end
+assert(not isTimer(park) and chat[#chat][1]:find('west done, east done',1,true))
+assert(chat[#chat][1]:find('No survey stop, scan or campaign credit.',1,true))
+print('GSA_MTA_HARBOR_PREVIEW_PARK_REHEARSAL_PASS')
 command(player,'probe');local active_probe=timers[#timers]
 print('GSA_MTA_HARBOR_PREVIEW_GROUND_DIAGNOSTIC_PASS')
 print('GSA_MTA_HARBOR_PREVIEW_GUIDE_PASS')

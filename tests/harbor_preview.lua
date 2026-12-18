@@ -9,6 +9,7 @@ local players={player,other,occupied}
 local event,commands,timers,ship={},{},{},{}
 local fail_at
 local vehicles,cancelled,ejected={},false,nil
+local chat={}
 local function fire(name,element,actor,...)
     local previous_source,previous_actor=source,client
     source,client=element,actor
@@ -21,7 +22,9 @@ function addCommandHandler(name,callback,restricted)
     assert(name=='gsaharborpreview' and restricted==true)
     commands[name]=callback
 end
-function outputChatBox() end
+function outputChatBox(message,target) chat[#chat+1]={message,target} end
+function getVehicleOccupant(v,seat) if seat==0 then return v.driver end end
+function getElementVelocity(v) return v.vx,v.vy,v.vz end
 function isElement(p) return type(p)=='table' and p.kind~=nil end
 function getElementType(p) return p.kind end
 function isPedDead(p) return p.dead==true end
@@ -40,7 +43,7 @@ function getElementsByType(kind)
 end
 function createVehicle(model,x,y,z,rx,ry,rz)
     assert(model==482 and x==-2 and y==-2 and z==451 and rx==0 and ry==0 and rz==270)
-    local v={kind='vehicle',dimension=0,interior=0}
+    local v={kind='vehicle',dimension=0,interior=0,x=x,y=y,z=z}
     vehicles[#vehicles+1]=v
     return v
 end
@@ -110,6 +113,21 @@ command(player,'drive');assert(#vehicles==1 and not isElement(vehicles[1]))
 command(player,'drive')
 local van=vehicles[2]
 assert(van.dimension==60001 and isElement(van))
+command(player,'guide');assert(chat[#chat][1]:match('driver seat'))
+player.vehicle=van;van.driver=player
+van.x,van.y,van.z=124,-1.5,450.7
+van.vx,van.vy,van.vz=-0.06,0.08,0.40
+command(player,'guide')
+assert(chat[#chat-2][2]==player and chat[#chat-2][1]:find('+124.0 m from west, -1.5 m sideways',1,true))
+assert(chat[#chat-1][1]:find('west -124.0 m | blue offload +0.0 m | east +124.0 m',1,true))
+assert(chat[#chat][1]:find('Ground speed 5.00 m/s; eastward -3.00 m/s.',1,true))
+assert(chat[#chat][1]:find('not a survey rule',1,true))
+van.vx=0/0;command(player,'guide');assert(chat[#chat][1]:find('unavailable',1,true))
+van.vx=0.06
+van.dimension=60007;command(player,'guide');assert(chat[#chat][1]:match('driver seat'));van.dimension=60001
+other.vehicle=van;command(other,'guide');assert(chat[#chat][2]==other and chat[#chat][1]:match('driver seat'));other.vehicle=nil
+print('GSA_MTA_HARBOR_PREVIEW_GUIDE_PASS')
+
 command(player,'drive');assert(#vehicles==2)
 fire('onVehicleStartEnter',van,nil,other,0);assert(cancelled)
 cancelled=false

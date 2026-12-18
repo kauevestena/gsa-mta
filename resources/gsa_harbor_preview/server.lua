@@ -40,10 +40,16 @@ local function stage_vehicle(player,s)
     say(player,'Enter the van as driver and follow the tunnel. No survey is recorded.')
 end
 
+local function stop_probe(s)
+    if s.probe_timer and isTimer(s.probe_timer) then killTimer(s.probe_timer) end
+    s.probe_timer=nil
+end
+
 local function close(player,mode)
     local s=sessions[player]
     if not s then return end
     sessions[player]=nil
+    stop_probe(s)
     clear_vehicle(s,player)
     if s.timer and isTimer(s.timer) then killTimer(s.timer) end
     if mode=='quit' or not isElement(player) then return end
@@ -82,14 +88,52 @@ local function allowed_driver(vehicle,ped,seat)
 end
 local function finite(v) return type(v)=='number' and v==v and math.abs(v)<math.huge end
 
+local function current_driver_vehicle(player,s)
+    local v=s and s.vehicle
+    if not isElement(v) or isPedDead(player) or not allowed_driver(v,player,0)
+        or getPedOccupiedVehicle(player)~=v or getVehicleOccupant(v,0)~=player then return nil end
+    return v
+end
+
+-- Temporary diagnostic only: native contact flags and callback cadence
+-- do not establish continuous survey evidence or an IMU stop.
+local function ground_probe(player,s)
+    local v=current_driver_vehicle(player,s)
+    if not v then return say(player,'Use probe from the driver seat of your preview van.') end
+    if s.probe_timer then return say(player,'A ground diagnostic is already running.') end
+    local wrap=4294967296
+    local last=getTickCount()%wrap
+    local elapsed,count,touched,longest=0,0,0,0
+    s.probe_timer=setTimer(function()
+        if sessions[player]~=s then return end
+        local now=getTickCount()%wrap
+        local step=(now-last)%wrap
+        last=now
+        if step==0 or step>200 or current_driver_vehicle(player,s)~=v then
+            stop_probe(s)
+            if isElement(player) then say(player,'Ground diagnostic interrupted; no sample summary was recorded.') end
+            return
+        end
+        elapsed=elapsed+step
+        count=count+1
+        if isVehicleOnGround(v)==true then touched=touched+1 end
+        longest=math.max(longest,step)
+        if elapsed>=2000 then
+            stop_probe(s)
+            say(player,string.format('Engine reported ground contact in %d/%d callbacks over %.2f s; largest sample gap %d ms.',
+                touched,count,elapsed/1000,longest))
+            say(player,'Diagnostic only. No continuous contact, survey stop, or scan was measured.')
+        end
+    end,50,0)
+    if not s.probe_timer then return say(player,'Ground diagnostic could not start.') end
+    return say(player,'Sampling engine ground contact for about 2 seconds; nothing will be saved.')
+end
+
 -- Instantaneous engine pose relative to the actual collision-checked course.
 -- This is not a receiver fix, measured LiDAR range, or proof of a stop.
 local function drive_guide(player,s)
-    local v=s and s.vehicle
-    if not isElement(v) or isPedDead(player) or not allowed_driver(v,player,0)
-        or getPedOccupiedVehicle(player)~=v or getVehicleOccupant(v,0)~=player then
-        return say(player,'Use guide from the driver seat of your preview van.')
-    end
+    local v=current_driver_vehicle(player,s)
+    if not v then return say(player,'Use guide from the driver seat of your preview van.') end
     local x,y,z=getElementPosition(v)
     local vx,vy,vz=getElementVelocity(v)
     if not finite(x) or not finite(y) or not finite(z)
@@ -110,9 +154,10 @@ end
 addCommandHandler('gsaharborpreview',function(player,_,...)
     if not isElement(player) or getElementType(player)~='player' then return end
     local mode=...
-    if select('#',...)~=1 or (mode~='start' and mode~='stop' and mode~='drive' and mode~='guide') then
-        return say(player,'Use /gsaharborpreview start, drive, guide, or stop.')
+    if select('#',...)~=1 or (mode~='start' and mode~='stop' and mode~='drive' and mode~='guide' and mode~='probe') then
+        return say(player,'Use /gsaharborpreview start, drive, guide, probe, or stop.')
     end
+    if mode=='probe' then return ground_probe(player,sessions[player]) end
     if mode=='guide' then return drive_guide(player,sessions[player]) end
     if mode=='drive' then return stage_vehicle(player,sessions[player]) end
     if mode=='stop' then

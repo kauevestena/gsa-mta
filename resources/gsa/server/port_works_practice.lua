@@ -2,11 +2,13 @@
 local W = GSA.port_works_review
 local T = GSA.port_works_transfer
 
+local worksite = 'port_clandestine_perimeter'
 local mocks = {
-    gap = {{89, 91, 90, 90}, 1, 8000},
-    even = {{90, 90, 90, 90}, 1, 8000},
-    office = {{100, 100, 100, 100}, 0, 10000},
-    field = {{100, 100, 100, 100}, 1, 10000}
+    gap = {rows={89, 91, 90, 90}, field=true, calibrated=true, points=8000},
+    even = {rows={90, 90, 90, 90}, field=true, calibrated=true, points=8000},
+    office = {rows={100, 100, 100, 100}, points=10000},
+    uncalibrated = {rows={100, 100, 100, 100}, field=true, calibrated=false, points=10000},
+    field = {rows={100, 100, 100, 100}, field=true, calibrated=true, points=10000}
 }
 
 local function tell(player, message)
@@ -38,7 +40,7 @@ addCommandHandler('gsaworkspractice', function(player, _, ...)
     local mode = ...
     if select('#', ...) == 0 then
         tell(player, 'Ghost Construction practice: would you accept a perimeter with 360 of its 400 cells covered? This drill does not affect the campaign.')
-        tell(player, 'Compare /gsaworkspractice gap and even, then office, field, transfer and moved. Coverage and protected transfer are separate checks.')
+        tell(player, 'Compare /gsaworkspractice gap and even, then office, uncalibrated and field. Use transfer and moved to try the countdown.')
         return
     end
     if select('#', ...) == 1 and (mode == 'transfer' or mode == 'moved') then
@@ -47,22 +49,34 @@ addCommandHandler('gsaworkspractice', function(player, _, ...)
     end
     local example = type(mode) == 'string' and mocks[mode]
     if select('#', ...) ~= 1 or not example then
-        tell(player, 'Use /gsaworkspractice [gap|even|office|field|transfer|moved].')
+        tell(player, 'Use /gsaworkspractice [gap|even|office|uncalibrated|field|transfer|moved].')
         return
     end
 
-    local rows, uploads, points = example[1], example[2], example[3]
+    local rows = example.rows
+    -- The classroom cloud is fixed. Ask the original field-upload filter
+    -- which of these prepared, already-protected batches would qualify.
+    local batches = {{id='practice-office', slices={{rack_calibrated=true, ranges_corridor=worksite}}}}
+    if example.field then
+        batches[2] = {id='practice-field', field_pad=0,
+            slices={{rack_calibrated=example.calibrated, ranges_corridor=worksite}}}
+    end
+    local uploads = assert(W.field_upload_count(batches))
     local totals = {100, 100, 100, 100}
     local report = W.review({covered=rows, total=totals, base_cloud_passed=true,
-        qualifying_field_uploads=uploads, protected_batches=1, eligible_points=points})
+        qualifying_field_uploads=uploads, protected_batches=#batches, eligible_points=example.points})
     local total = rows[1] + rows[2] + rows[3] + rows[4]
-    tell(player, string.format('Covered: %d/400 | south %d/100, east %d/100, north %d/100, west %d/100 | protected field uploads: %d.',
+    tell(player, string.format('Covered: %d/400 | south %d/100, east %d/100, north %d/100, west %d/100 | qualifying field uploads: %d.',
         total, rows[1], rows[2], rows[3], rows[4], uploads))
     if report.delivery_passed then
         tell(player, 'Pass in this exercise. Each side reaches at least 90%, and the protected field upload is present. No campaign credit.')
     elseif not report.cloud_passed then
         tell(player, 'Recollect the ' .. table.concat(report.short_sides, ', ') .. ' side: each side must reach 90%. The overall total does not fill a gap.')
     elseif not report.field_upload_passed then
-        tell(player, 'The cloud passes, but an Office-only batch cannot replace a calibrated, protected field upload.')
+        if example.field then
+            tell(player, 'The cloud passes and the field batch is protected, but its rack was not calibrated. It does not count as a field upload.')
+        else
+            tell(player, 'The cloud passes, but an Office-only batch cannot replace a calibrated, protected field upload.')
+        end
     end
 end)

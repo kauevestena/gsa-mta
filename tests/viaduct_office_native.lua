@@ -67,18 +67,20 @@ local function inspect(store,protected,mode,done)
 end
 addEventHandler('onResourceStart',resourceRoot,function()
     setTimer(function()
-        local found,tunnel,review,stop=false,false,false,false
+        local found,tunnel,review,stop,walk=false,false,false,false,false
         for _,name in pairs(getCommandHandlers(getThisResource())) do
             if name=='gsaviaductpractice' then found=true end
             if name=='gsatunnelpractice' then tunnel=true end
             if name=='gsatunnelreview' then review=true end
             if name=='gsatunnelstop' then stop=true end
+            if name=='gsatunnelwalk' then walk=true end
         end
-        assert(found and tunnel and review and stop and #getElementsByType('player')==0)
+        assert(found and tunnel and review and stop and walk and #getElementsByType('player')==0)
         outputServerLog('gsaviaductpractice registered on native server')
         outputServerLog('gsatunnelpractice registered on native server')
         outputServerLog('gsatunnelreview registered on native server')
         outputServerLog('gsatunnelstop registered on native server')
+        outputServerLog('gsatunnelwalk registered on native server')
         local west,east=distill('west',baseline),distill('east',last_cell)
         Sql.open(function(ok,bind)
             assert(ok)

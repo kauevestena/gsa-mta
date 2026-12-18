@@ -10,6 +10,7 @@ local EAST_OFFSET, NORTH_OFFSET, UP_OFFSET = 4, -7.6, 4
 local STATION_STEP, LAST_STATION = 10, 24
 local STATION_FIRST = WEST_PORTAL + 4
 local ZUPT_MAX_AGE_S = 0.061
+local PORTAL_RADIUS_M = 2
 local atan2 = math.atan2 or math.atan
 
 local function finite(x)
@@ -42,6 +43,21 @@ local function portal_at(e, n, u, radius)
     return nil
 end
 
+-- Position-only field orientation. This does not observe a range or a ZUPT.
+function Pose.portal_walk_layout()
+    return {span_m=EAST_PORTAL-WEST_PORTAL, radius_m=PORTAL_RADIUS_M}
+end
+
+function Pose.portal_walk_position(east, north, up)
+    if not finite(east) or not finite(north) or not finite(up) then return nil end
+    local span=EAST_PORTAL-WEST_PORTAL
+    return {
+        west_m=math.sqrt(east^2+north^2+up^2),
+        east_m=math.sqrt((east-span)^2+north^2+up^2),
+        portal=portal_at(WEST_PORTAL+east,CENTER_NORTH+north,100+up,PORTAL_RADIUS_M),
+    }
+end
+
 -- Adapted from CityPortTunnel.ObserveTunnelRanges and PortTunnelSurvey.Observe.
 -- A caller may pass authoritative navigation timestamps; being near a mouth
 -- alone cannot create a stop tag. This is not the physical stop detector.
@@ -59,7 +75,7 @@ function Pose.capture(position, heading_rad, tick, navigation)
         and finite(navigation.last_zupt_time_s) then
         -- The capture adapter rejects a future timestamp as absent evidence.
         local age = navigation.estimate_time_s - navigation.last_zupt_time_s
-        if age >= 0 and age <= ZUPT_MAX_AGE_S then portal = portal_at(e, n, u, 2) end
+        if age >= 0 and age <= ZUPT_MAX_AGE_S then portal = portal_at(e, n, u, PORTAL_RADIUS_M) end
     end
     local station = nearest_station(e)
     local origin = station_origin(station)

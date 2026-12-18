@@ -335,7 +335,7 @@ local unavailable_chapters = {
         'Offload in the field. In the Office, apply the rain filter to the protected observations. It uses intensity and support from nearby returns, not hidden weather labels.',
         'If the filter is the only missing step, reprocess the same upload. If sections still have gaps, recollect them and upload again. Try the separate /gsarainpractice drill.'
     }},
-    ['HIST-09'] = {title = 'Serra Boundary Survey', brief = {
+    ['HIST-09'] = {title = 'Grilleiros in the Rearview', subtitle = 'Serra Boundary Survey', brief = {
         'City Hall commissions Elias to survey six suspected moved boundary marks. Mestre Bastos leads the briefing.',
         'Compare the field readings with the historical cadastre and report discrepancies. Do not overwrite the recorded marks.',
         'The original Act 2 closes at approved Office delivery, not in the field. Try the separate /gsaserrapractice drill.'
@@ -360,7 +360,8 @@ local function answerUnavailableChapter(player, mission, showBrief)
     local chapter = unavailable_chapters[mission]
     if not chapter then return false end
     if isElement(player) and getElementType(player) == 'player' then
-        tell(player, string.format('%s: %s is not playable in MTA yet.', mission, chapter.title))
+        local label = chapter.subtitle and (chapter.title .. ' · ' .. chapter.subtitle) or chapter.title
+        tell(player, string.format('%s: %s is not playable in MTA yet.', mission, label))
         if showBrief and chapter.brief then
             for _, line in ipairs(chapter.brief) do tell(player, line) end
         end

@@ -167,7 +167,8 @@ print('GSA_MTA_HIST08_REFERENCE_BRIEF_PASS original rain recovery and no mission
 chat = {}
 
 commands.gsastory(player, 'gsastory', 'hist-09')
-assert(#chat == 4 and chat[1].message:find('not playable in MTA yet', 1, true)
+assert(#chat == 4 and chat[1].message:find(
+    'HIST-09: Grilleiros in the Rearview · Serra Boundary Survey is not playable in MTA yet.', 1, true)
     and chat[2].message:find('City Hall', 1, true) and chat[2].message:find('Mestre Bastos', 1, true)
     and chat[3].message:find('Do not overwrite', 1, true)
     and chat[4].message:find('approved Office delivery', 1, true))
@@ -176,6 +177,7 @@ commands.gsastorystart(guest, 'gsastorystart', 'HIST-09', 'calm')
 assert(#chat == 5 and chat[5].recipient == guest and chat[5].message == chat[1].message)
 assert(writes == before_tunnel_writes and GSA.codec.encode(player.account) == tunnel_player_bytes
     and GSA.codec.encode(guest.account) == tunnel_guest_bytes)
+print('GSA_MTA_HIST09_STORY_TITLE_PASS original title and survey subtitle; no mission writes')
 chat = {}
 
 local ghost_account_bytes = GSA.codec.encode(player.account)

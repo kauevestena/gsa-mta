@@ -1,6 +1,7 @@
 -- A comparison of prepared evidence, not a live mission or settlement path.
 local F = GSA.finale_sector_review
 local G = GSA.finale_sector_geometry
+local Field = GSA.finale_sector_field
 local old, port, waterfront, serra =
     'final_sector_old_center', 'final_sector_port', 'final_sector_waterfront', 'final_sector_serra'
 
@@ -31,12 +32,28 @@ local function practice_pad(player, horizontal, vertical)
     tell(player, 'This checks position only. No evidence is recorded, uploaded or credited.')
 end
 
+local function practice_batch(player, same)
+    local pad = same and old or port
+    local state = {contract='HIST-11', area='sao_datum_final_corridors', product='pavement_profile',
+        mode='van', state='collecting', speed_m_s=0.5, now_s=100, expires_s=100,
+        first_slice_corridor=old, pending_lidar_returns=12}
+    local at = G.anchors(pad).upload
+    local eligible = Field.offload_sector(state, at)
+    tell(player, 'Prepared batch: 12 Old Center returns. The van is at the ' ..
+        (same and 'Old Center' or 'Port') .. ' pad at 0.50 m/s.')
+    if eligible == old then
+        tell(player, 'Matching pad: the batch qualifies to request offload. This exercise protects nothing and leaves the returns pending.')
+    else
+        tell(player, 'Wrong pad: Port cannot relabel an Old Center batch. Keep the returns pending and go back to Old Center.')
+    end
+end
+
 addCommandHandler('gsafinalepractice', function(player, _, ...)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
     local mode, horizontal, vertical = ...
     if select('#', ...) == 0 then
         tell(player, 'Arnaldo | Great Survey practice: four batches arrived from the contracted roads. Do they cover all four sectors? This drill does not affect the campaign.')
-        tell(player, 'Try before, after or profile for Office practice. Try /gsafinalepractice pad 3 4 for the separate 3D upload-position check.')
+        tell(player, 'Try before, after or profile for Office practice, pad 3 4 for position, or same-sector and other-sector to check a pending batch.')
         return
     end
     if mode == 'pad' then
@@ -44,8 +61,12 @@ addCommandHandler('gsafinalepractice', function(player, _, ...)
         practice_pad(player, horizontal, vertical)
         return
     end
+    if select('#', ...) == 1 and (mode == 'same-sector' or mode == 'other-sector') then
+        practice_batch(player, mode == 'same-sector')
+        return
+    end
     if select('#', ...) ~= 1 or (mode ~= 'before' and mode ~= 'after' and mode ~= 'profile') then
-        tell(player, 'Use /gsafinalepractice [before|after|profile] or /gsafinalepractice pad <horizontal_m> <vertical_m>.')
+        tell(player, 'Use /gsafinalepractice [before|after|profile], pad <horizontal_m> <vertical_m>, same-sector or other-sector.')
         return
     end
     local batches = {}

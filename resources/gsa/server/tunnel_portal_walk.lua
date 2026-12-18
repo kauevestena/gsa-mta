@@ -2,7 +2,7 @@
 -- authored tunnel, a native LiDAR scan, a ZUPT, or an upload/campaign receipt.
 local Pose = GSA.tunnel_pose
 local sessions = {}
-local usage = 'Use /gsatunnelwalk <start|status|park|stop>. Start outdoors on clear ground.'
+local usage = 'Use /gsatunnelwalk <start|align|status|park|stop>. Start outdoors on clear ground.'
 local function say(player,message)
     outputChatBox('[GSA Tunnel Walk] '..message,player,180,230,255)
 end
@@ -23,7 +23,7 @@ local function place(player,session,layout)
     -- Original portal marks are orange; the blue station only teaches
     -- the separate offload location. It is never a stop or upload here.
     for _,marker in ipairs({{0,230,159,55},{layout.span_m,230,159,55},{layout.midpoint_offset_m,85,181,221}}) do
-        local blip=createBlip(session.x+marker[1],session.y,session.z,0,2,
+        local blip=createBlip(session.x+session.east_x*marker[1],session.y+session.east_y*marker[1],session.z,0,2,
             marker[2],marker[3],marker[4],255,0,290,player)
         if blip then session.blips[#session.blips+1]=blip end
         if not blip or not setElementDimension(blip,session.dimension) then
@@ -37,6 +37,26 @@ local function place(player,session,layout)
     return true
 end
 local function finite(v) return type(v)=='number' and v==v and math.abs(v)<math.huge end
+
+local function position_in_course(session,x,y,z)
+    local dx,dy=x-session.x,y-session.y
+    return Pose.portal_walk_position(dx*session.east_x+dy*session.east_y,
+        dy*session.east_x-dx*session.east_y,z-session.z)
+end
+
+local function aligned_axis(player,dimension)
+    local vehicle=getPedOccupiedVehicle(player)
+    if not isElement(vehicle) or getVehicleOccupant(vehicle,0)~=player
+        or getElementInterior(vehicle)~=0 or getElementDimension(vehicle)~=dimension then return nil end
+    -- MTA's matrix second row is the vehicle forward direction. Project it
+    -- onto the map plane, so road grade never tilts or stretches the course.
+    local matrix=getElementMatrix(vehicle,false)
+    local row=type(matrix)=='table' and matrix[2]
+    if type(row)~='table' or not finite(row[1]) or not finite(row[2]) then return nil end
+    local length=math.sqrt(row[1]^2+row[2]^2)
+    if not finite(length) or length<0.1 then return nil end
+    return row[1]/length,row[2]/length
+end
 
 -- Server position and velocity are a standstill rehearsal, not the
 -- instrument's IMU, wheel measurement, or protected portal capture.
@@ -52,7 +72,7 @@ local function parked_sample(player, session, vehicle, initial)
     if not finite(x) or not finite(y) or not finite(z)
         or not finite(vx) or not finite(vy) or not finite(vz)
         or math.sqrt(vx*vx+vy*vy+vz*vz)*50 >= 0.05 then return nil end
-    local pos=Pose.portal_walk_position(x-session.x,y-session.y,z-session.z)
+    local pos=position_in_course(session,x,y,z)
     if not pos or pos.portal==nil then return nil end
     if initial and (initial.portal~=pos.portal
         or (x-initial.x)^2+(y-initial.y)^2+(z-initial.z)^2 > 0.10^2) then return nil end
@@ -104,7 +124,7 @@ end
 addCommandHandler('gsatunnelwalk',function(player,_,...)
     if not isElement(player) or getElementType(player)~='player' then return end
     local mode=...
-    if select('#',...)~=1 or mode~='start' and mode~='status' and mode~='stop' and mode~='park' then
+    if select('#',...)~=1 or mode~='start' and mode~='align' and mode~='status' and mode~='stop' and mode~='park' then
         return say(player,usage)
     end
     if mode=='stop' then
@@ -120,12 +140,20 @@ addCommandHandler('gsatunnelwalk',function(player,_,...)
     if not finite(dimension) or not finite(x) or not finite(y) or not finite(z) then
         return say(player,'Position not available.')
     end
-    if mode=='start' then
+    if mode=='start' or mode=='align' then
+        local ex,ey=1,0
+        if mode=='align' then
+            ex,ey=aligned_axis(player,dimension)
+            if not ex then return say(player,'As the driver, point the vehicle along clear, level ground before using align.') end
+            x,y,z=getElementPosition(getPedOccupiedVehicle(player))
+            if not finite(x) or not finite(y) or not finite(z) then return say(player,'Position not available.') end
+        end
         clear(player)
         local layout=Pose.portal_walk_layout()
-        local session={x=x,y=y,z=z,dimension=dimension,blips={},rehearsed={}}
+        local session={x=x,y=y,z=z,east_x=ex,east_y=ey,dimension=dimension,blips={},rehearsed={}}
         sessions[player]=session
-        say(player,string.format('West anchored here; east %.0f m along map +X at the same height. This is a practice translation, not a road route.',layout.span_m))
+        local direction=mode=='align' and 'ahead along the starting vehicle heading' or 'along map +X'
+        say(player,string.format('West anchored here; east %.0f m %s at the same height. This is practice, not a road route.',layout.span_m,direction))
         return say(player,place(player,session,layout) and
             'Private radar: orange portal stops, blue midpoint offload reference. Use status for distances. Nothing is uploaded.' or
             'Radar unavailable. Status still gives distances to both portals and the blue midpoint.')
@@ -136,7 +164,7 @@ addCommandHandler('gsatunnelwalk',function(player,_,...)
         return say(player,'No walk-through here. Use /gsatunnelwalk start.')
     end
     if mode=='park' then return rehearse_park(player,session) end
-    local result=Pose.portal_walk_position(x-session.x,y-session.y,z-session.z)
+    local result=position_in_course(session,x,y,z)
     if not result then return say(player,'Position not available.') end
     say(player,string.format('3D distance (rounded): west %.3f m, east %.3f m, blue midpoint %.3f m.',
         result.west_m,result.east_m,result.blue_m))

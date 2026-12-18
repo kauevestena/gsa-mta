@@ -192,6 +192,8 @@ Use `/gsafinalepractice other-sector` then `/gsafinalepractice same-sector` to h
 
 The internal Office review can now give separate cloud and pavement results from the same protected, georeferenced sector slices. Cloud duplicate removal does not change the retained pavement fit inputs. A missing independent cloud patch still fails the sector when pavement passes; a passing cloud still cannot compensate for missing pavement stations. This is a review function, not live finale capture, offload, or settlement.
 
+Recorded finale slices can now be reconstructed from their stored station ranges, polar LiDAR returns and capture-time mount, not stored ground-truth positions. The same review also retains a synchronized downward-camera frame when its calibrated slice has no LiDAR returns. A replay accepts already-protected batches only; this does not start a live survey or create protected data.
+
 The original's optional point-cloud view after the finale samples the city scene, not the player's collected or protected LiDAR. It is a display filter, not a scientific product. In MTA the distinction is explained in the briefing; the display mode is not implemented.
 
 The server core also reproduces the [original four-strip geometry](https://github.com/kauevestena/gsa-spec/blob/414d9e42674edb6992dccbca875b5e0752ac60dc/specs/hist-11-sector-geometry-reference.md): the surveyed surface, driving height, independent check locations, and separate three-dimensional upload radius. It does not place the strips in the game world or connect them to the practice drill.

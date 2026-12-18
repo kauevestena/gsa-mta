@@ -1,11 +1,18 @@
 local resource = assert(arg[1])
 dofile(resource .. '/core/port_works_review.lua')
-local messages, command, reviewed = {}, nil, {}
+dofile(resource .. '/core/port_works_transfer.lua')
+local messages, command, reviewed, transfers = {}, nil, {}, {}
 local a, b, vehicle = {kind='player'}, {kind='player'}, {kind='vehicle'}
 local review = GSA.port_works_review.review
 GSA.port_works_review.review = function(input)
     reviewed[#reviewed+1] = input
     return review(input)
+end
+local advance = GSA.port_works_transfer.advance
+GSA.port_works_transfer.advance = function(state, obs)
+    local next_state, status, pad = advance(state, obs)
+    transfers[#transfers+1] = {status, pad}
+    return next_state, status, pad
 end
 function addCommandHandler(name, handler)
     assert(name == 'gsaworkspractice' and not command)
@@ -36,8 +43,8 @@ local function must(text, phrase) assert(text:find(phrase, 1, true), text) end
 run(false, 0, 'field')
 run(vehicle, 0, 'field')
 must(run(a, 2), '360 of its 400 cells covered')
-must(run(b, 1, 'start'), '[gap|even|office|field]')
-must(run(a, 1, 'field', 'extra'), '[gap|even|office|field]')
+must(run(b, 1, 'start'), '[gap|even|office|field|transfer|moved]')
+must(run(a, 1, 'field', 'extra'), '[gap|even|office|field|transfer|moved]')
 assert(#reviewed == 0)
 local gap, even = run(a, 2, 'gap'), run(b, 2, 'even')
 local office, field = run(a, 2, 'office'), run(b, 2, 'field')
@@ -54,3 +61,20 @@ assert(reviewed[1].covered[1] == 89 and reviewed[2].covered[1] == 90
     and reviewed[3].qualifying_field_uploads == 0 and reviewed[4].qualifying_field_uploads == 1)
 assert(run(b, 2, 'gap') == gap and run(a, 2, 'field') == field)
 print('GSA_MTA_PORT_WORKS_PRACTICE_PASS private paired coverage and upload witnesses')
+local n = #reviewed
+local stayed = run(a, 2, 'transfer')
+local moved = run(b, 2, 'moved')
+must(stayed, '0.50 m/s, the allowed limit')
+must(stayed, 'requests a commit')
+must(stayed, 'does not protect the batch')
+must(moved, 'At 0.51 m/s the transfer is interrupted')
+must(moved, 'returns are still pending')
+must(moved, 'all four seconds')
+assert(#reviewed == n and #transfers == 6)
+assert(transfers[1][1] == 'started' and transfers[2][1] == 'running'
+    and transfers[3][1] == 'request_commit' and transfers[3][2] == 0)
+assert(transfers[4][1] == 'started' and transfers[5][1] == 'running'
+    and transfers[6][1] == 'interrupted')
+must(run(a, 1, 'transfer', 'extra'), '[gap|even|office|field|transfer|moved]')
+assert(#transfers == 6)
+print('GSA_MTA_PORT_WORKS_FIELD_DRILL_PASS')

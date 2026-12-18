@@ -1,5 +1,5 @@
 local root, inputs, expected = assert(arg[1]), assert(arg[2]), assert(arg[3])
-for _, name in ipairs({'codec','finale_sector_geometry','finale_sector_strip_support',
+for _, name in ipairs({'codec','finale_sector_geometry','finale_sector_office_preparation','finale_sector_strip_support',
         'finale_sector_pavement_fit','finale_sector_pavement_qc','finale_sector_pavement_replay'}) do
     dofile(root..'/core/'..name..'.lua')
 end
@@ -47,6 +47,34 @@ for i, case in ipairs(source.cases) do
     local held_lidar, held_camera = J.encode(lidar), J.encode(camera)
     local actual = F.review(s.id,lidar,camera)
     assert(J.encode(lidar) == held_lidar and J.encode(camera) == held_camera, 'modified saved records')
+    -- Every camera observation is protected independently of whether its
+    -- slice has any LiDAR returns. Add witnesses that should not change QC.
+    local slices = {{rack_needs_calibration=false,samples=lidar}}
+    for _, frame in ipairs(camera) do
+        slices[#slices+1] = {rack_needs_calibration=false,samples={},pavement_frame=frame}
+    end
+    local e, n = s.start_east_m + 55.5, s.north_m
+    slices[#slices+1] = {rack_needs_calibration=false,samples={
+        {position_enu_m={e,n,s.base_up_m},synthetic_rain=true},
+        {position_enu_m={e,n,s.base_up_m + .401},synthetic_rain=false},
+    }}
+    local bad = {rack_needs_calibration=true,samples=lidar,pavement_frame=camera[1]}
+    local archive = {protected_batches={{sector='final_sector_port',slices=slices},
+        {sector=s.id,slices={bad}}},pending_batches={{sector=s.id,slices=slices}}}
+    local pending = F.review_protected(s.id, archive.protected_batches)
+    assert(pending.uploaded and pending.retained_returns == 0 and pending.retained_frames == 0
+        and pending.pavement.covered == 0 and not pending.pavement.passes, 'counted pending or uncalibrated evidence')
+    local no_upload = F.review_protected(s.id, {archive.protected_batches[1]})
+    assert(not no_upload.uploaded and no_upload.pavement.covered == 0, 'wrong sector or pending batch counted')
+    archive.protected_batches[3] = archive.pending_batches[1]
+    archive.pending_batches = {}
+    local saved = J.encode(archive)
+    local protected = F.review_protected(s.id, archive.protected_batches)
+    assert(J.encode(archive) == saved, 'modified protected custody')
+    assert(protected.uploaded and protected.retained_returns == #lidar and protected.retained_frames == #camera)
+    assert(J.encode(protected.pavement) == J.encode(actual.pavement)
+        and J.encode(protected.measurements) == J.encode(actual.measurements)
+        and J.encode(protected.support_gaps) == J.encode(actual.support_gaps), 'changed prepared verdict')
     local verdict = actual.pavement
     assert(verdict.passes == want.passes and verdict.covered == want.covered
         and verdict.coverage == want.coverage and J.encode(verdict.failure_keys) == J.encode(want.failure_keys),case.id)
@@ -68,3 +96,4 @@ for i, case in ipairs(source.cases) do
         and math.abs(verdict.rmse[4]-(target.noisy_observation.simulated_iri_m_per_km-1.2)/norm) < 5e-10)
 end
 print('GSA_MTA_FINALE_PAVEMENT_REPLAY_PASS two prepared sector verdicts')
+print('GSA_MTA_FINALE_PROTECTED_PAVEMENT_PASS two sector verdicts')

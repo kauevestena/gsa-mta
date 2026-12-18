@@ -1,6 +1,7 @@
 local resource = assert(arg[1])
 dofile(resource .. '/core/finale_sector_review.lua')
 dofile(resource .. '/core/finale_sector_geometry.lua')
+dofile(resource .. '/core/finale_sector_office_preparation.lua')
 dofile(resource .. '/core/finale_sector_field.lua')
 dofile(resource .. '/core/finale_sector_cloud_grid.lua')
 dofile(resource .. '/core/finale_sector_cloud_planes.lua')

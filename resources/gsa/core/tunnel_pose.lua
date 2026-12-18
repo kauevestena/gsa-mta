@@ -82,6 +82,19 @@ function Pose.bind_authored_site(wx,wy,wz,east_x,east_y)
     end
 end
 
+-- Original car capture uses the terrain-following reference h=100 m
+-- in Harbor Tunnel, not the 99.575 m mesh floor or a native van's body
+-- center. Only an independently grounded sample may take this path.
+-- The raw authored-site frame above still preserves an explicit height.
+function Pose.bind_authored_ground_track(wx,wy,east_x,east_y)
+    local transform=Pose.bind_authored_site(wx,wy,0,east_x,east_y)
+    if not transform then return nil end
+    return function(x,y,forward_x,forward_y,grounded)
+        if grounded~=true then return nil end
+        return transform(x,y,0,forward_x,forward_y)
+    end
+end
+
 -- Adapted from CityPortTunnel.ObserveTunnelRanges and PortTunnelSurvey.Observe.
 -- A caller may pass authoritative navigation timestamps; being near a mouth
 -- alone cannot create a stop tag. This is not the physical stop detector.

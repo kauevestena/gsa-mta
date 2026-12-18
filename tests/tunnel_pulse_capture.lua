@@ -108,3 +108,38 @@ assert(C.record_at_site(world_b,123,'lidar-bench',-130,40,200,0,0,rack,nav,true,
 assert(C.record_at_site(world_a,123,'lidar-bench',163,0,20,0,1,rack,nav,true,
     function() error('outside transformed lane reached sampler') end)==nil)
 print('GSA_MTA_TUNNEL_AUTHORED_CAPTURE_PACKET_PASS')
+
+-- The original driveable surface returns h=100 inside the Harbor area.
+-- Using the render deck would bias both station ranges and raw beam hits.
+local Pose=GSA.tunnel_pose
+local ground_a=assert(Pose.bind_authored_ground_track(40,-5,1,0))
+local ground_b=assert(Pose.bind_authored_ground_track(-130,40,.6,.8))
+assert(Pose.bind_authored_ground_track(0,0,0,0)==nil)
+local ga=assert(C.record_on_ground_track(ground_a,123,'lidar-bench',163,-5,0,1,true,rack,nav,true,sampler))
+local gb=assert(C.record_on_ground_track(ground_b,123,'lidar-bench',-130+.6*123,40+.8*123,-.8,.6,true,
+    rack,nav,true,sampler))
+local deck_pose=assert(C.record_at_site(world_a,123,'lidar-bench',163,-5,20-.425,0,1,rack,nav,true,sampler))
+local pose,heading=ground_a(163,-5,0,1,true)
+assert(pose[1]==500779 and pose[2]==7401820 and pose[3]==100)
+near(heading,math.pi/2,1e-12)
+for _,key in ipairs({'origin','east','north','up'}) do
+    near(ga.tunnel_ranges.front[key],ar.tunnel_ranges.front[key],1e-8)
+    near(ga.tunnel_ranges.front[key],gb.tunnel_ranges.front[key],1e-8)
+    near(ga.tunnel_ranges.rear[key],gb.tunnel_ranges.rear[key],1e-8)
+end
+for i,beam in ipairs(ga.returns) do
+    near(beam.range_m,ar.returns[i].range_m,1e-8)
+    near(beam.range_m,gb.returns[i].range_m,1e-8)
+    assert(beam.range_m>deck_pose.returns[i].range_m+0.40)
+end
+assert(ga.position_enu_m==nil and ga.world_pose==nil and ga.tunnel_ranges.zupt_portal==nil)
+local function invalid(x,y,fx,fy,on_ground)
+    return C.record_on_ground_track(ground_a,123,'lidar-bench',x,y,fx,fy,on_ground,
+        rack,nav,true,function() error('invalid ground sample reached sampler') end)
+end
+assert(invalid(163,-5,0,1,false)==nil and invalid(163,-5,0,1,nil)==nil
+   and invalid(163,-5,0,1,1)==nil and invalid(163,-5,0,0,true)==nil
+   and invalid(163,0,0,1,true)==nil)
+local at_west=assert(C.record_on_ground_track(ground_a,123,'lidar-bench',40,-5,1,0,true,rack,nil,false,sampler))
+assert(at_west.tunnel_ranges.zupt_portal==nil,'grounded is not a standstill')
+print('GSA_MTA_TUNNEL_GROUND_TRACK_PACKET_PASS')

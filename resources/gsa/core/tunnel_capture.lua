@@ -92,3 +92,14 @@ function Capture.record_at_site(site,tick,profile_id,x,y,z,forward_x,forward_y,r
     if not at then return nil end
     return Capture.record(tick,profile_id,at,yaw,rack,nav_state,weather_rain,sample_pulse)
 end
+
+-- Server-only equivalent of the original terrain-following vehicle
+-- reference. Do not call with an inferred/client-asserted ground flag.
+-- Grounded only gates pose choice; it never supplies navigation evidence.
+function Capture.record_on_ground_track(track,tick,profile_id,x,y,forward_x,forward_y,grounded,
+        rack,nav_state,weather_rain,sample_pulse)
+    if type(track)~='function' or grounded~=true then return nil end
+    local at,yaw=track(x,y,forward_x,forward_y,grounded)
+    if not at then return nil end
+    return Capture.record(tick,profile_id,at,yaw,rack,nav_state,weather_rain,sample_pulse)
+end

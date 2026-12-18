@@ -180,7 +180,7 @@ def prepare(archive_path, expected, scratch):
 
 def prepare_viaduct(scratch, spec, revision):
     """Extend only the disposable resource with committed fixtures and code."""
-    pin = "df0fd6c5533d8317a41377ca21cbf514a82b033a"
+    pin = "37290f938c5739dbeb6516455595b16559c3914b"
     rev = subprocess.check_output(["/usr/bin/git", "-C", spec, "rev-parse", "HEAD"], text=True).strip()
     if rev != pin:
         raise ValueError("native viaduct smoke requires gsa-spec " + pin)

@@ -354,3 +354,56 @@ for _,fault in ipairs({'revision','account','marker','storage','missing_marker',
     end
 end
 print('GSA_MTA_FINALE_PROTECTED_BATCH_REVIEW_PASS sealed inputs, exact separate QC, stale selection returns no result')
+
+-- Preserve the recorded upload order, even when several candidate
+-- batches are from other sectors. A plan never asserts any receipt.
+local a,b,c=copy(other_identity),copy(identity),copy(other_identity)
+a.id,b.id,c.id='ordered-port-a','ordered-old-b','ordered-port-c'
+local manifest={[3]=c,[1]=a,[2]=b}
+local function planning(src,sector,limit,live)
+    local worker=assert(Office.begin_plan(src,a.assignment_id,sector,'office-a',hash_bytes,live or function() return true end))
+    assert(worker.step(0)=='invalid_budget' and worker.step(Office.max_plan_step+1)=='invalid_budget')
+    for loops=1,1000 do
+        local status,plan=worker.step(limit)
+        if status~='progress' then
+            assert(worker.step(limit)=='closed')
+            return status,plan,loops
+        end
+    end
+    error('manifest plan did not finish')
+end
+for _,limit in ipairs({1,7,64}) do
+    local status,plan,steps=planning(manifest,port,limit)
+    assert(status=='complete' and plan.scope=='manifest_plan_only' and plan.sector==port
+        and plan.revision=='office-a' and plan.contract_return_count==66 and #plan.expected==2
+        and plan.expected[1].id==a.id and plan.expected[2].id==c.id and not plan.review and not plan.passes)
+    assert(plan.expected[1]~=a and plan.expected[2]~=c)
+    if limit==1 then assert(steps==8) end
+    local missing,empty=planning(manifest,'final_sector_waterfront',limit)
+    assert(missing=='complete' and #empty.expected==0 and empty.contract_return_count==66)
+end
+local function bad(src,want)
+    local status,result=planning(src,port,1)
+    assert(status==(want or 'invalid_manifest') and not result)
+end
+bad({[1]=a,[3]=c})
+bad({a,b,c,unexpected=true})
+bad({a,b,a})
+local outsider=copy(c); outsider.assignment_id='other-assignment'
+bad({a,b,outsider})
+local cap={}
+for i,count in ipairs({48000,48000,48000,16000}) do
+    cap[i]=copy(a); cap[i].id='capacity-'..i; cap[i].return_count=count; cap[i].storage_units=count/1000
+end
+local accepted,full=planning(cap,port,2)
+assert(accepted=='complete' and full.contract_return_count==160000 and #full.expected==4)
+cap[4].return_count,cap[4].storage_units=16001,17
+bad(cap,'selection_too_large')
+local current_calls=0
+local stale,leak=planning(manifest,port,1,function(id,revision)
+    assert(id==a.assignment_id and revision=='office-a')
+    current_calls=current_calls+1
+    return current_calls<14
+end)
+assert(stale=='selection_changed' and not leak)
+print('GSA_MTA_FINALE_OFFICE_MANIFEST_PLAN_PASS dense ordered snapshot, exact inclusive cap, no stale or partial plan')

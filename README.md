@@ -150,7 +150,7 @@ Loop A seed 2 uses the campaign bicycle and surveys segments 01, 02 and 04. Use 
 
 The remaining original target selections are also available. Loop B on foot: seeds 1 (06/07/08), 5 (05/06/08), and 17 (05/06/07). Loop A on your owned bicycle: seeds 14 (01/03/04), 32 (02/03/04), and 62 (01/02/03). Use the seed prefix for every command. Every offer keeps its own field desk, protected batch and one-time award; an earlier upload on the same street cannot satisfy a new offer.
 
-For a separate City Hall drainage rehearsal, use `/gsacitydrainpractice`: seed 7 covers eastern manholes 07, 09, 11 and 12; seed 8 covers western manholes 01, 03, 04 and 05. Use the seed prefix for every action. Set the field desk with `start` on clear, level outdoor ground, follow the paired stations from `status`, and use `capture`. Redact the field copy, then return to the desk on foot for `offload` and `review`. Retakes do not change the protected copy until you offload again. This rehearsal uses a simulated camera and does not issue Coords, settle HIST-02 or unlock vehicles.
+For a separate City Hall drainage rehearsal, use `/gsacitydrainpractice`: seed 7 covers eastern manholes 07, 09, 11 and 12; seed 8 covers western manholes 01, 03, 04 and 05. Full-route seeds 21 and 22 cover all six eastern (07–12) or western (01–06) drains. Use the seed prefix for every action. Set the field desk with `start` on clear, level outdoor ground, follow the paired stations from `status`, and use `capture`. Redact the field copy, then return to the desk on foot for `offload` and `review`. Retakes do not change the protected copy until you offload again. This rehearsal uses a simulated camera and does not issue Coords, settle HIST-02 or unlock vehicles.
 
 
 

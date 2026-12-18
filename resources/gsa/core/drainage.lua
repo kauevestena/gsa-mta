@@ -26,6 +26,8 @@ end
 local optional_routes = {
     proc_drenagem_drainage_east_7 = optional('drainage_east', 16, {7,9,11,12}),
     proc_drenagem_drainage_west_8 = optional('drainage_west', 14, {1,3,4,5}),
+    proc_drenagem_drainage_east_21 = optional('drainage_east', 16, {7,8,9,10,11,12}),
+    proc_drenagem_drainage_west_22 = optional('drainage_west', 14, {1,2,3,4,5,6}),
 }
 
 local function offer_scope(offer_id)
@@ -256,8 +258,7 @@ function D.evaluate_optional(report, offer_id)
     return {status = 'approved'}
 end
 
--- Original playable City Hall settlement for the two pinned four-target
--- offers. The caller supplies elapsed game seconds, not a wall-clock delta.
+-- Original playable City Hall settlement for the pinned short and full routes. The caller supplies elapsed game seconds, not a wall-clock delta.
 -- This computes a quote; it cannot claim credit or change campaign state.
 function D.optional_quote(report, offer_id, elapsed_game_seconds)
     local offer = D.optional_offer(offer_id)

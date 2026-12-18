@@ -4,7 +4,9 @@ local D,J=GSA.drainage,GSA.codec
 local command='/gsacitydrainpractice'
 local offers={
     ['7']={id='proc_drenagem_drainage_east_7',key='gsa.practice.city_drainage.east_7.v1'},
-    ['8']={id='proc_drenagem_drainage_west_8',key='gsa.practice.city_drainage.west_8.v1'}
+    ['8']={id='proc_drenagem_drainage_west_8',key='gsa.practice.city_drainage.west_8.v1'},
+    ['21']={id='proc_drenagem_drainage_east_21',key='gsa.practice.city_drainage.east_21.v1'},
+    ['22']={id='proc_drenagem_drainage_west_22',key='gsa.practice.city_drainage.west_22.v1'}
 }
 
 local function tell(player, message)
@@ -67,7 +69,8 @@ local failures={
 addCommandHandler('gsacitydrainpractice',function(player,_,seed,verb,confirm)
     if not isElement(player) or getElementType(player)~='player' then return end
     if not offers[seed] then
-        tell(player,'Optional drainage practice: 7 east (07/09/11/12), 8 west (01/03/04/05). No career credit.')
+        tell(player,'Short drainage practice: 7 east (07/09/11/12), 8 west (01/03/04/05). No career credit.')
+        tell(player,'Full practice: 21 east (07–12), 22 west (01–06). The Office requires all six drains.')
         tell(player,'Use '..command..' 7 start on clear level outdoor ground; then status, capture, redact, offload or review.')
         return
     end
@@ -84,7 +87,7 @@ addCommandHandler('gsacitydrainpractice',function(player,_,seed,verb,confirm)
         if not save(account,offer.key,{version=1,field=field}) then
             tell(player,'Practice save not verified. Check status before retrying.'); return
         end
-        tell(player,'Practice route set. Collect paired views of all four assigned drains. No career credit.')
+        tell(player,string.format('Practice route set. Collect paired views of all %d assigned drains. No career credit.',#model.target_ids))
         verb='status'
         saved=getAccountData(account,offer.key)
     end
@@ -94,8 +97,8 @@ addCommandHandler('gsacitydrainpractice',function(player,_,seed,verb,confirm)
     local field=state.field
     if verb=='status' or verb==nil or verb=='start' then
         local report=D.inspect(field)
-        tell(player,string.format('%d/4 drains, %d/%d usable views; %d protected views.',
-            report.feature_count,report.usable_images,report.images,copy and #copy.exposures or 0))
+        tell(player,string.format('%d/%d drains, %d/%d usable views; %d protected views.',
+            report.feature_count,#model.target_ids,report.usable_images,report.images,copy and #copy.exposures or 0))
         if not same_site(player,field) then
             tell(player,'Return to the dimension and interior of the field desk.')
         elseif report.next_position then

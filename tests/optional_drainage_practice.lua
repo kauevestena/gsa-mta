@@ -23,7 +23,7 @@ function getPlayerAccount(p) return p.account end
 function isGuestAccount(a) return a.guest or false end
 function getAccountData(a,k) return a[k] or false end
 function setAccountData(a,k,v)
-    assert(k==key or k=='gsa.practice.city_drainage.west_8.v1')
+    assert(k==key or k=='gsa.practice.city_drainage.west_8.v1' or k=='gsa.practice.city_drainage.east_21.v1')
     if deny then return false end
     a[k]=v
     return true
@@ -85,5 +85,16 @@ issue(actor,'8','start','Practice route set.')
 assert(final==actor.account[key])
 e('cancel','Selected practice cleared','confirm')
 assert(not actor.account[key] and actor.account['gsa.practice.city_drainage.west_8.v1'])
+issue(actor,'21','start','all 6 assigned drains')
+issue(actor,'21','status','0/6 drains')
+for i=7,12 do
+    position(i,-2); issue(actor,'21','capture','west view saved')
+    position(i,2); issue(actor,'21','capture','east view saved')
+end
+actor.x=100
+issue(actor,'21','status','6/6 drains')
+issue(actor,'21','redact','Field batch redacted')
+issue(actor,'21','offload','Protected copy verified.')
+issue(actor,'21','review','6 drains, absolute 3D RMSE')
 assert(actor.account['gsa.story.hist02.survey.v1']=='unchanged story')
 print('GSA_MTA_DRAINAGE_COMMISSION_PRACTICE_PASS')

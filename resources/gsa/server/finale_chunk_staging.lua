@@ -1,8 +1,8 @@
--- Private staging for a sealed HIST-11 package. No Office reads, commit
--- marker, campaign receipt, command, or player-facing release here.
+-- Server-private storage for a sealed HIST-11 package. No Office reads,
+-- campaign receipt, command, or player-facing release here.
 local Store={}
 GSA.finale_chunk_staging=Store
-local Chunks=assert(GSA.finale_sector_chunks)
+local Chunks,J=assert(GSA.finale_sector_chunks),assert(GSA.codec)
 local DB=':/gsa-hist11-staging-v1.sqlite'
 local create_packages=[[
 CREATE TABLE IF NOT EXISTS staged_packages (
@@ -13,6 +13,11 @@ local create_chunks=[[
 CREATE TABLE IF NOT EXISTS staged_chunks (
  scope TEXT NOT NULL, batch TEXT NOT NULL, ordinal INTEGER NOT NULL, payload TEXT NOT NULL,
  PRIMARY KEY(scope,batch,ordinal)
+)]]
+local create_publications=[[
+CREATE TABLE IF NOT EXISTS published_packages (
+ scope TEXT NOT NULL, batch TEXT NOT NULL, digest TEXT NOT NULL,
+ body TEXT NOT NULL, stored_at REAL NOT NULL, PRIMARY KEY(scope,batch)
 )]]
 local reserve=[[
 INSERT OR IGNORE INTO staged_packages(scope,batch,digest) VALUES (?,?,?)
@@ -29,6 +34,16 @@ local staged=[[
 SELECT c.payload FROM staged_chunks c
 JOIN staged_packages p ON p.scope=c.scope AND p.batch=c.batch
 WHERE c.scope=? AND c.batch=? AND c.ordinal=? AND p.digest=?
+]]
+
+local publish=[[
+INSERT OR IGNORE INTO published_packages(scope,batch,digest,body,stored_at)
+SELECT ?,?,?,?,?
+WHERE EXISTS (SELECT 1 FROM staged_packages WHERE scope=? AND batch=? AND digest=?)
+AND (SELECT COUNT(*) FROM staged_chunks WHERE scope=? AND batch=?)=?
+]]
+local published=[[
+SELECT digest,body,stored_at FROM published_packages WHERE scope=? AND batch=?
 ]]
 
 local function query(db,done,sql,...)
@@ -97,6 +112,62 @@ local function begin(db,career,receipt,expected,done)
     end,reserve,scope,id,digest)
 end
 
+local function timestamp(t)
+    return type(t)=='number' and t>=0 and t<math.huge
+end
+
+-- Verify the persisted bytes, not a writer's provisional success flags.
+-- Rows are insert-once; the final statement also checks the exact count.
+-- A stale callback cannot report success. If it races the private marker
+-- insert, the next current attempt may retrieve that same stored instant.
+local function publish_durable(db,career,receipt,expected,stored_at,current,done)
+    if not key(career) or not timestamp(stored_at) or type(current)~='function' then
+        return done(nil,'invalid_publication')
+    end
+    local verify,reason=Chunks.verifier(receipt,expected,sha)
+    if not verify then return done(nil,reason) end
+    if not current() then return done(nil,'stale_lease') end
+    local id,digest=expected.id,expected.sha256
+    local scope=career..'/'..expected.assignment_id
+    local body,count=J.encode(receipt.manifest),#receipt.manifest.chunks
+
+    local function certify_stored(checked)
+        query(db,function(ok,rows)
+            if not ok then return done(nil,'database') end
+            if not current() then return done(nil,'stale_lease') end
+            local row=rows[1]
+            if not row or row.digest~=digest or row.body~=body or not timestamp(row.stored_at) then
+                return done(nil,'publication_unverified')
+            end
+            checked.durable=true
+            checked.stored_at=row.stored_at
+            done(checked)
+        end,published,scope,id)
+    end
+    local function verify_row(i)
+        if not current() then return done(nil,'stale_lease') end
+        if i>count then
+            local checked,error_name=verify.finish()
+            if not checked then return done(nil,error_name) end
+            query(db,function(ok)
+                if not ok then return done(nil,'database') end
+                if not current() then return done(nil,'stale_lease') end
+                certify_stored(checked)
+            end,publish,scope,id,digest,body,stored_at,scope,id,digest,scope,id,count)
+            return
+        end
+        query(db,function(ok,rows)
+            if not ok then return done(nil,'database') end
+            if not current() then return done(nil,'stale_lease') end
+            if not rows[1] then return done(nil,'missing_chunk') end
+            local valid,error_name=verify.push(i,rows[1].payload)
+            if not valid then return done(nil,error_name) end
+            verify_row(i+1)
+        end,staged,scope,id,i,digest)
+    end
+    verify_row(1)
+end
+
 function Store.open(done)
     local db=dbConnect('sqlite',DB,'','','share=0;batch=0;log=0')
     if not db then return done(false) end
@@ -104,7 +175,11 @@ function Store.open(done)
         if not first then destroyElement(db); return done(false) end
         query(db,function(second)
             if not second then destroyElement(db); return done(false) end
-            done(true,function(...) return begin(db,...) end,db)
+            query(db,function(third)
+                if not third then destroyElement(db); return done(false) end
+                done(true,function(...) return begin(db,...) end,db,
+                    function(...) return publish_durable(db,...) end)
+            end,create_publications)
         end,create_chunks)
     end,create_packages)
 end

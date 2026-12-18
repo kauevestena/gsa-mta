@@ -61,5 +61,41 @@ class FinaleStagingSQL(unittest.TestCase):
                 db.commit()
 
 
+    def test_only_complete_matching_package_gets_first_durable_instant(self):
+        with tempfile.TemporaryDirectory(prefix="gsa-finale-publication-") as directory:
+            path = Path(directory) / "qa.sqlite"
+            scope, batch = "career-a/finale-1", "batch-2"
+            body = "ordered manifest witness"
+            digest = sha256(body.encode()).hexdigest()
+            foreign = sha256(b"foreign manifest").hexdigest()
+
+            def publish(db, stamp, seal=digest, scope_name=scope, count=2):
+                return db.execute(SQL["publish"], (scope_name, batch, seal, body, stamp,
+                    scope_name, batch, seal, scope_name, batch, count)).rowcount
+
+            with closing(sqlite3.connect(path)) as db:
+                for statement in ("create_packages", "create_chunks", "create_publications"):
+                    db.execute(SQL[statement])
+                db.execute(SQL["reserve"], (scope, batch, digest))
+                for i, data in enumerate(("first", "second"), 1):
+                    if i == 2:
+                        self.assertEqual(publish(db, 11), 0)
+                        self.assertIsNone(db.execute(SQL["published"], (scope, batch)).fetchone())
+                    db.execute(SQL["stage"], (scope, batch, i, data, scope, batch, digest))
+                self.assertEqual(publish(db, 20, foreign), 0)
+                self.assertEqual(publish(db, 20, scope_name="career-b/finale-1"), 0)
+                self.assertEqual(publish(db, 20, count=1), 0)
+                self.assertEqual(publish(db, 20, count=3), 0)
+                self.assertEqual(publish(db, 23), 1)
+                self.assertEqual(publish(db, 90), 0)
+                db.commit()
+
+            with closing(sqlite3.connect(path)) as db:
+                self.assertEqual(db.execute(SQL["published"], (scope, batch)).fetchone(), (digest, body, 23))
+                self.assertIsNone(db.execute(SQL["published"], ("career-b/finale-1", batch)).fetchone())
+                self.assertEqual(publish(db, 100), 0)
+                self.assertEqual(db.execute(SQL["published"], (scope, batch)).fetchone(), (digest, body, 23))
+
+
 if __name__ == "__main__":
     unittest.main()

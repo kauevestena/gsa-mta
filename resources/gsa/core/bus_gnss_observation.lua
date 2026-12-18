@@ -28,3 +28,26 @@ function G.synthesize(sensor_time_s,truth_enu_m,sky,common_enu_m,unit_draw)
     return {time_s=sensor_time_s,profile='gnss_navigation',solution='observed',
         dop=dop,sigma_m=sigma,position_enu_m=observed}
 end
+
+-- Original Level 3 has conventional heading (dual antennas start at
+-- Level 5). A speed magnitude would incorrectly qualify reverse or slip.
+function G.synthesize_heading(sensor_time_s,truth_cw_from_north_rad,velocity_enu_mps,fix,unit_yaw_draw)
+    if not finite(sensor_time_s) or sensor_time_s<0 or not finite(truth_cw_from_north_rad)
+        or not vector(velocity_enu_mps) or type(fix)~='table' or fix.time_s~=sensor_time_s
+        or (fix.solution~='observed' and fix.solution~='unavailable') then
+        return nil,'invalid_heading_synthesis_inputs'
+    end
+    local turn=2*math.pi
+    local heading=truth_cw_from_north_rad%turn
+    local forward_speed=velocity_enu_mps[1]*math.sin(heading)+velocity_enu_mps[2]*math.cos(heading)
+    if not finite(forward_speed) then return nil,'invalid_heading_synthesis_inputs' end
+    if fix.solution=='unavailable' or forward_speed<.5 then
+        return {time_s=sensor_time_s,profile='heading_level_2',solution='unavailable'}
+    end
+    if not finite(unit_yaw_draw) then return nil,'missing_heading_noise_draw' end
+    local sigma=math.pi/180
+    -- The original adds its draw to CCW-from-East yaw. Converting that
+    -- same sample to clockwise-from-North reverses the draw's sign.
+    return {time_s=sensor_time_s,profile='heading_level_2',solution='observed',
+        sigma_rad=sigma,heading_cw_from_north_rad=(heading-sigma*unit_yaw_draw)%turn}
+end

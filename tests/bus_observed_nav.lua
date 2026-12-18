@@ -116,3 +116,39 @@ assert(not G.synthesize(5,input,sky,shared) and not G.synthesize(5,input,sky,sha
 assert(not G.synthesize(-1,input,sky,shared,noise))
 assert(not G.synthesize(5,input,{openness=1.01,signal_available=true},shared,noise))
 print('GSA_MTA_BUS_MODELED_GNSS_PASS')
+
+local heading_epoch=6
+local heading_fix=assert(G.synthesize(heading_epoch,input,sky,shared,noise))
+local function synth(velocity,draw,fix,t,bearing)
+    return G.synthesize_heading(t or heading_epoch,bearing or 0,velocity,fix or heading_fix,draw)
+end
+for _,velocity in ipairs({{0,0,0},{0,.499,0},{0,-5,0},{3,0,0},{0,0,10}}) do
+    local absent=assert(synth(velocity))
+    assert(absent.solution=='unavailable' and absent.heading_cw_from_north_rad==nil and absent.sigma_rad==nil)
+end
+local unavailable=assert(G.synthesize(heading_epoch,input,{openness=1,signal_available=false}))
+assert(synth({0,5,0},nil,unavailable).solution=='unavailable')
+assert(not synth({0,.5,0},nil) and not synth({0,.5,0},1,heading_fix,heading_epoch+.2))
+local qualified=assert(synth({0,.5,0},1))
+assert(qualified.solution=='observed' and qualified.profile=='heading_level_2' and qualified.sigma_rad==math.pi/180)
+assert(math.abs(qualified.heading_cw_from_north_rad-math.rad(359))<1e-12)
+local eastward=assert(synth({.51,0,0},-1,heading_fix,heading_epoch,math.pi/2))
+assert(math.abs(eastward.heading_cw_from_north_rad-math.rad(91))<1e-12)
+local started=B.new()
+local still=row(heading_epoch,heading_fix)
+still.heading_observation=assert(synth({0,.499,0}))
+assert(B.update(started,still) and not B.at_shutter(started,heading_epoch))
+local next_epoch=heading_epoch+.2
+local next_fix=assert(G.synthesize(next_epoch,input,sky,shared,noise))
+local advancing=row(next_epoch,next_fix)
+advancing.heading_observation=qualified
+local previous=J.encode(started)
+assert(not B.update(started,advancing) and J.encode(started)==previous)
+advancing.heading_observation=assert(synth({0,1,0},1,next_fix,next_epoch))
+assert(B.update(started,advancing) and B.at_shutter(started,next_epoch))
+local outage=heading_epoch+.4
+local absent_fix=assert(G.synthesize(outage,input,{openness=0,signal_available=false}))
+local interrupted=row(outage,absent_fix)
+interrupted.heading_observation=assert(synth({0,10,0},nil,absent_fix,outage))
+assert(B.update(started,interrupted) and B.at_shutter(started,outage).last_gnss_age_s>0)
+print('GSA_MTA_BUS_HEADING_AVAILABILITY_PASS')

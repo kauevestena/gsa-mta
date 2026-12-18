@@ -1,0 +1,82 @@
+local resource=assert(arg[1])
+dofile(resource..'/core/bus_lane.lua')
+dofile(resource..'/core/bus_lane_adapter.lua')
+local A=GSA.bus_lane_adapter
+local frame=assert(A.new({20,60,3},{-0.8,0.6,0}))
+local function at(e,n)
+    return {20+0.6*e-0.8*n,60+0.8*e+0.6*n,3.2}
+end
+local p,e,n=A.to_reference(frame,at(2.25,130))
+assert(math.abs(e-2.25)<1e-9 and math.abs(n-130)<1e-9)
+assert(p[1]==500902.25 and p[2]==7401030 and math.abs(p[3]-100.2)<1e-9)
+assert(A.read(frame,at(2.25,130),10,0).location_and_time_pass)
+assert(not A.read(frame,at(2.251,130),10,0).in_lane)
+assert(A.read(frame,at(210,2.25),15,59).location_and_time_pass)
+assert(not A.read(frame,at(210,2.251),15,59).in_lane)
+assert(A.read(frame,at(0,230),9,59).reason=='survey_window_closed')
+assert(A.read(frame,at(230,0),16,0).reason=='survey_window_closed')
+assert(not A.read(frame,at(1,1),12,60) and not A.new({0,0,0},{0,0,1}))
+local wagon={point=at(0,0),dimension=4,interior=0,vx=0,forward={-0.8,0.6,0,0},up=1}
+local wrong={point=at(0,0),dimension=4,interior=0,vx=0,forward={-0.8,0.6,0,0},up=1}
+local player={vehicle=wagon,owned=wagon,dimension=4,interior=0,seat=0,account={race='unchanged'}}
+local visitor={vehicle=wagon,owned=nil,dimension=4,interior=0,seat=1,account={race='other'}}
+local handlers,events,lines={}, {}, {}
+local hour,minute=10,0
+root={}
+GSA.story_vehicles={riddenBy=function(p,profile)
+    assert(profile=='car')
+    return p.vehicle==p.owned and p.owned
+end}
+function isElement(p) return type(p)=='table' end
+function getElementType(p) return 'player' end
+function getPedOccupiedVehicle(p) return p.vehicle end
+function getPedOccupiedVehicleSeat(p) return p.seat end
+function getPlayerAccount(p) return p.account end
+function isGuestAccount(a) return a.guest or false end
+function getTime() return hour,minute end
+function getElementPosition(v) return v.point[1],v.point[2],v.point[3] end
+function getElementDimension(v) return v.dimension end
+function getElementInterior(v) return v.interior end
+function getElementVelocity(v) return v.vx,0,0 end
+function getElementMatrix(v,legacy) assert(legacy==false); return {false,v.forward,{0,0,v.up,0}} end
+function setAccountData() error('A practice cannot change the career') end
+function createVehicle() error('A practice cannot change the world') end
+function setElementPosition() error('A practice cannot move the player') end
+function outputChatBox(line,p) lines[#lines+1]={p,line} end
+function addCommandHandler(k,f) handlers[k]=f end
+function addEventHandler(k,_,f) events[k]=f end
+dofile(resource..'/server/bus_lane_practice.lua')
+local function ask(p,verb,...)
+    local before=#lines
+    handlers.gsabuslane(p,'gsabuslane',verb)
+    local got=''
+    for i=before+1,#lines do assert(lines[i][1]==p); got=got..' '..lines[i][2] end
+    for _,phrase in ipairs({...}) do assert(got:find(phrase,1,true),got..' lacked '..phrase) end
+end
+ask(visitor,'start','wagon you own')
+player.seat=1; ask(player,'start','wagon you own'); player.seat=0
+player.interior=1; ask(player,'start','outdoors'); player.interior=0
+wagon.vx=0.02; ask(player,'start','Stop on a clear'); wagon.vx=0
+ask(player,'check','start first')
+ask(player,'start','230 m ahead','inside the modeled lane','window open','no images or credit')
+ask(player,'start','Cancel the existing')
+wagon.point=at(2.25,130)
+ask(player,'check','inside the modeled lane')
+wagon.point=at(2.251,130)
+ask(player,'check','outside the modeled lane')
+wagon.point=at(209,2)
+hour,minute=15,59
+ask(player,'check','inside the modeled lane','window open')
+hour,minute=16,0
+ask(player,'check','inside the modeled lane','window closed')
+wagon.dimension=5; ask(player,'check','outdoors'); wagon.dimension=4
+player.vehicle,player.owned=wrong,wrong
+ask(player,'check','original wagon and dimension')
+player.vehicle,player.owned=wagon,wagon
+source=player; events.onPlayerLogout(); source=nil
+ask(player,'check','start first')
+ask(player,'start','Modeled corner set')
+ask(player,'cancel','Modeled lane cleared')
+ask(player,'check','start first')
+assert(player.account.race=='unchanged' and visitor.account.race=='other')
+print('GSA_MTA_BUS_LANE_OWNED_WAGON_PRACTICE_PASS')

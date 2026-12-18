@@ -18,6 +18,7 @@
     <script src="core/story_survey.lua" type="server" />
     <script src="core/story_bundle.lua" type="server" />
     <script src="core/bus_lane.lua" type="server" />
+    <script src="core/bus_lane_adapter.lua" type="server" />
     <script src="core/bus_reference_sweep.lua" type="server" />
     <script src="core/bus_inventory.lua" type="server" />
     <script src="core/drainage.lua" type="server" />
@@ -104,6 +105,7 @@
     <script src="server/drainage_commission.lua" type="server" />
     <script src="server/story_shop.lua" type="server" />
     <script src="server/story_vehicles.lua" type="server" />
+    <script src="server/bus_lane_practice.lua" type="server" />
     <script src="server/signs.lua" type="server" />
     <script src="server/control_practice.lua" type="server" />
     <script src="server/survey_window.lua" type="server" />

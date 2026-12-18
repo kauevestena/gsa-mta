@@ -51,6 +51,17 @@ local function practice_batch(player, same)
     end
 end
 
+local function practice_handoff(player, pending)
+    local may_review,reason=Field.delivery_entry(pending and 12 or 0)
+    tell(player, 'Arnaldo | Prepared case: all four sectors already have protected uploads.')
+    if reason=='upload_first' then
+        tell(player, '12 new Old Center returns are still in the van. Upload at the matching pad first; the Office has not run review or settlement.')
+    elseif may_review then
+        tell(player, 'No returns remain in the van. The Office can now review the four protected uploads; point cloud and pavement still have to pass.')
+    end
+    tell(player, 'This drill does not record, upload, approve, or pay anything.')
+end
+
 local function practice_thin_grid(player)
     -- Exact prepared 'coverage_pass_mean_fail' from the shared
     -- ordinary finale grid witness. The north row really is clipped.
@@ -161,7 +172,15 @@ addCommandHandler('gsafinalepractice', function(player, _, ...)
     if select('#', ...) == 0 then
         tell(player, 'Arnaldo | Great Survey practice: four batches arrived from the contracted roads. Do they cover all four sectors? This drill does not affect the campaign.')
         tell(player, 'Try before, after, cloud or profile for Office practice; grid-even and grid-clustered compare coverage; grid-thin shows the reverse failure. Use strip wide-only for pavement support.')
-        tell(player, 'Use planes gap or planes limit for road checks, pad 3 4 for position, or same-sector and other-sector for a pending batch.')
+        tell(player, 'Try handoff pending or handoff cleared for Office entry; planes gap, planes limit, pad 3 4, same-sector and other-sector are separate drills.')
+        return
+    end
+    if mode=='handoff' then
+        if select('#', ...) == 2 and (horizontal=='pending' or horizontal=='cleared') then
+            practice_handoff(player,horizontal=='pending')
+        else
+            tell(player, 'Use /gsafinalepractice handoff pending or /gsafinalepractice handoff cleared.')
+        end
         return
     end
     if select('#', ...) == 1 and mode == 'grid-thin' then

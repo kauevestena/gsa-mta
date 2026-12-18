@@ -351,7 +351,7 @@ local unavailable_chapters = {
         'Old Center, Port, Waterfront and Serra each need their own protected upload, point-cloud review and pavement-profile review.',
         'Ordinary finale: at least 90% of useful 2 m grid cells must reach 20 distinct returns per m². The entire useful footprint must also average 20 returns per m².',
         'Each of the two independent road patches has its own 0.050 m plane RMSE limit. A good patch cannot replace a failed or missing check.',
-        'Only approved Office delivery completes the original campaign. Try the separate /gsafinalepractice drill.',
+        'Upload any pending van returns before requesting review. Only approved Office delivery completes the original campaign. Try /gsafinalepractice handoff pending or handoff cleared.',
         "The original game's optional point-cloud view after completion samples the city scene, not your LiDAR scans or uploads. It is not the survey product."
     }}
 }

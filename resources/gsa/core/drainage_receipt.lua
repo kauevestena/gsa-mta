@@ -86,7 +86,7 @@ end
 -- One offer contributes at most one verified receipt in the career
 -- namespace. This sums existing receipts; it issues no second balance write.
 function R.earned(career_id,records,sha256)
-    if not token(career_id) or type(records)~='table' or #records>2 then return nil end
+    if not token(career_id) or type(records)~='table' or #records>4 then return nil end
     local total={coords=0,xp=0,city_hall_reputation=0}
     local seen,count={},0
     for i,record in pairs(records) do

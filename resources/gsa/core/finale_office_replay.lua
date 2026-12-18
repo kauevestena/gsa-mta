@@ -136,3 +136,71 @@ function Office.begin_plan(manifest,assignment,sector,revision,digest,current)
         end,
     }
 end
+
+-- A host revision covers the exact detached assignment manifest (including
+-- completeness and order). open_verified must check the independent
+-- campaign receipt and durable stream for this identity; this core has no
+-- storage access. The Office receives only a complete selected-sector report.
+function Office.review_manifest(manifest,assignment,sector,revision,digest,schedule,current,open_verified,done)
+    if type(done)~='function' then return end
+    if type(schedule)~='function' or type(open_verified)~='function' then
+        return done(nil,'invalid_selection')
+    end
+    local plan,reason=Office.begin_plan(manifest,assignment,sector,revision,digest,current)
+    if not plan then return done(nil,reason) end
+    local closed,worker=false,nil
+    local batches,selection,index={},nil,1
+    local function active() return not closed and current(assignment,revision)==true end
+    local function finish(report,why)
+        if closed then return end
+        closed,worker,plan,batches,selection=true,nil,nil,nil,nil
+        return done(report,why)
+    end
+    local advance
+    local function wake() return schedule(advance) end
+    advance=function()
+        if closed then return end
+        if not active() then return finish(nil,'selection_changed') end
+        if plan then
+            local state,prepared=plan.step(Office.max_plan_step)
+            if state=='progress' then return wake() end
+            if state~='complete' then return finish(nil,state) end
+            plan,selection=nil,prepared
+        end
+        local next_batch=selection.expected[index]
+        if next_batch then
+            local opened=false
+            local for_open=assert(Receipt.protected_marker(next_batch,digest))
+            return open_verified(for_open,active,function(stream,why)
+                if closed or opened then return end
+                opened=true
+                if not active() then return finish(nil,'selection_changed') end
+                if stream==nil then return finish(nil,why or 'missing_package') end
+                if type(stream)~='table' or type(stream.current)~='function' then
+                    return finish(nil,'invalid_office_stream')
+                end
+                local function still_verified() return active() and stream.current()==true end
+                return Office.start({current=still_verified,read_next=stream.read_next},
+                    next_batch,digest,schedule,function(batch,replay_error)
+                        if not active() then return finish(nil,'selection_changed') end
+                        if not batch then return finish(nil,replay_error) end
+                        batches[index],index=batch,index+1
+                        return wake()
+                    end)
+            end)
+        end
+        local qc=GSA.finale_sector_office_preparation
+        if not worker then
+            local why
+            worker,why=qc.begin_sector(batches,sector,active)
+            if not worker then return finish(nil,why) end
+        end
+        local state,report=worker.step(qc.max_step)
+        if state=='progress' then return wake() end
+        if state~='complete' then return finish(nil,state) end
+        if not active() then return finish(nil,'selection_changed') end
+        return finish({scope='protected_sector_only',assignment_id=assignment,revision=revision,
+            sector=sector,batch_count=#batches,review=report})
+    end
+    return wake()
+end

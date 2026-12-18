@@ -9,8 +9,40 @@ local rain_after = 2
 local usable_numerator, usable_denominator = 4, 5
 local lens = GSA.facades.lenses[GSA.facades.standard].intrinsics
 local check_indices = {1, 4, 8, 12}
+local story_indices = {1,2,3,4,5,6,7,8,9,10,11,12}
 
 local function id(index) return string.format('manhole_%02d', index) end
+
+-- Small, source-pinned optional scopes. They do not inherit HIST-02 rain,
+-- 11-of-12 completion, or the historical campaign's settlement.
+local function optional(variant, storage, indices)
+    local selected, ids = {}, {}
+    for i, index in ipairs(indices) do
+        selected[index], ids[i] = true, id(index)
+    end
+    return {variant=variant, storage_units=storage, indices=indices, selected=selected, ids=ids}
+end
+
+local optional_routes = {
+    proc_drenagem_drainage_east_7 = optional('drainage_east', 16, {7,9,11,12}),
+    proc_drenagem_drainage_west_8 = optional('drainage_west', 14, {1,3,4,5}),
+}
+
+local function offer_scope(offer_id)
+    if offer_id == nil then return nil end
+    return assert(optional_routes[offer_id], 'Unknown optional drainage offer')
+end
+
+function D.optional_offer(offer_id)
+    local scope = optional_routes[offer_id]
+    if not scope then return nil end
+    local target_ids = {}
+    for i, name in ipairs(scope.ids) do target_ids[i] = name end
+    return {id=offer_id, variant=scope.variant, target_ids=target_ids, storage_units=scope.storage_units,
+        minimum_platform_level=0, base_coords=220+25*#target_ids, base_xp=75+5*#target_ids,
+        city_hall_reputation=1}
+end
+
 local function finite(value)
     return type(value) == 'number' and value == value and math.abs(value) < math.huge
 end
@@ -32,14 +64,19 @@ local function station(position)
     end
 end
 
-function D.new(anchor, dimension, interior, variant)
+function D.new(anchor, dimension, interior, variant, offer_id)
+    local scope = offer_scope(offer_id)
+    assert(not scope or variant == scope.variant,
+        'Drainage variant does not match its offer')
     return {schema_version = 1, anchor = anchor, dimension = dimension, interior = interior,
-        variant = variant, exposure = 'standard', exposures = {}}
+        variant = variant, offer_id = offer_id, exposure = 'standard', exposures = {}}
 end
 
-function D.restore(survey, variant)
+function D.restore(survey, variant, offer_id)
+    local scope = offer_scope(offer_id)
+    assert(not scope or variant == scope.variant, 'Drainage variant does not match its offer')
     assert(type(survey) == 'table' and survey.schema_version == 1 and survey.variant == variant
-        and vector(survey.anchor) and finite(survey.dimension) and finite(survey.interior)
+        and survey.offer_id == offer_id and vector(survey.anchor) and finite(survey.dimension) and finite(survey.interior)
         and (survey.exposure == 'standard' or survey.exposure == 'short')
         and type(survey.exposures) == 'table' and #survey.exposures <= D.capture_limit, 'Invalid drainage survey')
     local redacted = survey.redacted_through or 0
@@ -48,8 +85,9 @@ function D.restore(survey, variant)
     for index, shot in pairs(survey.exposures) do
         assert(type(index) == 'number' and index >= 1 and index % 1 == 0 and index <= #survey.exposures
             and type(shot) == 'table' and vector(shot.position) and vector(shot.velocity)
-            and station(shot.position) and (shot.exposure == 'standard' or shot.exposure == 'short'),
-            'Invalid drainage exposure')
+            and (shot.exposure == 'standard' or shot.exposure == 'short'), 'Invalid drainage exposure')
+        local target_index = station(shot.position)
+        assert(target_index and (not scope or scope.selected[target_index]), 'Exposure outside drainage assignment')
     end
     for index = 1, #survey.exposures do assert(survey.exposures[index], 'Missing drainage exposure') end
     return survey
@@ -87,7 +125,10 @@ end
 function D.capture(survey, xyz, velocity)
     if not vector(xyz) or not vector(velocity) then return nil, 'frame_unavailable' end
     local position = S.sub(xyz, survey.anchor)
-    if not station(position) then return nil, 'outside_station' end
+    local index = station(position)
+    if not index then return nil, 'outside_station' end
+    local scope = offer_scope(survey.offer_id)
+    if scope and not scope.selected[index] then return nil, 'unassigned_target' end
     if #survey.exposures >= D.capture_limit then return nil, 'capture_limit' end
     local shot = {position = position, velocity = velocity, exposure = survey.exposure}
     local sequence = #survey.exposures + 1
@@ -107,7 +148,9 @@ local function process(survey)
             paired[frame.index][frame.side] = frame.ray
         end
     end
-    for index = 1, D.target_count do
+    local scope = offer_scope(survey.offer_id)
+    local selection = scope and scope.indices or story_indices
+    for _, index in ipairs(selection) do
         local pair = paired[index] or {}
         local solution = pair.west and pair.east and C.triangulate(pair.west, pair.east)
         if solution and solution.ray_separation_m <= 0.10 then
@@ -127,10 +170,11 @@ local function process(survey)
     }
 end
 
-local function add_checks(report, inventory)
+local function add_checks(report, inventory, scope)
     local points, count, squared_error = {}, 0, 0
+    local targets = scope and scope.indices or check_indices
     for _, record in ipairs(inventory) do points[record.feature_id] = record.position_m end
-    for _, index in ipairs(check_indices) do
+    for _, index in ipairs(targets) do
         local point = points[id(index)]
         if point then
             local diff = S.sub(point, target(index))
@@ -144,13 +188,13 @@ end
 
 function D.inspect(survey)
     local _, inventory, report = process(survey)
-    add_checks(report, inventory)
+    add_checks(report, inventory, offer_scope(survey.offer_id))
     return report
 end
 
 function D.build(survey)
     local frames, inventory = process(survey)
-    return {schema_version = 1, delivery_format = 'gsa_bundle_v1', contract_id = D.contract_id,
+    return {schema_version = 1, delivery_format = 'gsa_bundle_v1', contract_id = survey.offer_id or D.contract_id,
         product = 'feature_inventory', source = 'synthetic_drains', full_texture_persisted = false,
         inventory = inventory, images = B.build_images(frames, survey.redacted_through)}
 end
@@ -171,10 +215,14 @@ end
 
 function D.report(survey, bundle)
     local frames, inventory, report = process(survey)
-    add_checks(report, inventory)
+    add_checks(report, inventory, offer_scope(survey.offer_id))
+    if survey.offer_id then
+        report.feature_ids = {}
+        for i, record in ipairs(inventory) do report.feature_ids[i] = record.feature_id end
+    end
     report.format_valid, report.privacy_redacted = false, false
     if type(bundle) == 'table' and bundle.schema_version == 1 and bundle.delivery_format == 'gsa_bundle_v1'
-        and bundle.contract_id == D.contract_id and bundle.product == 'feature_inventory'
+        and bundle.contract_id == (survey.offer_id or D.contract_id) and bundle.product == 'feature_inventory'
         and bundle.source == 'synthetic_drains' and bundle.full_texture_persisted == false
         and same_inventory(bundle.inventory, inventory) then
         report.format_valid, report.privacy_redacted = B.review_images(frames, bundle.images)
@@ -186,6 +234,26 @@ function D.usable_views_needed(report)
     -- Solve (usable + n)/(images + n) >= 4/5 without rounding at the 80% boundary.
     local shortfall = usable_numerator * report.images - usable_denominator * report.usable_images
     return math.max(0, math.ceil(shortfall / (usable_denominator - usable_numerator)))
+end
+
+function D.evaluate_optional(report, offer_id)
+    local scope = assert(offer_scope(offer_id), 'Optional drainage offer required')
+    if type(report) ~= 'table' or report.format_valid ~= true then return {reason = 'format_invalid'} end
+    if report.privacy_redacted ~= true then return {reason = 'privacy_not_redacted'} end
+    if report.feature_count ~= #scope.ids or type(report.feature_ids) ~= 'table'
+        or #report.feature_ids ~= #scope.ids then return {reason = 'missing_features'} end
+    for i, expected in ipairs(scope.ids) do
+        if report.feature_ids[i] ~= expected then return {reason = 'missing_features'} end
+    end
+    -- Compare reconstructed points with the independent simulated reference
+    -- in add_checks; those truth coordinates are never fed into the fit.
+    if not finite(report.checkpoint_count) or report.checkpoint_count < 3 or not finite(report.absolute_rmse_m)
+        or report.absolute_rmse_m < 0 or report.absolute_rmse_m > 2 then
+        return {reason = 'absolute_rmse'}
+    end
+    if not finite(report.valid_image_fraction) or report.valid_image_fraction < usable_numerator / usable_denominator
+        or report.valid_image_fraction > 1 then return {reason = 'image_quality'} end
+    return {status = 'approved'}
 end
 
 function D.evaluate(report)

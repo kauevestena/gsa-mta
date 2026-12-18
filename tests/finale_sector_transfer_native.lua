@@ -24,7 +24,7 @@ local raw=packet(16,old,false)
 for i=2,500 do raw.returns[i]=raw.returns[1] end
 assert(buffer:append(raw,cap)==1)
 local lease=assert(buffer:lease_pending('transfer-qa-1',state,a.upload))
-GSA.finale_chunk_staging.open(function(ok,stage,_,publish)
+GSA.finale_chunk_staging.open(function(ok,stage,_,publish,read)
     assert(ok)
     T.store(lease,'native-career','native-finale',29,function(bytes) return hash('sha256',bytes) end,
         stage,publish,function(fn) assert(setTimer(fn,20,1)) end,function() return true end,
@@ -33,8 +33,34 @@ GSA.finale_chunk_staging.open(function(ok,stage,_,publish)
             assert(receipt.assignment_id=='native-finale' and receipt.sector==old
                 and receipt.durable and not receipt.protected and receipt.stored_at==29)
             assert(receipt.return_count==500 and buffer:status().return_count==500 and lease.current())
-            assert(select(2,lease.release_verified(receipt,nil))=='commit_unverified')
-            outputServerLog('NATIVE_FINALE_TRANSFER_DURABLE_NO_RELEASE')
+            local function copy()
+                return J.decode(J.encode(receipt))
+            end
+            local function current() return true end
+            local mutable=copy()
+            read('native-career',mutable,current,function(checked)
+                assert(checked and checked.durable and checked.protected==nil
+                    and checked.id==receipt.id and checked.sha256==receipt.sha256
+                    and checked.stored_at==29 and checked.slice_count==2)
+                read('other-career',copy(),current,function(foreign,why_missing)
+                    assert(not foreign and why_missing=='missing_package')
+                    local different=copy(); different.sha256=string.rep('0',64)
+                    read('native-career',different,current,function(wrong,why_wrong)
+                        assert(not wrong and why_wrong=='publication_unverified')
+                        local alive=true
+                        read('native-career',copy(),function() return alive end,function(stale,why_stale)
+                            assert(not stale and why_stale=='stale_lease')
+                            assert(select(2,lease.release_verified(checked,nil))=='commit_unverified')
+                            outputServerLog('NATIVE_FINALE_TRANSFER_DURABLE_NO_RELEASE')
+                            outputServerLog('NATIVE_FINALE_DURABLE_READ_SCOPED')
+                        end)
+                        alive=false
+                    end)
+                end)
+            end)
+            mutable.id='not-original-batch'
+            mutable.assignment_id='other-episode'
+            mutable.return_count=999
         end)
 end)
 

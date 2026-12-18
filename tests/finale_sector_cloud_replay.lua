@@ -47,6 +47,23 @@ for _, case in ipairs(source.cases) do
             position_enu_m=row.position_enu_m,return_number=row.return_number}
     end
     local got, want = F.evaluate(footprint,refs,samples),assert(target[case.id])
+    for _,budget in ipairs({19,127,F.max_step}) do
+        local worker=F.begin(footprint,refs,samples)
+        assert(worker.step(0)=='invalid_budget' and worker.step(F.max_step+1)=='invalid_budget')
+        local complete,spent=0,0
+        while true do
+            local phase,result,cost=worker.step(budget)
+            assert(cost>=0 and cost<=budget)
+            spent=spent+cost
+            if phase=='complete' then
+                assert(J.encode(result)==J.encode(got) and worker.step(budget)=='closed')
+                complete=complete+1
+                break
+            end
+            assert(phase=='progress')
+        end
+        assert(complete==1 and spent==#samples)
+    end
     assert(got.raw_count == want[1] and got.unique_count == want[2] and got.grid.covered_cells == want[3],
         case.id..' counts')
     assert(math.abs(got.grid.mean_density-want[4]) < 1e-12 and got.grid.coverage_pass == want[5]
@@ -73,3 +90,5 @@ local result = F.review(sector_id,points)
 assert(result.planes.passes and result.grid.total_cells == 64 and result.grid.point_count == 2 and not result.passes)
 assert(result.planes.patches[1].id == authored[1].id and result.planes.patches[2].id == authored[2].id)
 print('GSA_MTA_FINALE_CLOUD_REPLAY_PASS four composed traces and authored Serra patch IDs')
+
+print('GSA_MTA_FINALE_CLOUD_STEP_PASS original reports at 19, 127 and 256 observations per turn')

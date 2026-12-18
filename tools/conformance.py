@@ -344,6 +344,7 @@ def main():
         str(spec / "fixtures/proc-calcadas-offers/0.1.0/offers.json"))
     run(args.lua, str(ROOT / "tests/optional_sidewalk_boundary.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/optional_drainage.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/optional_drainage_practice.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/university_offload_boundary.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/signs.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/lidar.lua"), str(resource))

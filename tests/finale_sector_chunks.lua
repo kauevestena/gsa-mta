@@ -1,0 +1,112 @@
+local root=assert(arg[1])
+for _,name in ipairs({'codec','science','tunnel_pose','tunnel_slice','finale_sector_geometry',
+    'finale_sector_range','finale_sector_slice','finale_sector_field','finale_sector_pending','finale_sector_chunks'}) do
+    dofile(root..'/core/'..name..'.lua')
+end
+local J,G,R,B=GSA.codec,GSA.finale_sector_geometry,GSA.finale_sector_range,GSA.finale_sector_pending
+local old,port='final_sector_old_center','final_sector_port'
+local a,b=G.anchors(old),G.anchors(port)
+local state={contract='HIST-11',area='sao_datum_final_corridors',product='pavement_profile',
+    mode='van',state='collecting',speed_m_s=-.5,now_s=30,expires_s=30,
+    first_slice_corridor=port,pending_lidar_returns=9999}
+local cap={protected_returns=0,free_storage=10,autonomy_s=10,crew_fled=false}
+local function packet(tick,sector,camera)
+    local at=G.anchors(sector).start
+    local time=tick/60
+    return {tick=tick,time_s=time,profile_id='lidar-l6',rack_calibrated=true,
+        finale_ranges=R.observe(sector,at,0,tick),
+        mount={lever_arm_body_m={0,0,2.4},sensor_to_body_xyzw={0,math.sqrt(.5),0,math.sqrt(.5)},time_offset_s=0},
+        returns=camera and {} or {{azimuth_rad=0,elevation_rad=0,range_m=2,intensity=.25,number=1,total=1,rain=false}},
+        pavement_frame=camera and {sample_id='final_camera_'..string.format('%.0f',tick),timestamp_s=time,
+            camera_slot_id='van_pavement_down',strip_index=0,chainage_m=0,transverse_offset_m=0,
+            estimated_elevation_m=100.06,rut_mm=0,lens_obstruction=0,occluded=false} or nil}
+end
+local C=GSA.finale_sector_chunks
+-- Native MTA uses its own SHA-256. Standalone Lua uses a deterministic
+-- witness for comparing bytes and walking the same manifest/retry logic.
+local function hash_bytes(bytes)
+    if hash then return hash('sha256',bytes):lower() end
+    local n=0
+    for i=1,#bytes do n=(n*31+bytes:byte(i))%2147483647 end
+    return string.rep(string.format('%08x',n),8)
+end
+
+local function finish(worker,limit,cap)
+    local chunks,progress={},0
+    for _=1,150000 do
+        local event,value=worker.step(limit)
+        if event=='chunk' then
+            assert(value.ordinal==#chunks+1 and #value.bytes>0 and #value.bytes<=cap)
+            assert(value.sha256==hash_bytes(value.bytes))
+            chunks[#chunks+1]=value
+        elseif event=='progress' then
+            progress=progress+1
+        elseif event=='complete' then
+            local m=value.manifest
+            assert(worker.step(limit)=='closed' and #m.chunks==#chunks)
+            local parts={}
+            for i,c in ipairs(chunks) do
+                assert(m.chunks[i].sha256==c.sha256 and m.chunks[i].bytes==#c.bytes)
+                parts[i]=c.bytes
+            end
+            local bytes=table.concat(parts)
+            assert(m.total_bytes==#bytes and value.sha256==hash_bytes(J.encode(m)))
+            return bytes,value,progress
+        else return nil,event end
+    end
+    error('encoding made no bounded progress')
+end
+
+local id,assignment='offload-1','career-1-finale'
+local p=B.new()
+assert(p:append(packet(15,old,true),cap)==0)
+assert(select(2,p:lease_pending(id,state,a.upload))=='empty')
+local lidar=packet(16,old,false)
+lidar.rack_calibrated=false -- protected bytes must preserve the actual rack status
+for i=2,64 do
+    lidar.returns[i]=packet(16,old,false).returns[1]
+    lidar.returns[i].range_m=2+i/128
+end
+assert(p:append(lidar,cap)==1)
+local lease=assert(p:lease_pending(id,state,a.upload))
+local expected={assignment_id=assignment,contract='HIST-11',id=id,sector=old,schema_version=1,
+    return_count=64,slice_count=2,storage_units=1,slices={lease.read_slice(1),lease.read_slice(2)}}
+assert(select(2,C.prepare(lease,assignment,hash_bytes,512))=='invalid_chunk_size')
+assert(select(2,C.prepare(lease,'bad/id',hash_bytes))=='invalid_lease')
+local paused=assert(C.prepare(lease,assignment,hash_bytes,1024))
+assert(paused.step(0)=='invalid_budget' and paused.step(1)=='progress')
+assert(lease.cancel_unwritten() and paused.step(1)=='stale_lease' and paused.step(1)=='closed')
+lease=assert(p:lease_pending(id,state,a.upload))
+local worker=assert(C.prepare(lease,assignment,hash_bytes,1024))
+local bytes,receipt,progress=finish(worker,3,1024)
+assert(bytes==J.encode(expected) and progress>=20 and #receipt.manifest.chunks>=7)
+assert(receipt.manifest.frame_count==1 and receipt.manifest.return_count==64
+    and receipt.manifest.sector==old and receipt.manifest.storage_units==1)
+assert(p:status().frame_count==1 and p:status().return_count==64)
+assert(lease.current() and not lease.cancel_unwritten() and not lease.seal(string.rep('0',64)))
+assert(lease.pause())
+lease=assert(p:lease_pending(id,state,a.upload))
+local repeated,retry=finish(assert(C.prepare(lease,assignment,hash_bytes,1024)),11,1024)
+assert(repeated==bytes and retry.sha256==receipt.sha256)
+assert(select(2,finish(assert(C.prepare(lease,'career-2-finale',hash_bytes,1024)),37,1024))=='seal_mismatch')
+assert(p:status().return_count==64 and lease.current())
+local other=B.new()
+assert(other:append(packet(15,port,true),cap)==0 and other:append(packet(16,port,false),cap)==1)
+local other_bytes,other_receipt=finish(assert(C.prepare(assert(other:lease_pending(id,state,b.upload)),
+    assignment,hash_bytes)),C.max_rows_per_step,C.max_chunk_bytes)
+assert(other_receipt.sha256~=receipt.sha256 and J.decode(other_bytes).sector==port)
+
+-- Full onboard limit without constructing a single full-size slice.
+local full=B.new()
+local row=lidar.returns[1]
+for i=1,47 do
+    local s=packet(60+i,old,false)
+    for j=1,(i==47 and 896 or 1024) do s.returns[j]=row end
+    assert(full:append(s,{protected_returns=0,free_storage=48,autonomy_s=10,crew_fled=false}))
+end
+local full_lease=assert(full:lease_pending(id,state,a.upload))
+local full_bytes,full_receipt=finish(assert(C.prepare(full_lease,assignment,hash_bytes)),256,C.max_chunk_bytes)
+assert(#full_bytes>4000000 and full_receipt.manifest.total_bytes==#full_bytes
+    and full_receipt.manifest.return_count==48000 and full_receipt.manifest.storage_units==48
+    and full:status().return_count==48000 and full_lease.current())
+print('GSA_MTA_FINALE_CHUNKS_PASS canonical raw and camera bytes, same-ID retry, bounded full batch')

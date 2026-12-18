@@ -293,6 +293,7 @@ def main():
     run(args.lua, str(ROOT / "tests/finale_sector_capture.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/finale_sector_pending.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/finale_sector_pending_lease.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/finale_sector_chunks.lua"), str(resource))
     finale_office = spec / "fixtures/hist-11-sector-office-preparation/0.1.0"
     run(args.lua, str(ROOT / "tests/finale_sector_office_preparation.lua"), str(resource),
         str(finale_office / "inputs.json"), str(finale_office / "expected.json"))

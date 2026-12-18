@@ -67,6 +67,7 @@
     <script src="core/finale_sector_camera.lua" type="server" />
     <script src="core/finale_sector_capture.lua" type="server" />
     <script src="core/finale_sector_pending.lua" type="server" />
+    <script src="core/finale_sector_chunks.lua" type="server" />
     <script src="core/finale_sector_office_preparation.lua" type="server" />
     <script src="core/finale_sector_strip_support.lua" type="server" />
     <script src="core/finale_sector_pavement_fit.lua" type="server" />

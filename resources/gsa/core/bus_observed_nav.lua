@@ -31,6 +31,7 @@ function B.update(session,row)
             or (fix.solution=='observed' and (not vec(fix.position_enu_m)
                 or not finite(fix.sigma_m) or fix.sigma_m<=0)) then return nil,'invalid_gnss_sample' end
     end
+    if fix and fix.time_s~=nil and fix.time_s~=row.time_s then return nil,'gnss_epoch_mismatch' end
     local bearing=row.heading_cw_from_north_rad
     if bearing~=nil and not finite(bearing) then return nil,'invalid_heading_sample' end
     local nav=clone(session.nav)

@@ -1,0 +1,30 @@
+-- Observation synthesis only. Match the original city car's autonomous
+-- GNSS profile, not the equipment store's RTK-capable receiver. A replay
+-- provides explicit sky, shared error, multipath and unit-noise draws.
+local G={}
+GSA.bus_gnss_observation=G
+local function finite(n) return type(n)=='number' and n==n and math.abs(n)<math.huge end
+local function vector(v)
+    return type(v)=='table' and #v==3 and finite(v[1]) and finite(v[2]) and finite(v[3])
+end
+
+function G.synthesize(sensor_time_s,truth_enu_m,sky,common_enu_m,unit_draw)
+    if not finite(sensor_time_s) or sensor_time_s<0 or not vector(truth_enu_m)
+        or type(sky)~='table' or not finite(sky.openness) or sky.openness<0 or sky.openness>1
+        or type(sky.signal_available)~='boolean' then return nil,'invalid_synthesis_inputs' end
+    local dop=1+4*(1-sky.openness)
+    if not sky.signal_available or sky.openness<0.1 then
+        return {time_s=sensor_time_s,profile='gnss_navigation',solution='unavailable',dop=dop}
+    end
+    if not vector(sky.multipath_enu_m) or not vector(common_enu_m) or not vector(unit_draw) then
+        return nil,'missing_available_epoch_errors'
+    end
+    local sigma=1.5*dop
+    local observed={}
+    for k=1,3 do
+        observed[k]=truth_enu_m[k]+common_enu_m[k]+sky.multipath_enu_m[k]+sigma*unit_draw[k]
+    end
+    if not vector(observed) then return nil,'invalid_synthesis_result' end
+    return {time_s=sensor_time_s,profile='gnss_navigation',solution='observed',
+        dop=dop,sigma_m=sigma,position_enu_m=observed}
+end

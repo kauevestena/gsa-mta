@@ -7,12 +7,8 @@ local Lane,Camera,V,Quality=GSA.bus_lane,GSA.camera,GSA.panoramic_visibility,GSA
 
 -- Optional synthetic environment is one explicit row per named camera face.
 -- Never silently assign clean glass or zero glare when inputs are absent.
-function R.observe(platform,physical,estimated,occluded,environment_by_face)
-    if type(physical)~='table' or type(physical.time_s)~='number' or physical.time_s<0
-        or physical.time_s~=physical.time_s or physical.time_s==math.huge then
-        return nil,'invalid_calendar_time'
-    end
-    local sec=physical.time_s%86400
+local function observe(platform,physical,estimated,sec,occluded,environment_by_face)
+    if type(physical)~='table' then return nil,'invalid_panoramic_pose' end
     local in_lane,reason=Lane.capture_location(physical.position_enu_m,sec)
     if not in_lane then return nil,reason end
     if type(occluded)~='function' then return nil,'missing_visibility_adapter' end
@@ -43,6 +39,22 @@ end
 
 local function finite(n)
     return type(n)=='number' and n==n and math.abs(n)<math.huge
+end
+
+-- Preserve old deterministic fixtures, which intentionally used one aligned clock.
+function R.observe(platform,physical,estimated,occluded,environment_by_face)
+    if type(physical)~='table' or not finite(physical.time_s) or physical.time_s<0 then
+        return nil,'invalid_calendar_time'
+    end
+    return observe(platform,physical,estimated,physical.time_s%86400,occluded,environment_by_face)
+end
+
+-- Real-time sensor seconds drive projection; only the scene calendar gates the lane.
+function R.observe_at_calendar(platform,physical,estimated,second_of_day,occluded,environment_by_face)
+    if not finite(second_of_day) or second_of_day<0 or second_of_day>=86400 then
+        return nil,'invalid_calendar_time'
+    end
+    return observe(platform,physical,estimated,second_of_day,occluded,environment_by_face)
 end
 
 local function vector3(v)

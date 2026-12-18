@@ -53,3 +53,34 @@ local timed=J.decode(J.encode(physical)); timed.time_s=57600
 local closed,why=B.reference_sweep(late,timed,no_block)
 assert(not closed and why=='survey_window_closed')
 print('GSA_MTA_BUS_OBSERVED_NAVIGATION_PASS')
+
+-- A frozen or fast-forwarded game clock never changes sensor ages or rays.
+local separate=B.new()
+local sec=2.125
+local realtime=J.decode(J.encode(physical)); realtime.time_s=sec
+assert(B.update(separate,row(sec-.125,{solution='observed',position_enu_m={500901.25,7401029.5,101},sigma_m=1.4},math.pi/2)))
+assert(B.update(separate,row(sec,{solution='unavailable'})))
+local opened=assert(B.reference_sweep_at_calendar(separate,realtime,36000,no_block))
+assert(opened.second_of_day==36000 and opened.estimated_body_pose.time_s==sec)
+assert(#opened.faces==6 and B.at_shutter(separate,sec).last_gnss_age_s==.125)
+local near_closed=assert(B.reference_sweep_at_calendar(separate,realtime,57599,no_block))
+assert(J.encode(opened.faces)==J.encode(near_closed.faces))
+assert(J.encode(opened.estimated_body_pose)==J.encode(near_closed.estimated_body_pose))
+for _,sc in ipairs({0,35999,57600,86399}) do
+    local denied,diagnostic=B.reference_sweep_at_calendar(separate,realtime,sc,no_block)
+    assert(not denied and diagnostic=='survey_window_closed')
+end
+for _,sc in ipairs({-1,86400,math.huge,0/0,'36000',false}) do
+    local denied,diagnostic=B.reference_sweep_at_calendar(separate,realtime,sc,no_block)
+    assert(not denied and diagnostic=='invalid_calendar_time')
+end
+local denied,diagnostic=B.reference_sweep_at_calendar(separate,realtime,nil,no_block)
+assert(not denied and diagnostic=='invalid_calendar_time')
+assert(B.update(separate,row(sec+.25,{solution='unavailable'})))
+assert(B.at_shutter(separate,sec+.25).last_gnss_age_s==.375)
+denied,diagnostic=B.reference_sweep_at_calendar(separate,realtime,36000,no_block)
+assert(not denied and diagnostic=='navigation_epoch_mismatch')
+realtime.time_s=sec+.25
+local at_same_minute=assert(B.reference_sweep_at_calendar(separate,realtime,36000,no_block))
+assert(at_same_minute.estimated_body_pose.time_s==sec+.25)
+print('GSA_MTA_BUS_INDEPENDENT_CLOCKS_PASS')

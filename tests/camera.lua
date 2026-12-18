@@ -32,6 +32,26 @@ check('low parallax and coincident views',function()
     b.direction={-0.01,0,1};p,r=C.triangulate(a,b);assert(not p and r=='insufficient_parallax')
     b.origin={0,0,0};p,r=C.triangulate(a,b);assert(not p and r=='coincident_views')
 end)
+check('shared acute convergence at near-opposed camera bearings',function()
+    -- Both lines intersect forward, but near-collinear directions do not
+    -- satisfy the same 5-degree gate used by the shared camera contract.
+    for _,case in ipairs({
+        {0.1,false},{5*math.tan(math.rad(4.9)/2),false},
+        {5*math.tan(math.rad(5.1)/2),true},{5,true},
+    }) do
+        local y,usable=case[1],case[2]
+        local p,r=C.triangulate({origin={0,0,0},direction={5,y,0}},
+            {origin={10,0,0},direction={-5,y,0}})
+        if not usable then
+            assert(not p and r=='insufficient_parallax')
+        else
+            assert(p,r)
+            near(p.enu_m[1],5,1e-6); near(p.enu_m[2],y,1e-6); near(p.enu_m[3],0,1e-6)
+            near(p.ray_separation_m,0,1e-6)
+        end
+    end
+    print('GSA_MTA_CAMERA_ACUTE_PARALLAX_PASS 4')
+end)
 check('behind-ray intersection',function()
     local p,r=C.triangulate({origin={0,0,0},direction={-1,0,-5}},{origin={2,0,0},direction={1,0,-5}})
     -- Both rays point toward a valid point behind the world z-axis, so reverse only one.

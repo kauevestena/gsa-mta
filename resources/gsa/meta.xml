@@ -93,6 +93,7 @@
     <script src="server/survey_window.lua" type="server" />
     <script src="server/height_practice.lua" type="server" />
     <script src="server/tunnel_plate_practice.lua" type="server" />
+    <script src="server/tunnel_review_practice.lua" type="server" />
     <script src="server/viaduct_grid_practice.lua" type="server" />
     <script src="server/rain_practice.lua" type="server" />
     <script src="server/serra_practice.lua" type="server" />

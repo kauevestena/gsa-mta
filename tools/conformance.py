@@ -140,6 +140,7 @@ def main():
         str(tunnel_input), tunnel_output, rev, tunnel_digest)
     run(sys.executable, tunnel_checker, "--results", tunnel_output)
     run(args.lua, str(ROOT / "tests/tunnel_plate_practice_boundary.lua"), str(resource), str(tunnel_input))
+    run(args.lua, str(ROOT / "tests/tunnel_review_practice_boundary.lua"), str(resource))
     coverage_checker = str(spec / "tools/check_tunnel_coverage.py")
     coverage_input = spec / "fixtures/hist-06-coverage-qc/0.1.0/inputs.json"
     coverage_output = str(args.tunnel_coverage_output.resolve())

@@ -256,6 +256,31 @@ function D.evaluate_optional(report, offer_id)
     return {status = 'approved'}
 end
 
+-- Original playable City Hall settlement for the two pinned four-target
+-- offers. The caller supplies elapsed game seconds, not a wall-clock delta.
+-- This computes a quote; it cannot claim credit or change campaign state.
+function D.optional_quote(report, offer_id, elapsed_game_seconds)
+    local offer = D.optional_offer(offer_id)
+    if not offer or not finite(elapsed_game_seconds) or elapsed_game_seconds < 0 then
+        return nil, 'invalid_quote'
+    end
+    if D.evaluate_optional(report, offer_id).status ~= 'approved' then
+        return nil, 'review_required'
+    end
+    if elapsed_game_seconds > 43200 then return nil, 'expired' end
+    local function clamp(x) return math.max(0, math.min(1, x)) end
+    local image = clamp((report.valid_image_fraction-0.80)/(0.98-0.80))
+    local absolute = clamp((2-report.absolute_rmse_m)/(2-0.5))
+    local quality = (image+absolute)*0.5
+    local factor = 0.8+0.2*quality
+    local late_hours = math.max(0, (elapsed_game_seconds-28800)/3600)
+    local penalty = math.min(0.50, late_hours*0.05)
+    local stars = quality>=1-1e-9 and 5 or quality>=0.75-1e-9 and 4
+        or quality>=0.50-1e-9 and 3 or quality>=0.25-1e-9 and 2 or 1
+    return {coords=math.floor(offer.base_coords*factor*(1-penalty)), xp=math.floor(offer.base_xp*factor),
+        city_hall_reputation=stars==5 and 3 or offer.city_hall_reputation, stars=stars}
+end
+
 function D.evaluate(report)
     if type(report) ~= 'table' or report.format_valid ~= true then return {reason = 'format_invalid'} end
     if report.privacy_redacted ~= true then return {reason = 'privacy_not_redacted'} end

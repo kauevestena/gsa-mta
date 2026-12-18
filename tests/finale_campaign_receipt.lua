@@ -137,3 +137,48 @@ assert(result.value==handle and scope())
 account[marker_key]=false
 assert(not scope())
 print('GSA_MTA_FINALE_OFFICE_SCOPE_PASS marker, revision and account rechecked')
+
+-- SQLite's digest is not itself an independent campaign confirmation.
+-- Only this account's exact canonical marker may supply the batch fields.
+local Adapter=GSA.finale_campaign_protection
+local function assignment(p,a)
+    return p==player and (a==owner or a==other) and selection or nil
+end
+local candidate={batch=expected.id,sha256=expected.sha256,registered_at=5,stored_at=9,revision='4'}
+local function inspect(probe,revision)
+    return Adapter.inspect_office_candidate(player,assignment,expected.assignment_id,revision or 'office-a',probe or candidate)
+end
+local absent,why=inspect()
+assert(absent==false and why==nil)
+account[marker_key]=marker_data
+assert(J.encode(assert(inspect()))==J.encode(expected))
+local foreign=copy(candidate); foreign.sha256=string.rep('f',64)
+local hit,reason=inspect(foreign)
+assert(hit==nil and reason=='different_campaign_receipt')
+foreign.batch='other-batch'
+assert(inspect(foreign)==false)
+local raw_expected=marker_data
+account[marker_key]=raw_expected .. ' '
+hit,reason=inspect()
+assert(hit==nil and reason=='invalid_campaign_receipt')
+account[marker_key]=string.rep('x',513)
+hit,reason=inspect()
+assert(hit==nil and reason=='invalid_campaign_receipt')
+account[marker_key]=raw_expected
+hit,reason=inspect(nil,'wrong-revision')
+assert(hit==nil and reason=='selection_changed')
+player_account=other
+assert(inspect()==false)
+player_account=owner
+local getter=getAccountData
+getAccountData=function(a,k)
+    local old=getter(a,k)
+    selection.office_revision='office-b'
+    return old
+end
+hit,reason=inspect()
+assert(hit==nil and reason=='selection_changed')
+getAccountData=getter
+selection.office_revision='office-a'
+assert(J.encode(assert(inspect()))==J.encode(expected))
+print('GSA_MTA_FINALE_OFFICE_ACCOUNT_CANDIDATE_PASS canonical independent account protection scoped to durable candidate')

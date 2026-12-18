@@ -34,6 +34,28 @@ function P.bind(player,read_storage,current_assignment)
         function(bytes) return hash('sha256',bytes) end)
 end
 
+-- Resolve one ordered SQLite candidate against protection held by this
+-- account. The caller must still keep the whole Office snapshot current
+-- and reply only after complete protected evidence is read.
+function P.inspect_office_candidate(player,current_assignment,assignment,revision,candidate)
+    if type(current_assignment)~='function' or type(revision)~='string' or revision==''
+            or type(candidate)~='table' then return nil,'invalid_selection' end
+    local owner=candidate_account(player)
+    if not owner then return nil,'selection_changed' end
+    local career=getAccountName(owner)
+    local function current()
+        if candidate_account(player)~=owner or getAccountName(owner)~=career then return false end
+        local a=current_assignment(player,owner)
+        return active_finale(a,assignment) and a.office_revision==revision
+    end
+    if not current() then return nil,'selection_changed' end
+    local hit,why=Receipt.inspect_marker(assignment,candidate.batch,candidate.sha256,
+        function(bytes) return hash('sha256',bytes) end,
+        function(storage_key) return getAccountData(owner,storage_key) end)
+    if not current() then return nil,'selection_changed' end
+    return hit,why
+end
+
 -- Office-only server entry point. The caller supplies the active Office
 -- revision and detached sealed identity; neither comes from a client event.
 function P.open_office(player,open_stream,current_assignment,expected,revision,done)

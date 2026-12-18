@@ -39,18 +39,10 @@ local function commit(store,batch,time,done)
     end)
 end
 local function inspect(store,protected,mode,done)
-    local pending={}
-    local calls, reads=0,0
-    local pump
-    pump=setTimer(function()
-        for _=1,16 do
-            if #pending==0 then break end
-            local callback=table.remove(pending,1)
-            calls=calls+1
-            callback()
-        end
-    end,25,0)
-    assert(pump)
+    local calls,reads=0,0
+    local schedule,close=GSA.viaduct_office_read.native_schedule(function()
+        error('native Office scheduler unavailable')
+    end)
     Office.start_protected(function(a,id,respond)
         assert(a==assignment)
         store.read(id,function(ok,row)
@@ -65,9 +57,9 @@ local function inspect(store,protected,mode,done)
             end})
         end)
     end,assignment,revision,protected,height.published_controls,forms[mode],
-        function(next_step) pending[#pending+1]=next_step end,
+        function(next_step) calls=calls+1; schedule(next_step) end,
         function(a,r) return a==assignment and r==revision end,function(ok,report)
-            assert(killTimer(pump))
+            close()
             assert(ok and report and report.reviewed,tostring(report))
             outputServerLog('Native Office case completed: '..calls..' scheduler steps, '..reads..' chunks')
             done(report)

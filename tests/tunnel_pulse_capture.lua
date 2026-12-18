@@ -69,3 +69,42 @@ end
 invalid_pulse({{range_m=0,intensity=.8,number=1,total=1,rain=false}})
 invalid_pulse({[2]={range_m=1,intensity=.8,number=1,total=1,rain=false}})
 print('PASS HIST-06 pulse capture: full sweeps, measured ground, roof weather and copied mount')
+
+-- An isolated native placement may rotate the whole corridor, but only
+-- measured ranges and sampled pulses may enter the unmodified packet.
+rack.estimate.lever_arm_body_m[3]=2
+local world_a=assert(GSA.tunnel_pose.bind_authored_site(40,-5,20,1,0))
+local world_b=assert(GSA.tunnel_pose.bind_authored_site(-130,40,200,.6,.8))
+local function sampler(src,dir,range,sigma,rain)
+    assert(not rain and sigma==.02)
+    local distance=(floor-src[3])/dir[3]
+    assert(distance>0 and distance<range)
+    return {{range_m=distance,intensity=.8,number=1,total=1,rain=false,world_hit={1,2,3}}}
+end
+local ar=assert(C.record_at_site(world_a,123,'lidar-bench',163,-5,20,0,1,rack,nav,true,sampler))
+local br=assert(C.record_at_site(world_b,123,'lidar-bench',-130+.6*123,40+.8*123,200,-.8,.6,rack,nav,true,sampler))
+assert(ar.tick==br.tick and ar.time_s==br.time_s and ar.tunnel_ranges.station==br.tunnel_ranges.station
+    and #ar.returns==16 and #br.returns==16 and ar.tunnel_ranges.zupt_portal==nil and br.tunnel_ranges.zupt_portal==nil)
+for _,part in ipairs({'front','rear'}) do
+    for _,key in ipairs({'origin','east','north','up'}) do
+        near(ar.tunnel_ranges[part][key],br.tunnel_ranges[part][key],1e-8)
+    end
+end
+for i,a in ipairs(ar.returns) do
+    local b=br.returns[i]
+    assert(a.azimuth_rad==b.azimuth_rad and a.elevation_rad==b.elevation_rad
+        and a.intensity==b.intensity and a.world_hit==nil and b.world_hit==nil)
+    near(a.range_m,b.range_m,1e-8)
+end
+assert(br.world_pose==nil and br.position_enu_m==nil and br.heading_rad==nil and br.site==nil)
+local acloud,bcloud=Slice.reconstruct(ar),Slice.reconstruct(br)
+for i,a in ipairs(acloud.samples) do
+    local b=bcloud.samples[i]
+    assert(a.id==b.id and b.id==123*1024+i-1)
+    near(a.east,b.east,1e-8);near(a.north,b.north,1e-8);near(a.up,b.up,1e-8)
+end
+assert(C.record_at_site(world_b,123,'lidar-bench',-130,40,200,0,0,rack,nav,true,
+    function() error('missing heading reached sampler') end)==nil)
+assert(C.record_at_site(world_a,123,'lidar-bench',163,0,20,0,1,rack,nav,true,
+    function() error('outside transformed lane reached sampler') end)==nil)
+print('GSA_MTA_TUNNEL_AUTHORED_CAPTURE_PACKET_PASS')

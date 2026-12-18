@@ -60,6 +60,28 @@ function Pose.portal_walk_position(east, north, up)
     }
 end
 
+-- Capture-side frame for a future authored MTA tunnel. Supply the world
+-- position of the original west portal reference (h=100 m), and the
+-- horizontal world direction of original east. This is a rigid placement
+-- in metre units, not calibration or an estimate from sensor observations.
+-- No part of the Office decoder should call this with a truth pose.
+function Pose.bind_authored_site(wx,wy,wz,east_x,east_y)
+    if not finite(wx) or not finite(wy) or not finite(wz) or not finite(east_x) or not finite(east_y) then return nil end
+    local norm=math.sqrt(east_x^2+east_y^2)
+    if not finite(norm) or norm<1e-8 then return nil end
+    local ex,ey=east_x/norm,east_y/norm
+    return function(x,y,z,forward_x,forward_y)
+        if not finite(x) or not finite(y) or not finite(z)
+            or not finite(forward_x) or not finite(forward_y) then return nil end
+        local dx,dy,dz=x-wx,y-wy,z-wz
+        local forward_e,forward_n=forward_x*ex+forward_y*ey,forward_y*ex-forward_x*ey
+        local strength=math.sqrt(forward_e^2+forward_n^2)
+        local e,n,u=WEST_PORTAL+(dx*ex+dy*ey),CENTER_NORTH+(dy*ex-dx*ey),100+dz
+        if not finite(e) or not finite(n) or not finite(u) or not finite(strength) or strength<1e-8 then return nil end
+        return {e,n,u},atan2(forward_n,forward_e)
+    end
+end
+
 -- Adapted from CityPortTunnel.ObserveTunnelRanges and PortTunnelSurvey.Observe.
 -- A caller may pass authoritative navigation timestamps; being near a mouth
 -- alone cannot create a stop tag. This is not the physical stop detector.

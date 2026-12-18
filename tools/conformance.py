@@ -163,6 +163,7 @@ def main():
     run(args.lua, str(ROOT / "tests/tunnel_capture.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_nav_stop.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_pulse_capture.lua"), str(resource))
+    run(sys.executable, str(ROOT / "tests/tunnel_course_export.py"), args.lua)
     run(args.lua, str(ROOT / "tests/tunnel_surfaces.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_returns.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_pending_buffer.lua"), str(resource))

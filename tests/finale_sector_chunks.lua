@@ -204,3 +204,58 @@ big.return_count,big.storage_units,big.slice_count,big.sha256=48000,48,47,full_r
 local full_event,complete,_,slices=decode(full_bytes,big,4096,32768)
 assert(full_event=='complete' and complete.return_count==48000 and complete.frame_count==0 and slices==47)
 print('GSA_MTA_FINALE_OFFICE_DECODE_PASS mixed captures, strict boundaries, 48000 returns')
+
+dofile(root..'/core/finale_office_replay.lua')
+local Office=GSA.finale_office_replay
+local function replay_package(wire,shape,fault)
+    local steps,offset,chunk,current,eof={},1,1,true,false
+    local calls,batch,reason=0,nil,nil
+    local stream={current=function() return current end,read_next=function(reply)
+        steps[#steps+1]=function()
+            if offset>#wire then
+                if fault=='before_completion' then current=false end
+                eof=true
+                return reply({complete=true})
+            end
+            local n=chunk
+            if n==2 and fault=='out_of_order' then n=3 end
+            local bytes=wire:sub(offset,offset+63)
+            offset,chunk=offset+#bytes,chunk+1
+            reply({ordinal=n,bytes=bytes})
+            if fault=='duplicate_callback' then reply({ordinal=n,bytes=bytes}) end
+        end
+    end}
+    Office.start(stream,shape,hash_bytes,function(step) steps[#steps+1]=step end,function(x,why)
+        calls,batch,reason=calls+1,x,why
+    end)
+    assert(calls==0)
+    for i=1,10000 do
+        local run=steps[i]
+        if not run then break end
+        run()
+        if fault=='after_completion_receipt' and eof then
+            -- The next timer may have decoded all slices but must never
+            -- report them if the user's selection changed at the end.
+            current=false
+        end
+    end
+    assert(calls==1)
+    return batch,reason
+end
+local mapped=assert(replay_package(bytes,identity,'duplicate_callback'))
+assert(mapped.id==identity.id and mapped.sha256==identity.sha256 and mapped.sector==old and #mapped.slices==2)
+assert(mapped.slices[1].pavement_frame.sample_id=='final_camera_15'
+    and not mapped.slices[1].rack_needs_calibration and #mapped.slices[1].samples==0)
+assert(mapped.slices[2].rack_needs_calibration and #mapped.slices[2].samples==0)
+local other_identity=copy(identity)
+other_identity.sector,other_identity.return_count,other_identity.sha256=port,1,other_receipt.sha256
+local other_mapped=assert(replay_package(other_bytes,other_identity))
+local points=other_mapped.slices[2].samples
+assert(#points==1 and points[1].sample_id==tostring(16*1024)
+    and points[1].physical_timestamp_seconds==16/60 and points[1].intensity==.25)
+for fault,want in pairs({before_completion='selection_changed',
+        after_completion_receipt='selection_changed',out_of_order='invalid_stream_chunk'}) do
+    local absent,why=replay_package(bytes,identity,fault)
+    assert(not absent and why==want,why)
+end
+print('GSA_MTA_FINALE_OFFICE_REPLAY_PASS delayed until sealed EOF, raw calibration and camera retained')

@@ -98,6 +98,18 @@ GSA.finale_chunk_staging.open(function(ok,stage,db,publish,read,open_stream)
                                     and body.slice_count==2 and body.return_count==500 and body.frame_count==1 and slices==2)
                                 fresh.read_next(function(extra,closed) assert(not extra and closed=='closed') end)
                                 outputServerLog('NATIVE_FINALE_OFFICE_DECODE_PASS')
+                                open_stream('native-career',result,owns,function(stream,err)
+                                    assert(stream,err)
+                                    GSA.finale_office_replay.start(stream,result,digest,
+                                        function(run) assert(setTimer(run,10,1)) end,function(batch,why)
+                                        assert(batch,why)
+                                        assert(batch.id==result.id and batch.sha256==result.sha256 and #batch.slices==2)
+                                        assert(batch.slices[1].pavement_frame.sample_id=='final_camera_15'
+                                            and #batch.slices[1].samples==0 and #batch.slices[2].samples==500
+                                            and batch.slices[2].samples[1].sample_id==tostring(16*1024))
+                                        outputServerLog('NATIVE_FINALE_OFFICE_REPLAY_PASS')
+                                    end)
+                                end)
                             else
                                 assert(status=='progress',status)
                                 assert(setTimer(run_decode,10,1))

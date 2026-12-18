@@ -3,6 +3,7 @@ dofile(resource .. '/core/finale_sector_review.lua')
 dofile(resource .. '/core/finale_sector_geometry.lua')
 dofile(resource .. '/core/finale_sector_field.lua')
 dofile(resource .. '/core/finale_sector_cloud_grid.lua')
+dofile(resource .. '/core/finale_sector_cloud_planes.lua')
 local chat, handler = {}, nil
 local a, b, vehicle = {kind='player'}, {kind='player'}, {kind='vehicle'}
 function addCommandHandler(name, callback)
@@ -68,6 +69,24 @@ must(thin, 'one return short')
 assert(run(b, 2, 'grid-thin') == thin)
 must(run(a, 1, 'grid-thin', 'extra'), 'grid-thin')
 print('GSA_MTA_FINALE_THIN_GRID_PRACTICE_PASS')
+local gap = run(a, 4, 'planes', 'gap')
+local limit = run(b, 4, 'planes', 'limit')
+must(gap, '16 m patch: 2 sample(s), RMSE 0.04999 m: pass')
+must(gap, '48 m patch: no samples inside the check box')
+must(gap, 'there is no RMSE')
+must(limit, '16 m patch: 1 sample(s), RMSE 0.05000 m: pass')
+must(limit, '48 m patch: 1 sample(s), RMSE 0.05002 m: above limit')
+for _, example in ipairs({gap, limit}) do
+    must(example, 'A passing patch cannot cover a failed one')
+    must(example, 'no offload, Office approval, or credit')
+end
+assert(run(b, 4, 'planes', 'gap') == gap and run(a, 4, 'planes', 'limit') == limit)
+must(run(a, 1, 'planes'), 'planes gap')
+must(run(b, 1, 'planes', 'other'), 'planes limit')
+must(run(b, 1, 'planes', 'limit', 'extra'), 'planes limit')
+run(vehicle, 0, 'planes', 'gap')
+print('GSA_MTA_FINALE_PLANES_PRACTICE_PASS two published Old Center witnesses')
+
 assert(run(a, 2, 'after') == after and run(b, 2, 'before') == before)
 print('GSA_MTA_FINALE_PRACTICE_PRIVATE_PASS four uploads do not guarantee four passing sectors')
 

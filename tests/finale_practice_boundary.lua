@@ -4,6 +4,11 @@ dofile(resource .. '/core/finale_sector_geometry.lua')
 dofile(resource .. '/core/finale_sector_field.lua')
 dofile(resource .. '/core/finale_sector_cloud_grid.lua')
 dofile(resource .. '/core/finale_sector_cloud_planes.lua')
+for _, name in ipairs({'finale_sector_strip_support','finale_sector_pavement_fit',
+        'finale_sector_pavement_qc','finale_sector_pavement_replay'}) do
+    dofile(resource .. '/core/'..name..'.lua')
+end
+
 local chat, handler = {}, nil
 local a, b, vehicle = {kind='player'}, {kind='player'}, {kind='vehicle'}
 function addCommandHandler(name, callback)
@@ -86,6 +91,22 @@ must(run(b, 1, 'planes', 'other'), 'planes limit')
 must(run(b, 1, 'planes', 'limit', 'extra'), 'planes limit')
 run(vehicle, 0, 'planes', 'gap')
 print('GSA_MTA_FINALE_PLANES_PRACTICE_PASS two published Old Center witnesses')
+local strip_covered = run(a, 3, 'strip', 'covered')
+local strip_wide = run(b, 3, 'strip', 'wide-only')
+must(strip_covered, '1024 wide-corridor returns; 61/64 sections covered (95.31%). Pavement passes')
+must(strip_covered, '7, 18, and 40 m still need recollection')
+must(strip_wide, '1024 wide-corridor returns; 60/64 sections covered (93.75%). Pavement fails')
+must(strip_wide, 'the camera is usable and 16 returns remain in the wider corridor')
+must(strip_wide, 'none cover the narrow strip')
+for _, sample in ipairs({strip_covered, strip_wide}) do
+    must(sample, 'no cloud approval, upload, or campaign credit')
+end
+assert(run(b, 3, 'strip', 'covered') == strip_covered and run(a, 3, 'strip', 'wide-only') == strip_wide)
+must(run(a, 1, 'strip'), 'strip covered')
+must(run(b, 1, 'strip', 'wide-only', 'extra'), 'strip wide-only')
+run(vehicle, 0, 'strip', 'wide-only')
+print('GSA_MTA_FINALE_STRIP_PRACTICE_PASS two published pavement replays')
+
 
 assert(run(a, 2, 'after') == after and run(b, 2, 'before') == before)
 print('GSA_MTA_FINALE_PRACTICE_PRIVATE_PASS four uploads do not guarantee four passing sectors')

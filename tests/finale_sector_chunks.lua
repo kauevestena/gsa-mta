@@ -157,3 +157,50 @@ assert(#full_bytes>4000000 and full_receipt.manifest.total_bytes==#full_bytes
     and full_receipt.manifest.return_count==48000 and full_receipt.manifest.storage_units==48
     and full:status().return_count==48000 and full_lease.current())
 print('GSA_MTA_FINALE_CHUNKS_PASS canonical raw and camera bytes, same-ID retry, bounded full batch')
+
+dofile(root..'/core/finale_campaign_receipt.lua')
+dofile(root..'/core/finale_office_decoder.lua')
+local Decoder=GSA.finale_office_decoder
+local function decode(input,shape,step_bytes,feed_bytes)
+    local reader=assert(Decoder.new(shape,hash_bytes))
+    assert(reader.step(0)=='invalid_budget' and not reader.feed(input))
+    local offset,results,slices=1,{},0
+    while true do
+        local event,body,spent=reader.step(step_bytes)
+        if spent then assert(spent<=step_bytes) end
+        if event=='input' then
+            if offset>#input then assert(reader.feed())
+            else
+                assert(reader.feed(input:sub(offset,offset+feed_bytes-1)))
+                offset=offset+feed_bytes
+            end
+        elseif event=='slice' then
+            slices=slices+1
+            if slices<=2 then results[#results+1]=body end
+        elseif event=='complete' or event=='invalid' then
+            assert(reader.step(step_bytes)=='closed' and not reader.feed('ignored'))
+            return event,body,results,slices
+        else assert(event=='progress',event) end
+    end
+end
+local event,done,decoded=decode(bytes,identity,17,11)
+assert(event=='complete' and done.frame_count==1 and done.return_count==64 and done.slice_count==2
+    and done.sha256==identity.sha256 and done.durable==nil and done.protected==nil
+    and J.encode(decoded)==J.encode(expected.slices) and not decoded[2].rack_calibrated)
+local retained=GSA.finale_sector_slice.reconstruct(decoded[1],old)
+assert(retained.pavement_frame.sample_id=='final_camera_15' and #retained.samples==0)
+for _,bad in ipairs({
+    bytes:sub(1,-2),bytes..' ',other_bytes,
+    (bytes:gsub('"range_m":2,','"range_m":9,',1)),
+    (bytes:gsub('"tick":16','"tick":15',1)),
+    (bytes:gsub('"final_camera_15"','"other_camera"',1)),
+    (bytes:gsub('"return_count":64','"return_count":63',1)),
+    (bytes:gsub('"intensity":0.25','"intensity":0.250',1)),
+}) do
+    assert(decode(bad,identity,93,31)=='invalid')
+end
+local big=copy(identity)
+big.return_count,big.storage_units,big.slice_count,big.sha256=48000,48,47,full_receipt.sha256
+local full_event,complete,_,slices=decode(full_bytes,big,4096,32768)
+assert(full_event=='complete' and complete.return_count==48000 and complete.frame_count==0 and slices==47)
+print('GSA_MTA_FINALE_OFFICE_DECODE_PASS mixed captures, strict boundaries, 48000 returns')

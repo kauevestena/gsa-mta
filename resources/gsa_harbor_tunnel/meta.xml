@@ -1,0 +1,10 @@
+<meta>
+    <info name="GSA Harbor Tunnel asset kit" type="script" version="0.1.0"
+        description="Optional client-side Harbor Tunnel scenery. No mission or world changes on start." />
+    <min_mta_version client="1.6.0" />
+    <script src="client.lua" type="client" />
+    <file src="assets/gsa_port_tunnel.col" />
+    <file src="assets/gsa_port_tunnel.dff" />
+    <export function="mountHarborTunnel" type="client" />
+    <export function="unmountHarborTunnel" type="client" />
+</meta>

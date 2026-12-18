@@ -11,5 +11,9 @@ __pycache__/
 *.exe
 *.dll
 
+# Original generated GSA models only; imported game assets remain ignored.
+!/resources/gsa_harbor_tunnel/assets/gsa_port_tunnel.dff
+!/resources/gsa_harbor_tunnel/assets/gsa_port_tunnel.col
+
 # Local editor workspace settings
 /.vscode/

@@ -1,0 +1,9 @@
+<meta>
+    <info name="GSA Harbor Tunnel private walk preview" type="script" version="0.1.0"
+        description="Optional staff-only map verification; no campaign services." />
+    <min_mta_version client="1.6.0" server="1.6.0" />
+    <include resource="gsa_harbor_tunnel" />
+    <script src="course.lua" type="shared" />
+    <script src="server.lua" type="server" />
+    <script src="client.lua" type="client" />
+</meta>

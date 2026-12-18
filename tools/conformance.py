@@ -315,6 +315,7 @@ def main():
     run(args.lua, str(ROOT / "tests/finale_sector_cloud_planes.lua"), str(resource),
         str(finale_planes / "inputs.json"), str(finale_planes / "expected.json"),
         str(finale_geometry / "expected.json"))
+    run(args.lua, str(ROOT / "tests/finale_sector_protected_review.lua"), str(resource))
     finale_suite = spec / "fixtures/hist-11-sector-delivery/0.1.0"
     run(args.lua, str(ROOT / "tests/finale_sector_review.lua"), str(resource),
         str(finale_suite / "inputs.json"), str(finale_suite / "expected.json"))

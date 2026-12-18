@@ -60,3 +60,14 @@ function F.prepare(batches, sector_id)
     end
     return result
 end
+
+-- Evaluate the same protected, georeferenced evidence twice, using separate
+-- cloud and pavement gates. Cloud identity deduplication must not alter the
+-- raw retained point set used by the original pavement fitter.
+function F.review_sector(protected_batches, sector_id)
+    local prepared = F.select(protected_batches, sector_id)
+    local cloud = GSA.finale_sector_cloud_replay.review(sector_id, prepared.samples)
+    local pavement = GSA.finale_sector_pavement_replay.review(sector_id, prepared.samples, prepared.frames)
+    return {id=sector_id, uploaded=prepared.uploaded, cloud=cloud, pavement=pavement,
+        passes=prepared.uploaded and cloud.passes and pavement.pavement.passes}
+end

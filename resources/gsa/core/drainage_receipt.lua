@@ -24,7 +24,7 @@ local function same_site(a,b)
     return a.dimension==b.dimension and a.interior==b.interior and J.encode(a.anchor)==J.encode(b.anchor)
 end
 
-local function approved(assignment,protected,sha256)
+local function inspect(assignment,protected,sha256)
     local offer=scope(assignment)
     if not offer or type(protected)~='string' or #protected>32768 or type(sha256)~='function' then
         return nil,'invalid_protection'
@@ -44,8 +44,7 @@ local function approved(assignment,protected,sha256)
     local seal=sha256(protected)
     if not good_hex(seal) then return nil,'invalid_protection' end
     local report=D.report(field,D.build(field))
-    if D.evaluate_optional(report,offer.id).status~='approved' then return nil,'review_required' end
-    return {offer=offer,seal=seal,report=report}
+    return {offer=offer,seal=seal,report=report,qc=D.evaluate_optional(report,offer.id)}
 end
 
 function R.seal(assignment,sha256)
@@ -61,11 +60,18 @@ function R.seal(assignment,sha256)
     return {bytes=bytes,digest=digest}
 end
 
-function R.quote(assignment,protection,sha256)
+function R.review(assignment,protection,sha256)
     if type(protection)~='table' or not good_hex(protection.digest) then return nil,'invalid_protection' end
-    local candidate,reason=approved(assignment,protection.bytes,sha256)
+    local candidate,reason=inspect(assignment,protection.bytes,sha256)
     if not candidate then return nil,reason end
     if candidate.seal~=protection.digest then return nil,'invalid_protection' end
+    return candidate
+end
+
+function R.quote(assignment,protection,sha256)
+    local candidate,reason=R.review(assignment,protection,sha256)
+    if not candidate then return nil,reason end
+    if candidate.qc.status~='approved' then return nil,'review_required' end
     local elapsed=Clock.game_seconds(assignment.clock)
     if elapsed==nil then return nil,'invalid_clock' end
     local credit,why=D.optional_quote(candidate.report,candidate.offer.id,elapsed)

@@ -40,11 +40,23 @@ now=4294967246;cmd(p,'park');local t=timers[1]
 cmd(p,'park');last(p,'already running');assert(#timers==1)
 for i=1,39 do tick(t,50) end
 assert(t.active);tick(t,50);assert(not t.active)
-last(p,'No instrument update, scan or campaign credit')
+assert(chat[#chat-1][2]:find('No instrument update, scan or campaign credit',1,true))
+last(p,'west done, east pending')
+cmd(o,'status');last(o,'west pending, east pending')
 cmd(p,'park');t=timers[2];tick(t,201);assert(not t.active);last(p,'interrupted')
 cmd(p,'park');t=timers[3];car.x=8.12;tick(t,50);assert(not t.active);car.x=8
 cmd(p,'park');t=timers[4];car.driver=o;tick(t,50);assert(not t.active);car.driver=p
-cmd(p,'park');t=timers[5];source=p;events.onPlayerQuit();source=nil
+car.x,p.x=132,132;cmd(p,'park');last(p,'as the driver');assert(#timers==4)
+car.x,p.x=256,256;cmd(p,'park');t=timers[5]
+tick(t,201);assert(not t.active)
+cmd(p,'status');last(p,'west done, east pending')
+cmd(p,'park');t=timers[6]
+for i=1,40 do tick(t,50) end
+assert(not t.active);last(p,'west done, east done')
+cmd(p,'status');last(p,'west done, east done')
+cmd(p,'start');cmd(p,'status');last(p,'west pending, east pending')
+cmd(p,'park');t=timers[7];source=p;events.onPlayerQuit();source=nil
 assert(not t.active)
 cmd(p,'park');last(p,'No walk-through')
 print('GSA_MTA_TUNNEL_PARK_REHEARSAL_PASS')
+print('GSA_MTA_TUNNEL_TWO_PORTAL_REHEARSAL_PASS')

@@ -42,3 +42,13 @@ function F.offload_sector(state, position)
         if finite(count) and count >= 1 and count % 1 == 0 then return pad end
     end
 end
+
+-- Original official delivery blocks on pending LiDAR before reading any
+-- earlier protected batch. A clear buffer merely allows review to begin.
+function F.delivery_entry(pending_lidar_returns)
+    if not finite(pending_lidar_returns) or pending_lidar_returns<0 or pending_lidar_returns%1~=0 then
+        return false,'invalid_buffer'
+    end
+    if pending_lidar_returns>0 then return false,'upload_first' end
+    return true,'review_protected'
+end

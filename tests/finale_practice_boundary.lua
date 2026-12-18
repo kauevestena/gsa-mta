@@ -146,3 +146,26 @@ for k, v in pairs(reads[1].state) do assert(reads[2].state[k] == v) end
 must(run(a, 1, 'same-sector', 'extra'), '[before|after|cloud|profile]')
 assert(#reads == 2 and run(a, 2, 'same-sector') == same)
 print('GSA_MTA_FINALE_MATCHING_PAD_PRACTICE_PASS')
+
+local F=GSA.finale_sector_field
+assert(not F.delivery_entry(nil))
+for _, malformed in ipairs({-1,.25,math.huge,0/0,'0',true}) do
+    local may,reason=F.delivery_entry(malformed)
+    assert(may==false and reason=='invalid_buffer')
+end
+local may,right=F.delivery_entry(0)
+assert(may==true and right=='review_protected')
+local storage,remain=F.delivery_entry(1)
+assert(storage==false and remain=='upload_first')
+local waiting=run(a,3,'handoff','pending')
+local clear=run(b,3,'handoff','cleared')
+must(waiting,'all four sectors already have protected uploads')
+must(waiting,'12 new Old Center returns are still in the van')
+must(waiting,'Office has not run review or settlement')
+must(clear,'point cloud and pavement still have to pass')
+for _, output in ipairs({waiting,clear}) do must(output,'does not record, upload, approve, or pay') end
+assert(run(b,3,'handoff','pending')==waiting and run(a,3,'handoff','cleared')==clear)
+must(run(a,1,'handoff'),'handoff pending')
+must(run(b,1,'handoff','cleared','extra'),'handoff cleared')
+run(false,0,'handoff','pending')
+print('GSA_MTA_FINALE_DELIVERY_HANDOFF_PRACTICE_PASS pending returns block official review despite four uploads')

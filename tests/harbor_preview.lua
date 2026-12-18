@@ -139,6 +139,7 @@ for i=1,40 do
 end
 assert(not isTimer(watch) and chat[#chat-1][1]:find('30/40 callbacks over 2.00 s; largest sample gap 50 ms',1,true))
 assert(chat[#chat][1]:find('No continuous contact, survey stop, or scan was measured.',1,true))
+assert(ship[#ship][1]==player and ship[#ship][2]==c.deck_probe and ship[#ship][3]==m[3] and ship[#ship][4]==van)
 command(player,'probe');watch=timers[#timers]
 native_clock=native_clock+225;watch.cb()
 assert(not isTimer(watch) and chat[#chat][1]:find('interrupted',1,true))
@@ -201,6 +202,10 @@ exports={gsa_harbor_tunnel={
 function isElementStreamedIn(el) return el==object and mounted end
 function processLineOfSight(ax,ay,az,bx,by,bz,buildings,vehicles,peds,objects,dummies)
     assert(not buildings and not vehicles and not peds and objects and not dummies)
+    if ax==42 then
+        assert(bx==42 and by==ay and math.abs(bz-448.2)<1e-9)
+        return true,42,0,449.575,wrong_object and other or object
+    end
     if ax==-8 then return true,0,0,449.575,wrong_object and other or object end
     if hit_mode~='all' then return false end
     if bx==26 and by==ay then return true,26,0,455.60,object end
@@ -218,6 +223,26 @@ hit_mode='all';wrong_object=true
 step.cb();assert(#report==0)
 wrong_object=false
 step.cb();assert(report[1][1]==12 and report[1][2]==true and not isTimer(step))
+local clientvan={kind='vehicle',dimension=60001,interior=0,x=42,y=0,z=451.2,driver=localPlayer}
+localPlayer.vehicle=clientvan
+function isVehicleWheelOnGround(v,i) assert(v==clientvan);return i~=3 end
+local local_chat={}
+function outputChatBox(message,r,g,b) assert(r==220 and g==195 and b==125);local_chat[#local_chat+1]=message end
+fire(c.deck_probe,resourceRoot,nil,11,clientvan);assert(#local_chat==0)
+fire(c.deck_probe,player,nil,12,clientvan);assert(#local_chat==0)
+clientvan.driver=other
+fire(c.deck_probe,resourceRoot,nil,12,clientvan);assert(#local_chat==0)
+clientvan.driver=localPlayer
+fire(c.deck_probe,resourceRoot,nil,12,clientvan)
+assert(local_chat[1]:find('expected deck below van center; 3/4 wheels',1,true))
+wrong_object=true
+fire(c.deck_probe,resourceRoot,nil,12,clientvan)
+assert(local_chat[2]:find('expected deck not confirmed below van center',1,true))
+isVehicleWheelOnGround=nil
+fire(c.deck_probe,resourceRoot,nil,12,clientvan)
+assert(local_chat[3]:find('wheel contact API unavailable',1,true) and #report==1)
+wrong_object=false
+print('GSA_MTA_HARBOR_PREVIEW_DECK_WITNESS_PASS')
 fire(c.dismiss,resourceRoot,nil,11);assert(mounted)
 fire(c.dismiss,resourceRoot,nil,12);assert(not mounted)
 hit_mode='floor_only'

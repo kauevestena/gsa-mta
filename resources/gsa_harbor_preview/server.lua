@@ -123,6 +123,7 @@ local function ground_probe(player,s)
             say(player,string.format('Engine reported ground contact in %d/%d callbacks over %.2f s; largest sample gap %d ms.',
                 touched,count,elapsed/1000,longest))
             say(player,'Diagnostic only. No continuous contact, survey stop, or scan was measured.')
+            triggerClientEvent(player,c.deck_probe,resourceRoot,s.id,v)
         end
     end,50,0)
     if not s.probe_timer then return say(player,'Ground diagnostic could not start.') end

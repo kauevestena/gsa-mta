@@ -37,6 +37,7 @@ addEventHandler(c.mount,resourceRoot,function(id,dimension)
                 if deck and roof and wall then
                     killTimer(s.timer)
                     s.timer=nil
+                    s.ready=true
                     triggerServerEvent(c.report,resourceRoot,s.id,true)
                     return
                 end
@@ -51,6 +52,35 @@ addEventHandler(c.mount,resourceRoot,function(id,dimension)
         remove()
         triggerServerEvent(c.report,resourceRoot,id,false)
     end
+end,false)
+
+local function finite(v) return type(v)=='number' and v==v and math.abs(v)<math.huge end
+
+-- Local display only; never report the deck check or wheel flags to
+-- the server as evidence. The ray checks the exact preview object.
+addEvent(c.deck_probe,true)
+addEventHandler(c.deck_probe,resourceRoot,function(id,vehicle)
+    local s=state
+    if source~=resourceRoot or not s or not s.ready or s.id~=id
+        or not isElement(s.object) or not isElementStreamedIn(s.object)
+        or not isElement(vehicle) or getPedOccupiedVehicle(localPlayer)~=vehicle
+        or getVehicleOccupant(vehicle,0)~=localPlayer or getElementDimension(localPlayer)~=s.dimension
+        or getElementDimension(vehicle)~=s.dimension or getElementInterior(localPlayer)~=0
+        or getElementInterior(vehicle)~=0 then return end
+    local x,y,z=getElementPosition(vehicle)
+    if not finite(x) or not finite(y) or not finite(z) then return end
+    local deck=hits(s.object,x,y,z+0.1,x,y,z-3.0,{z=c.west_z-0.425})
+    local wheels='wheel contact API unavailable'
+    if type(isVehicleWheelOnGround)=='function' then
+        local count=0
+        for i=0,3 do
+            if isVehicleWheelOnGround(vehicle,i)==true then count=count+1 end
+        end
+        wheels=string.format('%d/4 wheels reporting contact',count)
+    end
+    outputChatBox('[Harbor preview] Local snapshot: '
+        ..(deck and 'expected deck below van center' or 'expected deck not confirmed below van center')
+        ..'; '..wheels..'. Diagnostic only.',220,195,125)
 end,false)
 
 addEvent(c.dismiss,true)

@@ -5,22 +5,28 @@ GSA.finale_campaign_protection=P
 local Receipt=assert(GSA.finale_campaign_receipt)
 local transfer={accepted=true,collecting=true,rework=true}
 
+local function candidate_account(player)
+    if not isElement(player) or getElementType(player)~='player' then return nil end
+    local a=getPlayerAccount(player)
+    return a and not isGuestAccount(a) and a or nil
+end
+
+local function active_finale(a,assignment)
+    return type(a)=='table' and a.id==assignment and a.contract=='HIST-11'
+        and a.area=='sao_datum_final_corridors' and a.product=='pavement_profile'
+        and a.mode=='van' and transfer[a.state]==true and a.expired==false
+end
+
+
 function P.bind(player,read_storage,current_assignment)
     if type(current_assignment)~='function' then return nil end
-    local function account()
-        if not isElement(player) or getElementType(player)~='player' then return nil end
-        local a=getPlayerAccount(player)
-        return a and not isGuestAccount(a) and a or nil
-    end
-    local owner=account()
+    local owner=candidate_account(player)
     if not owner then return nil end
     local career=getAccountName(owner)
     local function owns(assignment)
-        if account()~=owner or getAccountName(owner)~=career then return false end
+        if candidate_account(player)~=owner or getAccountName(owner)~=career then return false end
         local a=current_assignment(player,owner)
-        return type(a)=='table' and a.id==assignment and a.contract=='HIST-11'
-            and a.area=='sao_datum_final_corridors' and a.product=='pavement_profile'
-            and a.mode=='van' and transfer[a.state]==true and a.expired==false
+        return active_finale(a,assignment)
     end
     return Receipt.bind(career,owns,read_storage,
         function(key) return getAccountData(owner,key) end,
@@ -33,23 +39,16 @@ end
 function P.open_office(player,open_stream,current_assignment,expected,revision,done)
     if type(open_stream)~='function' or type(current_assignment)~='function'
             or type(revision)~='string' or revision=='' then return done(nil,'invalid_selection') end
-    local function account()
-        if not isElement(player) or getElementType(player)~='player' then return nil end
-        local a=getPlayerAccount(player)
-        return a and not isGuestAccount(a) and a or nil
-    end
-    local owner=account()
+    local owner=candidate_account(player)
     if not owner then return done(nil,'selection_changed') end
     local career=getAccountName(owner)
     local binding,key,raw=Receipt.protected_marker(expected,function(bytes) return hash('sha256',bytes) end)
     if not binding then return done(nil,key) end
     local assignment=binding.assignment_id
     local function current()
-        if account()~=owner or getAccountName(owner)~=career then return false end
+        if candidate_account(player)~=owner or getAccountName(owner)~=career then return false end
         local a=current_assignment(player,owner)
-        return type(a)=='table' and a.id==assignment and a.contract=='HIST-11'
-            and a.area=='sao_datum_final_corridors' and a.product=='pavement_profile'
-            and a.mode=='van' and transfer[a.state]==true and a.expired==false
+        return active_finale(a,assignment)
             and a.office_revision==revision and getAccountData(owner,key)==raw
     end
     if not current() then return done(nil,'selection_changed') end
@@ -113,4 +112,54 @@ function P.review_office_batch(player,open_stream,current_assignment,expected,re
                 return schedule(step)
             end)
     end)
+end
+
+-- Read-only server host entry point. snapshot and its ordered manifest are
+-- detached trusted inputs. The host must change office_revision with every
+-- change to their completeness or custody. No client event can supply them.
+function P.review_sector(player,open_stream,current_assignment,snapshot,schedule,done)
+    if type(done)~='function' then return end
+    if type(open_stream)~='function' or type(current_assignment)~='function'
+            or type(snapshot)~='table' or type(snapshot.revision)~='string' or snapshot.revision=='' then
+        return done(nil,'invalid_office_snapshot')
+    end
+    local owner=candidate_account(player)
+    if not owner or owner~=snapshot.owner then return done(nil,'selection_changed') end
+    local career=getAccountName(owner)
+    local assignment,revision,sector=snapshot.assignment_id,snapshot.revision,snapshot.sector
+    local function active()
+        if candidate_account(player)~=owner or getAccountName(owner)~=career then return false end
+        local a=current_assignment(player,owner)
+        return active_finale(a,assignment) and a.office_revision==revision
+    end
+    local function open_verified(expected,current,reply)
+        if not active() or not current() then return reply(nil,'selection_changed') end
+        return P.open_office(player,open_stream,current_assignment,expected,revision,function(stream,why,marker_current)
+            if not active() or not current() then return reply(nil,'selection_changed') end
+            if stream==nil then return reply(nil,why) end
+            if type(stream)~='table' or type(stream.current)~='function' then
+                return reply(nil,'invalid_office_stream')
+            end
+            return reply({read_next=stream.read_next,current=function()
+                return active() and current() and marker_current() and stream.current()==true
+            end})
+        end)
+    end
+    local function digest(bytes) return hash('sha256',bytes) end
+    return GSA.finale_office_replay.review_manifest(snapshot.manifest,assignment,sector,revision,digest,
+        schedule,active,open_verified,done)
+end
+
+function P.review_sector_native(player,open_stream,current_assignment,snapshot,done)
+    if type(done)~='function' then return end
+    local closed,close=false,nil
+    local function finish(result,reason)
+        if closed then return end
+        closed=true
+        close()
+        return done(result,reason)
+    end
+    local schedule
+    schedule,close=GSA.viaduct_office_read.native_schedule(function(reason) finish(nil,reason) end)
+    return P.review_sector(player,open_stream,current_assignment,snapshot,schedule,finish)
 end

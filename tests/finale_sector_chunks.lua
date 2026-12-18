@@ -491,3 +491,57 @@ end
 local nothing,err,opens=run_sector(nil,'final_sector_waterfront')
 assert(nothing and not err and nothing.batch_count==0 and not nothing.review.uploaded and not nothing.review.passes and #opens==0)
 print('GSA_MTA_FINALE_OFFICE_COMPLETE_SECTOR_PASS exact combined checks; no report for stale, corrupt or missing evidence')
+
+-- Connect the two canonical packages through the actual host receipt
+-- adapter. Mock the player/account identifiers and archive delivery only.
+local host=GSA.finale_campaign_protection
+local _,key1,marker1=GSA.finale_campaign_receipt.protected_marker(other_identity,hash_bytes)
+local _,key2,marker2=GSA.finale_campaign_receipt.protected_marker(secondary,hash_bytes)
+local function host_review(fault)
+    account,assignment.office_revision=owner,'native-revision'
+    marker_data[key1],marker_data[key2]=marker1,marker2
+    if fault=='no_second_receipt' then marker_data[key2]=nil end
+    local q,result,why,called,opens={},nil,nil,0,0
+    local snapshot={owner=fault=='wrong_owner' and other or owner,assignment_id=scope_assignment,
+        revision='native-revision',sector=port,manifest={other_identity,ignored,secondary}}
+    local function schedule(fn) q[#q+1]=fn end
+    local function open(career,expected,selected,done)
+        assert(career=='career' and selected())
+        opens=opens+1
+        local payload=expected.id==other_identity.id and other_bytes or second_bytes
+        local offset,ordinal=1,1
+        schedule(function()
+            done({
+                current=function() return true end, -- Host guard must not rely on archive alone.
+                read_next=function(reply)
+                    schedule(function()
+                        if fault=='mutated_marker' and opens==2 then marker_data[key2]=false end
+                        if offset>#payload then return reply({complete=true}) end
+                        local bytes=payload:sub(offset,offset+63)
+                        local i=ordinal
+                        offset,ordinal=offset+#bytes,ordinal+1
+                        return reply({ordinal=i,bytes=bytes})
+                    end)
+                end,
+            })
+        end)
+    end
+    host.review_sector(player,open,current_assignment,snapshot,schedule,function(value,reason)
+        result,why,called=value,reason,called+1
+    end)
+    if fault=='different_account' then account=other end
+    for i=1,10000 do
+        if not q[i] then break end
+        q[i]()
+    end
+    assert(called==1)
+    return result,why,opens
+end
+local combined,result_error,opened=host_review()
+assert(combined and not result_error and opened==2 and combined.scope=='protected_sector_only'
+    and J.encode(combined.review)==J.encode(exact_sector))
+for fault,expected_opens in pairs({wrong_owner=0,different_account=0,no_second_receipt=1,mutated_marker=2}) do
+    local absent,reason,n=host_review(fault)
+    assert(not absent and reason=='selection_changed' and n==expected_opens)
+end
+print('GSA_MTA_FINALE_OFFICE_HOST_SCOPE_PASS one account and revision across both durable batches')

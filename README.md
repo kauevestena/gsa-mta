@@ -152,6 +152,8 @@ The remaining original target selections are also available. Loop B on foot: see
 
 For a separate City Hall drainage rehearsal, use `/gsacitydrainpractice`: seed 7 covers eastern manholes 07, 09, 11 and 12; seed 8 covers western manholes 01, 03, 04 and 05. Full-route seeds 21 and 22 cover all six eastern (07–12) or western (01–06) drains. Use the seed prefix for every action. Set the field desk with `start` on clear, level outdoor ground, follow the paired stations from `status`, and use `capture`. Redact the field copy, then return to the desk on foot for `offload` and `review`. Retakes do not change the protected copy until you offload again. This rehearsal uses a simulated camera and does not issue Coords, settle HIST-02 or unlock vehicles.
 
+For paid City Hall work, log in and use `/gsacitydrain offers`, then `/gsacitydrain start 7` (or 8, 21, 22). Follow `status` and `capture`, then return after `redact` for `offload`, `review` and `settle` at the original desk. Only the protected paid assignment counts; practice observations do not transfer. Time counts while logged in, not while offline. The original due and expiry limits are eight and twelve in-game hours. Each offer pays once, and `/gsastoryshop` includes only verified City Hall receipts; City Hall standing does not unlock story missions or change prices.
+
 
 
 ### HIST-10 · Ghost Construction reference

@@ -101,6 +101,7 @@
     <script src="server/sidewalk.lua" type="server" />
     <script src="server/optional_sidewalk.lua" type="server" />
     <script src="server/university_commission.lua" type="server" />
+    <script src="server/drainage_commission.lua" type="server" />
     <script src="server/story_shop.lua" type="server" />
     <script src="server/story_vehicles.lua" type="server" />
     <script src="server/signs.lua" type="server" />

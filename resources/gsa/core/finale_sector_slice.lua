@@ -22,6 +22,40 @@ local function camera_frame(frame, slice)
     return frame
 end
 
+-- Keep a bounded pending packet independent of the writer's scratch data.
+-- An uncalibrated packet is still vehicle data; only the Office rejects it.
+function F.copy_raw(slice)
+    assert(type(slice) == 'table' and finite(slice.tick) and slice.tick >= 1
+        and slice.tick < 2^43 and slice.tick % 1 == 0 and slice.time_s == slice.tick/60
+        and slice.profile_id == 'lidar-l6' and type(slice.rack_calibrated) == 'boolean'
+        and Polar.valid_mount(slice.mount), 'invalid raw finale slice')
+    local ranges = slice.finale_ranges
+    Range.solve(ranges, slice.time_s)
+    local camera = slice.pavement_frame ~= nil and camera_frame(slice.pavement_frame, slice) or nil
+    assert(Polar.valid_return_array(slice.returns, camera and 0 or 1, 1024), 'invalid finale return count')
+    local rows = {}
+    for i,r in ipairs(slice.returns) do
+        assert(Polar.valid_measurement(r) and r.range_m <= 5
+            and finite(r.azimuth_rad) and finite(r.elevation_rad), 'invalid pending finale range')
+        rows[i] = {azimuth_rad=r.azimuth_rad,elevation_rad=r.elevation_rad,range_m=r.range_m,
+            intensity=r.intensity,number=r.number,total=r.total,rain=r.rain}
+    end
+    local function antenna(a)
+        return {origin=a.origin,east=a.east,north=a.north,up=a.up}
+    end
+    local l,q = slice.mount.lever_arm_body_m,slice.mount.sensor_to_body_xyzw
+    local frame = camera and {sample_id=camera.sample_id,timestamp_s=camera.timestamp_s,
+        camera_slot_id=camera.camera_slot_id,strip_index=camera.strip_index,
+        chainage_m=camera.chainage_m,transverse_offset_m=camera.transverse_offset_m,
+        estimated_elevation_m=camera.estimated_elevation_m,rut_mm=camera.rut_mm,
+        lens_obstruction=camera.lens_obstruction,occluded=camera.occluded} or nil
+    return {tick=slice.tick,time_s=slice.time_s,profile_id=slice.profile_id,rack_calibrated=slice.rack_calibrated,
+        mount={time_offset_s=0,lever_arm_body_m={l[1],l[2],l[3]},sensor_to_body_xyzw={q[1],q[2],q[3],q[4]}},
+        finale_ranges={station=ranges.station,corridor=ranges.corridor,front=antenna(ranges.front),rear=antenna(ranges.rear)},
+        returns=rows,pavement_frame=frame}
+end
+
+
 function F.reconstruct(slice, sector_id)
     assert(Polar.valid_calibrated_header(slice) and slice.profile_id == 'lidar-l6',
         'invalid calibrated finale slice')

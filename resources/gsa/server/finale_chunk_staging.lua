@@ -168,6 +168,39 @@ local function publish_durable(db,career,receipt,expected,stored_at,current,done
     verify_row(1)
 end
 
+-- An independent reader for campaign storage confirmation, bound to the
+-- requesting account's scope and the already sealed batch identity. This
+-- does not load Office evidence, publish data, or change player state.
+local function read_durable(db,career,expected,current,done)
+    if not key(career) or type(expected)~='table' or not key(expected.assignment_id)
+            or not key(expected.id) or type(current)~='function' then return done(nil,'invalid_lookup') end
+    if not current() then return done(nil,'stale_lease') end
+    -- Only copy bounded scalar inputs; the live caller can change while
+    -- SQLite is in flight. A later async reply must never retarget a row.
+    local identity={assignment_id=expected.assignment_id,id=expected.id,sector=expected.sector,
+        sha256=expected.sha256,return_count=expected.return_count,slice_count=expected.slice_count,
+        storage_units=expected.storage_units}
+    if type(identity.sha256)~='string' or #identity.sha256~=64 or identity.sha256:find('[^0-9a-f]') then
+        return done(nil,'invalid_lookup')
+    end
+    local scope=career..'/'..identity.assignment_id
+    query(db,function(ok,rows)
+        if not ok then return done(nil,'database') end
+        if not current() then return done(nil,'stale_lease') end
+        local row=rows[1]
+        if not row then return done(nil,'missing_package') end
+        if not timestamp(row.stored_at) or type(row.body)~='string' or #row.body>196608
+                or row.digest~=identity.sha256 then return done(nil,'publication_unverified') end
+        local decoded,m=pcall(J.decode,row.body)
+        if not decoded or not Chunks.verifier({manifest=m,sha256=row.digest},identity,sha)
+                or J.encode(m)~=row.body then return done(nil,'publication_unverified') end
+        identity.frame_count=m.frame_count
+        identity.stored_at=row.stored_at
+        identity.durable=true
+        done(identity)
+    end,published,scope,identity.id)
+end
+
 function Store.open(done)
     local db=dbConnect('sqlite',DB,'','','share=0;batch=0;log=0')
     if not db then return done(false) end
@@ -178,7 +211,8 @@ function Store.open(done)
             query(db,function(third)
                 if not third then destroyElement(db); return done(false) end
                 done(true,function(...) return begin(db,...) end,db,
-                    function(...) return publish_durable(db,...) end)
+                    function(...) return publish_durable(db,...) end,
+                    function(...) return read_durable(db,...) end)
             end,create_publications)
         end,create_chunks)
     end,create_packages)

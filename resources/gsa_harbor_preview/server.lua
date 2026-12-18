@@ -73,12 +73,47 @@ local function free_dimension()
     end
 end
 
+local function allowed_driver(vehicle,ped,seat)
+    local owner=drivers[vehicle]
+    local s=owner and sessions[owner]
+    return s and s.vehicle==vehicle and s.ready and ped==owner and seat==0
+        and getElementDimension(ped)==s.dimension and getElementInterior(ped)==0
+        and getElementDimension(vehicle)==s.dimension and getElementInterior(vehicle)==0
+end
+local function finite(v) return type(v)=='number' and v==v and math.abs(v)<math.huge end
+
+-- Instantaneous engine pose relative to the actual collision-checked course.
+-- This is not a receiver fix, measured LiDAR range, or proof of a stop.
+local function drive_guide(player,s)
+    local v=s and s.vehicle
+    if not isElement(v) or isPedDead(player) or not allowed_driver(v,player,0)
+        or getPedOccupiedVehicle(player)~=v or getVehicleOccupant(v,0)~=player then
+        return say(player,'Use guide from the driver seat of your preview van.')
+    end
+    local x,y,z=getElementPosition(v)
+    local vx,vy,vz=getElementVelocity(v)
+    if not finite(x) or not finite(y) or not finite(z)
+        or not finite(vx) or not finite(vy) or not finite(vz) then
+        return say(player,'Vehicle position or speed is unavailable.')
+    end
+    local speed=math.sqrt(vx*vx+vy*vy)*50
+    local along=vx*50
+    if not finite(speed) or not finite(along) then return say(player,'Vehicle speed is unavailable.') end
+    say(player,string.format('Preview van: %+.1f m from west, %+.1f m sideways (left positive), %+.1f m in height.',
+        x-c.west_x,y,z-c.west_z))
+    say(player,string.format('Along the road: west %+.1f m | blue offload %+.1f m | east %+.1f m.',
+        c.west_x-x,c.blue_x-x,c.east_x-x))
+    return say(player,string.format('Ground speed %.2f m/s; eastward %+.2f m/s. About 3 m/s is a driving cue, not a survey rule.',
+        speed,along))
+end
+
 addCommandHandler('gsaharborpreview',function(player,_,...)
     if not isElement(player) or getElementType(player)~='player' then return end
     local mode=...
-    if select('#',...)~=1 or (mode~='start' and mode~='stop' and mode~='drive') then
-        return say(player,'Use /gsaharborpreview start, drive, or stop.')
+    if select('#',...)~=1 or (mode~='start' and mode~='stop' and mode~='drive' and mode~='guide') then
+        return say(player,'Use /gsaharborpreview start, drive, guide, or stop.')
     end
+    if mode=='guide' then return drive_guide(player,sessions[player]) end
     if mode=='drive' then return stage_vehicle(player,sessions[player]) end
     if mode=='stop' then
         if not sessions[player] then return say(player,'No preview is active.') end
@@ -142,13 +177,6 @@ addEventHandler(c.report,resourceRoot,function(id,ready)
     say(player,'Use /gsaharborpreview drive on the west approach, or stop to return. No survey is recorded.')
 end,false)
 
-local function allowed_driver(vehicle,ped,seat)
-    local owner=drivers[vehicle]
-    local s=owner and sessions[owner]
-    return s and s.vehicle==vehicle and s.ready and ped==owner and seat==0
-        and getElementDimension(ped)==s.dimension and getElementInterior(ped)==0
-        and getElementDimension(vehicle)==s.dimension and getElementInterior(vehicle)==0
-end
 addEventHandler('onVehicleStartEnter',root,function(ped,seat)
     if drivers[source] and not allowed_driver(source,ped,seat) then cancelEvent() end
 end)

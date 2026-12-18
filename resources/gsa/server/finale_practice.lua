@@ -1,5 +1,6 @@
 -- A comparison of prepared evidence, not a live mission or settlement path.
 local F = GSA.finale_sector_review
+local G = GSA.finale_sector_geometry
 local old, port, waterfront, serra =
     'final_sector_old_center', 'final_sector_port', 'final_sector_waterfront', 'final_sector_serra'
 
@@ -7,16 +8,44 @@ local function tell(player, message)
     outputChatBox('[GSA Finale Practice] ' .. message, player, 180, 230, 255)
 end
 
+local function metres(value)
+    if type(value) ~= 'string' or not value:match('^%-?%d%d?%.?%d?%d?%d?$') then return nil end
+    if not value:find('.', 1, true) and #value:gsub('^-', '') > 2 then return nil end
+    local n = tonumber(value)
+    if n and math.abs(n) <= 99 then return n end
+end
+
+local function practice_pad(player, horizontal, vertical)
+    local h, v = metres(horizontal), metres(vertical)
+    if not h or not v or h < 0 then
+        tell(player, 'Use /gsafinalepractice pad <horizontal_m> <vertical_m>. Horizontal is nonnegative; use up to three decimals.')
+        return
+    end
+    -- Start at the original Old Center pad. East stands in for any
+    -- horizontal bearing; offsets are not player or deployed map positions.
+    local pad = G.anchors(old).upload
+    local candidate = {pad[1]+h, pad[2], pad[3]+v}
+    local inside = G.upload_at(candidate) == old
+    tell(player, string.format('Old Center pad | offset %.3f m horizontal, %+.3f m vertical | %.8f m in 3D: %s the 5 m radius.',
+        h, v, math.sqrt(h*h+v*v), inside and 'within' or 'outside'))
+    tell(player, 'This checks position only. No evidence is recorded, uploaded or credited.')
+end
+
 addCommandHandler('gsafinalepractice', function(player, _, ...)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
-    local mode = ...
+    local mode, horizontal, vertical = ...
     if select('#', ...) == 0 then
         tell(player, 'Arnaldo | Great Survey practice: four batches arrived from the contracted roads. Do they cover all four sectors? This drill does not affect the campaign.')
-        tell(player, 'Try /gsafinalepractice before, after, and profile to compare a missing upload, correct recollection, and a pavement check that still fails.')
+        tell(player, 'Try before, after or profile for Office practice. Try /gsafinalepractice pad 3 4 for the separate 3D upload-position check.')
+        return
+    end
+    if mode == 'pad' then
+        if select('#', ...) ~= 3 then horizontal, vertical = nil, nil end
+        practice_pad(player, horizontal, vertical)
         return
     end
     if select('#', ...) ~= 1 or (mode ~= 'before' and mode ~= 'after' and mode ~= 'profile') then
-        tell(player, 'Use /gsafinalepractice [before|after|profile].')
+        tell(player, 'Use /gsafinalepractice [before|after|profile] or /gsafinalepractice pad <horizontal_m> <vertical_m>.')
         return
     end
     local batches = {}

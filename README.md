@@ -140,7 +140,7 @@ Read the [original Night of Rain briefing](https://github.com/kauevestena/gsa-sp
 
 Read the original commission with `/gsastory hist-09`. Use `/gsaserrapractice` before comparing `agree` and `recheck`. Both pairs show a 2 m horizontal difference from the published mark. Only the first passes the separate 3D repeat check. This private, synthetic exercise uses the [original per-mark review](https://github.com/kauevestena/gsa-spec/blob/dce068bf38de3d686fd1f68d342c475285008f43/specs/hist-09-boundary-pair-conformance.md) without editing the historical coordinate, writing a campaign save or delivering HIST-09. The MTA client was not playtested.
 
-## Standalone Great Survey practice
+## Optional University sidewalk commissions
 
 The optional University sidewalk commissions are separate from HIST-03. The survey core now binds captures and reviews to the exact published segments of each of the [four shared offers](https://github.com/kauevestena/gsa-spec/blob/3cd0d2c66d35892843be0c3cb24701ab06fde64e/specs/proc-calcadas-offers.md). Use `/gsasidejob` for the starter field exercise. With a logged-in account, set up on clear, level ground with `/gsasidejob start`, follow station guidance on foot, then use `redact` and `qc`. The on-foot camera stands in for the handcart. Only the loop B seed 3 exercise is exposed here; the full board, career payout and vehicle unlocks are not wired to it yet.
 
@@ -179,6 +179,8 @@ mission or connected to live Office acceptance.
 ### HIST-11 · The Great Survey reference
 
 Read Arnaldo's original finale briefing with `/gsastory hist-11`. It summarizes the ordinary finale's separate [cell coverage, mean density and independent plane checks](https://github.com/kauevestena/gsa-spec/blob/0492d3ef14d2e65929db11041db465bb2602fb88/specs/hist-11-sector-cloud-replay.md) without opening the mission. In the private `/gsafinalepractice` drill, compare `before`, `after`, and `profile`. Four uploads can still leave Serra uncovered, and a point cloud can pass while its pavement profile fails. The [shared four-sector witness](https://github.com/kauevestena/gsa-spec/blob/a3f04849ee3211756390a690ba9c3e2283b42e05/specs/hist-11-sector-delivery-conformance.md) drives the same bounded Office review. This does not capture or upload real surveys, settle the finale or unlock anything.
+
+For a separate geometry drill, use `/gsafinalepractice pad 3 4` and `/gsafinalepractice pad 3 4.001`. The first is exactly 5 m from the Old Center pad; a millimetre more vertical offset lies outside. The command uses horizontal and signed vertical offsets in metres, not your avatar position. It checks geometry only: no capture, transfer, or campaign change occurs.
 
 The server core also reproduces the [original four-strip geometry](https://github.com/kauevestena/gsa-spec/blob/414d9e42674edb6992dccbca875b5e0752ac60dc/specs/hist-11-sector-geometry-reference.md): the surveyed surface, driving height, independent check locations, and separate three-dimensional upload radius. It does not place the strips in the game world or connect them to the practice drill.
 

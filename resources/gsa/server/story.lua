@@ -94,7 +94,7 @@ local function tell(player, message)
 end
 
 function Story.tellActOneUnlocks(player)
-    tell(player, 'Campaign unlocks recorded: car purchase, Port and Waterfront. Car buying and travel to those sectors are not playable in this build. Briefing: /gsastory hist-05.')
+    tell(player, 'Campaign unlocks recorded: car purchase, Port and Waterfront. Check purchase eligibility with /gsastoryshop. Travel to those sectors is not playable in this build. Briefing: /gsastory hist-05.')
 end
 
 local function loadSurvey(account)

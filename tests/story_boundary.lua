@@ -1025,7 +1025,7 @@ assert(#chat == before_completion_chat + 3 and chat[#chat - 1].recipient == aven
 local unlocks_notice = chat[#chat].message
 assert(chat[#chat].recipient == avenue
     and unlocks_notice:find('Campaign unlocks recorded: car purchase, Port and Waterfront', 1, true)
-    and unlocks_notice:find('Car buying and travel to those sectors are not playable', 1, true)
+    and unlocks_notice:find('Travel to those sectors is not playable', 1, true)
     and unlocks_notice:find('Briefing: /gsastory hist-05.', 1, true))
 local final_save = avenue.account[hist04_key]
 local act = P.view(P.restore(final_save))
@@ -1043,3 +1043,144 @@ commands.gsasignsdeliver(avenue)
 assert(avenue.account[hist04_key] == final_save and Shop.inspect(avenue).balance == 1059
     and avenue.account[scooter_key] == scooter_receipt and avenue.account[hist03_key] == sidewalk_save)
 print('PASS HIST-04 ride: scooter gate, glare recovery, relative controls, reconnect and one-time Act 1 closure')
+
+-- Match the original dealer without inventing or granting starting funds.
+local car_key='gsa.story.car.v1'
+local offered=assert(Shop.inspect(avenue,'car'))
+assert(offered.eligible and not offered.owned and offered.price==4428 and offered.balance==1059)
+local other_car=assert(Shop.inspect({account={}},'car'))
+assert(not other_car.eligible and not other_car.owned and other_car.price==4500 and other_car.balance==250)
+assert(Shop.buy({account={}},'car')=='locked')
+local before_car_purchase=writes
+assert(Shop.buy(avenue,'car')=='insufficient_funds' and not avenue.account[car_key])
+assert(writes==before_car_purchase)
+commands.gsastoryshop(avenue)
+assert(chat[#chat].recipient==avenue and chat[#chat].message:find('Survey car: 4428 Coords. You need 3369 more Coords.',1,true))
+-- Run the same ten University contracts used by their independent
+-- boundary test, using its separate globals. Only the produced records
+-- are copied into this synthetic career; the production wallet verifies
+-- protected evidence and reconstructs each award from it.
+local function isolated_file(filename, env)
+    local f
+    if _VERSION=='Lua 5.1' then
+        f=assert(loadfile(filename))
+        setfenv(f,env)
+    else
+        f=assert(loadfile(filename,'t',env))
+    end
+    return f
+end
+local test_path=assert(arg[0]:match('^(.*[/])[^/]+$'))
+local uni_env=setmetatable({arg={[0]=test_path..'university_offload_boundary.lua',[1]=resource}}, {__index=_G})
+uni_env.dofile=function(file) return isolated_file(file,uni_env)() end
+-- Do not give isolated tests a reference to the outer production module table.
+uni_env.GSA={}
+uni_env.root={}
+uni_env.resourceRoot={}
+-- The main conformance invocation already prints this fixture's own
+-- verdict. Reusing its real records does not create duplicate CI markers.
+uni_env.print=function() end
+local uni_records,sha_impl=isolated_file(test_path..'university_offload_boundary.lua',uni_env)()
+hash=sha_impl
+local n=0
+for key,raw in pairs(uni_records) do
+    assert(not avenue.account[key])
+    avenue.account[key]=raw
+    n=n+1
+end
+assert(n==10 and GSA.university_commission.earned(avenue.account).coords==3000)
+assert(Shop.inspect(avenue,'car').balance==4059 and Shop.buy(avenue,'car')=='insufficient_funds')
+
+-- Same account finishes four genuinely verified City Hall routes from
+-- empty paid state, using capture/redact/offload/review/settle through
+-- the paid controller. Controlled positions create the exact 80% usable
+-- image case, not invented award values or extra story reputation.
+for _,module in ipairs({'optional_contract_clock','drainage_receipt','drainage_career'}) do
+    dofile(resource..'/core/'..module..'.lua')
+end
+local tick=0
+local saved_events=addEventHandler
+local clock_events={}
+addEventHandler=function(event,_,fn) clock_events[event]=fn end
+function setTimer(fn,step,count) assert(step==30000 and count==0) end
+function getTickCount() return tick end
+function getMinuteDuration() return 1000 end
+avenue.account.fixture_id=101
+function getAccountID(a) return a.fixture_id or 102 end
+dofile(resource..'/server/drainage_commission.lua')
+addEventHandler=saved_events
+assert(Shop.inspect(avenue,'car').balance==4059)
+local drain_routes={
+    {'7',{7,9,11,12}}, {'8',{1,3,4,5}},
+    {'21',{7,8,9,10,11,12}}, {'22',{1,2,3,4,5,6}}
+}
+local function drain(verb,operand,fragment)
+    commands.gsacitydrain(avenue,'gsacitydrain',verb,operand)
+    assert(chat[#chat].recipient==avenue and chat[#chat].message:find(fragment,1,true),chat[#chat].message)
+end
+for _,route in ipairs(drain_routes) do
+    avenue.x,avenue.y,avenue.z,avenue.dimension=200,250,12,4
+    drain('start',route[1],'Paid job accepted')
+    for _,id in ipairs(route[2]) do
+        for dx=-2,2,4 do
+            avenue.x=200+(id-1)*15+dx
+            drain('capture',nil,'view saved')
+        end
+    end
+    avenue.vx=8/50
+    for i=1,#route[2]/2 do drain('capture',nil,'View rejected') end
+    avenue.vx=0
+    avenue.x=200
+    drain('redact',nil,'Field batch redacted')
+    drain('offload',nil,'Protected batch verified')
+    drain('review',nil,'Protected copy passes')
+    tick=tick+480000
+    drain('settle',nil,'Verified City Hall receipt')
+end
+local verified=assert(GSA.drainage_commission.earned(avenue.account))
+assert(verified.coords==1242 and verified.city_hall_reputation==4)
+local exact=assert(Shop.inspect(avenue,'car'))
+assert(exact.price==4428 and exact.balance==5301 and exact.eligible and not exact.owned)
+fail_write=true
+assert(Shop.buy(avenue,'car')=='save_failed' and not avenue.account[car_key])
+assert(Shop.inspect(avenue,'car').balance==5301)
+fail_write=false
+local read_ownership=getAccountData
+local exact_write=setAccountData
+local hide_once=false
+setAccountData=function(account,key,raw)
+    local saved=exact_write(account,key,raw)
+    hide_once=saved and account==avenue.account and key==car_key
+    return saved
+end
+getAccountData=function(account,key)
+    if hide_once and account==avenue.account and key==car_key then
+        hide_once=false
+        return false
+    end
+    return read_ownership(account,key)
+end
+commands.gsastorybuy(avenue,'gsastorybuy','car')
+assert(chat[#chat].message:find('Purchase not verified. Check /gsastoryshop before retrying.',1,true))
+getAccountData,setAccountData=read_ownership,exact_write
+local after=assert(Shop.inspect(avenue,'car'))
+assert(after.owned and after.price==4428 and after.balance==873)
+local paid=avenue.account[car_key] -- exact once across retries and reconnect
+assert(Shop.buy({account=avenue.account},'car')=='owned' and avenue.account[car_key]==paid)
+local old_id=#vehicles
+commands.gsastorycar(guest)
+commands.gsastorycar({account={}})
+assert(#vehicles==old_id)
+local saved_driver={account=avenue.account,dimension=5,x=2}
+commands.gsastorycar(saved_driver)
+local deployed=vehicles[#vehicles]
+assert(#vehicles==old_id+1 and deployed.model==404 and deployed.dimension==5 and deployed.x==6)
+deployed.driver=saved_driver
+assert(GSA.story_vehicles.riddenBy(saved_driver,'car')==deployed)
+cancelled=false; handlers[deployed].onVehicleStartEnter(buyer); assert(cancelled)
+local switched={account={}}
+saved_driver.account=switched.account
+assert(not GSA.story_vehicles.riddenBy(saved_driver,'car'))
+source=saved_driver; handlers[root].onPlayerLogout(); source=nil
+assert(deployed.destroyed and avenue.account[car_key]==paid)
+print('GSA_MTA_STORY_CAR_SHOP_PASS canonical car price, one paid receipt, authenticated deployment and cleanup')

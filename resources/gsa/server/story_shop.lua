@@ -6,7 +6,10 @@ GSA.story_shop = Shop
 local starter_coords, max_discount = 250, 0.15
 local catalog = {
     {id = 'bicycle', title = 'Bicycle', price = 400, mission = 'HIST-02', deploy = '/gsastorybike'},
-    {id = 'scooter', title = 'Scooter', price = 1200, mission = 'HIST-03', deploy = '/gsastoryscooter'}
+    {id = 'scooter', title = 'Scooter', price = 1200, mission = 'HIST-03', deploy = '/gsastoryscooter'},
+    -- Original GSA FleetShopAndProgression: completing Act 1 unlocks
+    -- the car offer, while original price and global standing still apply.
+    {id = 'car', title = 'Survey car', price = 4500, mission = 'HIST-04', reputation = 10, deploy = '/gsastorycar'}
 }
 
 local function receiptKey(platform)
@@ -48,7 +51,9 @@ local function loadPortfolio(player)
 
     local offers, spent = {}, 0
     for _, entry in ipairs(catalog) do
-        local eligible = unlocks[entry.id] == true
+        local unlocked = unlocks[entry.id] == true
+        local reputation_met = reputation >= (entry.reputation or 0)
+        local eligible = unlocked and reputation_met
         local raw = getAccountData(account, receiptKey(entry.id))
         local paid = 0
         if raw then
@@ -57,7 +62,8 @@ local function loadPortfolio(player)
         end
         spent = spent + paid
         local discount = math.floor(entry.price * math.min(reputation / 1000, max_discount) + 0.5)
-        offers[entry.id] = {eligible = eligible, owned = paid > 0, price = entry.price - discount}
+        offers[entry.id] = {eligible = eligible, unlocked = unlocked, reputation_met = reputation_met,
+            owned = paid > 0, price = entry.price - discount}
     end
     if spent > earned then return nil, nil, 'invalid_receipt' end
     return {offers = offers, balance = earned - spent}, account
@@ -76,11 +82,15 @@ function Shop.buy(player, platform)
     platform = platform or 'bicycle'
     local view, account, reason = Shop.inspect(player, platform)
     if not view then return reason end
-    if not view.eligible then return 'locked' end
+    if not view.unlocked then return 'locked' end
+    if not view.reputation_met then return 'reputation_required' end
     if view.owned then return 'owned' end
     if view.balance < view.price then return 'insufficient_funds' end
     local receipt = {schema_version = 1, platform = platform, paid_coords = view.price}
-    if not setAccountData(account, receiptKey(platform), J.encode(receipt)) then return 'save_failed' end
+    local key, raw = receiptKey(platform), J.encode(receipt)
+    if not setAccountData(account, key, raw) or getAccountData(account, key) ~= raw then
+        return 'save_failed'
+    end
     return 'purchased', view.price, view.balance - view.price
 end
 
@@ -91,7 +101,7 @@ local messages = {
     invalid_drainage_award = 'City Hall career credit could not be verified.',
     invalid_university_award = 'University career credit could not be verified.',
     insufficient_funds = 'Insufficient campaign Coords.',
-    save_failed = 'Purchase save failed. Your balance and ownership were kept.'
+    save_failed = 'Purchase not verified. Check /gsastoryshop before retrying.'
 }
 
 local function tell(player, message)
@@ -109,10 +119,15 @@ addCommandHandler('gsastoryshop', function(player)
         local offer = portfolio.offers[entry.id]
         if offer.owned then
             tell(player, string.format('%s owned. %s', entry.title, entry.deploy))
-        elseif offer.eligible then
-            tell(player, string.format('%s: %d Coords. /gsastorybuy %s', entry.title, offer.price, entry.id))
-        else
+        elseif not offer.unlocked then
             tell(player, string.format('%s: deliver %s to unlock purchase.', entry.title, entry.mission))
+        elseif not offer.reputation_met then
+            tell(player, string.format('%s: requires %d global reputation.', entry.title, entry.reputation))
+        elseif entry.id == 'car' and portfolio.balance < offer.price then
+            tell(player, string.format('%s: %d Coords. You need %d more Coords.',
+                entry.title, offer.price, offer.price - portfolio.balance))
+        else
+            tell(player, string.format('%s: %d Coords. /gsastorybuy %s', entry.title, offer.price, entry.id))
         end
     end
 end)
@@ -123,7 +138,7 @@ addCommandHandler('gsastorybuy', function(player, _, platform)
     for _, item in ipairs(catalog) do
         if platform == item.id then entry = item; break end
     end
-    if not entry then tell(player, 'Usage: /gsastorybuy bicycle|scooter'); return end
+    if not entry then tell(player, 'Usage: /gsastorybuy bicycle|scooter|car'); return end
     local outcome, price, balance = Shop.buy(player, platform)
     if outcome == 'purchased' then
         tell(player, string.format('%s purchased for %d Coords. Campaign balance: %d Coords. %s',
@@ -132,6 +147,8 @@ addCommandHandler('gsastorybuy', function(player, _, platform)
         tell(player, string.format('You already own a campaign %s. %s', entry.id, entry.deploy))
     elseif outcome == 'locked' then
         tell(player, string.format('Deliver %s to unlock %s purchase.', entry.mission, entry.id))
+    elseif outcome == 'reputation_required' then
+        tell(player, string.format('The %s requires %d global reputation.', entry.title:lower(), entry.reputation))
     else
         tell(player, messages[outcome])
     end

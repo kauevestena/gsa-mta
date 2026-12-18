@@ -182,6 +182,7 @@ def main():
     run(args.lua, str(ROOT / "tests/panoramic_motion.lua"), str(resource))
     run(sys.executable, str(ROOT / "tests/tunnel_chunk_store_sql.py"))
     run(sys.executable, str(ROOT / "tests/viaduct_chunk_store_sql.py"))
+    run(sys.executable, str(ROOT / "tests/finale_chunk_staging_sql.py"))
     run(args.lua, str(ROOT / "tests/tunnel_full_route.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_tick_window.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/tunnel_ground_bracket.lua"), str(resource))

@@ -86,6 +86,7 @@
     <script src="server/story.lua" type="server" />
     <script src="server/tunnel_chunk_store.lua" type="server" />
     <script src="server/viaduct_chunk_store.lua" type="server" />
+    <script src="server/finale_chunk_staging.lua" type="server" />
     <script src="server/viaduct_office_read.lua" type="server" />
     <script src="server/drainage.lua" type="server" />
     <script src="server/sidewalk.lua" type="server" />

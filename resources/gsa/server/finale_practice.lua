@@ -4,6 +4,7 @@ local G = GSA.finale_sector_geometry
 local Field = GSA.finale_sector_field
 local CloudGrid = GSA.finale_sector_cloud_grid
 local CloudPlanes = GSA.finale_sector_cloud_planes
+local Pavement = GSA.finale_sector_pavement_replay
 local old, port, waterfront, serra =
     'final_sector_old_center', 'final_sector_port', 'final_sector_waterfront', 'final_sector_serra'
 
@@ -93,6 +94,41 @@ local function practice_planes(player, sample)
     tell(player, 'A passing patch cannot cover a failed one. This checks prepared samples only; no offload, Office approval, or credit.')
 end
 
+local function practice_strip(player, wide_only)
+    -- Two prepared Old Center records from hist-11-sector-pavement-replay.
+    -- The fourth gap moves returns sideways, not out of the corridor.
+    local anchor = G.anchors(old)
+    local e, n = anchor.start[1], anchor.start[2]
+    local base = G.surface_up(old, e, n)
+    local lidar, camera = {}, {}
+    for section=0,63 do
+        local offsets = wide_only and section == 55 and {-1, -.3, .3, 1} or {-1, -.08, .08, 1}
+        for x, east in ipairs({.2, .4, .6, .8}) do
+            for y, north in ipairs(offsets) do
+                local drift = section == 5 and .005 * (-1)^(x+y) or 0
+                lidar[#lidar+1] = {position_enu_m={e+section+east,n+north,
+                    base+anchor.crossfall_fraction*north+drift},synthetic_rain=false}
+            end
+        end
+        if section ~= 40 then
+            camera[#camera+1] = {chainage_m=section+.25, strip_index=0,
+                lens_obstruction=section == 7 and .3 or 0, occluded=section == 18,
+                rut_mm=section == 5 and 2.1236 or 0}
+        end
+    end
+    local report = Pavement.review(old, lidar, camera)
+    local result = report.pavement
+    tell(player, string.format('Old Center pavement: %d wide-corridor returns; %d/64 sections covered (%.2f%%). Pavement %s; at least 95%% is required.',
+        #lidar, result.covered, result.coverage*100, result.passes and 'passes' or 'fails'))
+    local section = old .. '_strip_0_st_055'
+    if report.support_gaps[section] then
+        tell(player, '55–56 m: the camera is usable and 16 returns remain in the wider corridor, but none cover the narrow strip. Recollect this section, too.')
+    else
+        tell(player, '55–56 m: the narrow strip has support. The gaps at 7, 18, and 40 m still need recollection even when pavement passes.')
+    end
+    tell(player, 'Prepared pavement evidence only; no cloud approval, upload, or campaign credit.')
+end
+
 local function practice_grid(player, even)
     -- Same 800 distinct prepared returns over the same 40 m². Only
     -- their assignment to ten useful 2 m cells changes.
@@ -119,7 +155,7 @@ addCommandHandler('gsafinalepractice', function(player, _, ...)
     local mode, horizontal, vertical = ...
     if select('#', ...) == 0 then
         tell(player, 'Arnaldo | Great Survey practice: four batches arrived from the contracted roads. Do they cover all four sectors? This drill does not affect the campaign.')
-        tell(player, 'Try before, after, cloud or profile for Office practice; grid-even and grid-clustered compare coverage; grid-thin shows the reverse failure.')
+        tell(player, 'Try before, after, cloud or profile for Office practice; grid-even and grid-clustered compare coverage; grid-thin shows the reverse failure. Use strip wide-only for pavement support.')
         tell(player, 'Use planes gap or planes limit for road checks, pad 3 4 for position, or same-sector and other-sector for a pending batch.')
         return
     end
@@ -129,6 +165,14 @@ addCommandHandler('gsafinalepractice', function(player, _, ...)
     end
     if select('#', ...) == 1 and (mode == 'grid-even' or mode == 'grid-clustered') then
         practice_grid(player, mode == 'grid-even')
+        return
+    end
+    if mode == 'strip' then
+        if select('#', ...) == 2 and (horizontal == 'covered' or horizontal == 'wide-only') then
+            practice_strip(player, horizontal == 'wide-only')
+        else
+            tell(player, 'Use /gsafinalepractice strip covered or /gsafinalepractice strip wide-only.')
+        end
         return
     end
     if mode == 'planes' then

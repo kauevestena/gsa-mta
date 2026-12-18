@@ -16,6 +16,15 @@ local function integer(n,hi)
     return type(n)=='number' and n>=1 and n<=hi and n%1==0
 end
 
+local function marker_key(assignment,batch,digest)
+    if not key(assignment) or not key(batch) or type(digest)~='function' then
+        return nil,'invalid_package'
+    end
+    local full_key=digest(assignment..'/'..batch)
+    if not sha(full_key) then return nil,'invalid_digest' end
+    return 'gsa.story.hist11.protected.v1.'..full_key
+end
+
 -- Canonical marker identity, shared by the independent write/readback
 -- and the read-only Office authorization. Does not access an account.
 function P.protected_marker(input,digest)
@@ -27,11 +36,31 @@ function P.protected_marker(input,digest)
     end
     local binding={assignment_id=input.assignment_id,id=input.id,sector=input.sector,sha256=input.sha256,
         return_count=input.return_count,slice_count=input.slice_count,storage_units=input.storage_units}
-    local full_key=digest(binding.assignment_id..'/'..binding.id)
-    if not sha(full_key) then return nil,'invalid_digest' end
+    local storage_key,why=marker_key(binding.assignment_id,binding.id,digest)
+    if not storage_key then return nil,why end
     local marker=J.decode(J.encode(binding))
     marker.protected=true
-    return binding,'gsa.story.hist11.protected.v1.'..full_key,J.encode(marker),marker
+    return binding,storage_key,J.encode(marker),marker
+end
+
+-- Inspect a single independently persisted marker named by the durable
+-- storage index. Absence is not proof of protection; malformed or
+-- different data are not absence. No storage reads or writes here.
+function P.inspect_marker(assignment,batch,sha256,digest,load_account)
+    if not sha(sha256) or type(load_account)~='function' then return nil,'invalid_package' end
+    local storage_key,why=marker_key(assignment,batch,digest)
+    if not storage_key then return nil,why end
+    local raw=load_account(storage_key)
+    if raw==nil or raw==false then return false end
+    if type(raw)~='string' or #raw>512 then return nil,'invalid_campaign_receipt' end
+    local ok,marker=pcall(J.decode,raw)
+    if not ok or type(marker)~='table' then return nil,'invalid_campaign_receipt' end
+    local binding,_,canonical=P.protected_marker(marker,digest)
+    if not binding or canonical~=raw then return nil,'invalid_campaign_receipt' end
+    if binding.assignment_id~=assignment or binding.id~=batch or binding.sha256~=sha256 then
+        return nil,'different_campaign_receipt'
+    end
+    return binding
 end
 
 -- owns(assignment) is evaluated before and after asynchronous storage and

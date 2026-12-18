@@ -62,3 +62,40 @@ end
 local missing = O.review_sector({{sector=port,slices=witness('all_pass')[1].slices}}, id)
 assert(not missing.uploaded and not missing.passes)
 print('GSA_MTA_FINALE_PROTECTED_SECTOR_REVIEW_PASS separate cloud and pavement decisions')
+
+for _,name in ipairs({'all_pass','no_road_check','no_centre_camera','missing_upload'}) do
+    local data=name=='missing_upload' and {{sector=port,slices=witness('all_pass')[1].slices}} or witness(name)
+    local before=J.encode(data)
+    local expected=J.encode(O.review_sector(data,id))
+    for _,budget in ipairs({29,128,256}) do
+        local current,calls=true,0
+        local worker=assert(O.begin_sector(data,id,function() calls=calls+1;return current end))
+        assert(worker.step(0)=='invalid_budget' and worker.step(O.max_step+1)=='invalid_budget')
+        local transitions={}
+        while true do
+            local phase,partial,stage=worker.step(budget)
+            if phase=='complete' then
+                assert(J.encode(partial)==expected and worker.step(budget)=='closed')
+                break
+            end
+            assert(phase=='progress' and partial==nil)
+            transitions[stage]=true
+        end
+        assert(calls>=5 and transitions.cloud and transitions.pavement)
+    end
+    assert(J.encode(data)==before,'incremental review changed protected observations')
+end
+for _,stale in ipairs({'selection','cloud','pavement'}) do
+    local current=true
+    local worker=assert(O.begin_sector(witness('all_pass'),id,function() return current end))
+    for _=1,1000 do
+        local phase,partial,stage=worker.step(29)
+        assert(phase=='progress' and partial==nil)
+        if stage==stale then break end
+    end
+    current=false
+    local phase,report=worker.step(29)
+    assert(phase=='selection_changed' and report==nil and worker.step(29)=='closed')
+end
+assert(not O.begin_sector(witness('all_pass'),id,function() return false end))
+print('GSA_MTA_FINALE_OFFICE_SECTOR_WORKER_PASS exact independent checks and stale selection discarded')

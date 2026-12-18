@@ -69,6 +69,7 @@
     <script src="core/finale_sector_pending.lua" type="server" />
     <script src="core/finale_sector_chunks.lua" type="server" />
     <script src="core/finale_sector_transfer.lua" type="server" />
+    <script src="core/finale_campaign_receipt.lua" type="server" />
     <script src="core/finale_sector_office_preparation.lua" type="server" />
     <script src="core/finale_sector_strip_support.lua" type="server" />
     <script src="core/finale_sector_pavement_fit.lua" type="server" />
@@ -88,6 +89,7 @@
     <script src="server/tunnel_chunk_store.lua" type="server" />
     <script src="server/viaduct_chunk_store.lua" type="server" />
     <script src="server/finale_chunk_staging.lua" type="server" />
+    <script src="server/finale_campaign_protection.lua" type="server" />
     <script src="server/viaduct_office_read.lua" type="server" />
     <script src="server/drainage.lua" type="server" />
     <script src="server/sidewalk.lua" type="server" />

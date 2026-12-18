@@ -51,7 +51,7 @@ local function finish(worker,limit,cap)
             end
             local bytes=table.concat(parts)
             assert(m.total_bytes==#bytes and value.sha256==hash_bytes(J.encode(m)))
-            return bytes,value,progress
+            return bytes,value,progress,chunks
         else return nil,event end
     end
     error('encoding made no bounded progress')
@@ -78,7 +78,7 @@ assert(paused.step(0)=='invalid_budget' and paused.step(1)=='progress')
 assert(lease.cancel_unwritten() and paused.step(1)=='stale_lease' and paused.step(1)=='closed')
 lease=assert(p:lease_pending(id,state,a.upload))
 local worker=assert(C.prepare(lease,assignment,hash_bytes,1024))
-local bytes,receipt,progress=finish(worker,3,1024)
+local bytes,receipt,progress,parts=finish(worker,3,1024)
 assert(bytes==J.encode(expected) and progress>=20 and #receipt.manifest.chunks>=7)
 assert(receipt.manifest.frame_count==1 and receipt.manifest.return_count==64
     and receipt.manifest.sector==old and receipt.manifest.storage_units==1)
@@ -95,6 +95,53 @@ assert(other:append(packet(15,port,true),cap)==0 and other:append(packet(16,port
 local other_bytes,other_receipt=finish(assert(C.prepare(assert(other:lease_pending(id,state,b.upload)),
     assignment,hash_bytes)),C.max_rows_per_step,C.max_chunk_bytes)
 assert(other_receipt.sha256~=receipt.sha256 and J.decode(other_bytes).sector==port)
+
+-- Re-read the encoded package without implying that any bytes are durable
+-- or that the career/reference store committed a receipt.
+local function copy(item) return J.decode(J.encode(item)) end
+local identity={id=id,assignment_id=assignment,sector=old,return_count=64,
+    slice_count=2,storage_units=1,sha256=receipt.sha256}
+local verify=assert(C.verifier(receipt,identity,hash_bytes))
+for _,p in ipairs(parts) do assert(verify.push(p.ordinal,p.bytes)) end
+local verified=assert(verify.finish())
+assert(verified.id==id and verified.sha256==identity.sha256 and verified.frame_count==1)
+assert(verified.durable==nil and verified.protected==nil and verify.finish()==nil)
+assert(p:status().return_count==64 and lease.current())
+
+for k,v in pairs({id='new-batch',assignment_id='foreign',sector=port,return_count=65,
+        slice_count=3,storage_units=2,sha256=string.rep('0',64)}) do
+    local wrong=copy(identity); wrong[k]=v
+    assert(not C.verifier(receipt,wrong,hash_bytes))
+end
+local malformed=copy(receipt)
+malformed.manifest.chunks[1].sha256=string.rep('0',64)
+assert(select(2,C.verifier(malformed,identity,hash_bytes))=='wrong_digest')
+for _,edit in ipairs({
+    function(m) m.extra='ignored?' end,
+    function(m) m.chunks[1].extra='ignored?' end,
+    function(m) m.chunks.banner=m.chunks[1] end,
+    function(m) m.total_bytes=m.total_bytes+1 end,
+    function(m) m.frame_count=3 end,
+}) do
+    malformed=copy(receipt); edit(malformed.manifest)
+    assert(select(2,C.verifier(malformed,identity,hash_bytes))=='invalid_manifest')
+end
+malformed=copy(receipt)
+verify=assert(C.verifier(malformed,identity,hash_bytes))
+malformed.manifest.chunks[1].sha256=string.rep('0',64)
+malformed.manifest.id='retarget'
+for _,p in ipairs(parts) do assert(verify.push(p.ordinal,p.bytes)) end
+assert(verify.finish().id==id)
+verify=assert(C.verifier(receipt,identity,hash_bytes))
+assert(verify.push(1,parts[1].bytes))
+assert(select(2,verify.finish())=='incomplete' and not verify.push(2,parts[2].bytes))
+verify=assert(C.verifier(receipt,identity,hash_bytes))
+assert(select(2,verify.push(2,parts[2].bytes))=='wrong_chunk' and not verify.push(1,parts[1].bytes))
+verify=assert(C.verifier(receipt,identity,hash_bytes))
+local tampered='!'..parts[1].bytes:sub(2)
+assert(#tampered==#parts[1].bytes and select(2,verify.push(1,tampered))=='wrong_chunk')
+assert(not verify.finish() and p:status().return_count==64)
+print('GSA_MTA_FINALE_CHUNK_VERIFICATION_PASS exact identity, ordered bytes, complete-only verification')
 
 -- Full onboard limit without constructing a single full-size slice.
 local full=B.new()

@@ -13,9 +13,13 @@ local function valid_id(id)
     return type(id)=='string' and #id>=1 and #id<=96 and id:match('^[%w_-]+$')~=nil
 end
 
+local function valid_sha(value)
+    return type(value)=='string' and #value==64 and not value:find('[^0-9a-f]')
+end
+
 local function sha(hash,bytes)
     local value=hash(bytes)
-    assert(type(value)=='string' and #value==64 and not value:find('[^0-9a-f]'),'invalid digest')
+    assert(valid_sha(value),'invalid digest')
     return value
 end
 
@@ -112,6 +116,79 @@ function F.prepare(lease,assignment,hash,cap)
                 if not seal(body.sha256) then return 'seal_mismatch' end
             end
             return event,body
+        end,
+    }
+end
+
+-- Bind an ordered second pass to the trusted assignment/lease identity
+-- and its sealed digest. Verification is not durable storage or decoding.
+function F.verifier(receipt, expected, hash)
+    if type(receipt)~='table' or type(receipt.manifest)~='table' or type(expected)~='table'
+            or type(hash)~='function' or not valid_sha(expected.sha256)
+            or expected.sha256~=receipt.sha256 then return nil,'wrong_digest' end
+    local m=receipt.manifest
+    if m.kind~=kind or m.contract~=contract or not valid_id(m.assignment_id) or not valid_id(m.id)
+            or type(m.sector)~='string' or not Geometry.anchors(m.sector)
+            or m.id~=expected.id or m.assignment_id~=expected.assignment_id or m.sector~=expected.sector
+            or m.return_count~=expected.return_count or m.slice_count~=expected.slice_count
+            or m.storage_units~=expected.storage_units then return nil,'wrong_identity' end
+    if not whole(m.return_count,1,48000) or not whole(m.slice_count,1,48000)
+            or not whole(m.frame_count,0,m.slice_count) or m.return_count+m.frame_count<m.slice_count
+            or m.storage_units~=math.floor((m.return_count+999)/1000)
+            or type(m.chunks)~='table' or not whole(#m.chunks,1,max_chunks)
+            or not whole(m.total_bytes,1,max_chunks*F.max_chunk_bytes) then return nil,'invalid_manifest' end
+    local fields=0
+    for _ in pairs(m) do
+        fields=fields+1
+        if fields>11 then return nil,'invalid_manifest' end
+    end
+    if fields~=11 then return nil,'invalid_manifest' end
+    -- Snapshot only validated scalar records. Editing the supplied table
+    -- after validation must not retarget the verifier onto other bytes.
+    local rows,total,actual={},0,0
+    local count=#m.chunks
+    for i,row in pairs(m.chunks) do
+        if not whole(i,1,count) or type(row)~='table'
+                or not whole(row.bytes,1,F.max_chunk_bytes) or not valid_sha(row.sha256) then
+            return nil,'invalid_manifest'
+        end
+        local entries=0
+        for key in pairs(row) do
+            if key~='bytes' and key~='sha256' then return nil,'invalid_manifest' end
+            entries=entries+1
+        end
+        if entries~=2 then return nil,'invalid_manifest' end
+        rows[i]={bytes=row.bytes,sha256=row.sha256}
+        total,actual=total+row.bytes,actual+1
+    end
+    if total~=m.total_bytes or actual~=count then return nil,'invalid_manifest' end
+    local manifest={kind=kind,contract=contract,assignment_id=m.assignment_id,id=m.id,sector=m.sector,
+        return_count=m.return_count,slice_count=m.slice_count,storage_units=m.storage_units,
+        frame_count=m.frame_count,chunks=rows,total_bytes=total}
+    local ok,digest=pcall(function() return sha(hash,J.encode(manifest)) end)
+    if not ok or digest~=expected.sha256 then return nil,'wrong_digest' end
+
+    local closed,next_ordinal=false,1
+    return {
+        push=function(ordinal,bytes)
+            if closed then return nil,'closed' end
+            local row=rows[next_ordinal]
+            if ordinal~=next_ordinal or not row or type(bytes)~='string' or #bytes~=row.bytes then
+                closed=true
+                return nil,'wrong_chunk'
+            end
+            local hashed,value=pcall(sha,hash,bytes)
+            if not hashed or value~=row.sha256 then closed=true; return nil,'wrong_chunk' end
+            next_ordinal=next_ordinal+1
+            return true
+        end,
+        finish=function()
+            if closed then return nil,'closed' end
+            closed=true
+            if next_ordinal~=count+1 then return nil,'incomplete' end
+            return {assignment_id=manifest.assignment_id,id=manifest.id,sector=manifest.sector,
+                sha256=digest,return_count=manifest.return_count,frame_count=manifest.frame_count,
+                slice_count=manifest.slice_count,storage_units=manifest.storage_units}
         end,
     }
 end

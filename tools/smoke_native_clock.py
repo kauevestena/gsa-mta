@@ -241,7 +241,7 @@ def smoke(scratch, *, viaduct=False):
                 "Server stopped!"] + [
                     "GSA_CLOCK_NATIVE " + case for case in CASES]
     if viaduct:
-        required += ["gsaviaductpractice registered on native server", "NATIVE_REVIEW_PENDING_1980",
+        required += ["gsaviaductpractice registered on native server", "gsatunnelreview registered on native server", "NATIVE_REVIEW_PENDING_1980",
                      "NATIVE_REVIEW_PROTECTED_2000", "NATIVE_REVIEW_SAME_CLOUD_CORRECTED"]
     debug = data / "logs/scripts.log"
     if (result.returncode or not all(s in result.stdout for s in required)

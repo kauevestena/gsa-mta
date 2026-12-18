@@ -1,0 +1,70 @@
+-- Read-only in-game pilot: no world objects, movement changes, images,
+-- persistent campaign changes, navigation estimate or delivery.
+local A=GSA.bus_lane_adapter
+local plans={}
+local cmd='gsabuslane'
+local function tell(player,message) outputChatBox('[GSA Bus Lane] '..message,player,180,230,255) end
+local function finite(n) return type(n)=='number' and n==n and math.abs(n)<math.huge end
+local function is_driver(player)
+    local vehicle=GSA.story_vehicles.riddenBy(player,'car')
+    if not vehicle or getPedOccupiedVehicle(player)~=vehicle or getPedOccupiedVehicleSeat(player)~=0 then return nil end
+    return vehicle
+end
+local function position(vehicle) return {getElementPosition(vehicle)} end
+local function show(player,plan,vehicle)
+    local hour,minute=getTime()
+    local view=A.read(plan.frame,position(vehicle),hour,minute)
+    if not view then tell(player,'This position or in-game clock reading is unavailable.'); return end
+    tell(player,string.format('%02d:%02d · %s the modeled lane · survey window %s (10:00 to before 16:00).',
+        hour,minute,view.in_lane and 'inside' or 'outside',view.window_open and 'open' or 'closed'))
+    tell(player,string.format('From the corner: %.1f m east / %.1f m north. Lane and clock check only; no images or credit.',
+        view.east_m,view.north_m))
+end
+addCommandHandler(cmd,function(player,_,action)
+    if not isElement(player) or getElementType(player)~='player' then return end
+    if action=='cancel' then
+        plans[player]=nil
+        tell(player,'Modeled lane cleared.')
+        return
+    end
+    if not action or (action~='start' and action~='check') then
+        tell(player,'In your owned survey wagon on a clear, level outdoor site, use /'..cmd..' start.')
+        tell(player,'Your starting direction defines local north. Use /'..cmd..' check or cancel. No campaign credit.')
+        return
+    end
+    local vehicle=is_driver(player)
+    if not vehicle then tell(player,'Drive the survey wagon you own to check a modeled lane.'); return end
+    local account=getPlayerAccount(player)
+    if not account or isGuestAccount(account) then tell(player,'Log in to use the owned wagon.'); return end
+    local dimension,interior=getElementDimension(vehicle),getElementInterior(vehicle)
+    if dimension~=getElementDimension(player) or interior~=0 or interior~=getElementInterior(player) then
+        tell(player,'Use the wagon outdoors in its original dimension.')
+        return
+    end
+    local plan=plans[player]
+    if action=='start' then
+        if plan then tell(player,'Cancel the existing modeled lane before setting a new corner.'); return end
+        local vx,vy,vz=getElementVelocity(vehicle)
+        local mat=getElementMatrix(vehicle,false)
+        if not finite(vx) or not finite(vy) or not finite(vz) or vx^2+vy^2+vz^2>0.004^2
+            or not mat or not mat[3] or not finite(mat[3][3]) or mat[3][3]<0.98 then
+            tell(player,'Stop on a clear, level outdoor site before setting the corner.')
+            return
+        end
+        local raw=mat[2]
+        local frame=A.new(position(vehicle),raw and {raw[1],raw[2],raw[3]})
+        if not frame then tell(player,'The parked wagon heading could not be read.'); return end
+        plan={account=account,vehicle=vehicle,dimension=dimension,frame=frame}
+        plans[player]=plan
+        tell(player,'Modeled corner set. The Port leg extends 230 m ahead; the Waterfront leg extends 230 m to the right.')
+    end
+    if not plan then tell(player,'Set the modeled lane with /'..cmd..' start first.'); return end
+    if plan.account~=account or plan.vehicle~=vehicle or plan.dimension~=dimension then
+        tell(player,'This modeled lane belongs to the original wagon and dimension. Cancel to set another.')
+        return
+    end
+    show(player,plan,vehicle)
+end)
+for _,event in ipairs({'onPlayerLogin','onPlayerLogout','onPlayerQuit'}) do
+    addEventHandler(event,root,function() plans[source]=nil end)
+end

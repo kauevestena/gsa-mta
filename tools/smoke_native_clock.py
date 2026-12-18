@@ -116,9 +116,10 @@ os.execv('/usr/bin/timeout', ['timeout', '-k', '2s', '25s', './mta-server64', '-
 """
 
 
-def validated_members(archive, prefix):
+def validated_members(archive, prefix, manifest=None):
     """Reject unsafe entries before writing any payload; tar metadata is not inherited."""
     result, size = {}, 0
+    entry_limit = 128 if manifest is None else len(manifest)
     for m in archive:
         size += m.size
         n = m.name
@@ -127,15 +128,40 @@ def validated_members(archive, prefix):
                 or ".." in parts or not (parts[:len(prefix)] == prefix or (m.isdir() and parts == prefix[:len(parts)]))
                 or n in result or m.type not in (tarfile.DIRTYPE, tarfile.REGTYPE, tarfile.AREGTYPE)
                 or m.pax_headers or m.mode & 0o7000 or (m.isdir() and m.size != 0)
-                or len(result) >= 128 or m.size < 0 or size > 128 * 1024 * 1024):
+                or len(result) >= entry_limit or m.size < 0 or size > 128 * 1024 * 1024
+                or (manifest is not None and manifest.get(n) != (m.isdir(), m.size))):
             raise ValueError(f"unsafe or unexpected archive entry: {n!r}")
         result[n] = m
+    if manifest is not None and result.keys() != manifest.keys():
+        raise ValueError("Git archive is missing committed resource paths")
     for name in result:
         for parent in PurePosixPath(name).parents:
             entry = result.get(str(parent))
             if entry is not None and not entry.isdir():
                 raise ValueError(f"archive file used as a directory: {parent}")
     return result
+
+
+def resource_manifest(git_tree, resource):
+    """Pin the locally archived resource to its committed paths, types, and sizes."""
+    listing = subprocess.check_output(
+        ["/usr/bin/git", "-C", ROOT, "ls-tree", "-r", "-t", "-l", "-z", git_tree, "--", resource])
+    manifest = {}
+    for entry in listing.split(b"\0"):
+        if not entry:
+            continue
+        header, name = entry.split(b"\t", 1)
+        mode, kind, _, length = header.split()
+        filename = os.fsdecode(name)
+        if mode == b"040000" and kind == b"tree":
+            manifest[filename] = (True, 0)
+        elif mode in (b"100644", b"100755") and kind == b"blob":
+            manifest[filename] = (False, int(length))
+        else:
+            raise ValueError("unsupported committed resource entry: " + filename)
+    if not manifest or len(manifest) > 4096 or sum(n for _, n in manifest.values()) > 128 * 1024 * 1024:
+        raise ValueError("committed resource manifest is empty or too large")
+    return manifest
 
 
 def copy_regular(archive, member, target, mode):
@@ -179,10 +205,12 @@ def prepare(archive_path, expected, scratch, *, harbor=False):
     resources = data / "resources"
     source_names = ("gsa",) + (HARBOR_RESOURCES if harbor else ())
     for name in source_names:
+        resource_path = f"resources/{name}"
+        manifest = resource_manifest(git_tree, resource_path)
         packed = subprocess.check_output(
-            ["/usr/bin/git", "-C", ROOT, "archive", git_tree, f"resources/{name}/"])
+            ["/usr/bin/git", "-C", ROOT, "archive", git_tree, resource_path + "/"])
         with tarfile.open(fileobj=io.BytesIO(packed), mode="r:") as archive:
-            for n, m in validated_members(archive, ("resources", name)).items():
+            for n, m in validated_members(archive, ("resources", name), manifest).items():
                 if m.isreg():
                     copy_regular(archive, m, data / n, 0o600 if name == "gsa" else 0o400)
         if not (resources / name / "meta.xml").is_file():

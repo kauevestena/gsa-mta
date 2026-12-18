@@ -1,5 +1,6 @@
 local resource = assert(arg[1])
 dofile(resource .. '/core/finale_sector_review.lua')
+dofile(resource .. '/core/finale_sector_geometry.lua')
 local chat, handler = {}, nil
 local a, b, vehicle = {kind='player'}, {kind='player'}, {kind='vehicle'}
 function addCommandHandler(name, callback)
@@ -43,3 +44,17 @@ must(profile, 'Protected batches: 4 | sectors uploaded: 4/4 | sectors passing bo
 must(profile, 'Serra: point cloud passed, pavement profile did not')
 assert(run(a, 2, 'after') == after and run(b, 2, 'before') == before)
 print('GSA_MTA_FINALE_PRACTICE_PRIVATE_PASS four uploads do not guarantee four passing sectors')
+
+local edge = run(a, 2, 'pad', '3', '4')
+local outside = run(b, 2, 'pad', '3', '4.001')
+must(edge, '5.00000000 m in 3D: within the 5 m radius')
+must(outside, '5.00080004 m in 3D: outside the 5 m radius')
+must(run(a, 2, 'pad', '3', '-4'), 'within the 5 m radius')
+must(run(b, 2, 'pad', '5', '0.001'), '5.00000010 m in 3D: outside the 5 m radius')
+must(run(a, 2, 'pad', '0', '0'), 'No evidence is recorded, uploaded or credited')
+for _, bad in ipairs({{'-3','4'}, {'3','nan'}, {'3','1e3'}, {'3','4.0001'}, {'3'}, {'3','4','extra'}}) do
+    must(run(b, 1, 'pad', (table.unpack or unpack)(bad)), 'Horizontal is nonnegative')
+end
+assert(run(b, 2, 'pad', '3', '4') == edge)
+run(vehicle, 0, 'pad', '3', '4')
+print('GSA_MTA_FINALE_PAD_POSITION_PRACTICE_PASS')

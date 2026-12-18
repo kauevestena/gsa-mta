@@ -46,6 +46,22 @@ for i, case in ipairs(source.cases) do
     end
     local held_lidar, held_camera = J.encode(lidar), J.encode(camera)
     local actual = F.review(s.id,lidar,camera)
+    for _,budget in ipairs({17,127,F.max_step}) do
+        local worker=F.begin(s.id,lidar,camera)
+        assert(worker.step(0)=='invalid_budget' and worker.step(F.max_step+1)=='invalid_budget')
+        local admitted,stations=0,0
+        while true do
+            local phase,report,rows,fits=worker.step(budget)
+            assert(rows>=0 and rows<=budget and fits<=1 and (rows==0 or fits==0))
+            admitted,stations=admitted+rows,stations+fits
+            if phase=='complete' then
+                assert(J.encode(report)==J.encode(actual) and worker.step(budget)=='closed')
+                break
+            end
+            assert(phase=='progress')
+        end
+        assert(admitted==#lidar+#camera and stations==s.section_count)
+    end
     assert(J.encode(lidar) == held_lidar and J.encode(camera) == held_camera, 'modified saved records')
     -- Every camera observation is protected independently of whether its
     -- slice has any LiDAR returns. Add witnesses that should not change QC.
@@ -97,3 +113,5 @@ for i, case in ipairs(source.cases) do
 end
 print('GSA_MTA_FINALE_PAVEMENT_REPLAY_PASS two prepared sector verdicts')
 print('GSA_MTA_FINALE_PROTECTED_PAVEMENT_PASS two sector verdicts')
+
+print('GSA_MTA_FINALE_PAVEMENT_STEP_PASS exact ordered intake and one station per step')

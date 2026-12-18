@@ -1,5 +1,5 @@
 -- Original HIST-11 pavement review of retained, georeferenced Office inputs.
--- Kept separate from protected upload selection, cloud QC and settlement.
+-- Cloud QC, live uploads and settlement remain separate.
 GSA = GSA or {}
 local F = {}
 GSA.finale_sector_pavement_replay = F
@@ -64,4 +64,16 @@ function F.review(sector_id, lidar, camera)
         end
     end
     return {support_gaps=support_gaps, measurements=measured, pavement=Q.review(truth,observations)}
+end
+
+
+-- Route already-protected, georeferenced records through original Office
+-- custody/calibration/surface selection before the wide fit. Pending records
+-- are deliberately outside this entry point. A rejected rack still arrived.
+function F.review_protected(sector_id, protected_batches)
+    local selected = GSA.finale_sector_office_preparation.select(protected_batches, sector_id)
+    local result = F.review(sector_id, selected.samples, selected.frames)
+    result.uploaded = selected.uploaded
+    result.retained_returns, result.retained_frames = #selected.samples, #selected.frames
+    return result
 end

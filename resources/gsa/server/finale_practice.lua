@@ -116,10 +116,15 @@ local function practice_strip(player, wide_only)
                 rut_mm=section == 5 and 2.1236 or 0}
         end
     end
-    local report = Pavement.review(old, lidar, camera)
+    -- Simulated protected slices, never the player's actual vehicle or office data.
+    local slices = {{rack_needs_calibration=false,samples=lidar}}
+    for _, frame in ipairs(camera) do
+        slices[#slices+1] = {rack_needs_calibration=false,samples={},pavement_frame=frame}
+    end
+    local report = Pavement.review_protected(old, {{sector=old,slices=slices}})
     local result = report.pavement
     tell(player, string.format('Old Center pavement: %d wide-corridor returns; %d/64 sections covered (%.2f%%). Pavement %s; at least 95%% is required.',
-        #lidar, result.covered, result.coverage*100, result.passes and 'passes' or 'fails'))
+        report.retained_returns, result.covered, result.coverage*100, result.passes and 'passes' or 'fails'))
     local section = old .. '_strip_0_st_055'
     if report.support_gaps[section] then
         tell(player, '55–56 m: the camera is usable and 16 returns remain in the wider corridor, but none cover the narrow strip. Recollect this section, too.')

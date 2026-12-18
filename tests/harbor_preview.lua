@@ -8,6 +8,7 @@ local player,other,occupied=item(1,0),item(11,0),item(90,60000)
 local players={player,other,occupied}
 local event,commands,timers,ship={},{},{},{}
 local fail_at
+local vehicles,cancelled,ejected={},false,nil
 local function fire(name,element,actor,...)
     local previous_source,previous_actor=source,client
     source,client=element,actor
@@ -24,14 +25,35 @@ function outputChatBox() end
 function isElement(p) return type(p)=='table' and p.kind~=nil end
 function getElementType(p) return p.kind end
 function isPedDead(p) return p.dead==true end
-function getPedOccupiedVehicle(p) return p.driving==true end
+function getPedOccupiedVehicle(p) return p.vehicle or p.driving==true end
 function isElementFrozen(p) return p.frozen==true end
 function getElementInterior(p) return p.interior end
 function getElementDimension(p) return p.dimension end
-function getElementsByType(kind) return kind=='player' and players or {} end
+function getElementsByType(kind)
+    if kind=='player' then return players end
+    if kind=='vehicle' then
+        local live={}
+        for _,v in ipairs(vehicles) do if isElement(v) then live[#live+1]=v end end
+        return live
+    end
+    return {}
+end
+function createVehicle(model,x,y,z,rx,ry,rz)
+    assert(model==482 and x==-2 and y==-2 and z==451 and rx==0 and ry==0 and rz==270)
+    local v={kind='vehicle',dimension=0,interior=0}
+    vehicles[#vehicles+1]=v
+    return v
+end
+function destroyElement(v)
+    fire('onElementDestroy',v,nil)
+    v.kind=nil
+end
+function cancelEvent() cancelled=true end
+function removePedFromVehicle(p) p.vehicle=nil;ejected=p end
 function getElementPosition(p) return p.x,p.y,p.z end
 function getElementRotation(p) return p.rx,p.ry,p.rz end
 function setElementDimension(p,d)
+    if p.kind=='vehicle' and fail_at=='vehicle dimension' then fail_at=nil;return false end
     p.dimension=d
     fire('onElementDimensionChange',p,nil)
     return true
@@ -73,18 +95,37 @@ command(player,'start')
 local m=ship[#ship]
 assert(m[1]==player and m[2]==c.mount and m[4]==60001)
 assert(player.frozen and player.dimension==60001 and player.x==-8 and player.z==451)
+command(player,'drive');assert(#vehicles==0)
 local expire=timers[#timers]
 assert(expire.ms==12000)
 fire(c.report,resourceRoot,other,m[3],true);assert(player.frozen)
 fire(c.report,resourceRoot,player,m[3]-1,true);assert(player.frozen)
 fire(c.report,player,player,m[3],true);assert(player.frozen)
 fire(c.report,resourceRoot,player,m[3],true);assert(not player.frozen and not isTimer(expire))
+player.x,player.y=-2,-2
+command(player,'drive');assert(#vehicles==0)
+player.x,player.y=-8,0
+fail_at='vehicle dimension'
+command(player,'drive');assert(#vehicles==1 and not isElement(vehicles[1]))
+command(player,'drive')
+local van=vehicles[2]
+assert(van.dimension==60001 and isElement(van))
+command(player,'drive');assert(#vehicles==2)
+fire('onVehicleStartEnter',van,nil,other,0);assert(cancelled)
+cancelled=false
+fire('onVehicleStartEnter',van,nil,player,1);assert(cancelled)
+cancelled=false
+fire('onVehicleStartEnter',van,nil,player,0);assert(not cancelled)
+fire('onVehicleEnter',van,nil,other,0);assert(ejected==other)
+ejected=nil
+fire('onVehicleEnter',van,nil,player,0);assert(ejected==nil)
 command(other,'start')
 assert(other.dimension==60002)
 local second=ship[#ship]
 fire(c.report,resourceRoot,other,second[3],false)
 restored(other,11)
-command(player,'stop');restored(player,1)
+player.vehicle=van
+command(player,'stop');restored(player,1);assert(not isElement(van) and ejected==player and not player.vehicle)
 command(player,'start');timers[#timers].cb();restored(player,1)
 command(player,'start')
 setElementDimension(player,64)
@@ -92,7 +133,15 @@ assert(player.dimension==64 and player.x==-8 and not player.frozen)
 setElementDimension(player,0);setElementPosition(player,1,2,3);setElementRotation(player,0,0,45)
 command(player,'start')
 fire('onResourceStop',resourceRoot,nil);restored(player,1)
+command(player,'start')
+fire(c.report,resourceRoot,player,ship[#ship][3],true)
+command(player,'drive')
+local leaving=vehicles[#vehicles]
+assert(isElement(leaving))
+setElementDimension(player,64)
+assert(not isElement(leaving) and player.dimension==64)
 print('GSA_MTA_HARBOR_PREVIEW_SERVER_PASS')
+print('GSA_MTA_HARBOR_PREVIEW_DRIVE_PASS')
 
 -- Same files, now a mock client: the three structural surfaces must all
 -- be hit by this specific object before the preview can report readiness.

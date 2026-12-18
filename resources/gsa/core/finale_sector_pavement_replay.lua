@@ -21,7 +21,7 @@ local function round_rut(rut)
     return lower/1000
 end
 
-function F.review(sector_id, lidar, camera)
+local function evaluate(sector_id, lidar, camera, intake, station, finish_intake)
     local a = assert(G.anchors(sector_id), 'unknown finale sector')
     local e, n = a.start[1], a.start[2]
     local length = a.finish[1]-e
@@ -38,11 +38,14 @@ function F.review(sector_id, lidar, camera)
                 end
             end
         end
+        if intake then intake() end
     end
     for _, frame in ipairs(camera) do
         local b = bin(bins,frame.chainage_m,length)
         if b then b.camera[#b.camera+1] = frame end
+        if intake then intake() end
     end
+    if finish_intake then finish_intake() end
     local empty = {lidar={},camera={},wide={}}
     for index=0,length-1 do
         local id = string.format('%s_strip_0_st_%03d',sector_id,index)
@@ -62,8 +65,54 @@ function F.review(sector_id, lidar, camera)
                     values={fit.elevation_m,fit.crossfall_fraction,fit.rut_depth_mm,fit.simulated_iri_m_per_km}}
             end
         end
+        if station then station() end
     end
     return {support_gaps=support_gaps, measurements=measured, pavement=Q.review(truth,observations)}
+end
+
+function F.review(sector_id,lidar,camera)
+    return evaluate(sector_id,lidar,camera)
+end
+
+F.max_step=256
+
+-- The Office scheduler may consume up to a bounded batch of incoming
+-- observations, then at most one station fit per call. Keep the original
+-- numerical reduction order. A dense station or garbage collection may
+-- still make one step take longer than its intended time slice.
+function F.begin(sector_id,lidar,camera)
+    assert(G.anchors(sector_id),'unknown finale sector')
+    local budget,spent,stations,closed=0,0,0,false
+    local worker=coroutine.create(function()
+        local function intake()
+            spent=spent+1
+            if spent>=budget then coroutine.yield() end
+        end
+        local function station()
+            stations=stations+1
+            coroutine.yield()
+        end
+        -- Never add a station fit to the same work slice as nonempty intake.
+        return evaluate(sector_id,lidar,camera,intake,station,function()
+            if spent>0 then coroutine.yield() end
+        end)
+    end)
+    return {
+        step=function(limit)
+            if closed then return 'closed' end
+            if type(limit)~='number' or limit<1 or limit>F.max_step or limit%1~=0 then
+                return 'invalid_budget'
+            end
+            budget,spent,stations=limit,0,0
+            local ok,result=coroutine.resume(worker)
+            if not ok then closed=true; return 'invalid',nil,spent,stations end
+            if coroutine.status(worker)=='dead' then
+                closed=true
+                return 'complete',result,spent,stations
+            end
+            return 'progress',nil,spent,stations
+        end,
+    }
 end
 
 

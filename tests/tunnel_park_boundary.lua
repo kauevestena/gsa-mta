@@ -11,6 +11,7 @@ function isPedDead(x) return x.dead or false end
 function getElementInterior(x) return x.interior or 0 end
 function getElementDimension(x) return x.dim end
 function getElementPosition(x) return x.x,x.y,x.z end
+function getElementMatrix(x,legacy) assert(x==car and legacy==false);return car.matrix end
 function getElementVelocity(x) return x.vx,x.vy,x.vz end
 function getPedOccupiedVehicle(x) return x.vehicle end
 function getVehicleOccupant(x,i) assert(i==0);return x.driver end
@@ -58,5 +59,18 @@ cmd(p,'start');cmd(p,'status');last(p,'west pending, east pending')
 cmd(p,'park');t=timers[7];source=p;events.onPlayerQuit();source=nil
 assert(not t.active)
 cmd(p,'park');last(p,'No walk-through')
+car.x,p.x=8,8;car.y,p.y=10,10;car.z,p.z=2,2
+car.matrix={[2]={0,0,1}};cmd(p,'align');last(p,'point the vehicle')
+car.matrix={[2]={0,1,0}};cmd(p,'align')
+car.matrix={[2]={1,0,0}} -- steering later cannot rotate the laid-out course
+car.y,p.y=134,134;cmd(p,'status')
+assert(chat[#chat-2][2]:find('blue midpoint 0.000 m',1,true))
+cmd(p,'park');last(p,'as the driver');assert(#timers==7)
+car.y,p.y=258,258;car.x,p.x=10,10;cmd(p,'park');last(p,'as the driver');assert(#timers==7)
+car.x,p.x=8,8;cmd(p,'park');t=timers[8]
+for i=1,40 do tick(t,50) end
+assert(not t.active);last(p,'west pending, east done')
+cmd(o,'align');last(o,'As the driver')
+print('GSA_MTA_TUNNEL_ALIGNED_PRACTICE_PASS')
 print('GSA_MTA_TUNNEL_PARK_REHEARSAL_PASS')
 print('GSA_MTA_TUNNEL_TWO_PORTAL_REHEARSAL_PASS')

@@ -89,6 +89,29 @@ end
 local function waypoint(p,label,...)
     ask_command(p,'waypoint',label,...)
 end
+-- Practice planning uses a continuous game calendar, independent of both
+-- the repeating lane gate and the physical shutter timestamp.
+local L=GSA.bus_lane
+local accept=16*3600+15*60
+local timeline=assert(L.delivery_clock_plan(accept))
+assert(timeline.first_s==34*3600 and timeline.following_s==58*3600)
+assert(timeline.due_s==46*3600+15*60 and timeline.expires_s==52*3600+15*60)
+assert(timeline.first_status=='on_time' and timeline.following_status=='expired')
+assert(L.delivery_clock_status(accept,accept+30*3600)=='on_time')
+assert(L.delivery_clock_status(accept,accept+30*3600+1)=='late')
+assert(L.delivery_clock_status(accept,accept+36*3600)=='late')
+assert(L.delivery_clock_status(accept,accept+36*3600+1)=='expired')
+assert(not L.delivery_clock_status(accept,accept-1) and not L.delivery_clock_status(-1,0))
+assert(not L.delivery_clock_plan(0/0) and not L.delivery_clock_plan(86400))
+assert(L.delivery_clock_plan(35999).first_s==36000 and L.delivery_clock_plan(36000).first_s==36000)
+assert(L.delivery_clock_plan(57599).first_s==57599 and L.delivery_clock_plan(57600).first_s==122400)
+ask_command(visitor,'deadline','16:15','day 2 at 22:15 (30 h)','day 3 at 04:15 (36 h)',
+    'day 2 at 10:00','day 3 at 10:00 (after expiry)','No mission started')
+ask_command(visitor,'deadline','25:00','Use /gsabuslane deadline HH:MM')
+ask_command(visitor,'deadline','10:60','24-hour clock')
+ask(visitor,'deadline','accepted day 1 at 10:00','day 2 at 16:00','day 2 at 22:00')
+print('GSA_MTA_BUS_DELIVERY_CLOCK_PLAN_PASS')
+
 waypoint(visitor,'port-02','wagon you own')
 waypoint(player,'port-02','start first')
 ask(visitor,'start','wagon you own')

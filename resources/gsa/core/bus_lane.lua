@@ -4,6 +4,8 @@ GSA = GSA or {}
 local B = {}
 GSA.bus_lane = B
 local width = 2.25
+local day_s,open_s,close_s=86400,36000,57600
+local due_after_s,expires_after_s=30*3600,36*3600
 local legs = {
     {500900,7400900,500900,7401130},
     {500900,7400900,501130,7400900}
@@ -59,7 +61,29 @@ local function valid_point(enu)
 end
 
 function B.is_open(second_of_day)
-    return finite(second_of_day) and second_of_day>=36000 and second_of_day<57600
+    return finite(second_of_day) and second_of_day>=open_s and second_of_day<close_s
+end
+
+-- Original city contract age uses a continuous game calendar. A lane
+-- clock or physical sensor timestamp is not an elapsed contract time.
+function B.delivery_clock_status(accepted_s,at_s)
+    if not finite(accepted_s) or not finite(at_s) or accepted_s<0 or at_s<accepted_s then return nil end
+    local elapsed=at_s-accepted_s
+    if elapsed>expires_after_s then return 'expired' end
+    if elapsed>due_after_s then return 'late' end
+    return 'on_time'
+end
+
+-- Hypothetical day-one acceptance. This is a planning aid only; it does
+-- not create a contract, follow the live clock, or approve a capture.
+function B.delivery_clock_plan(second_of_day)
+    if not finite(second_of_day) or second_of_day<0 or second_of_day>=day_s then return nil end
+    local first=math.max(open_s,second_of_day)
+    if second_of_day>=close_s then first=day_s+open_s end
+    local following=(math.floor(first/day_s)+1)*day_s+open_s
+    return {first_s=first,following_s=following,first_status=B.delivery_clock_status(second_of_day,first),
+        following_status=B.delivery_clock_status(second_of_day,following),
+        due_s=second_of_day+due_after_s,expires_s=second_of_day+expires_after_s}
 end
 
 -- Original bounds include the corners and both endpoint extensions; this

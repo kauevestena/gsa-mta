@@ -49,6 +49,17 @@ local function finite(value)
     return type(value) == 'number' and value == value and math.abs(value) < math.huge
 end
 
+-- Original HIST-02 onset predicate. Accept explicit calendar snapshots;
+-- the current teaching route still uses its separate exposure proxy.
+function D.starts_original_rain(sample)
+    if type(sample) ~= 'table' or sample.mission ~= 'HIST-02'
+        or sample.active ~= true or sample.already_raining ~= false then return false end
+    local accepted, now, expiry = sample.accepted_game_seconds, sample.current_game_seconds, sample.expiry_game_seconds
+    if not finite(accepted) or not finite(now) or not finite(expiry)
+        or accepted < 0 or now < accepted or expiry < accepted then return false end
+    return now >= accepted + 3 * 3600 and now <= expiry
+end
+
 local function vector(value)
     return type(value) == 'table' and #value == 3 and finite(value[1]) and finite(value[2]) and finite(value[3])
 end

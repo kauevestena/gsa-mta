@@ -55,6 +55,7 @@ jobs:
       - run: >-
           ${{ matrix.lua }} tests/hist02_rain_onset.lua resources/gsa
           shared-weather/fixtures/hist-02-rain-onset/cases.json
+      - run: ${{ matrix.lua }} tests/hist02_drainage_calendar.lua resources/gsa
       - uses: actions/upload-artifact@v4
         with:
           name: conformance-${{ matrix.lua }}

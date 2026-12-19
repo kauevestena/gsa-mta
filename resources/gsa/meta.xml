@@ -30,6 +30,7 @@
     <script src="core/bus_inventory.lua" type="server" />
     <script src="core/drainage.lua" type="server" />
     <script src="core/optional_contract_clock.lua" type="server" />
+    <script src="core/drainage_calendar.lua" type="server" />
     <script src="core/drainage_receipt.lua" type="server" />
     <script src="core/drainage_career.lua" type="server" />
     <script src="core/sidewalk.lua" type="server" />

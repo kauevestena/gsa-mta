@@ -112,6 +112,8 @@ Accepted delivery adds 900 Coords, 180 XP and 10 reputation once and records Act
 
 Use `/gsalandmarks old-center`, `port`, `waterfront` or `serra` for the eight original survey landmark names in English and Portuguese. Old Center also includes the original historical context about local position and height references. The catalog places no landmarks, records no visits or occupations, assigns no control points and grants no Coords or progression. See [shared landmark lore](https://github.com/kauevestena/gsa-spec/blob/a63717971e4c4aa8ea1b5648b00cfddab45c3d1d/specs/gameplay.md#old-center-survey-landmarks).
 
+Use `/gsaprojection <card> [en|pt]` to read the original projection cards. For example, `/gsaprojection utm pt` shows the Portuguese title, application and distortion. Try `/gsaprojection` for all six names. This is reference text only: it does not collect a card, change the survey frame, grant rewards, or advance the campaign.
+
 ## Bus Corridor clock check (training only)
 
 After Act 1, `/gsastory hist-05` gives the next practice step based on the verified car quote and your career balance: paid City Hall work, purchase review, or deployment of a wagon you already own. Reading the briefing spends nothing and cannot start the mission.

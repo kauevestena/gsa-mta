@@ -159,18 +159,23 @@ local function compare_framing(player,saved,view,labels)
     local separation=math.sqrt(east*east+north*north)
     tell(player,string.format('From the remembered framing: E %+.1f m / N %+.1f m; horizontal separation %.1f m.',
         east,north,separation))
-    local reference,shared,names={},{},{}
+    local reference,current={},{}
     for _,item in ipairs(saved.labels) do reference[item.target_id]=true end
-    for _,item in ipairs(labels) do
-        local id=item.target_id
-        if reference[id] and not shared[id] then
-            shared[id]=true
-            names[#names+1]=id:gsub('^bus_stop_',''):gsub('_','-')
-        end
+    for _,item in ipairs(labels) do current[item.target_id]=true end
+    local shared,remembered_only,current_only,missing={},{},{},{}
+    for _,id in ipairs(GSA.bus_lane.required_stop_ids()) do
+        local group
+        if reference[id] and current[id] then group=shared
+        elseif reference[id] then group=remembered_only
+        elseif current[id] then group=current_only
+        else group=missing end
+        group[#group+1]=id:gsub('^bus_stop_',''):gsub('_','-')
     end
-    table.sort(names)
-    if #names==0 then tell(player,'No modeled stop is visible in both framings.')
-    else tell(player,'Modeled stops in both framings: '..table.concat(names,', ')..'.') end
+    if #shared==0 then tell(player,'No modeled stop is visible in both framings.')
+    else tell(player,'Modeled stops in both framings: '..table.concat(shared,', ')..'.') end
+    if #remembered_only>0 then tell(player,'Only in remembered framing: '..table.concat(remembered_only,', ')..'.') end
+    if #current_only>0 then tell(player,'Only in current framing: '..table.concat(current_only,', ')..'.') end
+    if #missing>0 then tell(player,'Not framed in either view: '..table.concat(missing,', ')..'.') end
     tell(player,'A different face at the same point is not a wider baseline. Planning only; no image quality or credit.')
 end
 addCommandHandler(cmd,function(player,_,action,label)

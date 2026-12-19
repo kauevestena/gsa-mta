@@ -356,6 +356,21 @@ local unavailable_chapters = {
     }}
 }
 
+-- This shows the next available practice step, not campaign eligibility.
+local function showBusPracticeHandoff(player)
+    local shop = GSA.story_shop
+    local offer = shop and shop.inspect(player, 'car')
+    if not offer or not offer.eligible then return end
+    if offer.owned then
+        tell(player, 'Practice only: deploy your owned wagon with /gsastorycar. Stop it on level outdoor ground and use /gsabuslane start.')
+    elseif offer.balance < offer.price then
+        tell(player, string.format('The current survey car quote is %d Coords. You need %d more. Paid City Hall work: /gsacitydrain offers.',
+            offer.price, offer.price - offer.balance))
+    else
+        tell(player, 'You can afford the survey car. Use /gsastorybuy car to buy it, or /gsastoryshop to review the quote. No purchase was made.')
+    end
+end
+
 local function answerUnavailableChapter(player, mission, showBrief)
     local chapter = unavailable_chapters[mission]
     if not chapter then return false end
@@ -364,6 +379,7 @@ local function answerUnavailableChapter(player, mission, showBrief)
         tell(player, string.format('%s: %s is not playable in MTA yet.', mission, label))
         if showBrief and chapter.brief then
             for _, line in ipairs(chapter.brief) do tell(player, line) end
+            if mission == 'HIST-05' then showBusPracticeHandoff(player) end
         end
     end
     return true

@@ -36,6 +36,14 @@ jobs:
           sparse-checkout: |
             fixtures/hist-02-rain-onset
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 008e5640820e55d52a3666a536a43c981f670c19
+          path: shared-drainage
+          sparse-checkout: |
+            fixtures/hist-02-delivery-qc
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -58,6 +66,9 @@ jobs:
       - run: ${{ matrix.lua }} tests/hist02_drainage_calendar.lua resources/gsa
       - run: ${{ matrix.lua }} tests/hist02_live_clock.lua resources/gsa
       - run: ${{ matrix.lua }} tests/hist02_capture_weather.lua resources/gsa
+      - run: >-
+          ${{ matrix.lua }} tests/hist02_delivery_boundaries.lua resources/gsa
+          shared-drainage/fixtures/hist-02-delivery-qc/cases.json
       - uses: actions/upload-artifact@v4
         with:
           name: conformance-${{ matrix.lua }}

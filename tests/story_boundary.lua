@@ -78,6 +78,31 @@ landmark_catalog(guest,'waterfront',catalog_notice,'Waterfront Tide Gauge Refere
     'Promenade Geodetic Obelisk / Obelisco Geodésico do Calçadão')
 landmark_catalog(guest,'serra',catalog_notice,'Serra Triangulation Beacon / Farol de Triangulação da Serra',
     'Viaduct Control Monolith / Monólito de Controle do Viaduto')
+if arg[2] then
+    local file = assert(io.open(arg[2], 'rb'))
+    local catalog = GSA.codec.decode(file:read('*a'))
+    file:close()
+    assert(catalog.schema_version == '0.1.0' and catalog.scope == 'survey_landmark_names_and_history')
+    local aliases = {{'old_center', 'old-center'}, {'porto', 'port'},
+        {'orla', 'waterfront'}, {'serra', 'serra'}}
+    assert(#catalog.landmarks == 8)
+    for _, region in ipairs(aliases) do
+        local before, old_writes, offset, count = #chat, writes, 2, 0
+        commands.gsalandmarks(guest, 'gsalandmarks', region[2])
+        for _, item in ipairs(catalog.landmarks) do
+            if item.region == region[1] then
+                local expected = '[GSA Story] ' .. item.name['en-US'] .. ' / ' .. item.name['pt-BR']
+                local actual = chat[before + offset]
+                assert(actual and actual.recipient == guest and actual.message == expected, expected)
+                count = count + 1
+                offset = offset + 1
+                if item.historical_context then offset = offset + 1 end
+            end
+        end
+        assert(count == 2 and #chat == before + offset - 1 and writes == old_writes, region[2])
+    end
+    print('GSA_MTA_SHARED_SURVEY_LANDMARK_CATALOG_PASS')
+end
 assert(GSA.codec.encode(guest.account)==saved_catalog_account)
 chat={}
 print('GSA_MTA_SURVEY_LANDMARK_CATALOG_PASS')

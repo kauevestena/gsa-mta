@@ -333,7 +333,7 @@ local followups = {
         vehicle = 'scooter', next_command = '/gsastoryshop',
         brief = 'The university needs an accessibility survey: record curb heights and clear sidewalk widths, then verify them with independent checkpoints.'},
     ['HIST-04'] = {messages = signs_messages, title = 'Avenue Traffic Signs', show = 'showSigns',
-        brief = 'City Hall commissioned a scooter survey of 12 signs on Commerce Avenue (Avenida do Comércio). On the synthetic route, take two separated views per sign. If glare hides one view, retake it from an oblique angle on the same side.'}
+        brief = 'Arnaldo: City Hall commissioned a scooter survey of 12 signs on Commerce Avenue (Avenida do Comércio). On the synthetic route, take two separated views per sign. If glare hides one view, retake it from an oblique angle on the same side.'}
 }
 
 local unavailable_chapters = {

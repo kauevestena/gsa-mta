@@ -21,7 +21,7 @@ jobs:
         with:
           repository: kauevestena/gsa-spec
           # Lore-only snapshot; keep the scientific conformance pin above unchanged.
-          ref: aa1e2a3e37b2c2d6abb8bbc633ce85da859bf2a0
+          ref: be826fa8a101972dd61580d4f6ad9ed9dad4605a
           path: shared-lore
           sparse-checkout: |
             fixtures/survey-landmark-catalog

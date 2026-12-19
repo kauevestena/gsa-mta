@@ -1,5 +1,6 @@
 local Story, A, Vehicles, J = GSA.story, GSA.signs, GSA.story_vehicles, GSA.codec
 local key = 'gsa.story.hist04.survey.v1'
+local site_missing = 'Set the route with /gsasignssite in a clear, level area.'
 
 local function tell(player, message)
     outputChatBox('[GSA Signs] ' .. message, player, 180, 230, 255)
@@ -30,7 +31,7 @@ end
 
 local function readSurvey(account)
     local raw = getAccountData(account, key)
-    if not raw then return nil, 'Set the route with /gsasignssite in a clear, level area.' end
+    if not raw then return nil, site_missing end
     local ok, survey = pcall(function() return A.restore(J.decode(raw)) end)
     if not ok then return nil, 'Survey save could not be loaded. /gsasignssite relocate starts over.' end
     return survey
@@ -54,7 +55,13 @@ end
 
 function Story.showSigns(player, _, account)
     local survey, reason = readSurvey(account)
-    if not survey then tell(player, reason); return end
+    if not survey then
+        if reason == site_missing then
+            tell(player, 'Dona Clara: The original route uses an RGB camera, basic GNSS and published controls.')
+        end
+        tell(player, reason)
+        return
+    end
     local report = A.inspect(survey)
     tell(player, string.format('%d/%d signs, %d/%d usable images, %d/2 published controls.',
         report.feature_count, A.target_count, report.usable_images, report.images, report.control_count))
@@ -92,7 +99,7 @@ function Story.showSigns(player, _, account)
                 tell(player, 'Below 85% usable. Retake signs from the published same-side oblique views before review.')
             end
         elseif not failure then
-            tell(player, 'Use /gsasignsredact to review images and /gsasignsdeliver to submit for validation.')
+            tell(player, 'Inspector Bia: Use /gsasignsredact to review images and /gsasignsdeliver to submit for validation.')
         end
     end
 end

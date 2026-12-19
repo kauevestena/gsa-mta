@@ -130,6 +130,15 @@ for _, lang in ipairs({'en','pt-BR'}) do
     end
     contains(4, '1974')
     contains(7, lang == 'en' and 'not a faction' or 'não é uma facção')
+
+    command('radio', lang, 4)
+    contains(1, lang == 'en' and 'Geodesy FM | Professor Helena' or 'Geodésia FM | Professora Helena')
+    for i = 2, 4 do
+        local line = assert(chat[i]:match('^%[GSA Geopédia%] (.+)$'))
+        assert(factions_source:find(line, 1, true))
+    end
+    contains(2, 'GNSS')
+    contains(4, lang == 'en' and 'alone does not prove' or 'sozinho não comprova')
     command('parallax', lang, 5)
     contains(2, '0/1')
     contains(3, '0/1')
@@ -141,7 +150,7 @@ for _, lang in ipairs({'en','pt-BR'}) do
 
 end
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
-command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions')
+command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio')
 command('frame','es',1); contains(1, '[en|pt]')
 command('unknown','en',1); contains(1, '[en|pt]')
 chat = {}
@@ -155,3 +164,4 @@ print('GSA_MTA_GEOPEDIA_SIDEWALK_RELATIVE_PASS 2')
 print('GSA_MTA_GEOPEDIA_CAMERA_PARALLAX_PASS 3')
 print('GSA_MTA_GEOPEDIA_TIME_SYNC_PASS 2')
 print('GSA_MTA_GEOPEDIA_FACTIONS_PASS 5')
+print('GSA_MTA_GEODESY_FM_TRANSCRIPTS_PASS 3')

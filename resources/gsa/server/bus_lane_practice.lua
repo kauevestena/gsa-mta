@@ -1,6 +1,7 @@
 -- Read-only in-game pilot: no world objects, movement changes, images,
 -- persistent campaign changes, navigation estimate or delivery.
 local A,M,Signals=GSA.bus_lane_adapter,GSA.bus_wagon_motion,GSA.bus_signal_lesson
+local Rays=GSA.bus_reconstruction_lesson
 local plans={}
 local cmd='gsabuslane'
 local function tell(player,message) outputChatBox('[GSA Bus Lane] '..message,player,180,230,255) end
@@ -27,9 +28,9 @@ addCommandHandler(cmd,function(player,_,action)
         tell(player,'Modeled lane cleared.')
         return
     end
-    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals') then
+    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays') then
         tell(player,'In your owned survey wagon on a clear, level outdoor site, use /'..cmd..' start.')
-        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals or cancel. No campaign credit.')
+        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays or cancel. No campaign credit.')
         return
     end
     local vehicle=is_driver(player)
@@ -66,6 +67,11 @@ addCommandHandler(cmd,function(player,_,action)
     if action=='signals' then
         tell(player,'Signal examples only: modeled sky, not your current fix or campaign progress.')
         for _,example in ipairs(Signals.examples()) do tell(player,example) end
+        return
+    end
+    if action=='rays' then
+        tell(player,'Reconstruction examples only: a prepared Port stop, no images collected or campaign credit.')
+        for _,example in ipairs(Rays.examples()) do tell(player,example) end
         return
     end
     if action=='pose' then

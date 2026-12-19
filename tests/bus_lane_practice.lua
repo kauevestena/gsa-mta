@@ -7,6 +7,9 @@ dofile(resource..'/core/bus_wagon_motion.lua')
 dofile(resource..'/core/bus_sky_replay.lua')
 dofile(resource..'/core/bus_gnss_observation.lua')
 dofile(resource..'/core/bus_signal_lesson.lua')
+for _,name in ipairs({'camera','panoramic_visibility','panoramic_quality','bus_reference_sweep','bus_reconstruction_lesson'}) do
+    dofile(resource..'/core/'..name..'.lua')
+end
 local A=GSA.bus_lane_adapter
 local frame=assert(A.new({20,60,3},{-0.8,0.6,0}))
 local function at(e,n)
@@ -86,6 +89,18 @@ local function verify_signals()
 end
 verify_signals()
 ask(visitor,'signals','wagon you own')
+ask(player,'rays','prepared Port stop, no images collected or campaign credit',
+    'Same camera position: two photos still cannot resolve depth.',
+    '0.30 m between views: the angle is below the shared 5° minimum.',
+    '4.00 m between views: 33.7° convergence; 0.00 m ray separation.',
+    'the stop shifts 1.29 m, but ray separation is unchanged.',
+    'Check an independent surveyed point.')
+ask(visitor,'rays','wagon you own')
+local returned=GSA.bus_reconstruction_lesson.examples()
+returned[1]='tampered local presentation'
+assert(GSA.bus_reconstruction_lesson.examples()[1]~=returned[1])
+print('GSA_MTA_BUS_RECONSTRUCTION_LESSON_PASS')
+
 
 wagon.forward={0.6,0.8,0,0}; wagon.right={0.8,-0.6,0,0}
 ask(player,'pose','heading 90.0°','velocity E +0.00')

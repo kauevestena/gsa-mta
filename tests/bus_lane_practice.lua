@@ -151,13 +151,21 @@ ask_command(player,'snapshot','compare','N +5.0 m','horizontal separation 5.0 m'
 wagon.point=at(0,0)
 ask_command(player,'snapshot','compare','No modeled stop is visible in both framings.',
     'Only in remembered framing: port-02.',
-    'Not framed in either view: port-01, port-03, waterfront-01, waterfront-02, waterfront-03.')
+    'Not framed in either view: port-01, port-03, waterfront-01, waterfront-02, waterfront-03.',
+    'Closest unframed stop: port-01 centerline · E +0.0 m / N +130.0 m.',
+    'No radar dot or route is set.')
 wagon.point=at(0,130)
 ask_command(player,'snapshot','compare','horizontal separation 40.0 m',
     'No modeled stop is visible in both framings.',
     'Only in remembered framing: port-02.', 'Only in current framing: port-01.',
-    'Not framed in either view: port-03, waterfront-01, waterfront-02, waterfront-03.')
+    'Not framed in either view: port-03, waterfront-01, waterfront-02, waterfront-03.',
+    'Closest unframed stop: port-03 centerline · E +0.0 m / N +80.0 m.')
 print('GSA_MTA_BUS_FRAMING_GAPS_PASS 6')
+wagon.point=at(170,0)
+ask_command(player,'snapshot','compare','Only in current framing: waterfront-02.',
+    'Closest unframed stop: waterfront-01 centerline · E -40.0 m / N +0.0 m.')
+assert(#blips==0, 'Revisit guidance must not create a radar marker')
+print('GSA_MTA_BUS_FRAMING_REVISIT_PASS 3')
 wagon.point=at(0,170)
 last_framing('10:00','E +0.0 m / N +170.0 m','port-02 · right panorama face')
 ask_command(visitor,'snapshot','compare','wagon you own')

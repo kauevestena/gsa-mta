@@ -154,7 +154,7 @@ local function show_framing(player,labels)
         tell(player,string.format('%s · %s panorama face',name,face))
     end
 end
-local function compare_framing(player,saved,view,labels)
+local function compare_framing(player,saved,view,labels,frame,world)
     local east,north=view.east_m-saved.east_m,view.north_m-saved.north_m
     local separation=math.sqrt(east*east+north*north)
     tell(player,string.format('From the remembered framing: E %+.1f m / N %+.1f m; horizontal separation %.1f m.',
@@ -175,7 +175,22 @@ local function compare_framing(player,saved,view,labels)
     else tell(player,'Modeled stops in both framings: '..table.concat(shared,', ')..'.') end
     if #remembered_only>0 then tell(player,'Only in remembered framing: '..table.concat(remembered_only,', ')..'.') end
     if #current_only>0 then tell(player,'Only in current framing: '..table.concat(current_only,', ')..'.') end
-    if #missing>0 then tell(player,'Not framed in either view: '..table.concat(missing,', ')..'.') end
+    if #missing>0 then
+        tell(player,'Not framed in either view: '..table.concat(missing,', ')..'.')
+        local nearest,offset,distance
+        for _,name in ipairs(missing) do
+            local candidate=A.waypoint_offset(frame,world,name)
+            if candidate then
+                local squared=candidate.east_m^2+candidate.north_m^2
+                if not distance or squared<distance then nearest,offset,distance=name,candidate,squared end
+            end
+        end
+        if nearest then
+            tell(player,string.format('Closest unframed stop: %s centerline · E %+.1f m / N %+.1f m.',
+                nearest,offset.east_m,offset.north_m))
+            tell(player,'Straight-line reference offsets only; follow safe ground. No radar dot or route is set.')
+        end
+    end
     tell(player,'A different face at the same point is not a wider baseline. Planning only; no image quality or credit.')
 end
 addCommandHandler(cmd,function(player,_,action,label)
@@ -290,7 +305,8 @@ addCommandHandler(cmd,function(player,_,action,label)
     end
     if action=='preview' or action=='snapshot' then
         local hour,minute=getTime()
-        local view=A.read(plan.frame,position(vehicle),hour,minute)
+        local world=position(vehicle)
+        local view=A.read(plan.frame,world,hour,minute)
         if not view then tell(player,'This position or in-game clock reading is unavailable.'); return end
         if not view.window_open then tell(player,'Reference preview is open from 10:00 to before 16:00.'); return end
         if not view.in_lane then tell(player,'Return to the modeled Bus Corridor lane before previewing.'); return end
@@ -300,7 +316,7 @@ addCommandHandler(cmd,function(player,_,action,label)
         local labels=GSA.bus_reference_sweep.preview_clear_reference(motion,sec)
         if not labels then tell(player,'The reference panorama could not be projected.'); return end
         if compare then
-            compare_framing(player,plan.last_framing,view,labels)
+            compare_framing(player,plan.last_framing,view,labels,plan.frame,world)
             return
         end
         if action=='snapshot' then

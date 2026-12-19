@@ -881,11 +881,17 @@ end
 preview('1', 'provisional, 0/2 controls')
 preview('1', 'clear width 2.38 m; curb height 0.21 m. Not a QC result.')
 commands.gsasidewalkredact(rider)
+local diagnostic_writes = writes
+local prior_sidewalk = rider.account[sidewalk_key]
 commands.gsasidewalkdeliver(rider)
-assert(chat[#chat - 1].recipient == rider and chat[#chat - 1].message:find('Independent relative checks failed', 1, true)
+assert(chat[#chat - 2].recipient == rider and chat[#chat - 2].message:find('Independent relative checks failed', 1, true)
+    and chat[#chat - 1].recipient == rider
+    and chat[#chat - 1].message:find('horizontal width RMSE 0.480 m; signed curb height RMSE 0.100 m', 1, true)
     and chat[#chat].recipient == rider
     and chat[#chat].message:find('Published control pass 1: east offset -200.0 m, north offset -2.0 m. /gsasidewalkcapture', 1, true))
 assert(P.restore(rider.account[hist03_key]).state == 'active')
+assert(writes == diagnostic_writes and rider.account[sidewalk_key] == prior_sidewalk)
+print('GSA_MTA_HIST03_RELATIVE_COMPONENTS_PASS')
 survey_bike.x, survey_bike.y = -2, 0
 commands.gsasidewalkcapture(rider)
 survey_bike.y = 2

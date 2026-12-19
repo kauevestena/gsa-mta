@@ -67,6 +67,12 @@ local function segmentLabel(report)
     return report.next_segment and string.format('Sidewalk segment %02d', report.next_segment)
 end
 
+local function showRelativeComponents(player, report)
+    if not report.width_rmse_m or not report.curb_height_rmse_m then return end
+    tell(player, string.format('Independent checks: horizontal width RMSE %.3f m; signed curb height RMSE %.3f m.',
+        report.width_rmse_m, report.curb_height_rmse_m))
+end
+
 function Story.showSidewalk(player, _, account)
     local survey, reason = readSurvey(account)
     if not survey then tell(player, reason); return end
@@ -76,6 +82,7 @@ function Story.showSidewalk(player, _, account)
     if report.relative_rmse_m then
         tell(player, string.format('Independent relative RMSE %.3f m across %d width and height pairs (limit 0.20 m).',
             report.relative_rmse_m, report.check_pairs))
+        showRelativeComponents(player, report)
     end
     if report.feature_count > 0 then
         tell(player, 'Use /gsasidewalkmeasure <1-8> to preview a paired segment.')
@@ -187,9 +194,12 @@ addCommandHandler('gsasidewalkdeliver', function(player)
         if qc.reason == 'missing_features' and report.next_position then
             local guide = stationGuide(player, survey)
             if guide then guide(report.next_position, report.next_pass, segmentLabel(report)) end
-        elseif qc.reason == 'relative_rmse' and report.next_control then
-            local guide = stationGuide(player, survey)
-            if guide then guide(report.next_control, report.next_control_pass, 'Published control') end
+        elseif qc.reason == 'relative_rmse' then
+            showRelativeComponents(player, report)
+            if report.next_control then
+                local guide = stationGuide(player, survey)
+                if guide then guide(report.next_control, report.next_control_pass, 'Published control') end
+            end
         end
     else
         tell(player, messages[outcome] or 'HIST-03 could not be delivered.')

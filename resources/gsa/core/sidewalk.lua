@@ -225,14 +225,21 @@ local function process(survey)
 end
 
 local function addChecks(report, checks)
-    local sum = 0
+    local sum, width_sum, height_sum = 0, 0, 0
     for _, pair in ipairs(checks) do
         local width, height = measure(pair.near, pair.far)
         local ref_width, ref_height = measure(checkpoint(pair.index, 1), checkpoint(pair.index, 2))
-        sum = sum + (width - ref_width)^2 + (height - ref_height)^2
+        local width_error, height_error = (width - ref_width)^2, (height - ref_height)^2
+        -- Keep the original combined RMSE and arithmetic order for approval.
+        sum = sum + width_error + height_error
+        width_sum, height_sum = width_sum + width_error, height_sum + height_error
     end
     report.check_pairs = #checks
-    if #checks > 0 then report.relative_rmse_m = math.sqrt(sum / (2 * #checks)) end
+    if #checks > 0 then
+        report.relative_rmse_m = math.sqrt(sum / (2 * #checks))
+        report.width_rmse_m = math.sqrt(width_sum / #checks)
+        report.curb_height_rmse_m = math.sqrt(height_sum / #checks)
+    end
 end
 
 function W.inspect(survey)

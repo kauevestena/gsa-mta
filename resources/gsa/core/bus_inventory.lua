@@ -115,6 +115,25 @@ local function privacy_pass(face)
     return true
 end
 
+-- Independent surveyed coordinates are used only here, not by the estimator.
+function I.independent_check_accuracy(check_truth,estimated_checks)
+    local ids={}
+    for id in pairs(check_truth) do ids[#ids+1]=id end
+    table.sort(ids)
+    local sum,n=0,0
+    for _,id in ipairs(ids) do
+        local truth,estimate=check_truth[id],estimated_checks[id]
+        if point(truth) and point(estimate) then
+            local e,no,u=estimate[1]-truth[1],estimate[2]-truth[2],estimate[3]-truth[3]
+            sum=sum+e*e+no*no+u*u
+            n=n+1
+        end
+    end
+    local rmse
+    if n>=3 then rmse=math.sqrt(sum/n) end
+    return n,rmse,rmse~=nil and rmse<=6+1e-12
+end
+
 -- Reconstructed positions and independent check truth enter only QC. The
 -- transport/capture adapter must supply the actual selected derived sweep.
 function I.review(inputs)
@@ -142,21 +161,8 @@ function I.review(inputs)
             and type(f.thumbnail)=='table' and f.thumbnail.full_texture_persisted==false
     end
 
-    local ids={}
-    for id in pairs(inputs.check_truth) do ids[#ids+1]=id end
-    table.sort(ids)
-    local sum,n=0,0
-    for _,id in ipairs(ids) do
-        local truth,estimate=inputs.check_truth[id],inputs.estimated_checks[id]
-        if point(truth) and point(estimate) then
-            local e,no,u=estimate[1]-truth[1],estimate[2]-truth[2],estimate[3]-truth[3]
-            sum=sum+e*e+no*no+u*u
-            n=n+1
-        end
-    end
-    r.independent_check_count=n
-    if n>=3 then r.absolute_rmse_m=math.sqrt(sum/n) end
-    r.absolute_rmse_passed=r.absolute_rmse_m~=nil and r.absolute_rmse_m<=6+1e-12
+    r.independent_check_count,r.absolute_rmse_m,r.absolute_rmse_passed=
+        I.independent_check_accuracy(inputs.check_truth,inputs.estimated_checks)
     r.intermediate_inventory_passed=r.all_required_features and r.valid_image_fraction_passed
         and r.privacy_redacted and r.format_valid and r.absolute_rmse_passed
     return r

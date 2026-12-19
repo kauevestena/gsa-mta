@@ -28,9 +28,9 @@ addCommandHandler(cmd,function(player,_,action)
         tell(player,'Modeled lane cleared.')
         return
     end
-    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays') then
+    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy') then
         tell(player,'In your owned survey wagon on a clear, level outdoor site, use /'..cmd..' start.')
-        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays or cancel. No campaign credit.')
+        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy or cancel. No campaign credit.')
         return
     end
     local vehicle=is_driver(player)
@@ -72,6 +72,11 @@ addCommandHandler(cmd,function(player,_,action)
     if action=='rays' then
         tell(player,'Reconstruction examples only: a prepared Port stop, no images collected or campaign credit.')
         for _,example in ipairs(Rays.examples()) do tell(player,example) end
+        return
+    end
+    if action=='accuracy' then
+        tell(player,'Independent-check examples only: prepared coordinates, no delivery or campaign credit.')
+        for _,example in ipairs(Rays.check_examples()) do tell(player,example) end
         return
     end
     if action=='pose' then

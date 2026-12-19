@@ -28,9 +28,9 @@ addCommandHandler(cmd,function(player,_,action,label)
         tell(player,'Modeled lane cleared.')
         return
     end
-    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy' and action~='stops' and action~='waypoint') then
+    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy' and action~='stops' and action~='waypoint' and action~='preview') then
         tell(player,'In your owned survey wagon on a clear, level outdoor site, use /'..cmd..' start.')
-        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint or cancel. No campaign credit.')
+        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint, preview or cancel. No campaign credit.')
         return
     end
     local vehicle=is_driver(player)
@@ -97,6 +97,26 @@ addCommandHandler(cmd,function(player,_,action,label)
         tell(player,string.format('%s: opposite the sign, on the modeled centerline. From here: E %+.1f m, N %+.1f m.',
             label,offset.east_m,offset.north_m))
         tell(player,'Offsets use your original starting direction as north. No route or capture is set.')
+        return
+    end
+    if action=='preview' then
+        local hour,minute=getTime()
+        local view=A.read(plan.frame,position(vehicle),hour,minute)
+        if not view then tell(player,'This position or in-game clock reading is unavailable.'); return end
+        if not view.window_open then tell(player,'Reference preview is open from 10:00 to before 16:00.'); return end
+        if not view.in_lane then tell(player,'Return to the modeled Bus Corridor lane before previewing.'); return end
+        local sec=hour*3600+minute*60
+        local motion=M.read(plan.frame,getElementMatrix(vehicle,false),{getElementVelocity(vehicle)},sec)
+        if not motion then tell(player,'The vehicle pose or motion could not be read.'); return end
+        local labels=GSA.bus_reference_sweep.preview_clear_reference(motion,sec)
+        if not labels then tell(player,'The reference panorama could not be projected.'); return end
+        tell(player,'Clear-scene reference preview from this wagon pose. No real obstructions, images or credit.')
+        if #labels==0 then tell(player,'No modeled bus stop is framed here.'); return end
+        for _,item in ipairs(labels) do
+            local name=item.target_id:gsub('^bus_stop_',''):gsub('_','-')
+            local face=item.face_id:gsub('^camera%-360%-','')
+            tell(player,string.format('%s · %s panorama face',name,face))
+        end
         return
     end
     if action=='pose' then

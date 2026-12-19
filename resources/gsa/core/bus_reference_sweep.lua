@@ -4,6 +4,8 @@ GSA = GSA or {}
 local R={}
 GSA.bus_reference_sweep=R
 local Lane,Camera,V,Quality=GSA.bus_lane,GSA.camera,GSA.panoramic_visibility,GSA.panoramic_quality
+local HALF_TURN_SINE=math.sqrt(0.5)
+local rig_axes_to_wagon={0,0,HALF_TURN_SINE,HALF_TURN_SINE}
 
 -- Optional synthetic environment is one explicit row per named camera face.
 -- Never silently assign clean glass or zero glare when inputs are absent.
@@ -55,6 +57,34 @@ function R.observe_at_calendar(platform,physical,estimated,second_of_day,occlude
         return nil,'invalid_calendar_time'
     end
     return observe(platform,physical,estimated,second_of_day,occluded,environment_by_face)
+end
+
+-- Instant clear-scene training preview driven by a wagon pose. The
+-- zero is relative to this isolated exposure; calendar gating is separate.
+-- Return target/face labels only, never images, QC, or pose estimates.
+function R.preview_clear_reference(wagon_pose,second_of_day)
+    if type(wagon_pose)~='table' then return nil,'invalid_panoramic_pose' end
+    local position=wagon_pose.position_enu_m
+    local wagon_rotation=wagon_pose.body_to_map_xyzw
+    if type(wagon_rotation)~='table' or #wagon_rotation~=4 then return nil,'invalid_panoramic_pose' end
+    for _,component in ipairs(wagon_rotation) do
+        if not finite(component) then return nil,'invalid_panoramic_pose' end
+    end
+    -- The original roof rig uses +X as forward; native MTA wagon motion
+    -- uses +Y. This adapter rotation stays out of the shared rig/estimator.
+    local orientation=GSA.science.compose_rotation(wagon_rotation,rig_axes_to_wagon)
+    local snapshot={time_s=0,position_enu_m=position,body_to_map_xyzw=orientation,
+        velocity_enu_mps=wagon_pose.velocity_enu_mps}
+    local ideal={position_enu_m=position,body_to_map_xyzw=orientation}
+    local simulated,reason=R.observe_at_calendar('car',snapshot,ideal,second_of_day,function() return false end)
+    if not simulated then return nil,reason end
+    local labels={}
+    for _,face in ipairs(simulated.faces) do
+        for _,feature in ipairs(face.features) do
+            labels[#labels+1]={target_id=feature.target_id,face_id=face.sensor_id}
+        end
+    end
+    return labels
 end
 
 local function vector3(v)

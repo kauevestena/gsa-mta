@@ -2,6 +2,9 @@ local resource = assert(arg[1])
 local notes = assert(io.open(assert(arg[2]), 'rb'))
 local source = notes:read('*a')
 notes:close()
+local factions_notes = assert(io.open(assert(arg[4]), 'rb'))
+local factions_source = factions_notes:read('*a')
+factions_notes:close()
 dofile(resource .. '/core/codec.lua')
 local evidence_file = assert(io.open(assert(arg[3]), 'rb'))
 local evidence = GSA.codec.decode(evidence_file:read('*a'))
@@ -113,6 +116,20 @@ for _, lang in ipairs({'en','pt-BR'}) do
         '+0,20 m a 10 m/s; +0,10 m a 5 m/s')
     contains(4, lang == 'en' and '+0.20 m at either speed' or '+0,20 m nas duas velocidades')
     contains(5, lang == 'en' and 'does not establish the cause' or 'não identificam a causa')
+
+    command('factions', lang, 7)
+    local labels = lang == 'en' and {
+        'Crooked Benchmark Syndicate', 'Cement Cartel', 'Old Map Mob', 'Flat Earth Society', 'EasyMap Inc.',
+    } or {
+        'Sindicato do Marco Torto', 'Cartel do Cimento', 'Máfia do Mapa Velho',
+        'Sociedade da Terra Plana', 'MapaFácil S/A',
+    }
+    for i, label in ipairs(labels) do
+        contains(i + 1, label .. ':')
+        assert(factions_source:find('| ' .. label .. ' |', 1, true))
+    end
+    contains(4, '1974')
+    contains(7, lang == 'en' and 'not a faction' or 'não é uma facção')
     command('parallax', lang, 5)
     contains(2, '0/1')
     contains(3, '0/1')
@@ -124,7 +141,7 @@ for _, lang in ipairs({'en','pt-BR'}) do
 
 end
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
-command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing')
+command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions')
 command('frame','es',1); contains(1, '[en|pt]')
 command('unknown','en',1); contains(1, '[en|pt]')
 chat = {}
@@ -137,3 +154,4 @@ print('GSA_MTA_GEOPEDIA_OVERLAP_PASS')
 print('GSA_MTA_GEOPEDIA_SIDEWALK_RELATIVE_PASS 2')
 print('GSA_MTA_GEOPEDIA_CAMERA_PARALLAX_PASS 3')
 print('GSA_MTA_GEOPEDIA_TIME_SYNC_PASS 2')
+print('GSA_MTA_GEOPEDIA_FACTIONS_PASS 5')

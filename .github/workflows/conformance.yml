@@ -21,7 +21,7 @@ jobs:
         with:
           repository: kauevestena/gsa-spec
           # Lore-only snapshot; keep the scientific conformance pin above unchanged.
-          ref: e72fc226ca074952cbc5c8a98079e42e252c7b73
+          ref: 8b2135bd1b9e9e8f18b6c2bfccde8ae7e2c6e798
           path: shared-lore
           sparse-checkout: |
             fixtures/survey-landmark-catalog
@@ -43,7 +43,7 @@ jobs:
           shared-lore/fixtures/projection-card-catalog/0.1.0/catalog.json
       - run: >-
           ${{ matrix.lua }} tests/survey_geopedia_command.lua resources/gsa
-          shared-lore/specs/geopedia-survey-reference.md
+          shared-lore/specs/geopedia-survey-reference.md story-image-results.json
       - uses: actions/upload-artifact@v4
         with:
           name: conformance-${{ matrix.lua }}

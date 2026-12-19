@@ -22,6 +22,16 @@ local text = {
             'A: Ng = %.3f m, H = %.3f m. B: Ng = %.3f m, H = %.3f m.',
             'H = h - Ng. B é %.3f m mais baixo em H, mesmo com os deslocamentos verticais locais iguais.'},
     },
+    coverage = {
+        en = {'Coverage & Field vs Official QC',
+            'Green on the field map is provisional. The Office counts distinct, valid cells on useful support.',
+            'Prepared HIST-01 example: 76/80 cells (95%), but only 19/20 facades have valid image evidence.',
+            'Area passes; the separate required-facade check fails. Neither result alone approves a contract.'},
+        pt = {'Cobertura de Campo vs CQ Oficial',
+            'Verde no mapa de campo é provisório. O escritório conta células válidas e distintas na área útil.',
+            'Exemplo preparado de HIST-01: 76/80 células (95%), mas só 19/20 fachadas têm evidência fotográfica válida.',
+            'A área passa; a verificação de fachadas exigidas falha. Nenhum resultado isolado aprova o contrato.'},
+    },
     checks = {
         en = {'Control Targets vs Independent Checkpoints',
             'Control observations fit the solution. Independent checks test it after fitting.',
@@ -41,7 +51,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local key = topic and topic:lower()
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
-        tell(player, '/gsageopedia <frame|heights|checks> [en|pt]')
+        tell(player, '/gsageopedia <frame|heights|checks|coverage> [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -56,6 +66,8 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         tell(player, lines[2]:format(A[3]))
         tell(player, lines[3]:format(ag, ah, bg, bh))
         tell(player, lines[4]:format(ah - bh))
+    elseif key == 'coverage' then
+        for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])
         tell(player, lines[3])

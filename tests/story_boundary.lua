@@ -157,7 +157,7 @@ local before_tunnel = #chat
 commands.gsastory(false, 'gsastory', 'hist-06')
 assert(#chat == before_tunnel)
 commands.gsastory(player, 'gsastory', 'hist-06')
-assert(#chat == before_tunnel + 5
+assert(#chat == before_tunnel + 7
     and chat[before_tunnel+1].message == '[GSA Story] HIST-06: The Harbor Tunnel is not playable in MTA yet.'
     and chat[before_tunnel+2].message:find('200 m Port tunnel with Kombi LiDAR', 1, true)
     and chat[before_tunnel+2].message:find('no GNSS fixes under the roof', 1, true)
@@ -167,14 +167,20 @@ assert(#chat == before_tunnel + 5
     and chat[before_tunnel+4].message:find('mean density at least 5', 1, true)
     and chat[before_tunnel+5].message:find('three independent check plates', 1, true)
     and chat[before_tunnel+5].message:find('vertical RMSE at most 0.20 m', 1, true)
-    and chat[before_tunnel+5].message:find('height-difference RMSE must be at most 0.10 m', 1, true))
+    and chat[before_tunnel+5].message:find('height-difference RMSE must be at most 0.10 m', 1, true)
+    and chat[before_tunnel+6].message:find('west orange platform', 1, true)
+    and chat[before_tunnel+6].message:find('about 3 m/s', 1, true)
+    and chat[before_tunnel+6].message:find('both orange portal platforms', 1, true)
+    and chat[before_tunnel+7].message:find('either portal or the blue midpoint platform', 1, true)
+    and chat[before_tunnel+7].message:find('does not count as a portal stop or approve', 1, true))
 for i = before_tunnel+1, #chat do assert(chat[i].recipient == player and #chat[i].message < 200) end
 commands.gsastorystart(guest, 'gsastorystart', 'HIST-06', 'calm')
-assert(#chat == before_tunnel + 6 and chat[#chat].recipient == guest
+assert(#chat == before_tunnel + 8 and chat[#chat].recipient == guest
     and chat[#chat].message == chat[before_tunnel+1].message)
 assert(writes == before_tunnel_writes and GSA.codec.encode(player.account) == tunnel_player_bytes
     and GSA.codec.encode(guest.account) == tunnel_guest_bytes)
 print('PASS HIST-06: original tunnel rules, private unavailable notice, no alias or writes')
+print('GSA_MTA_HIST06_FIELD_GUIDE_PASS')
 chat = {}
 
 local before_viaduct_writes = writes

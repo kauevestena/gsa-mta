@@ -1,6 +1,6 @@
 local path=assert(arg[1])
 for _,n in ipairs({'codec','science','navigation','camera','panoramic_visibility','panoramic_quality','bus_lane',
-    'bus_reference_sweep','bus_gnss_observation','bus_observed_nav'}) do dofile(path..'/core/'..n..'.lua') end
+    'bus_reference_sweep','bus_sky_replay','bus_gnss_observation','bus_observed_nav'}) do dofile(path..'/core/'..n..'.lua') end
 local B,N,J=GSA.bus_observed_nav,GSA.navigation,GSA.codec
 local sqrt=math.sqrt(.5)
 local T=36000
@@ -152,3 +152,37 @@ local interrupted=row(outage,absent_fix)
 interrupted.heading_observation=assert(synth({0,10,0},nil,absent_fix,outage))
 assert(B.update(started,interrupted) and B.at_shutter(started,outage).last_gnss_age_s>0)
 print('GSA_MTA_BUS_HEADING_AVAILABILITY_PASS')
+
+local Sky=GSA.bus_sky_replay
+local function near(a,b)
+    assert(math.abs(a-b)<1e-7,tostring(a)..' vs '..tostring(b))
+end
+local calls=0
+local complete=assert(Sky.sample({500900,7401030,100},function(start,finish,i)
+    calls=calls+1
+    assert(i==calls)
+    local x,y,z=finish[1]-start[1],finish[2]-start[2],finish[3]-start[3]
+    near(start[3],101.8)
+    near(math.sqrt(x*x+y*y+z*z),250)
+    near(z/250,(i-.5)/32)
+    if i==1 then near(y,0); near(x,249.969480559) end
+    if i==2 then assert(x<0 and y>0) end
+    -- A narrow sky opening still resolves 4/32, just above the original cutoff.
+    if i<=4 then return {state='clear'} end
+    return {state='blocked',distance_m=i==5 and 15 or 40,material='glass'}
+end))
+assert(calls==32 and complete.status=='modeled' and complete.openness==.125)
+assert(complete.signal_available and complete.near_reflective and complete.blocked_rays==28)
+local lost=assert(Sky.sample({0,0,0},function(_,_,i)
+    if i<=3 then return {state='clear'} end
+    return {state='blocked',distance_m=15.001,material='metal'}
+end))
+assert(not lost.signal_available and not lost.near_reflective and lost.openness==3/32)
+local short=assert(Sky.sample({0,0,0},function(_,_,i)
+    if i==1 then return nil end -- unavailable collision scene is NOT open sky
+    if i==2 then return {state='blocked',distance_m=250.01} end
+    return {state='clear'}
+end))
+assert(short.status=='incomplete' and short.unknown_rays==2 and short.open_rays==30)
+assert(short.openness==nil and short.signal_available==nil and short.near_reflective==nil)
+print('GSA_MTA_BUS_SKY_REPLAY_PASS')

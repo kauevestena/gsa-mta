@@ -4,6 +4,11 @@ local A,M,Signals=GSA.bus_lane_adapter,GSA.bus_wagon_motion,GSA.bus_signal_lesso
 local Rays=GSA.bus_reconstruction_lesson
 local plans,marked_vehicles={},{}
 local cmd='gsabuslane'
+-- Follow the two defined legs from the far Port end through the bend,
+-- then out along Waterfront. This is an optional training itinerary.
+local guide_stations={'port-03','port-02','port-01','corner','waterfront-01','waterfront-02','waterfront-03'}
+local guide_radius_m=4
+
 local function tell(player,message) outputChatBox('[GSA Bus Lane] '..message,player,180,230,255) end
 local function finite(n) return type(n)=='number' and n==n and math.abs(n)<math.huge end
 local function is_driver(player)
@@ -47,8 +52,8 @@ local function clear_plan(player)
     clear_marker(plans[player])
     plans[player]=nil
 end
-local function set_marker(player,plan,label)
-    local world=A.waypoint_world(plan.frame,label)
+local function set_marker(player,plan,label,world)
+    world=world or A.waypoint_world(plan.frame,label)
     if not world then
         tell(player,'Use /'..cmd..' marker port-01 to port-03, waterfront-01 to waterfront-03, or clear.')
         return
@@ -64,7 +69,73 @@ local function set_marker(player,plan,label)
     clear_marker(plan)
     plan.marker=next_marker
     marked_vehicles[plan.vehicle]=plan
-    tell(player,label..': private practice radar dot opposite the modeled sign. Follow safe ground; this is not a mapped San Andreas road or survey capture.')
+    if label=='corner' then
+        tell(player,'Corner: private practice radar dot where the two modeled legs meet.')
+    else
+        tell(player,label..': private practice radar dot opposite the modeled sign. Follow safe ground; this is not a mapped San Andreas road or survey capture.')
+    end
+    return true
+end
+
+local function guide_world(plan,step)
+    local label=guide_stations[step]
+    if label=='corner' then return plan.frame.origin end
+    return A.waypoint_world(plan.frame,label)
+end
+
+local function show_guide(player,plan,vehicle,action)
+    if action=='clear' then
+        if plan.guide_step then clear_marker(plan) end
+        plan.guide_step=nil
+        tell(player,'Guided practice cleared.')
+        return
+    end
+    local step=plan.guide_step
+    if action=='start' then
+        if step then tell(player,'Use /'..cmd..' guide clear before restarting.'); return end
+        if not set_marker(player,plan,guide_stations[1],guide_world(plan,1)) then return end
+        step=1
+        plan.guide_step=step
+        tell(player,'Rehearse from the far Port end through the corner toward Waterfront. These are practice stations, not survey observations.')
+    elseif action~=nil and action~='next' then
+        tell(player,'Use /'..cmd..' guide start, guide, guide next or guide clear.')
+        return
+    end
+    if not step then tell(player,'Use /'..cmd..' guide start to begin the practice route.'); return end
+    local target=guide_world(plan,step)
+    local current=position(vehicle)
+    local hour,minute=getTime()
+    local view=A.read(plan.frame,current,hour,minute)
+    if not view or not target then tell(player,'The rehearsal position or clock is unavailable.'); return end
+    local dx,dy=target[1]-current[1],target[2]-current[2]
+    local distance=math.sqrt(dx*dx+dy*dy)
+    if action=='next' then
+        if not view.window_open then
+            tell(player,'Wait for the practice lane to reopen at 10:00; it closes at 16:00.')
+            return
+        end
+        if not view.in_lane or distance>guide_radius_m then
+            tell(player,string.format('Stay in the modeled lane and come within %d m of %s first (now %.1f m).',
+                guide_radius_m,guide_stations[step],distance))
+            return
+        end
+        if step==#guide_stations then
+            clear_marker(plan)
+            plan.guide_step=nil
+            tell(player,'Guided practice complete: six stops and the corner. No survey observations, campaign progress or rewards recorded.')
+            return
+        end
+        if not set_marker(player,plan,guide_stations[step+1],guide_world(plan,step+1)) then return end
+        step=step+1
+        plan.guide_step=step
+        target=guide_world(plan,step)
+        dx,dy=target[1]-current[1],target[2]-current[2]
+        distance=math.sqrt(dx*dx+dy*dy)
+    elseif not isElement(plan.marker) then
+        if not set_marker(player,plan,guide_stations[step],target) then return end
+    end
+    tell(player,string.format('Practice point %d/%d: %s, %.1f m away. Lane window %s. Use /%s guide next at the dot.',
+        step,#guide_stations,guide_stations[step],distance,view.window_open and 'open' or 'closed',cmd))
 end
 local function show(player,plan,vehicle)
     local hour,minute=getTime()
@@ -115,9 +186,9 @@ addCommandHandler(cmd,function(player,_,action,label)
         tell(player,'Modeled lane cleared.')
         return
     end
-    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy' and action~='stops' and action~='waypoint' and action~='marker' and action~='preview' and action~='snapshot') then
+    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy' and action~='stops' and action~='waypoint' and action~='marker' and action~='guide' and action~='preview' and action~='snapshot') then
         tell(player,'In your owned survey wagon on a clear, level outdoor site, use /'..cmd..' start.')
-        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint, marker, preview, snapshot, deadline or cancel. No campaign credit.')
+        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint, marker, guide, preview, snapshot, deadline or cancel. No campaign credit.')
         return
     end
     local vehicle=is_driver(player)
@@ -171,7 +242,12 @@ addCommandHandler(cmd,function(player,_,action,label)
         for _,example in ipairs(Rays.stop_examples()) do tell(player,example) end
         return
     end
+    if action=='guide' then
+        show_guide(player,plan,vehicle,label)
+        return
+    end
     if action=='marker' then
+        if plan.guide_step then tell(player,'Use guide clear before placing a manual marker.'); return end
         set_marker(player,plan,label)
         return
     end

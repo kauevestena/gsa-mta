@@ -173,7 +173,7 @@ end
 
 local function process(survey)
     local frames, paired, inventory = {}, {}, {}
-    local usable, next_position, next_side = 0
+    local usable, next_position, next_side, next_feature_id = 0
     for index, shot in ipairs(survey.exposures) do
         local frame = observe(survey, shot, index)
         frames[index] = frame
@@ -192,6 +192,7 @@ local function process(survey)
             inventory[#inventory + 1] = {feature_id = id(index), position_m = solution.enu_m}
         elseif not next_position then
             next_side = pair.west and 'east' or 'west'
+            next_feature_id = id(index)
             local offset = next_side == 'west' and -2 or 2
             next_position = S.add(survey.anchor, {(index - 1) * spacing + offset, 0, 0})
         end
@@ -204,7 +205,7 @@ local function process(survey)
     return frames, inventory, {
         feature_count = #inventory, images = count, usable_images = usable,
         valid_image_fraction = count > 0 and usable / count or 0,
-        next_position = next_position, next_side = next_side,
+        next_position = next_position, next_side = next_side, next_feature_id = next_feature_id,
         raining = raining
     }
 end

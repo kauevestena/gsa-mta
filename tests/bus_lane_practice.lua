@@ -149,7 +149,15 @@ ask_command(player,'snapshot','compare','horizontal separation 0.0 m','both fram
 wagon.point=at(0,175)
 ask_command(player,'snapshot','compare','N +5.0 m','horizontal separation 5.0 m','both framings: port-02')
 wagon.point=at(0,0)
-ask_command(player,'snapshot','compare','No modeled stop is visible in both framings.')
+ask_command(player,'snapshot','compare','No modeled stop is visible in both framings.',
+    'Only in remembered framing: port-02.',
+    'Not framed in either view: port-01, port-03, waterfront-01, waterfront-02, waterfront-03.')
+wagon.point=at(0,130)
+ask_command(player,'snapshot','compare','horizontal separation 40.0 m',
+    'No modeled stop is visible in both framings.',
+    'Only in remembered framing: port-02.', 'Only in current framing: port-01.',
+    'Not framed in either view: port-03, waterfront-01, waterfront-02, waterfront-03.')
+print('GSA_MTA_BUS_FRAMING_GAPS_PASS 6')
 wagon.point=at(0,170)
 last_framing('10:00','E +0.0 m / N +170.0 m','port-02 · right panorama face')
 ask_command(visitor,'snapshot','compare','wagon you own')

@@ -42,6 +42,18 @@ local text = {
             'Exemplo preparado de HIST-01: 76/80 células (95%), mas só 19/20 fachadas têm evidência fotográfica válida.',
             'A área passa; a verificação de fachadas exigidas falha. Nenhum resultado isolado aprova o contrato.'},
     },
+    relative = {
+        en = {'Sidewalk Width and Curb Height',
+            'Width is horizontal. Signed curb height is the top elevation minus the foot elevation.',
+            'Shift every point equally: width %.2f m, height %+.2f m. Combined error %.3f m.',
+            'Put the top below the foot: width %.2f m, height %+.2f m. Error %.3f m exceeds %.2f m.',
+            'Simulated relative checks only. Passing them would not approve a delivery.'},
+        pt = {'Largura da Calçada e Altura da Guia',
+            'A largura é horizontal. Para a altura com sinal, subtraia a cota do pé da cota do topo da guia.',
+            'Desloque todos os pontos igualmente: largura %s m, altura %s m. Erro combinado %s m.',
+            'Topo abaixo do pé da guia: largura %s m, altura %s m. Erro %s m supera %s m.',
+            'Verificações relativas simuladas. Passar nelas não basta para aprovar uma entrega.'},
+    },
     checks = {
         en = {'Control Targets vs Independent Checkpoints',
             'Control observations fit the solution. Independent checks test it after fitting.',
@@ -65,12 +77,46 @@ local function tell(player, line)
     outputChatBox('[GSA Geopédia] ' .. line, player)
 end
 
+-- Prepared source cases: gsa-spec 08d20057, fixtures/hist-03-relative-pairs/cases.json.
+-- Unlike the MTA mission's local station pairs, these have different width
+-- and height endpoints, as in the original independent-check fixture.
+local function sidewalk_measures(points)
+    local across = S.sub(points.back, points.curb)
+    return math.sqrt(across[1]^2 + across[2]^2), points.curb[3] - points.foot[3]
+end
+
+local function show_relative(player, lines, portuguese)
+    local reference = {curb = {0,0,.15}, back = {1.5,2,.25}, foot = {0,0,0}}
+    local shifted = {curb = {.5,-.4,.45}, back = {2,1.6,.55}, foot = {.5,-.4,.3}}
+    local reversed = {curb = {0,0,-.15}, back = {1.5,2,.25}, foot = {0,0,0}}
+    local w0, h0 = sidewalk_measures(reference)
+    local function errors(points)
+        local width, height = sidewalk_measures(points)
+        return width, height, math.sqrt(((width-w0)^2 + (height-h0)^2)/2)
+    end
+    local function decimal(format, value)
+        local label = format:format(value):gsub('%.',',')
+        return label
+    end
+    local w1,h1,r1 = errors(shifted)
+    local w2,h2,r2 = errors(reversed)
+    tell(player, lines[2])
+    if portuguese then
+        tell(player, lines[3]:format(decimal('%.2f',w1),decimal('%+.2f',h1),decimal('%.3f',r1)))
+        tell(player, lines[4]:format(decimal('%.2f',w2),decimal('%+.2f',h2),decimal('%.3f',r2),decimal('%.2f',.20)))
+    else
+        tell(player, lines[3]:format(w1,h1,r1))
+        tell(player, lines[4]:format(w2,h2,r2,.20))
+    end
+    tell(player, lines[5])
+end
+
 addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
     local key = topic and topic:lower()
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
-        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap> [en|pt]')
+        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap|relative> [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -89,6 +135,8 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         tell(player, lines[2])
         tell(player, lines[3]:format(example_overlap(6), example_overlap(8), example_overlap(10)))
         tell(player, lines[4])
+    elseif key == 'relative' then
+        show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' then
         for index = 2, #lines do tell(player, lines[index]) end
     else

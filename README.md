@@ -108,6 +108,10 @@ Observe both published corridor controls to adjust the synthetic camera scale er
 
 Accepted delivery adds 900 Coords, 180 XP and 10 reputation once and records Act 1 completion, car purchase eligibility, and the Port and Waterfront unlocks. Delivering Act 1 makes the car offer visible in `/gsastoryshop`; the original 4,500-Coord price before discounts and 10 global reputation still apply. With sufficient career earnings, `/gsastorybuy car` records one purchase and `/gsastorycar` deploys the owned MTA wagon. Act 1 and the University commissions alone do not cover the car at its original price. Verified paid City Hall drainage receipts can close that gap; unlocking the offer does not grant ownership. Sector travel, panoramic car survey, actual map geometry and a native MTA client ride remain pending.
 
+## São Datum survey landmarks (catalog only)
+
+Use `/gsalandmarks old-center`, `port`, `waterfront` or `serra` for the eight original survey landmark names in English and Portuguese. Old Center also includes the original historical context about local position and height references. The catalog places no landmarks, records no visits or occupations, assigns no control points and grants no Coords or progression. See [shared landmark lore](https://github.com/kauevestena/gsa-spec/blob/a63717971e4c4aa8ea1b5648b00cfddab45c3d1d/specs/gameplay.md#old-center-survey-landmarks).
+
 ## Bus Corridor clock check (training only)
 
 After Act 1, `/gsastory hist-05` gives the next practice step based on the verified car quote and your career balance: paid City Hall work, purchase review, or deployment of a wagon you already own. Reading the briefing spends nothing and cannot start the mission.

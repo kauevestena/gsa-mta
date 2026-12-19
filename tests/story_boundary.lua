@@ -54,6 +54,34 @@ local function no_clara_since(before)
     end
 end
 assert(commands.gsastory and commands.gsastorystart)
+local function landmark_catalog(player_arg,region,...)
+    local old_chat,old_writes=#chat,writes
+    commands.gsalandmarks(player_arg,'gsalandmarks',region)
+    local expected={...}
+    assert(#chat==old_chat+#expected)
+    for i,line in ipairs(expected) do
+        local sent=chat[old_chat+i]
+        assert(sent.recipient==player_arg and #sent.message<200 and sent.message:find(line,1,true),sent.message)
+    end
+    assert(writes==old_writes)
+end
+local catalog_notice='No site, reward or survey control'
+local saved_catalog_account=GSA.codec.encode(guest.account)
+landmark_catalog(false,'port')
+landmark_catalog(player,nil,'/gsalandmarks old-center, port, waterfront or serra')
+landmark_catalog(guest,'old-center',catalog_notice,'Zero Stone of São Datum / Marco Zero de São Datum',
+    'origin pillar anchors local control traverses','Old Commerce Clock Bench / Referência do Relógio do Comércio',
+    'early railway leveling to drainage on Commerce Street')
+landmark_catalog(guest,'PORT',catalog_notice,'Customs Wharf Pillar / Pilar da Alfândega do Porto',
+    'Harbor Breakwater Mark / Marco do Quebra-Mar Portuário')
+landmark_catalog(guest,'waterfront',catalog_notice,'Waterfront Tide Gauge Reference / Referência do Marégrafo da Orla',
+    'Promenade Geodetic Obelisk / Obelisco Geodésico do Calçadão')
+landmark_catalog(guest,'serra',catalog_notice,'Serra Triangulation Beacon / Farol de Triangulação da Serra',
+    'Viaduct Control Monolith / Monólito de Controle do Viaduto')
+assert(GSA.codec.encode(guest.account)==saved_catalog_account)
+chat={}
+print('GSA_MTA_SURVEY_LANDMARK_CATALOG_PASS')
+
 local before_bus = writes
 local original_account = GSA.codec.encode(player.account)
 local before = #chat

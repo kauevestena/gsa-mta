@@ -371,6 +371,43 @@ local function showBusPracticeHandoff(player)
     end
 end
 
+-- Names and the Old Center lessons come from the original Geopedia and
+-- landmark catalog. This lists no coordinates, sites or occupancy state.
+local landmark_catalog = {
+    ['old-center'] = {
+        {'Zero Stone of São Datum', 'Marco Zero de São Datum',
+            'The origin pillar anchors local control traverses past the sidewalks and facades of Old Center.'},
+        {'Old Commerce Clock Bench', 'Referência do Relógio do Comércio',
+            'This brass height reference links the early railway leveling to drainage on Commerce Street.'},
+    },
+    port = {
+        {'Customs Wharf Pillar', 'Pilar da Alfândega do Porto'},
+        {'Harbor Breakwater Mark', 'Marco do Quebra-Mar Portuário'},
+    },
+    waterfront = {
+        {'Waterfront Tide Gauge Reference', 'Referência do Marégrafo da Orla'},
+        {'Promenade Geodetic Obelisk', 'Obelisco Geodésico do Calçadão'},
+    },
+    serra = {
+        {'Serra Triangulation Beacon', 'Farol de Triangulação da Serra'},
+        {'Viaduct Control Monolith', 'Monólito de Controle do Viaduto'},
+    },
+}
+
+addCommandHandler('gsalandmarks', function(player, _, region)
+    if not isElement(player) or getElementType(player) ~= 'player' then return end
+    local landmarks = landmark_catalog[region and region:lower()]
+    if not landmarks then
+        tell(player, 'Optional landmark notes: /gsalandmarks old-center, port, waterfront or serra.')
+        return
+    end
+    tell(player, 'Original São Datum catalog only. No site, reward or survey control is assigned here.')
+    for _, landmark in ipairs(landmarks) do
+        tell(player, landmark[1] .. ' / ' .. landmark[2])
+        if landmark[3] then tell(player, landmark[3]) end
+    end
+end)
+
 local function answerUnavailableChapter(player, mission, showBrief)
     local chapter = unavailable_chapters[mission]
     if not chapter then return false end

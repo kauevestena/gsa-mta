@@ -236,6 +236,47 @@ mark('port-03','start first')
 ask(player,'start','Modeled corner set')
 print('GSA_MTA_BUS_PRIVATE_RADAR_GUIDE_PASS')
 
+local function guide(action,...)
+    ask_command(player,'guide',action,...)
+end
+guide(nil,'guide start')
+guide('start','point 1/7: port-03')
+guide('start','guide clear before restarting')
+guide('next','come within 4 m')
+ask_command(player,'marker','port-02','guide clear before placing')
+wagon.point=at(0,210)
+hour,minute=16,0
+guide('next','Wait for the practice lane')
+hour,minute=10,0
+wagon.point=at(2.251,210)
+guide('next','Stay in the modeled lane')
+wagon.point=at(0,210)
+fail_dimension=true
+guide('next','unavailable')
+fail_dimension=false
+guide(nil,'point 1/7: port-03')
+guide('next','point 2/7: port-02')
+wagon.point=at(0,170)
+guide('next','point 3/7: port-01')
+wagon.point=at(0,130)
+guide('next','two modeled legs meet','point 4/7: corner')
+wagon.point=at(0,0)
+guide('next','point 5/7: waterfront-01')
+wagon.point=at(130,0)
+guide('next','point 6/7: waterfront-02')
+wagon.point=at(170,0)
+guide('next','point 7/7: waterfront-03')
+wagon.point=at(210,0)
+guide('next','Guided practice complete','No survey observations, campaign progress or rewards')
+assert(blips[#blips].destroyed)
+guide('next','guide start')
+guide('start','point 1/7: port-03')
+guide('clear','Guided practice cleared')
+assert(blips[#blips].destroyed)
+wagon.point=at(0,0)
+print('GSA_MTA_BUS_GUIDED_ROUTE_PASS')
+
+
 
 ask(player,'pose','heading 0.0°','not a GNSS estimate or a photo')
 local function signal_examples()

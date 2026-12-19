@@ -104,6 +104,15 @@ for _, lang in ipairs({'en','pt-BR'}) do
     contains(4, lang == 'en' and 'width 2.50 m, height -0.15 m. Error 0.212 m exceeds 0.20 m.' or
         'largura 2,50 m, altura -0,15 m. Erro 0,212 m supera 0,20 m.')
     contains(5, lang == 'en' and 'would not approve' or 'não basta')
+
+    command('timing', lang, 5)
+    title = chat[1]:match('^%[GSA Geopédia%] (.+)$')
+    assert(source:find(title, 1, true))
+    contains(2, lang == 'en' and 'No usable pose outside' or 'não há pose utilizável')
+    contains(3, lang == 'en' and '+0.20 m at 10 m/s; +0.10 m at 5 m/s' or
+        '+0,20 m a 10 m/s; +0,10 m a 5 m/s')
+    contains(4, lang == 'en' and '+0.20 m at either speed' or '+0,20 m nas duas velocidades')
+    contains(5, lang == 'en' and 'does not establish the cause' or 'não identificam a causa')
     command('parallax', lang, 5)
     contains(2, '0/1')
     contains(3, '0/1')
@@ -115,7 +124,7 @@ for _, lang in ipairs({'en','pt-BR'}) do
 
 end
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
-command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax')
+command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing')
 command('frame','es',1); contains(1, '[en|pt]')
 command('unknown','en',1); contains(1, '[en|pt]')
 chat = {}
@@ -127,3 +136,4 @@ print('GSA_MTA_GEOPEDIA_FIELD_COVERAGE_PASS')
 print('GSA_MTA_GEOPEDIA_OVERLAP_PASS')
 print('GSA_MTA_GEOPEDIA_SIDEWALK_RELATIVE_PASS 2')
 print('GSA_MTA_GEOPEDIA_CAMERA_PARALLAX_PASS 3')
+print('GSA_MTA_GEOPEDIA_TIME_SYNC_PASS 2')

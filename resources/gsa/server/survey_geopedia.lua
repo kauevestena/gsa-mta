@@ -66,6 +66,18 @@ local text = {
             'Topo abaixo do pé da guia: largura %s m, altura %s m. Erro %s m supera %s m.',
             'Verificações relativas simuladas. Passar nelas não basta para aprovar uma entrega.'},
     },
+    timing = {
+        en = {'Time synchronization',
+            'Read the pose at sensor time plus the estimated offset. No usable pose outside the recorded trajectory.',
+            'Pose 0.02 s late: +0.20 m at 10 m/s; +0.10 m at 5 m/s.',
+            'Mount estimated 0.20 m too far forward: +0.20 m at either speed.',
+            'Invented straight passes with fixed heading. Equal error at one speed does not establish the cause.'},
+        pt = {'Sincronização temporal',
+            'Consulte a pose no tempo do sensor mais o offset estimado. Fora da trajetória registrada, não há pose utilizável.',
+            'Pose consultada 0,02 s depois: +0,20 m a 10 m/s; +0,10 m a 5 m/s.',
+            'Suporte estimado 0,20 m à frente do correto: +0,20 m nas duas velocidades.',
+            'Passadas retas fictícias, com rumo fixo. Erros iguais em uma velocidade não identificam a causa.'},
+    },
     checks = {
         en = {'Control Targets vs Independent Checkpoints',
             'Control observations fit the solution. Independent checks test it after fitting.',
@@ -142,7 +154,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local key = topic and topic:lower()
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
-        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap|relative|parallax> [en|pt]')
+        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap|relative|parallax|timing> [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -165,7 +177,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_parallax(player, lines)
     elseif key == 'relative' then
         show_relative(player, lines, selected == 'pt')
-    elseif key == 'coverage' then
+    elseif key == 'coverage' or key == 'timing' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

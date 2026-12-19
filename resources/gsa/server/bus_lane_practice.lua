@@ -21,6 +21,14 @@ local function show(player,plan,vehicle)
     tell(player,string.format('From the corner: %.1f m east / %.1f m north. Lane and clock check only; no images or credit.',
         view.east_m,view.north_m))
 end
+local function show_framing(player,labels)
+    if #labels==0 then tell(player,'No modeled bus stop is framed here.'); return end
+    for _,item in ipairs(labels) do
+        local name=item.target_id:gsub('^bus_stop_',''):gsub('_','-')
+        local face=item.face_id:gsub('^camera%-360%-','')
+        tell(player,string.format('%s · %s panorama face',name,face))
+    end
+end
 addCommandHandler(cmd,function(player,_,action,label)
     if not isElement(player) or getElementType(player)~='player' then return end
     if action=='cancel' then
@@ -28,9 +36,9 @@ addCommandHandler(cmd,function(player,_,action,label)
         tell(player,'Modeled lane cleared.')
         return
     end
-    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy' and action~='stops' and action~='waypoint' and action~='preview') then
+    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy' and action~='stops' and action~='waypoint' and action~='preview' and action~='snapshot') then
         tell(player,'In your owned survey wagon on a clear, level outdoor site, use /'..cmd..' start.')
-        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint, preview or cancel. No campaign credit.')
+        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint, preview, snapshot or cancel. No campaign credit.')
         return
     end
     local vehicle=is_driver(player)
@@ -99,7 +107,19 @@ addCommandHandler(cmd,function(player,_,action,label)
         tell(player,'Offsets use your original starting direction as north. No route or capture is set.')
         return
     end
-    if action=='preview' then
+    if action=='snapshot' and label=='last' then
+        local saved=plan.last_framing
+        if not saved then tell(player,'No reference snapshot yet. Use /'..cmd..' snapshot in the lane during its survey window.'); return end
+        tell(player,string.format('Last simulated snapshot: %02d:%02d · E %+.1f m / N %+.1f m from the corner.',
+            saved.hour,saved.minute,saved.east_m,saved.north_m))
+        show_framing(player,saved.labels)
+        return
+    end
+    if action=='snapshot' and label~=nil then
+        tell(player,'Use /'..cmd..' snapshot to remember this framing, or snapshot last to review it.')
+        return
+    end
+    if action=='preview' or action=='snapshot' then
         local hour,minute=getTime()
         local view=A.read(plan.frame,position(vehicle),hour,minute)
         if not view then tell(player,'This position or in-game clock reading is unavailable.'); return end
@@ -110,13 +130,15 @@ addCommandHandler(cmd,function(player,_,action,label)
         if not motion then tell(player,'The vehicle pose or motion could not be read.'); return end
         local labels=GSA.bus_reference_sweep.preview_clear_reference(motion,sec)
         if not labels then tell(player,'The reference panorama could not be projected.'); return end
-        tell(player,'Clear-scene reference preview from this wagon pose. No real obstructions, images or credit.')
-        if #labels==0 then tell(player,'No modeled bus stop is framed here.'); return end
-        for _,item in ipairs(labels) do
-            local name=item.target_id:gsub('^bus_stop_',''):gsub('_','-')
-            local face=item.face_id:gsub('^camera%-360%-','')
-            tell(player,string.format('%s · %s panorama face',name,face))
+        if action=='snapshot' then
+            -- One temporary framing result per plan. No pose, images, quality
+            -- evidence, account data, or campaign submission is stored.
+            plan.last_framing={hour=hour,minute=minute,east_m=view.east_m,north_m=view.north_m,labels=labels}
+            tell(player,'Simulated framing remembered for this practice only. No real obstructions, images or credit.')
+        else
+            tell(player,'Clear-scene reference preview from this wagon pose. No real obstructions, images or credit.')
         end
+        show_framing(player,labels)
         return
     end
     if action=='pose' then

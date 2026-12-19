@@ -92,6 +92,32 @@ hour,minute=16,0; ask(player,'preview','10:00 to before 16:00'); hour,minute=10,
 wagon.point=at(2.251,170); ask(player,'preview','Return to the modeled Bus Corridor lane')
 wagon.point=at(0,0); ask(player,'preview','No modeled bus stop is framed here.')
 print('GSA_MTA_BUS_WAGON_CLEAR_PREVIEW_PASS')
+local function last_framing(...)
+    ask_command(player,'snapshot','last',...)
+end
+last_framing('No reference snapshot yet')
+ask_command(player,'snapshot','bad','snapshot last to review it')
+wagon.point=at(0,170)
+ask(player,'snapshot','Simulated framing remembered','port-02 · right panorama face','No real obstructions, images or credit.')
+wagon.forward={.8,-.6,0,0}; wagon.right={-.6,-.8,0,0}
+ask(player,'preview','port-02 · left panorama face')
+last_framing('10:00','E +0.0 m / N +170.0 m','port-02 · right panorama face')
+hour,minute=16,0
+ask(player,'snapshot','10:00 to before 16:00')
+hour,minute=15,59
+wagon.point=at(2.251,170)
+ask(player,'snapshot','Return to the modeled Bus Corridor lane')
+last_framing('port-02 · right panorama face')
+wagon.point=at(0,170)
+ask(player,'snapshot','port-02 · left panorama face')
+last_framing('15:59','port-02 · left panorama face')
+ask_command(visitor,'snapshot','last','wagon you own')
+source=player; events.onPlayerLogout(); source=nil
+last_framing('start first')
+hour,minute=10,0; wagon.point=at(0,0); wagon.forward={-.8,.6,0,0}; wagon.right=nil
+ask(player,'start','Modeled corner set')
+last_framing('No reference snapshot yet')
+print('GSA_MTA_BUS_LAST_REFERENCE_FRAMING_PASS')
 
 waypoint(player,'port-02','opposite the sign','E +0.0 m, N +170.0 m','No route or capture is set.')
 waypoint(player,'not-a-stop','port-01 to port-03','waterfront-01 to waterfront-03')

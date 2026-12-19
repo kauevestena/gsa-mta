@@ -12,6 +12,30 @@ local function is_driver(player)
     return vehicle
 end
 local function position(vehicle) return {getElementPosition(vehicle)} end
+local function day_and_time(seconds)
+    local minutes=math.floor(seconds/60)
+    return string.format('day %d at %02d:%02d',math.floor(minutes/1440)+1,math.floor(minutes/60)%24,minutes%60)
+end
+local function deadline_preview(player,label)
+    local hour,minute
+    if label==nil then
+        hour,minute=getTime()
+    elseif type(label)=='string' then
+        hour,minute=label:match('^(%d%d):(%d%d)$')
+        hour,minute=tonumber(hour),tonumber(minute)
+    end
+    if not finite(hour) or not finite(minute) or hour%1~=0 or minute%1~=0 or hour<0 or hour>23 or minute<0 or minute>59 then
+        tell(player,'Use /'..cmd..' deadline HH:MM (24-hour clock), or omit the time to preview now.')
+        return
+    end
+    local accept_s=hour*3600+minute*60
+    local plan=GSA.bus_lane.delivery_clock_plan(accept_s)
+    tell(player,string.format('Practice only. If accepted %s: recommended by %s (30 h); expires after %s (36 h).',
+        day_and_time(accept_s),day_and_time(plan.due_s),day_and_time(plan.expires_s)))
+    tell(player,string.format('First available lane time: %s. Next opening: %s%s. No mission started.',
+        day_and_time(plan.first_s),day_and_time(plan.following_s),
+        plan.following_status=='expired' and ' (after expiry)' or plan.following_status=='late' and ' (late)' or ''))
+end
 local function clear_marker(plan)
     if plan and isElement(plan.marker) then destroyElement(plan.marker) end
     if plan then
@@ -80,6 +104,7 @@ local function compare_framing(player,saved,view,labels)
 end
 addCommandHandler(cmd,function(player,_,action,label)
     if not isElement(player) or getElementType(player)~='player' then return end
+    if action=='deadline' then deadline_preview(player,label); return end
     if action=='marker' and label=='clear' then
         clear_marker(plans[player])
         tell(player,'Practice radar dot cleared.')
@@ -92,7 +117,7 @@ addCommandHandler(cmd,function(player,_,action,label)
     end
     if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy' and action~='stops' and action~='waypoint' and action~='marker' and action~='preview' and action~='snapshot') then
         tell(player,'In your owned survey wagon on a clear, level outdoor site, use /'..cmd..' start.')
-        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint, marker, preview, snapshot or cancel. No campaign credit.')
+        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint, marker, preview, snapshot, deadline or cancel. No campaign credit.')
         return
     end
     local vehicle=is_driver(player)

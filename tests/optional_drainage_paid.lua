@@ -59,6 +59,19 @@ local function issue(p,action,operand,fragment)
     error(fragment..' was missing; last message: '..tostring(notes[#notes] and notes[#notes][1]))
 end
 local function go(action,operand,fragment) issue(actor,action,operand,fragment) end
+local function board(player)
+    local start=#notes
+    local before=player.account[key]
+    handlers.gsacitydrain(player,'gsacitydrain','offers')
+    assert(before==player.account[key],'Offers must not write a career record')
+    local lines={}
+    for i=start+1,#notes do
+        assert(notes[i][2]==player,'Board details belong only to the requesting player')
+        lines[#lines+1]=notes[i][1]
+    end
+    return table.concat(lines,'\n')
+end
+local function has(line,fragment) assert(line:find(fragment,1,true),line..' missing '..fragment) end
 local function position(n,offset) actor.x=100+(n-1)*15+(offset or 0) end
 local account=actor.account
 local P,Hall=GSA.drainage_career,GSA.drainage_commission
@@ -67,7 +80,17 @@ local function elapsed()
         .active.assignment.clock.real_online_ms
 end
 
+local fresh=board(actor)
+has(fresh,'7 East: 4 drains, base 320 Coords. Available.')
+has(fresh,'21 East: 6 drains, base 370 Coords. Available.')
+has(fresh,'/gsacitydrain start 7')
+has(board({account=guest}),'Log in to accept')
 go('start','7','Paid job accepted')
+local active=board(actor)
+has(active,'7 East: 4 drains, base 320 Coords. In progress.')
+has(active,'8 West: 4 drains, base 320 Coords. Available after current job.')
+has(active,'/gsacitydrain status')
+assert(elapsed()==0)
 go('start','8','already have an active')
 go('settle',nil,'not be verified')
 position(7,-2)
@@ -105,6 +128,12 @@ deny=true; go('settle',nil,'Save not verified'); deny=false
 assert(Hall.earned(account).coords==0)
 go('settle',nil,'Verified City Hall receipt')
 local credit=assert(Hall.earned(account)); assert(credit.coords>0 and credit.city_hall_reputation==3)
+local paid=board(actor)
+has(paid,'7 East: 4 drains, base 320 Coords. Paid '..credit.coords..' Coords.')
+has(paid,'/gsacitydrain start 8')
+local other_board=board(visitor)
+has(other_board,'7 East: 4 drains, base 320 Coords. Available.')
+assert(not other_board:find('Paid '..credit.coords..' Coords',1,true))
 go('settle',nil,'No active City Hall')
 go('start','7','already been paid')
 assert(Hall.earned(account).coords==credit.coords and Hall.earned(visitor.account).coords==0)
@@ -124,4 +153,8 @@ local view=assert(GSA.story_shop.inspect(actor,'bicycle'))
 assert(view.balance==262+credit.coords and view.price==398 and not view.eligible)
 visitor.account[key]=account[key]
 assert(Hall.earned(visitor.account)==nil)
+local corrupt=board(visitor)
+has(corrupt,'Your paid City Hall record could not be verified.')
+assert(not corrupt:find('Available',1,true))
+print('GSA_MTA_PAID_DRAINAGE_BOARD_STATES_PASS')
 print('GSA_MTA_PAID_DRAINAGE_WALLET_BOUNDARY_PASS')

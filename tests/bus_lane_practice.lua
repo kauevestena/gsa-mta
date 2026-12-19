@@ -82,6 +82,7 @@ local function ask_command(p,verb,label,...)
     local got=''
     for i=before+1,#lines do assert(lines[i][1]==p); got=got..' '..lines[i][2] end
     for _,phrase in ipairs({...}) do assert(got:find(phrase,1,true),got..' lacked '..phrase) end
+    return got
 end
 local function ask(p,verb,...)
     ask_command(p,verb,nil,...)
@@ -144,10 +145,23 @@ ask(player,'snapshot','Simulated framing remembered','port-02 · right panorama 
 wagon.forward={.8,-.6,0,0}; wagon.right={-.6,-.8,0,0}
 ask(player,'preview','port-02 · left panorama face')
 last_framing('10:00','E +0.0 m / N +170.0 m','port-02 · right panorama face')
-ask_command(player,'snapshot','compare','horizontal separation 0.0 m','both framings: port-02',
+local pivot_only=ask_command(player,'snapshot','compare','horizontal separation 0.0 m','both framings: port-02',
     'same point is not a wider baseline','no image quality or credit')
+assert(not pivot_only:find('forward rays pass',1,true))
 wagon.point=at(0,175)
-ask_command(player,'snapshot','compare','N +5.0 m','horizontal separation 5.0 m','both framings: port-02')
+ask_command(player,'snapshot','compare','N +5.0 m','horizontal separation 5.0 m','both framings: port-02',
+    '39.8° acute angle; forward rays pass the practice geometry check.')
+local pair=GSA.bus_reference_sweep.practice_pair_angle
+local first={origin={0,0,0},direction={0,1,0}}
+local function second(degrees,sign)
+    local a=math.rad(degrees)
+    return {origin={1,0,0},direction={-math.sin(a)*sign,math.cos(a)*sign,0}}
+end
+assert(not pair({first},{second(4.9,1)}))
+assert(math.abs(assert(pair({first},{second(5.1,1)}))-5.1)<1e-6)
+assert(not pair({first},{second(30,-1)}))
+assert(not pair({first},{first}))
+print('GSA_MTA_BUS_PRACTICE_ACUTE_ANGLE_PASS 6')
 wagon.point=at(0,0)
 ask_command(player,'snapshot','compare','No modeled stop is visible in both framings.',
     'Only in remembered framing: port-02.',

@@ -61,8 +61,9 @@ end
 
 -- Instant clear-scene training preview driven by a wagon pose. The
 -- zero is relative to this isolated exposure; calendar gating is separate.
--- Return target/face labels only, never images, QC, or pose estimates.
-function R.preview_clear_reference(wagon_pose,second_of_day)
+-- The default result remains labels only. The explicit practice option
+-- also returns ephemeral ideal rays for the angle lesson, never QC or photos.
+function R.preview_clear_reference(wagon_pose,second_of_day,include_practice_rays)
     if type(wagon_pose)~='table' then return nil,'invalid_panoramic_pose' end
     local position=wagon_pose.position_enu_m
     local wagon_rotation=wagon_pose.body_to_map_xyzw
@@ -79,12 +80,41 @@ function R.preview_clear_reference(wagon_pose,second_of_day)
     local simulated,reason=R.observe_at_calendar('car',snapshot,ideal,second_of_day,function() return false end)
     if not simulated then return nil,reason end
     local labels={}
+    local rays=include_practice_rays and {} or nil
+    local body=simulated.estimated_body_pose
     for _,face in ipairs(simulated.faces) do
         for _,feature in ipairs(face.features) do
             labels[#labels+1]={target_id=feature.target_id,face_id=face.sensor_id}
+            if rays then
+                local ray=Camera.map_ray(face.intrinsics,feature.center_px,{
+                    trajectory={body},estimated_time_offset_s=0,
+                    lever_arm_body_m=face.lever_arm_body_m,
+                    sensor_to_body_xyzw=face.sensor_to_body_xyzw,
+                },body.time_s)
+                if ray then
+                    local bucket=rays[feature.target_id] or {}
+                    bucket[#bucket+1]=ray
+                    rays[feature.target_id]=bucket
+                end
+            end
         end
     end
-    return labels
+    return labels,nil,rays
+end
+
+-- Ideal, clear-scene geometry only. Reuse the shared solver's unrounded
+-- acute-angle and forward-intersection gates, not a new degree cutoff.
+function R.practice_pair_angle(a,b)
+    local best
+    for _,first in ipairs(a or {}) do
+        for _,second in ipairs(b or {}) do
+            local result=Camera.triangulate(first,second)
+            if result and (not best or result.convergence_rad>best) then
+                best=result.convergence_rad
+            end
+        end
+    end
+    return best and math.deg(best) or nil
 end
 
 local function vector3(v)

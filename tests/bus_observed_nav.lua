@@ -1,6 +1,6 @@
 local path=assert(arg[1])
 for _,n in ipairs({'codec','science','navigation','camera','panoramic_visibility','panoramic_quality','bus_lane',
-    'bus_reference_sweep','bus_sky_replay','bus_gnss_observation','bus_observed_nav'}) do dofile(path..'/core/'..n..'.lua') end
+    'bus_reference_sweep','bus_sky_replay','bus_gnss_observation','bus_observed_nav','bus_observation_clock'}) do dofile(path..'/core/'..n..'.lua') end
 local B,N,J=GSA.bus_observed_nav,GSA.navigation,GSA.codec
 local sqrt=math.sqrt(.5)
 local T=36000
@@ -223,3 +223,43 @@ assert(second.heading_observation.solution=='unavailable' and B.update(replay,se
 near(assert(B.at_shutter(replay,.2)).last_gnss_age_s,.2)
 assert(not B.at_shutter(replay,.4))
 print('GSA_MTA_BUS_GNSS_SKY_CHAIN_PASS')
+
+-- Original Level 3 cadence: first IMU at 0.01, first GNSS/heading at
+-- 0.20, then one GNSS/heading packet per twenty inertial records.
+local Clock=GSA.bus_observation_clock
+local timeline=Clock.new()
+local imu={accel_body_mps2={0,0,N.gravity_mps2},gyro_body_rps={0,0,0}}
+local function packet(t,c,gnss)
+    local sample=assert(G.synthesize_from_sky_replay(t,truth,ground,skyline(c),errors))
+    local h=assert(G.synthesize_heading(t,0,{0,1,0},sample,0))
+    return {gnss=gnss or sample,heading_observation=h}
+end
+local nfix,outages,missing,inertial=0,0,0,0
+local statuses={observed_gnss=function() nfix=nfix+1 end,modeled_gnss_outage=function() outages=outages+1 end,
+    missing_gnss_evidence=function() missing=missing+1 end,imu_only=function() inertial=inertial+1 end}
+for tick=1,80 do
+    local t=tick*.01
+    local source=nil
+    if tick==20 or tick==80 then source=packet(t,4)
+    elseif tick==40 then source=packet(t,3) end
+    if tick==19 then
+        local old=J.encode(timeline)
+        local ret,why=Clock.step(timeline,tick+1,imu,nil)
+        assert(not ret and why=='missing_or_out_of_order_imu_tick' and J.encode(timeline)==old)
+        ret,why=Clock.step(timeline,tick,imu,packet(t,4))
+        assert(not ret and why=='off_cadence_gnss_packet' and J.encode(timeline)==old)
+    end
+    if tick==20 then
+        local old=J.encode(timeline)
+        local ret,why=Clock.step(timeline,tick,imu,packet(t,4,packet(t-.01,4).gnss))
+        assert(not ret and why=='gnss_epoch_mismatch' and J.encode(timeline)==old)
+    end
+    local state=assert(Clock.step(timeline,tick,imu,source))
+    statuses[state]()
+    if tick==19 then assert(not Clock.at_shutter(timeline,t)) end
+    if tick==20 or tick==80 then near(assert(Clock.at_shutter(timeline,t)).last_gnss_age_s,0) end
+    if tick==40 or tick==60 then near(assert(Clock.at_shutter(timeline,t)).last_gnss_age_s,t-.2) end
+end
+assert(nfix==2 and outages==1 and missing==1 and inertial==76 and timeline.next_tick==81)
+assert(not Clock.at_shutter(timeline,.805)) -- no unrecorded physical pose
+print('GSA_MTA_BUS_RECORDED_CADENCE_PASS')

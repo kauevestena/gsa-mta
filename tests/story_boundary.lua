@@ -1228,6 +1228,17 @@ for _,route in ipairs(drain_routes) do
     tick=tick+480000
     drain('settle',nil,'Verified City Hall receipt')
 end
+local before_full_board=writes
+local full_board_from=#chat
+drain('offers',nil,'All four posted offers have paid receipts.')
+local shown_paid=0
+for j=full_board_from+1,#chat do
+    assert(chat[j].recipient==avenue)
+    if chat[j].message:find('Paid %d+ Coords%.') then shown_paid=shown_paid+1 end
+    assert(not chat[j].message:find('Available',1,true))
+    assert(not chat[j].message:find('/gsacitydrain start',1,true))
+end
+assert(shown_paid==4 and writes==before_full_board)
 local verified=assert(GSA.drainage_commission.earned(avenue.account))
 assert(verified.coords==1242 and verified.city_hall_reputation==4)
 local exact=assert(Shop.inspect(avenue,'car'))

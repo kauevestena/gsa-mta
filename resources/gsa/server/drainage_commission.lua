@@ -129,11 +129,54 @@ local function save(p,a,state,expected,msg)
     tell(p,msg)
     return true
 end
+-- Original board cards present target count and the base quote, not a
+-- promised settlement amount. Status reflects this port's verified receipts.
+local function show_offers(player)
+    local state,_,reason=load(getPlayerAccount(player))
+    if not state and reason~='login_required' then
+        tell(player,'Your paid City Hall record could not be verified.')
+        return
+    end
+    local active=state and state.active and state.active.assignment.offer_id
+    local paid={}
+    for _,entry in ipairs(state and state.settled or {}) do
+        paid[entry.assignment.offer_id]=entry.receipt.credit.coords
+    end
+    local next_offer
+    tell(player,'City Hall drainage offers. Final credit can differ from the base quote.')
+    for _,number in ipairs({'7','8','21','22'}) do
+        local id=routes[number]
+        local offer=D.optional_offer(id)
+        local area=offer.variant=='drainage_east' and 'East' or 'West'
+        local status
+        if paid[id] then
+            status=string.format('Paid %d Coords',paid[id])
+        elseif active==id then
+            status='In progress'
+        elseif active then
+            status='Available after current job'
+        elseif state then
+            status='Available'
+            next_offer=next_offer or number
+        else
+            status='Log in to accept'
+        end
+        tell(player,string.format('%s %s: %d drains, base %d Coords. %s.',
+            number,area,#offer.target_ids,offer.base_coords,status))
+    end
+    if active then
+        tell(player,'Continue with /'..cmd..' status. Review and settle at the original field desk.')
+    elseif next_offer then
+        tell(player,'Start an unclaimed offer on level outdoor ground, e.g. /'..cmd..' start '..next_offer..'.')
+    elseif state then
+        tell(player,'All four posted offers have paid receipts. Browse other paid work with /gsauniversity offers.')
+    end
+end
+
 addCommandHandler(cmd,function(p,_,action,arg)
     if not isElement(p) or getElementType(p)~='player' then return end
     if action==nil or action=='offers' then
-        tell(p,'Paid offers: 7 east and 8 west (four drains); 21 east and 22 west (six drains).')
-        tell(p,'/'..cmd..' start 7 on level outdoor ground, then status, capture, redact, offload, review or settle.')
+        show_offers(p)
         return
     end
     local a=getPlayerAccount(p)

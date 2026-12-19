@@ -83,11 +83,18 @@ for _, lang in ipairs({'en','pt-BR'}) do
     contains(3, '6 m/s: 70%. 8 m/s: 60%. 10 m/s: 50%.')
     for _,value in ipairs({'70%', '60%', '50%'}) do assert(source:find(value, 1, true)) end
     contains(4, lang == 'en' and 'not zero measured overlap' or 'igual a zero')
+    command('relative', lang, 5)
+    contains(2, 'horizontal')
+    contains(3, lang == 'en' and 'width 2.50 m, height +0.15 m. Combined error 0.000 m.' or
+        'largura 2,50 m, altura +0,15 m. Erro combinado 0,000 m.')
+    contains(4, lang == 'en' and 'width 2.50 m, height -0.15 m. Error 0.212 m exceeds 0.20 m.' or
+        'largura 2,50 m, altura -0,15 m. Erro 0,212 m supera 0,20 m.')
+    contains(5, lang == 'en' and 'would not approve' or 'não basta')
 
 
 end
 assert(observed.heights == 4 and observed.engine == 8)
-command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap')
+command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative')
 command('frame','es',1); contains(1, '[en|pt]')
 command('unknown','en',1); contains(1, '[en|pt]')
 chat = {}
@@ -97,3 +104,4 @@ assert(#chat == 0)
 print('GSA_MTA_SURVEY_GEOPEDIA_PASS')
 print('GSA_MTA_GEOPEDIA_FIELD_COVERAGE_PASS')
 print('GSA_MTA_GEOPEDIA_OVERLAP_PASS')
+print('GSA_MTA_GEOPEDIA_SIDEWALK_RELATIVE_PASS 2')

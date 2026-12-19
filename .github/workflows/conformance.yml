@@ -28,6 +28,14 @@ jobs:
             fixtures/projection-card-catalog
             specs
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 9cfa6c2fd6d64d14828d7395bf4407a681578871
+          path: shared-weather
+          sparse-checkout: |
+            fixtures/hist-02-rain-onset
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -44,6 +52,9 @@ jobs:
       - run: >-
           ${{ matrix.lua }} tests/survey_geopedia_command.lua resources/gsa
           shared-lore/specs/geopedia-survey-reference.md story-image-results.json
+      - run: >-
+          ${{ matrix.lua }} tests/hist02_rain_onset.lua resources/gsa
+          shared-weather/fixtures/hist-02-rain-onset/cases.json
       - uses: actions/upload-artifact@v4
         with:
           name: conformance-${{ matrix.lua }}

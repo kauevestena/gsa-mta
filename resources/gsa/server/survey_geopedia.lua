@@ -22,6 +22,16 @@ local text = {
             'A: Ng = %.3f m, H = %.3f m. B: Ng = %.3f m, H = %.3f m.',
             'H = h - Ng. B é %.3f m mais baixo em H, mesmo com os deslocamentos verticais locais iguais.'},
     },
+    overlap = {
+        en = {'Consecutive Frame Overlap',
+            'Invented 10 m by 2 m footprints at 2 Hz. Shared area is divided by the larger footprint.',
+            '6 m/s: %.0f%%. 8 m/s: %.0f%%. 10 m/s: %.0f%%. The original scooter uses 60%% on required strips.',
+            'A missing footprint means insufficient geometry, not zero measured overlap. This is not a universal mission gate.'},
+        pt = {'Sobreposição Entre Quadros Consecutivos',
+            'Pegadas fictícias de 10 m por 2 m a 2 Hz. Divida a área comum pela área da maior pegada.',
+            '6 m/s: %.0f%%. 8 m/s: %.0f%%. 10 m/s: %.0f%%. A motoneta original usa 60%% nas faixas exigidas.',
+            'Sem uma das pegadas, falta geometria; isso não é sobreposição medida igual a zero nem um critério de toda missão.'},
+    },
     coverage = {
         en = {'Coverage & Field vs Official QC',
             'Green on the field map is provisional. The Office counts distinct, valid cells on useful support.',
@@ -42,6 +52,15 @@ local text = {
     },
 }
 
+-- Compare prepared one-dimensional intervals on the same two-metre-wide
+-- strip. This is the illustrative Geopédia case, not a live camera model.
+local function example_overlap(speed)
+    local first_length, second_length, width, hz = 10, 10, 2, 2
+    local travel = speed / hz
+    local intersect = math.max(0, math.min(first_length, travel + second_length) - math.max(0, travel))
+    return 100 * intersect * width / math.max(first_length * width, second_length * width)
+end
+
 local function tell(player, line)
     outputChatBox('[GSA Geopédia] ' .. line, player)
 end
@@ -51,7 +70,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local key = topic and topic:lower()
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
-        tell(player, '/gsageopedia <frame|heights|checks|coverage> [en|pt]')
+        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap> [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -66,6 +85,10 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         tell(player, lines[2]:format(A[3]))
         tell(player, lines[3]:format(ag, ah, bg, bh))
         tell(player, lines[4]:format(ah - bh))
+    elseif key == 'overlap' then
+        tell(player, lines[2])
+        tell(player, lines[3]:format(example_overlap(6), example_overlap(8), example_overlap(10)))
+        tell(player, lines[4])
     elseif key == 'coverage' then
         for index = 2, #lines do tell(player, lines[index]) end
     else

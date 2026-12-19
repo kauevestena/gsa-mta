@@ -76,10 +76,18 @@ for _, lang in ipairs({'en','pt-BR'}) do
     contains(3, ('%d%%'):format(math.floor(witness.coverage_fraction * 100 + 0.5)))
     contains(3, ('%d/20'):format(witness.observed_facade_count))
     contains(4, lang == 'en' and 'check fails' or 'exigidas falha')
+    command('overlap', lang, 4)
+    title = chat[1]:match('^%[GSA Geopédia%] (.+)$')
+    assert(source:find(title, 1, true))
+    contains(2, '2 Hz')
+    contains(3, '6 m/s: 70%. 8 m/s: 60%. 10 m/s: 50%.')
+    for _,value in ipairs({'70%', '60%', '50%'}) do assert(source:find(value, 1, true)) end
+    contains(4, lang == 'en' and 'not zero measured overlap' or 'igual a zero')
+
 
 end
 assert(observed.heights == 4 and observed.engine == 8)
-command(nil,nil,1); contains(1, 'frame|heights|checks|coverage')
+command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap')
 command('frame','es',1); contains(1, '[en|pt]')
 command('unknown','en',1); contains(1, '[en|pt]')
 chat = {}
@@ -88,3 +96,4 @@ handler(parked,'gsageopedia','heights')
 assert(#chat == 0)
 print('GSA_MTA_SURVEY_GEOPEDIA_PASS')
 print('GSA_MTA_GEOPEDIA_FIELD_COVERAGE_PASS')
+print('GSA_MTA_GEOPEDIA_OVERLAP_PASS')

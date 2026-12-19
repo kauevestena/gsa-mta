@@ -58,11 +58,33 @@ function Story.start(player, variant, mission_id)
         if not shop.owned then return platform .. '_required' end
     end
     local outcome = P.start(campaign, previous)
-    if outcome == 'started' and not setAccountData(account, keys[campaign.mission_id], J.encode(campaign)) then
-        return 'save_failed'
+    if outcome == 'started' then
+        local timer = GSA.drainage_calendar_session
+        if timer and campaign.mission_id == 'HIST-02' and campaign.variant == 'ordinary' then
+            campaign.drainage_calendar = timer.seed()
+        end
+        if not setAccountData(account, keys[campaign.mission_id], J.encode(campaign)) then return 'save_failed' end
+        if timer and campaign.drainage_calendar then timer.attach(player, account, campaign.drainage_calendar) end
     end
     return outcome
 end
+
+-- The forecast can advance its own field only on the same active record.
+-- Re-read persisted state before writing so a stale session cannot overwrite a settlement.
+function Story.storeDrainageCalendar(account, expected, value)
+    local calendar = GSA.drainage_calendar
+    if not calendar or not calendar.valid(expected) or not calendar.valid(value)
+        or value.accepted_game_seconds ~= expected.accepted_game_seconds
+        or value.elapsed.minute_ms ~= expected.elapsed.minute_ms
+        or value.elapsed.real_online_ms < expected.elapsed.real_online_ms then return false end
+    local current = readCampaign(account, 'HIST-02', 'ordinary')
+    if not current or current.state ~= 'active' or current.variant ~= 'ordinary'
+        or not calendar.valid(current.drainage_calendar)
+        or J.encode(current.drainage_calendar) ~= J.encode(expected) then return false end
+    current.drainage_calendar = value
+    return setAccountData(account, keys['HIST-02'], J.encode(current)) == true
+end
+
 
 function Story.deliver(player, contract, report)
     local product = products[contract]

@@ -87,5 +87,10 @@ function P.restore(raw)
         and variants[saved.variant] and states[saved.state], 'Invalid campaign save')
     local campaign = P.new(saved.variant, saved.mission_id)
     campaign.state = saved.state
+    -- Preserve the additive clock on ordinary drainage saves. Its own
+    -- reader validates it; legacy campaigns still have exactly no clock.
+    if campaign.mission_id == 'HIST-02' and campaign.variant == 'ordinary' then
+        campaign.drainage_calendar = saved.drainage_calendar
+    end
     return campaign
 end

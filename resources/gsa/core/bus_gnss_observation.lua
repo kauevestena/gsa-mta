@@ -29,6 +29,23 @@ function G.synthesize(sensor_time_s,truth_enu_m,sky,common_enu_m,unit_draw)
         dop=dop,sigma_m=sigma,position_enu_m=observed}
 end
 
+-- Combine the original sky geometry and autonomous receiver in offline replay.
+-- Incomplete collision evidence is not a modeled GNSS outage. Ground marks
+-- place the sky probe; the caller separately records the true receiver point
+-- and its error draws. Never infer a multipath displacement from a material flag.
+function G.synthesize_from_sky_replay(t,truth,ground,trace,errors)
+    if not finite(t) or t<0 or not vector(truth) then return nil,'invalid_synthesis_inputs' end
+    local sky,why=GSA.bus_sky_replay.sample(ground,trace)
+    if not sky then return nil,why end
+    if sky.status~='modeled' then return nil,'incomplete_sky_replay',sky end
+    if errors~=nil and type(errors)~='table' then return nil,'invalid_synthesis_inputs',sky end
+    errors=errors or {}
+    local fix
+    fix,why=G.synthesize(t,truth,{openness=sky.openness,signal_available=sky.signal_available,
+        multipath_enu_m=errors.multipath_enu_m},errors.common_enu_m,errors.unit_draw)
+    return fix,why,sky
+end
+
 -- Original Level 3 has conventional heading (dual antennas start at
 -- Level 5). A speed magnitude would incorrectly qualify reverse or slip.
 function G.synthesize_heading(sensor_time_s,truth_cw_from_north_rad,velocity_enu_mps,fix,unit_yaw_draw)

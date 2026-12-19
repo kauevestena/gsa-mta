@@ -186,3 +186,40 @@ end))
 assert(short.status=='incomplete' and short.unknown_rays==2 and short.open_rays==30)
 assert(short.openness==nil and short.signal_available==nil and short.near_reflective==nil)
 print('GSA_MTA_BUS_SKY_REPLAY_PASS')
+
+-- A complete sky replay may feed a raw measurement; an incomplete one
+-- cannot be cast as a blocked sky or consumed as a new navigation epoch.
+local function skyline(open_count)
+    return function(_,_,i)
+        if i<=open_count then return {state='clear'} end
+        return {state='blocked',distance_m=12,material='glass'}
+    end
+end
+local truth,ground={10,20,30},{9,19,25}
+local errors={multipath_enu_m={.2,-.1,.3},common_enu_m={.5,-.3,.4},unit_draw={1,0,-1}}
+local fix,why,sky=G.synthesize_from_sky_replay(0,truth,ground,skyline(4),errors)
+assert(fix and not why and sky.open_rays==4 and sky.near_reflective)
+near(fix.sigma_m,6.75)
+near(fix.position_enu_m[1],17.45); near(fix.position_enu_m[2],19.6); near(fix.position_enu_m[3],23.95)
+assert(fix.position_enu_m~=truth and sky.multipath_enu_m==nil)
+local missing,missing_reason=G.synthesize_from_sky_replay(0,truth,ground,skyline(4))
+assert(not missing and missing_reason=='missing_available_epoch_errors')
+local actual_outage=assert(G.synthesize_from_sky_replay(.2,truth,ground,skyline(3)))
+assert(actual_outage.solution=='unavailable' and actual_outage.position_enu_m==nil)
+local incomplete,incomplete_reason,partial=G.synthesize_from_sky_replay(.4,truth,ground,function(_,_,i)
+    if i==32 then return nil end
+    return {state='clear'}
+end,errors)
+assert(not incomplete and incomplete_reason=='incomplete_sky_replay' and partial.unknown_rays==1)
+
+local replay=B.new()
+local first=row(0,fix)
+first.heading_observation=assert(G.synthesize_heading(0,0,{0,1,0},fix,0))
+assert(B.update(replay,first))
+near(assert(B.at_shutter(replay,0)).position_enu_m[1],17.45)
+local second=row(.2,actual_outage)
+second.heading_observation=assert(G.synthesize_heading(.2,0,{0,1,0},actual_outage,nil))
+assert(second.heading_observation.solution=='unavailable' and B.update(replay,second))
+near(assert(B.at_shutter(replay,.2)).last_gnss_age_s,.2)
+assert(not B.at_shutter(replay,.4))
+print('GSA_MTA_BUS_GNSS_SKY_CHAIN_PASS')

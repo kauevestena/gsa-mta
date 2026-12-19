@@ -45,6 +45,13 @@ jobs:
             fixtures/hist-02-delivery-qc
             fixtures/hist-02-drainage-layout
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 4af882cceb622f08609010a313a9b284b8f212cd
+          path: shared-serra-station-shot
+          sparse-checkout: fixtures/hist-09-station-shot
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -73,6 +80,9 @@ jobs:
       - run: >-
           ${{ matrix.lua }} tests/hist02_original_layout.lua resources/gsa
           shared-drainage/fixtures/hist-02-drainage-layout/layout.json
+      - run: >-
+          ${{ matrix.lua }} tests/serra_station_shot.lua resources/gsa
+          shared-serra-station-shot/fixtures/hist-09-station-shot/0.1.0
       - uses: actions/upload-artifact@v4
         with:
           name: conformance-${{ matrix.lua }}

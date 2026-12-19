@@ -11,12 +11,20 @@ addCommandHandler('gsaserrapractice', function(player, _, ...)
     local mode = ...
     if select('#', ...) == 0 then
         tell(player, 'Mestre Bastos | Serra practice: compare two station readings with the historical record; report discrepancies without moving the published mark.')
-        tell(player, 'Both pairs average 2 m east of the record. Do they both confirm movement? Try /gsaserrapractice agree and /gsaserrapractice recheck.')
+        tell(player, 'Both pairs average 2 m east of the record. Do they both confirm movement? Try /gsaserrapractice agree or recheck; use shot to reduce one raw reading.')
         tell(player, 'Check the stations in 3D before interpreting the horizontal shift. This drill does not affect the campaign.')
         return
     end
+    if select('#', ...) == 1 and mode == 'shot' then
+        local result = Boundary.reduce_shot('demo', {{100, 200, 50}, {108, 200, 51}}, {
+            monument_id = 'demo', station_index = 0, physics_tick = 1, timestamp_s = 0,
+            slope_m = 6, azimuth_rad = 0, elevation_rad = 0})
+        tell(player, 'Station A: (100, 200, 50) m ENU. A horizontal 6 m shot at azimuth zero points east, not north. The instrument is 1.45 m above station ground.')
+        tell(player, string.format('Reduced ENU: (%.2f, %.2f, %.2f) m. This is one reading, not a station pair or proof of movement.', result[1], result[2], result[3]))
+        return
+    end
     if select('#', ...) ~= 1 or (mode ~= 'agree' and mode ~= 'recheck') then
-        tell(player, 'Use /gsaserrapractice [agree|recheck].')
+        tell(player, 'Use /gsaserrapractice [agree|recheck|shot].')
         return
     end
 

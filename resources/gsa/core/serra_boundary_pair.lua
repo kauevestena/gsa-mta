@@ -12,6 +12,26 @@ local function point(value)
         and finite(value[1]) and finite(value[2]) and finite(value[3])
 end
 
+-- Original total-station convention: radians measured from east toward north,
+-- elevation from the horizon; the instrument sits 1.45 m above station ground.
+function Boundary.reduce_shot(site_id, stations, shot)
+    if type(stations) ~= 'table' or type(shot) ~= 'table' then return nil end
+    local index, tick, time = shot.station_index, shot.physics_tick, shot.timestamp_s
+    local slope, azimuth, elevation = shot.slope_m, shot.azimuth_rad, shot.elevation_rad
+    if shot.monument_id ~= site_id or (index ~= 0 and index ~= 1)
+        or not finite(tick) or tick <= 0 or tick % 1 ~= 0
+        or not finite(time) or time < 0
+        or not finite(slope) or slope <= 0 or slope > 30
+        or not finite(azimuth) or azimuth < -math.pi or azimuth > math.pi
+        or not finite(elevation) or elevation < -math.pi/2 or elevation > math.pi/2 then return nil end
+    local ground = stations[index + 1]
+    if not point(ground) then return nil end
+    local horizontal = slope * math.cos(elevation)
+    return {ground[1] + horizontal * math.cos(azimuth),
+        ground[2] + horizontal * math.sin(azimuth),
+        ground[3] + 1.45 + slope * math.sin(elevation)}
+end
+
 function Boundary.review(published, occupations)
     assert(point(published), 'invalid published ENU reference')
     local latest = {}

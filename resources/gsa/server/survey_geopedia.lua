@@ -78,6 +78,22 @@ local text = {
             'Suporte estimado 0,20 m à frente do correto: +0,20 m nas duas velocidades.',
             'Passadas retas fictícias, com rumo fixo. Erros iguais em uma velocidade não identificam a causa.'},
     },
+    factions = {
+        en = {'Fictional factions of São Datum',
+            'Crooked Benchmark Syndicate: moves survey marks to dispute parcel boundaries.',
+            'Cement Cartel: tries to keep clandestine construction out of official surveys.',
+            'Old Map Mob: defends the paper parcel maps from 1974.',
+            'Flat Earth Society: interferes with navigation observations and survey imagery.',
+            'EasyMap Inc.: a rival contractor competing for mapping work.',
+            'The neighborhood association is the legitimate contact for contract-specific survey permission, not a faction.'},
+        pt = {'Facções fictícias de São Datum',
+            'Sindicato do Marco Torto: desloca marcos para contestar divisas cadastrais.',
+            'Cartel do Cimento: tenta manter obras clandestinas fora dos levantamentos oficiais.',
+            'Máfia do Mapa Velho: defende as plantas cadastrais em papel de 1974.',
+            'Sociedade da Terra Plana: interfere nas observações de navegação e nas imagens do levantamento.',
+            'MapaFácil S/A: empresa concorrente que disputa os serviços de mapeamento.',
+            'A associação do bairro é o contato legítimo para autorizar a coleta do contrato; não é uma facção.'},
+    },
     checks = {
         en = {'Control Targets vs Independent Checkpoints',
             'Control observations fit the solution. Independent checks test it after fitting.',
@@ -154,7 +170,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local key = topic and topic:lower()
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
-        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap|relative|parallax|timing> [en|pt]')
+        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap|relative|parallax|timing|factions> [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -177,7 +193,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_parallax(player, lines)
     elseif key == 'relative' then
         show_relative(player, lines, selected == 'pt')
-    elseif key == 'coverage' or key == 'timing' then
+    elseif key == 'coverage' or key == 'timing' or key == 'factions' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

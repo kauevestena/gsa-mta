@@ -1,7 +1,7 @@
 -- Synthetic Lost storm drains observation, reconstruction and delivery.
 local S, P, C, Q = GSA.science, GSA.platform, GSA.camera, GSA.quality
 local B = GSA.story_bundle
-local D = {contract_id = 'contract_hist_02', capture_limit = 100, target_count = 12}
+local D = {contract_id = 'contract_hist_02', capture_limit = 100, target_count = 12, captured_weather_model = "calendar-v1"}
 GSA.drainage = D
 
 local spacing, north_offset = 15, 5
@@ -77,12 +77,21 @@ local function station(position)
     end
 end
 
-function D.new(anchor, dimension, interior, variant, offer_id)
+local function valid_weather_model(variant, offer_id, model)
+    return model == nil or (model == D.captured_weather_model and variant == 'ordinary' and offer_id == nil)
+end
+
+local function valid_capture_weather(model, wet)
+    return (model == nil and wet == nil) or (model == D.captured_weather_model and type(wet) == 'boolean')
+end
+
+function D.new(anchor, dimension, interior, variant, offer_id, weather_model)
     local scope = offer_scope(offer_id)
     assert(not scope or variant == scope.variant,
         'Drainage variant does not match its offer')
+    assert(valid_weather_model(variant, offer_id, weather_model), 'Invalid drainage weather model')
     return {schema_version = 1, anchor = anchor, dimension = dimension, interior = interior,
-        variant = variant, offer_id = offer_id, exposure = 'standard', exposures = {}}
+        variant = variant, offer_id = offer_id, weather_model = weather_model, exposure = 'standard', exposures = {}}
 end
 
 function D.restore(survey, variant, offer_id)
@@ -92,13 +101,15 @@ function D.restore(survey, variant, offer_id)
         and survey.offer_id == offer_id and vector(survey.anchor) and finite(survey.dimension) and finite(survey.interior)
         and (survey.exposure == 'standard' or survey.exposure == 'short')
         and type(survey.exposures) == 'table' and #survey.exposures <= D.capture_limit, 'Invalid drainage survey')
+    assert(valid_weather_model(variant, offer_id, survey.weather_model), 'Invalid drainage weather model')
     local redacted = survey.redacted_through or 0
     assert(finite(redacted) and redacted % 1 == 0 and redacted >= 0 and redacted <= #survey.exposures,
         'Invalid drainage review')
     for index, shot in pairs(survey.exposures) do
         assert(type(index) == 'number' and index >= 1 and index % 1 == 0 and index <= #survey.exposures
             and type(shot) == 'table' and vector(shot.position) and vector(shot.velocity)
-            and (shot.exposure == 'standard' or shot.exposure == 'short'), 'Invalid drainage exposure')
+            and (shot.exposure == 'standard' or shot.exposure == 'short')
+            and valid_capture_weather(survey.weather_model, shot.wet_at_capture), 'Invalid drainage exposure')
         local target_index = station(shot.position)
         assert(target_index and (not scope or scope.selected[target_index]), 'Exposure outside drainage assignment')
     end
@@ -114,7 +125,12 @@ local function observe(survey, shot, sequence)
     local pixel, reason = P.project(lens, pose, point)
     if not pixel then frame.reason = reason; return frame end
     local short = shot.exposure == 'short'
-    local wet = survey.variant == 'ordinary' and sequence > rain_after
+    local wet
+    if survey.weather_model == D.captured_weather_model then
+        wet = shot.wet_at_capture
+    else
+        wet = survey.variant == 'ordinary' and sequence > rain_after
+    end
     local blur = Q.blur(lens, pose, point, shot.velocity) * (short and 0.5 or 1)
     -- Deterministic rain proxy in pixel units. It does not alter the inventory thresholds.
     if wet then blur = blur + (short and 0.5 or 1.8) end
@@ -135,7 +151,12 @@ local function observe(survey, shot, sequence)
     return frame
 end
 
-function D.capture(survey, xyz, velocity)
+function D.capture(survey, xyz, velocity, wet_at_capture)
+    -- Explicit weather comes from a trusted acquisition adapter, never a
+    -- player-supplied command or a clock at review time.
+    if not valid_capture_weather(survey.weather_model, wet_at_capture) then
+        return nil, 'weather_unavailable'
+    end
     if not vector(xyz) or not vector(velocity) then return nil, 'frame_unavailable' end
     local position = S.sub(xyz, survey.anchor)
     local index = station(position)
@@ -143,7 +164,8 @@ function D.capture(survey, xyz, velocity)
     local scope = offer_scope(survey.offer_id)
     if scope and not scope.selected[index] then return nil, 'unassigned_target' end
     if #survey.exposures >= D.capture_limit then return nil, 'capture_limit' end
-    local shot = {position = position, velocity = velocity, exposure = survey.exposure}
+    local shot = {position = position, velocity = velocity, exposure = survey.exposure,
+        wet_at_capture = wet_at_capture}
     local sequence = #survey.exposures + 1
     survey.exposures[sequence] = shot
     return observe(survey, shot, sequence)
@@ -175,11 +197,15 @@ local function process(survey)
         end
     end
     local count = #frames
+    local raining = survey.variant == 'ordinary' and count >= rain_after
+    if survey.weather_model == D.captured_weather_model then
+        raining = count > 0 and survey.exposures[count].wet_at_capture == true
+    end
     return frames, inventory, {
         feature_count = #inventory, images = count, usable_images = usable,
         valid_image_fraction = count > 0 and usable / count or 0,
         next_position = next_position, next_side = next_side,
-        raining = survey.variant == 'ordinary' and count >= rain_after
+        raining = raining
     }
 end
 

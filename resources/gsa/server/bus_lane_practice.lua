@@ -1,8 +1,8 @@
--- Read-only in-game pilot: no world objects, movement changes, images,
+-- In-game pilot: optional private radar guide, no movement changes, images,
 -- persistent campaign changes, navigation estimate or delivery.
 local A,M,Signals=GSA.bus_lane_adapter,GSA.bus_wagon_motion,GSA.bus_signal_lesson
 local Rays=GSA.bus_reconstruction_lesson
-local plans={}
+local plans,marked_vehicles={},{}
 local cmd='gsabuslane'
 local function tell(player,message) outputChatBox('[GSA Bus Lane] '..message,player,180,230,255) end
 local function finite(n) return type(n)=='number' and n==n and math.abs(n)<math.huge end
@@ -12,6 +12,36 @@ local function is_driver(player)
     return vehicle
 end
 local function position(vehicle) return {getElementPosition(vehicle)} end
+local function clear_marker(plan)
+    if plan and isElement(plan.marker) then destroyElement(plan.marker) end
+    if plan then
+        if marked_vehicles[plan.vehicle]==plan then marked_vehicles[plan.vehicle]=nil end
+        plan.marker=nil
+    end
+end
+local function clear_plan(player)
+    clear_marker(plans[player])
+    plans[player]=nil
+end
+local function set_marker(player,plan,label)
+    local world=A.waypoint_world(plan.frame,label)
+    if not world then
+        tell(player,'Use /'..cmd..' marker port-01 to port-03, waterfront-01 to waterfront-03, or clear.')
+        return
+    end
+    -- Provide the requesting player as visibleTo at creation. No
+    -- broadcast blip or collision object exists, even transiently.
+    local next_marker=createBlip(world[1],world[2],world[3],0,2,95,215,235,255,0,350,player)
+    if not next_marker or not setElementDimension(next_marker,plan.dimension) then
+        if isElement(next_marker) then destroyElement(next_marker) end
+        tell(player,'The practice radar marker is unavailable; no route or capture is set.')
+        return
+    end
+    clear_marker(plan)
+    plan.marker=next_marker
+    marked_vehicles[plan.vehicle]=plan
+    tell(player,label..': private practice radar dot opposite the modeled sign. Follow safe ground; this is not a mapped San Andreas road or survey capture.')
+end
 local function show(player,plan,vehicle)
     local hour,minute=getTime()
     local view=A.read(plan.frame,position(vehicle),hour,minute)
@@ -50,14 +80,19 @@ local function compare_framing(player,saved,view,labels)
 end
 addCommandHandler(cmd,function(player,_,action,label)
     if not isElement(player) or getElementType(player)~='player' then return end
+    if action=='marker' and label=='clear' then
+        clear_marker(plans[player])
+        tell(player,'Practice radar dot cleared.')
+        return
+    end
     if action=='cancel' then
-        plans[player]=nil
+        clear_plan(player)
         tell(player,'Modeled lane cleared.')
         return
     end
-    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy' and action~='stops' and action~='waypoint' and action~='preview' and action~='snapshot') then
+    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy' and action~='stops' and action~='waypoint' and action~='marker' and action~='preview' and action~='snapshot') then
         tell(player,'In your owned survey wagon on a clear, level outdoor site, use /'..cmd..' start.')
-        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint, preview, snapshot or cancel. No campaign credit.')
+        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint, marker, preview, snapshot or cancel. No campaign credit.')
         return
     end
     local vehicle=is_driver(player)
@@ -109,6 +144,10 @@ addCommandHandler(cmd,function(player,_,action,label)
     if action=='stops' then
         tell(player,'Stop inventory examples only: prepared photos, no delivery or campaign credit.')
         for _,example in ipairs(Rays.stop_examples()) do tell(player,example) end
+        return
+    end
+    if action=='marker' then
+        set_marker(player,plan,label)
         return
     end
     if action=='waypoint' then
@@ -184,5 +223,20 @@ addCommandHandler(cmd,function(player,_,action,label)
     show(player,plan,vehicle)
 end)
 for _,event in ipairs({'onPlayerLogin','onPlayerLogout','onPlayerQuit'}) do
-    addEventHandler(event,root,function() plans[source]=nil end)
+    addEventHandler(event,root,function() clear_plan(source) end)
 end
+addEventHandler('onPlayerVehicleExit',root,function(vehicle)
+    local plan=plans[source]
+    if plan and plan.vehicle==vehicle then clear_marker(plan) end
+end)
+for _,event in ipairs({'onElementDimensionChange','onElementInteriorChange'}) do
+    addEventHandler(event,root,function()
+        -- The source may be the vehicle or its occupant. Clearing the
+        -- marker does not reset the reference frame or a remembered view.
+        clear_marker(plans[source])
+        clear_marker(marked_vehicles[source])
+    end)
+end
+addEventHandler('onElementDestroy',root,function()
+    clear_marker(marked_vehicles[source])
+end)

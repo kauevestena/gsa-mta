@@ -18,10 +18,13 @@ function A.new(origin,forward)
     return {origin={origin[1],origin[2],origin[3]},nx=forward[1]/length,ny=forward[2]/length}
 end
 
+local function valid_frame(frame)
+    return type(frame)=='table' and point(frame.origin) and finite(frame.nx) and finite(frame.ny)
+        and math.abs(frame.nx^2+frame.ny^2-1)<=1e-9
+end
+
 function A.to_reference(frame,world)
-    if type(frame)~='table' or not point(frame.origin) or not point(world)
-        or not finite(frame.nx) or not finite(frame.ny)
-        or math.abs(frame.nx^2+frame.ny^2-1)>1e-9 then return nil end
+    if not valid_frame(frame) or not point(world) then return nil end
     local x,y=world[1]-frame.origin[1],world[2]-frame.origin[2]
     local e,n=x*frame.ny-y*frame.nx,x*frame.nx+y*frame.ny
     local u=world[3]-frame.origin[3]
@@ -48,4 +51,16 @@ function A.waypoint_offset(frame,world,label)
     local ref=A.to_reference(frame,world)
     if not ref then return nil,'invalid_route_sample' end
     return {id=target.id,east_m=target.centerline_east_m-ref[1],north_m=target.centerline_north_m-ref[2]}
+end
+
+
+-- The radar location is the modeled lane centre opposite the sign, at
+-- the practice origin's height. It is not an observation of a road.
+function A.waypoint_world(frame,label)
+    local target=GSA.bus_lane.reference_waypoint(label)
+    if not target or not valid_frame(frame) then return nil end
+    local e,n=target.centerline_east_m-E0,target.centerline_north_m-N0
+    local world={frame.origin[1]+e*frame.ny+n*frame.nx,
+        frame.origin[2]-e*frame.nx+n*frame.ny,frame.origin[3]}
+    return point(world) and world or nil
 end

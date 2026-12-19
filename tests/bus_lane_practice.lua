@@ -81,6 +81,18 @@ ask(player,'accuracy','start first')
 ask(player,'check','start first')
 ask(player,'start','230 m ahead','inside the modeled lane','window open','no images or credit')
 ask(player,'start','Cancel the existing')
+ask(visitor,'preview','wagon you own')
+wagon.point=at(0,170)
+ask(player,'preview','Clear-scene reference preview','port-02 · right panorama face','No real obstructions, images or credit.')
+-- Turn the same wagon around without moving the centerline station.
+wagon.forward={.8,-.6,0,0}; wagon.right={-.6,-.8,0,0}
+ask(player,'preview','port-02 · left panorama face')
+wagon.forward={-.8,.6,0,0}; wagon.right=nil
+hour,minute=16,0; ask(player,'preview','10:00 to before 16:00'); hour,minute=10,0
+wagon.point=at(2.251,170); ask(player,'preview','Return to the modeled Bus Corridor lane')
+wagon.point=at(0,0); ask(player,'preview','No modeled bus stop is framed here.')
+print('GSA_MTA_BUS_WAGON_CLEAR_PREVIEW_PASS')
+
 waypoint(player,'port-02','opposite the sign','E +0.0 m, N +170.0 m','No route or capture is set.')
 waypoint(player,'not-a-stop','port-01 to port-03','waterfront-01 to waterfront-03')
 local valid_waypoints={

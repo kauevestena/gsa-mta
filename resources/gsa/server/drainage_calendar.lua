@@ -1,5 +1,5 @@
--- Forecast only. Persist connected progress but never set server weather,
--- determine capture usability, change the teaching trigger, or enforce expiry.
+-- Mission-local weather. Persist connected progress; never alter the global
+-- server weather or enforce the original delivery deadlines.
 local Calendar, Story, J = GSA.drainage_calendar, GSA.story, GSA.codec
 local Session = {}
 GSA.drainage_calendar_session = Session
@@ -7,7 +7,7 @@ local anchors = {}
 
 function Session.seed()
     local hour, minute = getTime()
-    return Calendar.new(hour, minute, getMinuteDuration())
+    return Calendar.new_timed(hour, minute, getMinuteDuration())
 end
 
 function Session.attach(player, account, calendar)
@@ -24,9 +24,11 @@ local function sample(player)
     if not next_clock then
         -- A reset/backward tick is not elapsed play.
         anchor.tick = now
+        if anchor.calendar.version == 2 then return nil end
         return anchor.calendar
     end
-    if next_clock.elapsed.real_online_ms == anchor.calendar.elapsed.real_online_ms then
+    if next_clock.elapsed.real_online_ms == anchor.calendar.elapsed.real_online_ms
+        and next_clock.rain_started_online_ms == anchor.calendar.rain_started_online_ms then
         return anchor.calendar
     end
     if not Story.storeDrainageCalendar(anchor.account, anchor.calendar, next_clock) then
@@ -49,6 +51,10 @@ local function resume(player)
         return Session.attach(player, account, campaign.drainage_calendar)
     end
     return sample(player)
+end
+
+function Session.wet(player)
+    return Calendar.wet(resume(player))
 end
 
 local function release(player)
@@ -89,10 +95,18 @@ addCommandHandler('gsadrainclock', function(player)
         tell('No saved forecast for this assignment. Existing surveys and calm mode are unchanged.')
         return
     end
-    local view = Calendar.view(resume(player), true, false)
+    local saved = resume(player)
+    local wet = Calendar.wet(saved)
+    local view = Calendar.view(saved, true, wet == true)
     if not view then tell('The forecast clock could not be verified. Your survey is unchanged.'); return end
     tell('Original timeline: now '..clock_text(view.current_game_seconds)..'; rain '
         ..clock_text(view.scheduled_rain_game_seconds)..'; due '..clock_text(view.due_game_seconds)
         ..'; expires '..clock_text(view.expiry_game_seconds)..'.')
-    tell('Reference only: this teaching route still uses photos to trigger rain and does not enforce these deadlines.')
+    if wet == nil then
+        tell('Reference only: this teaching route still uses photos to trigger rain and does not enforce these deadlines.')
+    elseif wet then
+        tell('Rain counts for this assignment’s new exposures. Use short exposure or slow down. The deadlines are reference only.')
+    else
+        tell('Dry for this assignment. New exposures use the saved rain clock; deadlines are reference only.')
+    end
 end)

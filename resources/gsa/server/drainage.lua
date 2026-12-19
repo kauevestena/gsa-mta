@@ -1,6 +1,7 @@
 -- Drainage gameplay accepts player actions and reads observations from server state.
 local Story, D, J = GSA.story, GSA.drainage, GSA.codec
 local survey_key = 'gsa.story.hist02.survey.v1'
+local clock_unavailable = 'The rain clock could not be verified. Retry without losing any exposures.'
 
 local function tell(player, message)
     outputChatBox('[GSA Drainage] ' .. message, player, 180, 230, 255)
@@ -20,18 +21,32 @@ local function active(player)
     if reason ~= 'player_required' then tell(player, access_messages[reason or campaign.state]) end
 end
 
-local function loadSurvey(account, variant)
+local function weatherModel(campaign)
+    local saved = campaign.drainage_calendar
+    if campaign.variant == 'ordinary' and type(saved) == 'table' and saved.version == 2 then
+        return D.captured_weather_model
+    end
+end
+
+local function timedWeather(player)
+    local session = GSA.drainage_calendar_session
+    if session then return session.wet(player) end
+end
+
+local function loadSurvey(account, campaign)
     local raw = getAccountData(account, survey_key)
     if not raw then return nil, 'Set the route with /gsadrainsite in a clear, level area.' end
-    local ok, survey = pcall(function() return D.restore(J.decode(raw), variant) end)
-    if not ok then return nil, 'Drainage survey could not be loaded. Use /gsadrainsite relocate to start over.' end
+    local ok, survey = pcall(function() return D.restore(J.decode(raw), campaign.variant) end)
+    if not ok or survey.weather_model ~= weatherModel(campaign) then
+        return nil, 'Drainage survey could not be loaded. Use /gsadrainsite relocate to start over.'
+    end
     return survey
 end
 
 local function activeSurvey(player)
     local campaign, account = active(player)
     if not campaign then return end
-    local survey, reason = loadSurvey(account, campaign.variant)
+    local survey, reason = loadSurvey(account, campaign)
     if not survey then tell(player, reason); return end
     return survey, account
 end
@@ -45,11 +60,15 @@ local function sameWorld(player, survey)
 end
 
 function Story.showDrainage(player, campaign, account)
-    local survey, reason = loadSurvey(account, campaign.variant)
+    local survey, reason = loadSurvey(account, campaign)
     if not survey then tell(player, reason); return end
     local report = D.inspect(survey)
     local weather = campaign.variant == 'calm' and 'calm and dry'
         or (report.raining and 'raining' or 'rain forecast after the first two exposures')
+    if survey.weather_model then
+        local wet = timedWeather(player)
+        weather = wet == nil and 'rain clock unverified' or (wet and 'raining for this survey' or 'dry')
+    end
     tell(player, string.format('%d/%d drains, %d/%d usable views, %s, %s exposure.',
         report.feature_count, D.target_count, report.usable_images, report.images, weather, survey.exposure))
     if report.absolute_rmse_m then
@@ -76,8 +95,10 @@ addCommandHandler('gsadrainsite', function(player, _, intent)
         return
     end
     if not onFoot(player) then tell(player, 'Set up the route on foot.'); return end
+    local model = weatherModel(campaign)
+    if model and timedWeather(player) == nil then tell(player, clock_unavailable); return end
     local survey = D.new({getElementPosition(player)}, getElementDimension(player),
-        getElementInterior(player), campaign.variant)
+        getElementInterior(player), campaign.variant, nil, model)
     if not setAccountData(account, survey_key, J.encode(survey)) then
         tell(player, 'Survey save failed. Retry setting the route.')
         return
@@ -118,7 +139,12 @@ addCommandHandler('gsadraincapture', function(player)
         tell(player, capture_messages.frame_unavailable)
         return
     end
-    local frame, reason = D.capture(survey, {getElementPosition(player)}, {vx * 50, vy * 50, vz * 50})
+    local wet
+    if survey.weather_model then
+        wet = timedWeather(player)
+        if wet == nil then tell(player, clock_unavailable); return end
+    end
+    local frame, reason = D.capture(survey, {getElementPosition(player)}, {vx * 50, vy * 50, vz * 50}, wet)
     if not frame then tell(player, capture_messages[reason]); return end
     if not setAccountData(account, survey_key, J.encode(survey)) then
         tell(player, 'Capture save failed. Retry the exposure.')
@@ -129,7 +155,7 @@ addCommandHandler('gsadraincapture', function(player)
     else
         tell(player, capture_messages[frame.reason] or 'View rejected. Reposition and retry.')
     end
-    if survey.variant == 'ordinary' and #survey.exposures == 2 then
+    if survey.variant == 'ordinary' and not survey.weather_model and #survey.exposures == 2 then
         tell(player, 'Rain is starting. Slow down or shorten exposure to keep images usable.')
     end
 end)

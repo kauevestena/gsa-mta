@@ -11,16 +11,20 @@ local function norm(v) return math.sqrt(v[1]^2+v[2]^2+v[3]^2) end
 local function clear() return false end
 local cache=nil
 
-local function recorded_sweep(delta,t,bias)
-    local physical={time_s=t,position_enu_m={500900,7401070+delta,100},
-        body_to_map_xyzw=direction,velocity_enu_mps={0,0,0}}
-    local estimate={position_enu_m=S.add(physical.position_enu_m,bias),body_to_map_xyzw=direction}
+local function simulated_sweep(location,heading,t,bias)
+    local physical={time_s=t,position_enu_m=location,
+        body_to_map_xyzw=heading,velocity_enu_mps={0,0,0}}
+    local estimate={position_enu_m=S.add(physical.position_enu_m,bias),body_to_map_xyzw=heading}
     local environment={}
     for _,suffix in ipairs({'front','right','back','left','up','down'}) do
         environment['camera-360-'..suffix]={sun_angle_rad=math.pi/2,
             base_clipping_fraction=.02,lens_obstruction_fraction=0}
     end
     return assert(R.observe_at_calendar('car',physical,estimate,36000,clear,environment))
+end
+
+local function recorded_sweep(delta,t,bias)
+    return simulated_sweep({500900,7401070+delta,100},direction,t,bias)
 end
 
 local function selected_solution(a,b)
@@ -78,4 +82,54 @@ function L.check_examples()
         string.format('Add a 3 m height bias: 3D RMSE %.2f m. Fails, even with every stop imaged.',miss),
         'Keep surveyed check points out of the fit. Image coverage is a separate check.',
     }
+end
+
+
+-- Independent educational witness: selected valid images are not 3D stop coverage.
+-- Route geometry is used only to stage the simulation, never to solve a stop.
+function L.stop_replay(omit_last_view)
+    local lane,I=GSA.bus_lane,GSA.bus_inventory
+    local stops=lane.reference_stops()
+    local sweeps,selected,requests={}, {}, {}
+    for i,stop in ipairs(stops) do
+        local spot=stop.center_enu_m
+        local port=stop.region=='port'
+        local heading=port and direction or {0,0,0,1}
+        local x,y=port and 500900 or spot[1],port and spot[2] or 7400900
+        local a,b=stop.id..'-first',stop.id..'-second'
+        sweeps[#sweeps+1]={id=a,observation=simulated_sweep({x,y,100},heading,i*2,{0,0,0})}
+        sweeps[#sweeps+1]={id=b,observation=simulated_sweep({
+            x+(port and 0 or 4),y+(port and 4 or 0),100},heading,i*2+1,{0,0,0})}
+        local f,s=a..'/'..sensor,b..'/'..sensor
+        selected[#selected+1]=f
+        if i<#stops or not omit_last_view then selected[#selected+1]=s end
+        requests[#requests+1]={id=stop.id,first=f,second=s}
+    end
+    local image_scope=assert(I.scope_reference(sweeps,selected))
+    local rows,reconstructed={},0
+    for _,request in ipairs(requests) do
+        local result,reason=I.reconstruct_reference_pair(sweeps,selected,
+            request.first,request.second,request.id)
+        if result then reconstructed=reconstructed+1 end
+        rows[#rows+1]={id=request.id,result=result,reason=reason}
+    end
+    return {image_scope=image_scope,rows=rows,reconstructed_count=reconstructed}
+end
+
+local stop_lines
+function L.stop_examples()
+    if not stop_lines then
+        local full,short=L.stop_replay(false),L.stop_replay(true)
+        local function summary(title,run)
+            return string.format('%s: %d/%d selected photos valid; %d/%d stops reconstructed.',
+                title,run.image_scope.valid_face_count,#run.image_scope.fraction_face_ids,
+                run.reconstructed_count,#run.rows)
+        end
+        stop_lines={
+            summary('Two views per stop',full),
+            summary('Leave out one Waterfront 03 view',short),
+            'All the selected photos are still valid. Recollect a second view of Waterfront 03.',
+        }
+    end
+    return {stop_lines[1],stop_lines[2],stop_lines[3]}
 end

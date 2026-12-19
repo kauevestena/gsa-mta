@@ -107,6 +107,28 @@ ask(player,'accuracy','prepared coordinates, no delivery or campaign credit',
     'Keep surveyed check points out of the fit.')
 ask(visitor,'accuracy','wagon you own')
 print('GSA_MTA_BUS_INDEPENDENT_CHECK_LESSON_PASS')
+ask(player,'stops','prepared photos, no delivery or campaign credit',
+    'Two views per stop: 12/12 selected photos valid; 6/6 stops reconstructed.',
+    'Leave out one Waterfront 03 view: 11/11 selected photos valid; 5/6 stops reconstructed.',
+    'Recollect a second view of Waterfront 03.')
+ask(visitor,'stops','wagon you own')
+local complete,short=GSA.bus_reconstruction_lesson.stop_replay(false),GSA.bus_reconstruction_lesson.stop_replay(true)
+assert(complete.image_scope.valid_image_fraction==1 and short.image_scope.valid_image_fraction==1)
+assert(complete.image_scope.valid_image_fraction_passed and short.image_scope.valid_image_fraction_passed)
+assert(complete.reconstructed_count==6 and short.reconstructed_count==5 and #short.rows==6)
+for i,truth in ipairs(GSA.bus_lane.reference_stops()) do
+    local full=complete.rows[i]
+    local filtered=short.rows[i]
+    assert(full.id==truth.id and filtered.id==truth.id)
+    assert(full.result and full.result.confirmed==nil and full.result.receipt==nil)
+    for j=1,3 do assert(math.abs(full.result.enu_m[j]-truth.center_enu_m[j])<1e-8) end
+    if i<6 then
+        assert(GSA.codec.encode(full.result)==GSA.codec.encode(filtered.result))
+    else
+        assert(truth.id=='bus_stop_waterfront_03' and filtered.result==nil and filtered.reason=='reference_face_not_selected')
+    end
+end
+print('GSA_MTA_BUS_SIX_STOP_COVERAGE_LESSON_PASS')
 print('GSA_MTA_BUS_RECONSTRUCTION_LESSON_PASS')
 
 

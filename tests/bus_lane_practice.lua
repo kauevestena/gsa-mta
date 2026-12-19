@@ -4,6 +4,7 @@ dofile(resource..'/core/bus_lane_adapter.lua')
 dofile(resource..'/core/codec.lua')
 dofile(resource..'/core/science.lua')
 dofile(resource..'/core/bus_wagon_motion.lua')
+dofile(resource..'/core/bus_sky_replay.lua')
 dofile(resource..'/core/bus_gnss_observation.lua')
 dofile(resource..'/core/bus_signal_lesson.lua')
 local A=GSA.bus_lane_adapter
@@ -76,11 +77,12 @@ local function signal_examples()
         'Partly blocked, moving forward (8/32): GNSS noise σ 6.0 m per coordinate; fresh heading.',
         'Mostly blocked, moving forward (3/32): GNSS unavailable; no fresh heading.',
         'Open sky, reversing (32/32): GNSS noise σ 1.5 m per coordinate; no fresh heading.',
+        'Unverified sky (1/32 directions missing): no estimate; not a modeled signal loss.',
     }
 end
 local function verify_signals()
     local examples=signal_examples()
-    ask(player,'signals',examples[1],examples[2],examples[3],examples[4],examples[5])
+    ask(player,'signals',(table.unpack or unpack)(examples))
 end
 verify_signals()
 ask(visitor,'signals','wagon you own')

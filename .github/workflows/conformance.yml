@@ -17,13 +17,24 @@ jobs:
           ref: 37290f938c5739dbeb6516455595b16559c3914b
           path: shared-spec
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          # Lore-only snapshot; keep the scientific conformance pin above unchanged.
+          ref: 6093bdbf5340dd95efe32a999c83f7b4052cfad4
+          path: shared-lore
+          sparse-checkout: fixtures/survey-landmark-catalog
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: sudo apt-get update && sudo apt-get install -y ${{ matrix.lua }}
       - run: bash -n tools/install-server-linux.sh
       - run: python -m pip install -r shared-spec/requirements.txt
-      - run: python tools/conformance.py --spec shared-spec --lua ${{ matrix.lua }} --output results.json
+      - run: >-
+          python tools/conformance.py --spec shared-spec --lua ${{ matrix.lua }}
+          --landmark-catalog shared-lore/fixtures/survey-landmark-catalog/0.1.0/catalog.json
+          --output results.json
       - uses: actions/upload-artifact@v4
         with:
           name: conformance-${{ matrix.lua }}

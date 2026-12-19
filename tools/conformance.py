@@ -53,6 +53,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--spec", type=Path, required=True)
     parser.add_argument("--lua", default="lua5.1")
+    parser.add_argument("--landmark-catalog", type=Path,
+                        help="Pinned shared survey-landmark catalog used by the story command check")
     parser.add_argument("--output", type=Path, default=Path("results.json"))
     parser.add_argument("--camera-output", type=Path, default=Path("camera-results.json"))
     parser.add_argument("--facade-output", type=Path, default=Path("facade-results.json"))
@@ -340,7 +342,8 @@ def main():
     run(args.lua, str(ROOT / "tests/calibration.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/facades.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/hud_boundary.lua"), str(resource))
-    run(args.lua, str(ROOT / "tests/story_boundary.lua"), str(resource))
+    landmark_args = [str(args.landmark_catalog.resolve())] if args.landmark_catalog else []
+    run(args.lua, str(ROOT / "tests/story_boundary.lua"), str(resource), *landmark_args)
     run(args.lua, str(ROOT / "tests/drainage.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/sidewalk.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/optional_sidewalk.lua"), str(resource),

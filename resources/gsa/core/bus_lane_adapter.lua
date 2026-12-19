@@ -39,3 +39,13 @@ function A.read(frame,world,hour,minute)
     return {east_m=e,north_m=n,in_lane=GSA.bus_lane.contains(ref),window_open=GSA.bus_lane.is_open(time),
         location_and_time_pass=qualified,reason=reason}
 end
+
+-- Horizontal offsets relative to the declared starting frame, not GPS,
+-- turn-by-turn routing, or a world-space San Andreas checkpoint.
+function A.waypoint_offset(frame,world,label)
+    local target=GSA.bus_lane.reference_waypoint(label)
+    if not target then return nil,'unknown_bus_stop' end
+    local ref=A.to_reference(frame,world)
+    if not ref then return nil,'invalid_route_sample' end
+    return {id=target.id,east_m=target.centerline_east_m-ref[1],north_m=target.centerline_north_m-ref[2]}
+end

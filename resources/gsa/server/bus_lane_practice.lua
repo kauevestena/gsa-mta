@@ -21,16 +21,16 @@ local function show(player,plan,vehicle)
     tell(player,string.format('From the corner: %.1f m east / %.1f m north. Lane and clock check only; no images or credit.',
         view.east_m,view.north_m))
 end
-addCommandHandler(cmd,function(player,_,action)
+addCommandHandler(cmd,function(player,_,action,label)
     if not isElement(player) or getElementType(player)~='player' then return end
     if action=='cancel' then
         plans[player]=nil
         tell(player,'Modeled lane cleared.')
         return
     end
-    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy' and action~='stops') then
+    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy' and action~='stops' and action~='waypoint') then
         tell(player,'In your owned survey wagon on a clear, level outdoor site, use /'..cmd..' start.')
-        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops or cancel. No campaign credit.')
+        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint or cancel. No campaign credit.')
         return
     end
     local vehicle=is_driver(player)
@@ -82,6 +82,21 @@ addCommandHandler(cmd,function(player,_,action)
     if action=='stops' then
         tell(player,'Stop inventory examples only: prepared photos, no delivery or campaign credit.')
         for _,example in ipairs(Rays.stop_examples()) do tell(player,example) end
+        return
+    end
+    if action=='waypoint' then
+        local offset,reason=A.waypoint_offset(plan.frame,position(vehicle),label)
+        if not offset then
+            if reason=='unknown_bus_stop' then
+                tell(player,'Use /'..cmd..' waypoint port-01 to port-03, or waterfront-01 to waterfront-03.')
+            else
+                tell(player,'The wagon position could not be read.')
+            end
+            return
+        end
+        tell(player,string.format('%s: opposite the sign, on the modeled centerline. From here: E %+.1f m, N %+.1f m.',
+            label,offset.east_m,offset.north_m))
+        tell(player,'Offsets use your original starting direction as north. No route or capture is set.')
         return
     end
     if action=='pose' then

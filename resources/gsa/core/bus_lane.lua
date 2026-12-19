@@ -35,6 +35,21 @@ function B.required_stop_ids()
     return ids
 end
 
+-- A parking reference on the modeled centerline opposite a stop, not
+-- the off-lane sign itself. This never qualifies a photo or a visit.
+function B.reference_waypoint(label)
+    for _,stop in ipairs(stops) do
+        local region,number=stop[1]:match('^bus_stop_(%l+)_(%d%d)$')
+        if label==region..'-'..number then
+            local leg=legs[region=='port' and 1 or 2]
+            if region=='port' then
+                return {id=stop[1],centerline_east_m=leg[1],centerline_north_m=stop[4]}
+            end
+            return {id=stop[1],centerline_east_m=stop[3],centerline_north_m=leg[2]}
+        end
+    end
+end
+
 local function finite(x)
     return type(x)=='number' and x==x and math.abs(x)<math.huge
 end

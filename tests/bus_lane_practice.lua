@@ -58,13 +58,21 @@ function outputChatBox(line,p) lines[#lines+1]={p,line} end
 function addCommandHandler(k,f) handlers[k]=f end
 function addEventHandler(k,_,f) events[k]=f end
 dofile(resource..'/server/bus_lane_practice.lua')
-local function ask(p,verb,...)
+local function ask_command(p,verb,label,...)
     local before=#lines
-    handlers.gsabuslane(p,'gsabuslane',verb)
+    handlers.gsabuslane(p,'gsabuslane',verb,label)
     local got=''
     for i=before+1,#lines do assert(lines[i][1]==p); got=got..' '..lines[i][2] end
     for _,phrase in ipairs({...}) do assert(got:find(phrase,1,true),got..' lacked '..phrase) end
 end
+local function ask(p,verb,...)
+    ask_command(p,verb,nil,...)
+end
+local function waypoint(p,label,...)
+    ask_command(p,'waypoint',label,...)
+end
+waypoint(visitor,'port-02','wagon you own')
+waypoint(player,'port-02','start first')
 ask(visitor,'start','wagon you own')
 player.seat=1; ask(player,'start','wagon you own'); player.seat=0
 player.interior=1; ask(player,'start','outdoors'); player.interior=0
@@ -73,6 +81,31 @@ ask(player,'accuracy','start first')
 ask(player,'check','start first')
 ask(player,'start','230 m ahead','inside the modeled lane','window open','no images or credit')
 ask(player,'start','Cancel the existing')
+waypoint(player,'port-02','opposite the sign','E +0.0 m, N +170.0 m','No route or capture is set.')
+waypoint(player,'not-a-stop','port-01 to port-03','waterfront-01 to waterfront-03')
+local valid_waypoints={
+    {'port-01',0,130},{'port-02',0,170},{'port-03',0,210},
+    {'waterfront-01',130,0},{'waterfront-02',170,0},{'waterfront-03',210,0},
+}
+for _,w in ipairs(valid_waypoints) do
+    local delta=assert(A.waypoint_offset(frame,at(0,0),w[1]))
+    assert(delta.east_m==w[2] and delta.north_m==w[3])
+    local opposite=assert(A.to_reference(frame,at(w[2],w[3])))
+    assert(GSA.bus_lane.contains(opposite))
+end
+local _,bad=A.waypoint_offset(frame,at(0,0),'port-04')
+assert(bad=='unknown_bus_stop')
+local _,bad_pos=A.waypoint_offset(frame,{0/0,0,0},'port-01')
+assert(bad_pos=='invalid_route_sample')
+wagon.point=at(1,130)
+waypoint(player,'port-02','E -1.0 m, N +40.0 m')
+wagon.point=at(210,2)
+hour,minute=16,0
+waypoint(player,'waterfront-03','E +0.0 m, N -2.0 m','No route or capture is set.')
+ask(player,'check','window closed')
+hour,minute=10,0; wagon.point=at(0,0)
+print('GSA_MTA_BUS_LIVE_REFERENCE_WAYPOINTS_PASS')
+
 ask(player,'pose','heading 0.0°','not a GNSS estimate or a photo')
 local function signal_examples()
     return {

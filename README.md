@@ -114,7 +114,7 @@ Use `/gsalandmarks old-center`, `port`, `waterfront` or `serra` for the eight or
 
 Use `/gsaprojection <card> [en|pt]` to read the original projection cards. For example, `/gsaprojection utm pt` shows the Portuguese title, application and distortion. Try `/gsaprojection` for all six names. This is reference text only: it does not collect a card, change the survey frame, grant rewards, or advance the campaign.
 
-Use `/gsageopedia frame`, `/gsageopedia heights pt`, or `/gsageopedia checks` for the fictional local frame, a two-point height example, or independent checks. The notes do not reveal mission checkpoints, start a survey, or change progress.
+Use `/gsageopedia frame`, `/gsageopedia heights pt`, `/gsageopedia checks`, or `/gsageopedia coverage` for the fictional local frame, a two-point height example, independent checks, or provisional versus official photo coverage. The notes do not reveal mission checkpoints, start a survey, or change progress.
 
 ## Bus Corridor clock check (training only)
 

@@ -3,6 +3,14 @@ local notes = assert(io.open(assert(arg[2]), 'rb'))
 local source = notes:read('*a')
 notes:close()
 dofile(resource .. '/core/codec.lua')
+local evidence_file = assert(io.open(assert(arg[3]), 'rb'))
+local evidence = GSA.codec.decode(evidence_file:read('*a'))
+evidence_file:close()
+assert(evidence.suite == 'hist-01-image-coverage/0.1.0')
+local witness = assert(evidence.probes['area-passes-id-missing'])
+assert(witness.coverage_passed and not witness.all_facades_passed)
+assert(witness.covered_area_m2 == 304 and witness.missing_facade_ids[1] == 'facade_20')
+
 dofile(resource .. '/core/science.lua')
 local player, parked, chat, handler = {}, {}, {}, nil
 function isElement(x) return x == player or x == parked end
@@ -61,9 +69,17 @@ for _, lang in ipairs({'en','pt-BR'}) do
     title = chat[1]:match('^%[GSA Geopédia%] (.+)$')
     assert(source:find(title,1,true))
     contains(3,lang == 'en' and 'cannot also count' or 'não pode ser')
+    command('coverage', lang, 4)
+    title = chat[1]:match('^%[GSA Geopédia%] (.+)$')
+    assert(source:find(title, 1, true))
+    contains(3, ('%d/80'):format(witness.covered_cell_count))
+    contains(3, ('%d%%'):format(math.floor(witness.coverage_fraction * 100 + 0.5)))
+    contains(3, ('%d/20'):format(witness.observed_facade_count))
+    contains(4, lang == 'en' and 'check fails' or 'exigidas falha')
+
 end
 assert(observed.heights == 4 and observed.engine == 8)
-command(nil,nil,1); contains(1, 'frame|heights|checks')
+command(nil,nil,1); contains(1, 'frame|heights|checks|coverage')
 command('frame','es',1); contains(1, '[en|pt]')
 command('unknown','en',1); contains(1, '[en|pt]')
 chat = {}
@@ -71,3 +87,4 @@ handler(false,'gsageopedia','frame')
 handler(parked,'gsageopedia','heights')
 assert(#chat == 0)
 print('GSA_MTA_SURVEY_GEOPEDIA_PASS')
+print('GSA_MTA_GEOPEDIA_FIELD_COVERAGE_PASS')

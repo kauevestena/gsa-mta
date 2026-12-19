@@ -14,6 +14,7 @@ local function evaluate()
 end
 
 assert(W.inspect(survey).next_position[1] == 43 and W.inspect(survey).next_control[1] == 18)
+assert(W.inspect(survey).width_rmse_m == nil and W.inspect(survey).curb_height_rmse_m == nil)
 assert(shoot(1, 1, 20).reason == 'motion_blur')
 for index = 1, 7 do
     assert(shoot(index, 1).pixel and shoot(index, 2).pixel)
@@ -25,6 +26,7 @@ survey.redacted_through = #survey.exposures
 local raw = W.inspect(survey)
 assert(raw.feature_count == 8 and raw.check_pairs == 8 and raw.valid_image_fraction == 16 / 17)
 assert(math.abs(raw.relative_rmse_m - math.sqrt((0.48^2 + 0.10^2) / 2)) < 1e-10)
+assert(math.abs(raw.width_rmse_m - 0.48) < 1e-10 and math.abs(raw.curb_height_rmse_m - 0.10) < 1e-10)
 assert(evaluate().reason == 'relative_rmse')
 
 assert(shoot(0, 1).pixel and shoot(0, 2).pixel)
@@ -33,6 +35,7 @@ survey.redacted_through = #survey.exposures
 survey = W.restore(J.decode(J.encode(survey)))
 local bundle = W.build(survey)
 local report = W.report(survey, J.decode(J.encode(bundle)))
+assert(report.width_rmse_m < 1e-9 and report.curb_height_rmse_m < 1e-9)
 assert(report.relative_rmse_m < 1e-9 and report.check_pairs == 8 and W.evaluate(report).status == 'approved')
 assert(math.abs(bundle.inventory[1].width_m - 1.9) < 1e-9)
 assert(math.abs(bundle.inventory[1].curb_height_m - 0.11) < 1e-9)

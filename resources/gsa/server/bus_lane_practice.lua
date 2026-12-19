@@ -154,7 +154,10 @@ local function show_framing(player,labels)
         tell(player,string.format('%s · %s panorama face',name,face))
     end
 end
-local function compare_framing(player,saved,view,labels,frame,world)
+local function stop_label(id)
+    return (id:gsub('^bus_stop_',''):gsub('_','-'))
+end
+local function compare_framing(player,saved,view,labels,frame,world,rays)
     local east,north=view.east_m-saved.east_m,view.north_m-saved.north_m
     local separation=math.sqrt(east*east+north*north)
     tell(player,string.format('From the remembered framing: E %+.1f m / N %+.1f m; horizontal separation %.1f m.',
@@ -169,7 +172,7 @@ local function compare_framing(player,saved,view,labels,frame,world)
         elseif reference[id] then group=remembered_only
         elseif current[id] then group=current_only
         else group=missing end
-        group[#group+1]=id:gsub('^bus_stop_',''):gsub('_','-')
+        group[#group+1]=stop_label(id)
     end
     if #shared==0 then tell(player,'No modeled stop is visible in both framings.')
     else tell(player,'Modeled stops in both framings: '..table.concat(shared,', ')..'.') end
@@ -189,6 +192,18 @@ local function compare_framing(player,saved,view,labels,frame,world)
             tell(player,string.format('Closest unframed stop: %s centerline · E %+.1f m / N %+.1f m.',
                 nearest,offset.east_m,offset.north_m))
             tell(player,'Straight-line reference offsets only; follow safe ground. No radar dot or route is set.')
+        end
+    end
+    -- The angle check needs two separated wagon positions, not just a
+    -- different panorama face caused by turning the same wagon in place.
+    if separation>1e-9 then
+        for _,id in ipairs(GSA.bus_lane.required_stop_ids()) do
+            if reference[id] and current[id] then
+                local angle=GSA.bus_reference_sweep.practice_pair_angle((saved.rays or {})[id],(rays or {})[id])
+                local result=angle and string.format("%.1f° acute angle; forward rays pass the practice geometry check.",angle)
+                    or "No modeled face pair passes the shared acute-angle and forward-ray rule."
+                tell(player,stop_label(id)..' · '..result)
+            end
         end
     end
     tell(player,'A different face at the same point is not a wider baseline. Planning only; no image quality or credit.')
@@ -313,16 +328,16 @@ addCommandHandler(cmd,function(player,_,action,label)
         local sec=hour*3600+minute*60
         local motion=M.read(plan.frame,getElementMatrix(vehicle,false),{getElementVelocity(vehicle)},sec)
         if not motion then tell(player,'The vehicle pose or motion could not be read.'); return end
-        local labels=GSA.bus_reference_sweep.preview_clear_reference(motion,sec)
+        local labels,_,rays=GSA.bus_reference_sweep.preview_clear_reference(motion,sec,action=='snapshot')
         if not labels then tell(player,'The reference panorama could not be projected.'); return end
         if compare then
-            compare_framing(player,plan.last_framing,view,labels,plan.frame,world)
+            compare_framing(player,plan.last_framing,view,labels,plan.frame,world,rays)
             return
         end
         if action=='snapshot' then
-            -- One temporary framing result per plan. No pose, images, quality
-            -- evidence, account data, or campaign submission is stored.
-            plan.last_framing={hour=hour,minute=minute,east_m=view.east_m,north_m=view.north_m,labels=labels}
+            -- One temporary clear-scene framing/ideal ray set per plan.
+            -- No photos, quality evidence, account data or submission.
+            plan.last_framing={hour=hour,minute=minute,east_m=view.east_m,north_m=view.north_m,labels=labels,rays=rays}
             tell(player,'Simulated framing remembered for this practice only. No real obstructions, images or credit.')
         else
             tell(player,'Clear-scene reference preview from this wagon pose. No real obstructions, images or credit.')

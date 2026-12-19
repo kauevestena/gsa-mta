@@ -12,6 +12,7 @@ assert(witness.coverage_passed and not witness.all_facades_passed)
 assert(witness.covered_area_m2 == 304 and witness.missing_facade_ids[1] == 'facade_20')
 
 dofile(resource .. '/core/science.lua')
+dofile(resource .. '/core/camera.lua')
 local player, parked, chat, handler = {}, {}, {}, nil
 function isElement(x) return x == player or x == parked end
 function getElementType(x) return x == player and 'player' or 'vehicle' end
@@ -38,6 +39,19 @@ end
 local S = GSA.science
 local engine, heights = S.to_engine, S.heights
 local observed = {engine = 0, heights = 0}
+local triangulate = GSA.camera.triangulate
+local camera_calls = 0
+function GSA.camera.triangulate(a,b)
+    camera_calls = camera_calls + 1
+    local value, reason = triangulate(a,b)
+    if camera_calls % 2 == 1 then
+        assert(not value and reason == 'coincident_views')
+    else
+        assert(value and math.abs(value.enu_m[1]) < 1e-10 and math.abs(value.enu_m[2]) < 1e-10
+            and math.abs(value.enu_m[3]) < 1e-10 and value.ray_separation_m < 1e-10)
+    end
+    return value, reason
+end
 function S.to_engine(p)
     observed.engine = observed.engine + 1
     return engine(p)
@@ -90,11 +104,18 @@ for _, lang in ipairs({'en','pt-BR'}) do
     contains(4, lang == 'en' and 'width 2.50 m, height -0.15 m. Error 0.212 m exceeds 0.20 m.' or
         'largura 2,50 m, altura -0,15 m. Erro 0,212 m supera 0,20 m.')
     contains(5, lang == 'en' and 'would not approve' or 'não basta')
+    command('parallax', lang, 5)
+    contains(2, '0/1')
+    contains(3, '0/1')
+    contains(4, '3 m')
+    contains(4, '1/1')
+    contains(5, '5°')
+    contains(5, lang == 'en' and 'in front of both' or 'à frente das duas')
 
 
 end
-assert(observed.heights == 4 and observed.engine == 8)
-command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative')
+assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
+command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax')
 command('frame','es',1); contains(1, '[en|pt]')
 command('unknown','en',1); contains(1, '[en|pt]')
 chat = {}
@@ -105,3 +126,4 @@ print('GSA_MTA_SURVEY_GEOPEDIA_PASS')
 print('GSA_MTA_GEOPEDIA_FIELD_COVERAGE_PASS')
 print('GSA_MTA_GEOPEDIA_OVERLAP_PASS')
 print('GSA_MTA_GEOPEDIA_SIDEWALK_RELATIVE_PASS 2')
+print('GSA_MTA_GEOPEDIA_CAMERA_PARALLAX_PASS 3')

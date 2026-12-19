@@ -1,5 +1,5 @@
 -- Read-only Geopédia examples, reconciled with the shared reference.
-local S = GSA.science
+local S, Camera = GSA.science, GSA.camera
 local A = {500000, 7400000, 112.5}
 local B = {500100, 7400200, 112.5}
 local language = {en = 'en', ['en-us'] = 'en', pt = 'pt', ['pt-br'] = 'pt'}
@@ -42,6 +42,18 @@ local text = {
             'Exemplo preparado de HIST-01: 76/80 células (95%), mas só 19/20 fachadas têm evidência fotográfica válida.',
             'A área passa; a verificação de fachadas exigidas falha. Nenhum resultado isolado aprova o contrato.'},
     },
+    parallax = {
+        en = {'Two Views and Parallax',
+            'First view: 0/1 points. A single ray gives a direction, not a distance.',
+            'Same camera position: %d/1 points. Another photo does not add a new angle.',
+            'Move 3 m sideways: %d/1 points. The forward rays meet at a usable angle.',
+            'Use the smaller angle between sight lines (at least 5°). The point must be in front of both cameras.'},
+        pt = {'Duas Vistas e Paralaxe',
+            'Primeira vista: 0/1 pontos. Um único raio dá a direção, mas não a distância.',
+            'Mesma posição da câmera: %d/1 pontos. Outra foto não acrescenta um novo ângulo.',
+            'Mova 3 m para o lado: %d/1 pontos. Os raios se cruzam à frente, com ângulo suficiente.',
+            'Use o menor ângulo entre as visadas (pelo menos 5°). O ponto deve estar à frente das duas câmeras.'},
+    },
     relative = {
         en = {'Sidewalk Width and Curb Height',
             'Width is horizontal. Signed curb height is the top elevation minus the foot elevation.',
@@ -75,6 +87,20 @@ end
 
 local function tell(player, line)
     outputChatBox('[GSA Geopédia] ' .. line, player)
+end
+
+-- Same invented drain example as the OTA two-view lesson. The camera
+-- kernel checks its shared smaller-angle and forward-ray rules.
+local function show_parallax(player, lines)
+    local west = {origin = {-1.5,-5,1.4}, direction = {1.5,5,-1.4}}
+    local repeat_west = {origin = {-1.5,-5,1.4}, direction = {1.5,5,-1.4}}
+    local east = {origin = {1.5,-5,1.4}, direction = {-1.5,5,-1.4}}
+    local duplicate = Camera.triangulate(west, repeat_west)
+    local solved = Camera.triangulate(west, east)
+    tell(player, lines[2])
+    tell(player, lines[3]:format(duplicate and 1 or 0))
+    tell(player, lines[4]:format(solved and 1 or 0))
+    tell(player, lines[5])
 end
 
 -- Prepared source cases: gsa-spec 08d20057, fixtures/hist-03-relative-pairs/cases.json.
@@ -116,7 +142,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local key = topic and topic:lower()
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
-        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap|relative> [en|pt]')
+        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap|relative|parallax> [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -135,6 +161,8 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         tell(player, lines[2])
         tell(player, lines[3]:format(example_overlap(6), example_overlap(8), example_overlap(10)))
         tell(player, lines[4])
+    elseif key == 'parallax' then
+        show_parallax(player, lines)
     elseif key == 'relative' then
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' then

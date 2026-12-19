@@ -59,6 +59,18 @@ local function sameWorld(player, survey)
     return getElementDimension(player) == survey.dimension and getElementInterior(player) == survey.interior
 end
 
+local function showNextView(player, survey, report)
+    if not sameWorld(player, survey) then
+        tell(player, 'Return to the dimension and interior where you set the route.')
+        return
+    end
+    if not report.next_position then return end
+    local x, y, z = getElementPosition(player)
+    tell(player, string.format('Next %s view for %s: east offset %.1f m, north offset %.1f m, up offset %.1f m. /gsadraincapture',
+        report.next_side, report.next_feature_id, report.next_position[1] - x, report.next_position[2] - y,
+        report.next_position[3] - z))
+end
+
 function Story.showDrainage(player, campaign, account)
     local survey, reason = loadSurvey(account, campaign)
     if not survey then tell(player, reason); return end
@@ -75,13 +87,7 @@ function Story.showDrainage(player, campaign, account)
         tell(player, string.format('Independent 3D check RMSE %.3f m (%d checks).',
             report.absolute_rmse_m, report.checkpoint_count))
     end
-    if not sameWorld(player, survey) then
-        tell(player, 'Return to the dimension and interior where you set the route.')
-    elseif report.next_position then
-        local x, y = getElementPosition(player)
-        tell(player, string.format('Next %s view: east offset %.1f m, north offset %.1f m. /gsadraincapture',
-            report.next_side, report.next_position[1] - x, report.next_position[2] - y))
-    end
+    showNextView(player, survey, report)
     if report.feature_count >= math.ceil(D.target_count * 0.90) then
         tell(player, 'Review images with /gsadrainredact, then submit with /gsadraindeliver.')
     end
@@ -211,7 +217,11 @@ addCommandHandler('gsadraindeliver', function(player)
         tell(player, 'Delivery save failed. The survey is kept. Retry delivery.')
     elseif qc then
         tell(player, delivery_messages[qc.reason] or 'Drainage bundle failed quality checks.')
-        if qc.reason == 'image_quality' then showImageRecovery(player, report) end
+        if qc.reason == 'image_quality' then
+            showImageRecovery(player, report)
+        elseif qc.reason == 'missing_features' then
+            showNextView(player, survey, report)
+        end
     else
         tell(player, access_messages[outcome] or 'HIST-02 could not be delivered.')
     end

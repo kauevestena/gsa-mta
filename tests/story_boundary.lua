@@ -593,9 +593,29 @@ assert(not crew.account[drainage_survey_key])
 commands.gsastorystart(crew, 'gsastorystart', 'hist-02', 'ordinary')
 commands.gsadrainsite(crew)
 commands.gsastory(crew, 'gsastory', 'hist-02')
-assert(chat[#chat].message:find('Next west view', 1, true))
+assert(chat[#chat].message:find('Next west view for manhole_01: east offset -2.0 m, north offset 0.0 m, up offset 0.0 m.', 1, true), chat[#chat].message)
 crew.x = -2
 commands.gsadraincapture(crew)
+do
+    local before, saved = writes, crew.account[drainage_survey_key]
+    crew.z = 1.2
+    commands.gsastory(crew, 'gsastory', 'hist-02')
+    assert(chat[#chat].recipient == crew and chat[#chat].message:find(
+        'Next east view for manhole_01: east offset 4.0 m, north offset 0.0 m, up offset -1.2 m.', 1, true))
+    assert(writes == before and crew.account[drainage_survey_key] == saved)
+    crew.z = 0
+    commands.gsadrainredact(crew)
+    before, saved = writes, crew.account[drainage_survey_key]
+    commands.gsadraindeliver(crew)
+    assert(chat[#chat - 1].message:find('at least 11 of the 12 drains', 1, true))
+    assert(chat[#chat].recipient == crew and chat[#chat].message:find('Next east view for manhole_01', 1, true))
+    crew.dimension = 7
+    commands.gsadraindeliver(crew)
+    assert(chat[#chat].message:find('Return to the dimension and interior', 1, true))
+    assert(writes == before and crew.account[drainage_survey_key] == saved)
+    crew.dimension = 0
+end
+print('GSA_MTA_HIST02_NEXT_STATION_GUIDE_PASS')
 crew.x = 2
 commands.gsadraincapture(crew)
 assert(chat[#chat].message:find('Rain is starting', 1, true))

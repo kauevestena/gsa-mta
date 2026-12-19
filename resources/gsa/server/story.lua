@@ -62,6 +62,7 @@ function Story.start(player, variant, mission_id)
         local timer = GSA.drainage_calendar_session
         if timer and campaign.mission_id == 'HIST-02' and campaign.variant == 'ordinary' then
             campaign.drainage_calendar = timer.seed()
+            if not campaign.drainage_calendar then return 'save_failed' end
         end
         if not setAccountData(account, keys[campaign.mission_id], J.encode(campaign)) then return 'save_failed' end
         if timer and campaign.drainage_calendar then timer.attach(player, account, campaign.drainage_calendar) end
@@ -74,9 +75,15 @@ end
 function Story.storeDrainageCalendar(account, expected, value)
     local calendar = GSA.drainage_calendar
     if not calendar or not calendar.valid(expected) or not calendar.valid(value)
+        or value.version ~= expected.version
         or value.accepted_game_seconds ~= expected.accepted_game_seconds
         or value.elapsed.minute_ms ~= expected.elapsed.minute_ms
         or value.elapsed.real_online_ms < expected.elapsed.real_online_ms then return false end
+    if expected.version == 2 then
+        local delta = value.elapsed.real_online_ms - expected.elapsed.real_online_ms
+        local sampled = calendar.sample(expected, 0, delta)
+        if not sampled or sampled.rain_started_online_ms ~= value.rain_started_online_ms then return false end
+    end
     local current = readCampaign(account, 'HIST-02', 'ordinary')
     if not current or current.state ~= 'active' or current.variant ~= 'ordinary'
         or not calendar.valid(current.drainage_calendar)

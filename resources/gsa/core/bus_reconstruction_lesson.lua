@@ -50,3 +50,26 @@ function L.examples()
     for i,line in ipairs(cache) do lines[i]=line end
     return lines
 end
+
+-- Three separate check points, never used to fit or correct the estimates.
+function L.check_examples()
+    local truth={a={500902,7401030,100},b={500903,7401060,101},c={500900,7401090,102}}
+    local metric=GSA.bus_inventory.independent_check_accuracy
+    local function survey(east,up,include_third)
+        local estimated={}
+        for id,p in pairs(truth) do
+            if include_third or id~='c' then estimated[id]={p[1]+east,p[2],p[3]+up} end
+        end
+        return metric(truth,estimated)
+    end
+    local used,unavailable,insufficient=survey(0,0,false)
+    local _,boundary,accepted=survey(6,0,true)
+    local _,miss,passed=survey(6,3,true)
+    assert(unavailable==nil and not insufficient and accepted and not passed)
+    return {
+        string.format('%d matched surveyed points: not enough to report RMSE (need at least 3).',used),
+        string.format('Three points shifted 6 m east: 3D RMSE %.2f m. Meets the 6 m limit.',boundary),
+        string.format('Add a 3 m height bias: 3D RMSE %.2f m. Fails, even with every stop imaged.',miss),
+        'Keep surveyed check points out of the fit. Image coverage is a separate check.',
+    }
+end

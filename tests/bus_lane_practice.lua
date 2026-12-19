@@ -7,7 +7,7 @@ dofile(resource..'/core/bus_wagon_motion.lua')
 dofile(resource..'/core/bus_sky_replay.lua')
 dofile(resource..'/core/bus_gnss_observation.lua')
 dofile(resource..'/core/bus_signal_lesson.lua')
-for _,name in ipairs({'camera','panoramic_visibility','panoramic_quality','bus_reference_sweep','bus_reconstruction_lesson'}) do
+for _,name in ipairs({'camera','panoramic_visibility','panoramic_quality','bus_reference_sweep','bus_inventory','bus_reconstruction_lesson'}) do
     dofile(resource..'/core/'..name..'.lua')
 end
 local A=GSA.bus_lane_adapter
@@ -69,6 +69,7 @@ ask(visitor,'start','wagon you own')
 player.seat=1; ask(player,'start','wagon you own'); player.seat=0
 player.interior=1; ask(player,'start','outdoors'); player.interior=0
 wagon.vx=0.02; ask(player,'start','Stop on a clear'); wagon.vx=0
+ask(player,'accuracy','start first')
 ask(player,'check','start first')
 ask(player,'start','230 m ahead','inside the modeled lane','window open','no images or credit')
 ask(player,'start','Cancel the existing')
@@ -99,6 +100,13 @@ ask(visitor,'rays','wagon you own')
 local returned=GSA.bus_reconstruction_lesson.examples()
 returned[1]='tampered local presentation'
 assert(GSA.bus_reconstruction_lesson.examples()[1]~=returned[1])
+ask(player,'accuracy','prepared coordinates, no delivery or campaign credit',
+    '2 matched surveyed points: not enough to report RMSE',
+    '3D RMSE 6.00 m. Meets the 6 m limit.',
+    '3D RMSE 6.71 m. Fails, even with every stop imaged.',
+    'Keep surveyed check points out of the fit.')
+ask(visitor,'accuracy','wagon you own')
+print('GSA_MTA_BUS_INDEPENDENT_CHECK_LESSON_PASS')
 print('GSA_MTA_BUS_RECONSTRUCTION_LESSON_PASS')
 
 

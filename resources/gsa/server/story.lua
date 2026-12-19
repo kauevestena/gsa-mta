@@ -338,10 +338,11 @@ local followups = {
 
 local unavailable_chapters = {
     ['HIST-05'] = {title = 'Bus Corridor', brief = {
-        'Original City Hall assignment: survey six blue bus-stop signs along the marked lanes in the Port and Waterfront. Use a car with panoramic cameras.',
-        'Initialize navigation, then make six-face panoramas from separated positions between 10:00 and before 16:00. Offload the observations for Office review.',
-        'The intermediate Office inventory checks all six stops, at least 90% usable stop photos, independent checks within 6 m RMSE, privacy redaction and valid format.',
-        'This is the original briefing, not a playable route or the full corridor delivery. Use /gsasurveywindow to check the clock.'
+        'Mestre Bastos: Original City Hall assignment: survey six blue bus-stop signs along the marked lanes in the Port and Waterfront. Use a car with panoramic cameras.',
+        'Dona Clara: Initialize navigation before collecting images. Survey between 10:00 and before 16:00; check the clock with /gsasurveywindow.',
+        'Arnaldo: Collect six-face panoramas from separated positions, then offload the observations for Office review.',
+        'Inspector Bia: The intermediate Office inventory needs all six stops, 90% usable stop photos, 6 m RMSE or better, privacy redaction and valid format.',
+        'Mestre Bastos: Original approval opens Kombi purchase at 20 City Hall reputation. This briefing is not a playable route or the full corridor delivery.'
     }},
     ['HIST-06'] = {title = 'The Harbor Tunnel', brief = {
         'Original assignment: scan the 200 m Port tunnel with Kombi LiDAR. There are no GNSS fixes under the roof.',

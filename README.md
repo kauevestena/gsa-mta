@@ -114,6 +114,8 @@ Use `/gsalandmarks old-center`, `port`, `waterfront` or `serra` for the eight or
 
 Use `/gsaprojection <card> [en|pt]` to read the original projection cards. For example, `/gsaprojection utm pt` shows the Portuguese title, application and distortion. Try `/gsaprojection` for all six names. This is reference text only: it does not collect a card, change the survey frame, grant rewards, or advance the campaign.
 
+Use `/gsageopedia frame`, `/gsageopedia heights pt`, or `/gsageopedia checks` for the fictional local frame, a two-point height example, or independent checks. The notes do not reveal mission checkpoints, start a survey, or change progress.
+
 ## Bus Corridor clock check (training only)
 
 After Act 1, `/gsastory hist-05` gives the next practice step based on the verified car quote and your career balance: paid City Hall work, purchase review, or deployment of a wagon you already own. Reading the briefing spends nothing and cannot start the mission.

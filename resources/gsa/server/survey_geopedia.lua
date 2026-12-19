@@ -94,6 +94,16 @@ local text = {
             'MapaFácil S/A: empresa concorrente que disputa os serviços de mapeamento.',
             'A associação do bairro é o contato legítimo para autorizar a coleta do contrato; não é uma facção.'},
     },
+    radio = {
+        en = {'Geodesy FM | Professor Helena',
+            'Reflections between glass-fronted buildings can distort GNSS readings. Check suspicious jumps before relying on the position.',
+            'The antenna and camera are in different places. As the vehicle turns, account for that calibrated separation.',
+            'A confirmed stop can give the filter a zero-velocity observation. A traffic signal alone does not prove the vehicle stopped.'},
+        pt = {'Geodésia FM | Professora Helena',
+            'Reflexos entre prédios envidraçados podem alterar leituras GNSS. Confira saltos suspeitos antes de confiar na posição.',
+            'A antena e a câmera ficam em lugares diferentes. Ao virar com o veículo, considere essa separação calibrada.',
+            'Uma parada confirmada pode fornecer ao filtro uma observação de velocidade zero. O semáforo sozinho não comprova a parada.'},
+    },
     checks = {
         en = {'Control Targets vs Independent Checkpoints',
             'Control observations fit the solution. Independent checks test it after fitting.',
@@ -170,7 +180,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local key = topic and topic:lower()
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
-        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap|relative|parallax|timing|factions> [en|pt]')
+        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio> [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -193,7 +203,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_parallax(player, lines)
     elseif key == 'relative' then
         show_relative(player, lines, selected == 'pt')
-    elseif key == 'coverage' or key == 'timing' or key == 'factions' then
+    elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

@@ -39,10 +39,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: kauevestena/gsa-spec
-          ref: 008e5640820e55d52a3666a536a43c981f670c19
+          ref: 90cc3cced3f12b4f1d4d33bfac39b08209d14db0
           path: shared-drainage
           sparse-checkout: |
             fixtures/hist-02-delivery-qc
+            fixtures/hist-02-drainage-layout
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -69,6 +70,9 @@ jobs:
       - run: >-
           ${{ matrix.lua }} tests/hist02_delivery_boundaries.lua resources/gsa
           shared-drainage/fixtures/hist-02-delivery-qc/cases.json
+      - run: >-
+          ${{ matrix.lua }} tests/hist02_original_layout.lua resources/gsa
+          shared-drainage/fixtures/hist-02-drainage-layout/layout.json
       - uses: actions/upload-artifact@v4
         with:
           name: conformance-${{ matrix.lua }}

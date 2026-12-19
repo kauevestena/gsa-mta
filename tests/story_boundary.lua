@@ -1044,6 +1044,16 @@ assert(avenue.account[hist04_key] == final_save and Shop.inspect(avenue).balance
     and avenue.account[scooter_key] == scooter_receipt and avenue.account[hist03_key] == sidewalk_save)
 print('PASS HIST-04 ride: scooter gate, glare recovery, relative controls, reconnect and one-time Act 1 closure')
 
+local function bus_practice_handoff(p, ...)
+    local before = #chat
+    local account_before, writes_before = GSA.codec.encode(p.account), writes
+    commands.gsastory(p, 'gsastory', 'hist-05')
+    assert(#chat == before + 6 and chat[before + 1].message:find('not playable in MTA yet.',1,true))
+    for i=before+1,#chat do assert(chat[i].recipient == p and #chat[i].message < 200) end
+    for _,word in ipairs({...}) do assert(chat[#chat].message:find(word,1,true),chat[#chat].message) end
+    assert(GSA.codec.encode(p.account) == account_before and writes == writes_before)
+end
+
 -- Match the original dealer without inventing or granting starting funds.
 local car_key='gsa.story.car.v1'
 local offered=assert(Shop.inspect(avenue,'car'))
@@ -1056,6 +1066,7 @@ assert(Shop.buy(avenue,'car')=='insufficient_funds' and not avenue.account[car_k
 assert(writes==before_car_purchase)
 commands.gsastoryshop(avenue)
 assert(chat[#chat].recipient==avenue and chat[#chat].message:find('Survey car: 4428 Coords. You need 3369 more Coords.',1,true))
+bus_practice_handoff(avenue,'4428 Coords','3369 more','/gsacitydrain offers')
 -- Run the same ten University contracts used by their independent
 -- boundary test, using its separate globals. Only the produced records
 -- are copied into this synthetic career; the production wallet verifies
@@ -1090,6 +1101,7 @@ for key,raw in pairs(uni_records) do
 end
 assert(n==10 and GSA.university_commission.earned(avenue.account).coords==3000)
 assert(Shop.inspect(avenue,'car').balance==4059 and Shop.buy(avenue,'car')=='insufficient_funds')
+bus_practice_handoff(avenue,'4428 Coords','369 more','/gsacitydrain offers')
 
 -- Same account finishes four genuinely verified City Hall routes from
 -- empty paid state, using capture/redact/offload/review/settle through
@@ -1141,6 +1153,7 @@ local verified=assert(GSA.drainage_commission.earned(avenue.account))
 assert(verified.coords==1242 and verified.city_hall_reputation==4)
 local exact=assert(Shop.inspect(avenue,'car'))
 assert(exact.price==4428 and exact.balance==5301 and exact.eligible and not exact.owned)
+bus_practice_handoff(avenue,'/gsastorybuy car','No purchase was made.')
 fail_write=true
 assert(Shop.buy(avenue,'car')=='save_failed' and not avenue.account[car_key])
 assert(Shop.inspect(avenue,'car').balance==5301)
@@ -1165,6 +1178,12 @@ assert(chat[#chat].message:find('Purchase not verified. Check /gsastoryshop befo
 getAccountData,setAccountData=read_ownership,exact_write
 local after=assert(Shop.inspect(avenue,'car'))
 assert(after.owned and after.price==4428 and after.balance==873)
+bus_practice_handoff(avenue,'Practice only','/gsastorycar','/gsabuslane start')
+local bus_start_chat,bus_start_writes=#chat,writes
+commands.gsastorystart(avenue,'gsastorystart','hist-05','calm')
+assert(#chat==bus_start_chat+1 and writes==bus_start_writes
+    and chat[#chat].message:find('not playable in MTA yet.',1,true))
+print('GSA_MTA_BUS_CAREER_HANDOFF_PASS')
 local paid=avenue.account[car_key] -- exact once across retries and reconnect
 assert(Shop.buy({account=avenue.account},'car')=='owned' and avenue.account[car_key]==paid)
 local old_id=#vehicles

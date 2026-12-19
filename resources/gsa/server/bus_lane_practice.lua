@@ -29,6 +29,25 @@ local function show_framing(player,labels)
         tell(player,string.format('%s · %s panorama face',name,face))
     end
 end
+local function compare_framing(player,saved,view,labels)
+    local east,north=view.east_m-saved.east_m,view.north_m-saved.north_m
+    local separation=math.sqrt(east*east+north*north)
+    tell(player,string.format('From the remembered framing: E %+.1f m / N %+.1f m; horizontal separation %.1f m.',
+        east,north,separation))
+    local reference,shared,names={},{},{}
+    for _,item in ipairs(saved.labels) do reference[item.target_id]=true end
+    for _,item in ipairs(labels) do
+        local id=item.target_id
+        if reference[id] and not shared[id] then
+            shared[id]=true
+            names[#names+1]=id:gsub('^bus_stop_',''):gsub('_','-')
+        end
+    end
+    table.sort(names)
+    if #names==0 then tell(player,'No modeled stop is visible in both framings.')
+    else tell(player,'Modeled stops in both framings: '..table.concat(names,', ')..'.') end
+    tell(player,'A different face at the same point is not a wider baseline. Planning only; no image quality or credit.')
+end
 addCommandHandler(cmd,function(player,_,action,label)
     if not isElement(player) or getElementType(player)~='player' then return end
     if action=='cancel' then
@@ -115,8 +134,13 @@ addCommandHandler(cmd,function(player,_,action,label)
         show_framing(player,saved.labels)
         return
     end
-    if action=='snapshot' and label~=nil then
-        tell(player,'Use /'..cmd..' snapshot to remember this framing, or snapshot last to review it.')
+    local compare=action=='snapshot' and label=='compare'
+    if compare and not plan.last_framing then
+        tell(player,'No reference snapshot yet. Remember one with /'..cmd..' snapshot first.')
+        return
+    end
+    if action=='snapshot' and label~=nil and not compare then
+        tell(player,'Use /'..cmd..' snapshot to remember this framing, snapshot last to review it, or snapshot compare.')
         return
     end
     if action=='preview' or action=='snapshot' then
@@ -130,6 +154,10 @@ addCommandHandler(cmd,function(player,_,action,label)
         if not motion then tell(player,'The vehicle pose or motion could not be read.'); return end
         local labels=GSA.bus_reference_sweep.preview_clear_reference(motion,sec)
         if not labels then tell(player,'The reference panorama could not be projected.'); return end
+        if compare then
+            compare_framing(player,plan.last_framing,view,labels)
+            return
+        end
         if action=='snapshot' then
             -- One temporary framing result per plan. No pose, images, quality
             -- evidence, account data, or campaign submission is stored.

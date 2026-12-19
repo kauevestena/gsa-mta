@@ -36,7 +36,7 @@ GSA.story_vehicles={riddenBy=function(p,profile)
     assert(profile=='car')
     return p.vehicle==p.owned and p.owned
 end}
-function isElement(p) return type(p)=='table' end
+function isElement(p) return type(p)=='table' and not p.destroyed end
 function getElementType(p) return 'player' end
 function getPedOccupiedVehicle(p) return p.vehicle end
 function getPedOccupiedVehicleSeat(p) return p.seat end
@@ -50,6 +50,24 @@ function getElementVelocity(v) return v.vx,0,0 end
 function getElementMatrix(v,legacy)
     assert(legacy==false)
     return {v.right or {0.6,0.8,0,0},v.forward,{0,0,v.up,0},{v.point[1],v.point[2],v.point[3],1}}
+end
+local blips={}
+local fail_dimension=false
+function createBlip(x,y,z,icon,size,r,g,b,a,order,distance,visible_to)
+    assert(icon==0 and size==2 and a==255 and distance==350 and visible_to==player)
+    local element={x=x,y=y,z=z,visible_to=visible_to}
+    blips[#blips+1]=element
+    return element
+end
+function setElementDimension(blip,dimension)
+    if fail_dimension then return false end
+    blip.dimension=dimension
+    return true
+end
+function destroyElement(blip)
+    assert(not blip.destroyed)
+    blip.destroyed=true
+    return true
 end
 function setAccountData() error('A practice cannot change the career') end
 function createVehicle() error('A practice cannot change the world') end
@@ -156,6 +174,45 @@ waypoint(player,'waterfront-03','E +0.0 m, N -2.0 m','No route or capture is set
 ask(player,'check','window closed')
 hour,minute=10,0; wagon.point=at(0,0)
 print('GSA_MTA_BUS_LIVE_REFERENCE_WAYPOINTS_PASS')
+
+local function mark(label,...)
+    ask_command(player,'marker',label,...)
+end
+ask_command(visitor,'marker','port-01','wagon you own')
+mark('not-a-stop','or clear')
+assert(#blips==0)
+for _,w in ipairs(valid_waypoints) do
+    mark(w[1],'private practice radar dot','not a mapped San Andreas road')
+    local blip=blips[#blips]
+    assert(not blip.destroyed and blip.dimension==4)
+    assert(#blips<2 or blips[#blips-1].destroyed)
+    local tol=1e-9
+    local expected=at(w[2],w[3])
+    assert(math.abs(blip.x-expected[1])<tol and math.abs(blip.y-expected[2])<tol and math.abs(blip.z-3.2)<tol)
+end
+local retained=blips[#blips]
+fail_dimension=true
+mark('port-01','unavailable')
+assert(blips[#blips].destroyed and not retained.destroyed)
+fail_dimension=false
+source=wagon; events.onElementDimensionChange(); source=nil
+assert(retained.destroyed)
+mark('port-02','private practice radar dot')
+source=player; events.onPlayerVehicleExit(wagon); source=nil
+assert(blips[#blips].destroyed)
+mark('waterfront-02','private practice radar dot')
+source=wagon; events.onElementDestroy(); source=nil
+assert(blips[#blips].destroyed)
+mark('waterfront-02','private practice radar dot')
+mark('clear','Practice radar dot cleared')
+assert(blips[#blips].destroyed)
+mark('port-03','private practice radar dot')
+source=player; events.onPlayerLogout(); source=nil
+assert(blips[#blips].destroyed)
+mark('port-03','start first')
+ask(player,'start','Modeled corner set')
+print('GSA_MTA_BUS_PRIVATE_RADAR_GUIDE_PASS')
+
 
 ask(player,'pose','heading 0.0°','not a GNSS estimate or a photo')
 local function signal_examples()

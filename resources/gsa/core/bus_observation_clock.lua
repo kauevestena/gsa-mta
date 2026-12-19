@@ -38,3 +38,20 @@ end
 function C.at_shutter(session,physical_time_s)
     return B.at_shutter(type(session)=='table' and session.recorder or nil,physical_time_s)
 end
+
+-- Offline reference observation only. Keep navigation quality from the
+-- matching inertial epoch without implying a delivery acceptance test.
+-- The physical input supplies rendered visibility, not the estimated pose.
+function C.reference_sweep(session,physical,second_of_day,occluded,environment)
+    if type(physical)~='table' then return nil,'physical_pose_required' end
+    local estimate,why=C.at_shutter(session,physical.time_s)
+    if not estimate then return nil,why end
+    local observation
+    observation,why=GSA.bus_reference_sweep.observe_at_calendar('car',physical,estimate,second_of_day,occluded,environment)
+    if not observation then return nil,why end
+    observation.navigation_quality={
+        last_gnss_age_s=estimate.last_gnss_age_s,
+        position_sigma_m=estimate.position_sigma_m,
+    }
+    return observation
+end

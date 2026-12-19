@@ -263,3 +263,72 @@ end
 assert(nfix==2 and outages==1 and missing==1 and inertial==76 and timeline.next_tick==81)
 assert(not Clock.at_shutter(timeline,.805)) -- no unrecorded physical pose
 print('GSA_MTA_BUS_RECORDED_CADENCE_PASS')
+
+-- The six-face reference capture can consume the exact cadence estimate,
+-- including GNSS age/sigma while coasting; that provenance does not score
+-- quality and does not enter visibility or replace the true exposure pose.
+local timed_rig=Clock.new()
+local captured={}
+local environment={}
+for _,face in ipairs(assert(GSA.camera.panoramic_rig('car'))) do
+    environment[face.id]={sun_angle_rad=1,base_clipping_fraction=0,lens_obstruction_fraction=0}
+end
+for tick=1,80 do
+    local t=tick*.01
+    local packet=nil
+    if tick==20 or tick==80 or tick==40 then
+        local q=assert(G.synthesize_from_sky_replay(t,physical.position_enu_m,ground,skyline(tick==40 and 3 or 32),errors))
+        packet={gnss=q,heading_observation=assert(G.synthesize_heading(t,math.pi/2,{1,0,0},q,0))}
+    end
+    assert(Clock.step(timed_rig,tick,imu,packet))
+    if tick==19 or tick%20==0 then
+        local capture=J.decode(J.encode(physical)); capture.time_s=t
+        if tick==19 then
+            local fail,why=Clock.reference_sweep(timed_rig,capture,36000,no_block,environment)
+            assert(not fail and why=='navigation_not_initialized')
+        else
+            local a=assert(Clock.reference_sweep(timed_rig,capture,36000,no_block,environment))
+            local v=assert(Clock.at_shutter(timed_rig,t))
+            assert(#a.faces==6 and a.second_of_day==36000)
+            assert(a.estimated_body_pose.time_s==t and J.encode(a.estimated_body_pose.position_enu_m)==J.encode(v.position_enu_m))
+            assert(J.encode(a.estimated_body_pose.position_enu_m)~=J.encode(capture.position_enu_m))
+            near(a.navigation_quality.last_gnss_age_s,(tick==20 or tick==80) and 0 or t-.2)
+            near(a.navigation_quality.position_sigma_m,v.position_sigma_m)
+            assert(a.navigation_quality.accepted==nil)
+            captured[tick]=a
+            if tick==60 then
+                local shifted=J.decode(J.encode(capture)); shifted.position_enu_m[2]=7401070
+                local other=assert(Clock.reference_sweep(timed_rig,shifted,57599,no_block,environment))
+                assert(J.encode(other.faces)~=J.encode(a.faces))
+                assert(J.encode(other.estimated_body_pose)==J.encode(a.estimated_body_pose))
+                assert(J.encode(other.navigation_quality)==J.encode(a.navigation_quality))
+                local fail,why=Clock.reference_sweep(timed_rig,capture,57600,no_block,environment)
+                assert(not fail and why=='survey_window_closed')
+                capture.time_s=t-.01
+                fail,why=Clock.reference_sweep(timed_rig,capture,36000,no_block,environment)
+                assert(not fail and why=='navigation_epoch_mismatch')
+            end
+        end
+    end
+end
+assert(J.encode(captured[20].faces)==J.encode(captured[40].faces))
+assert(J.encode(captured[40].faces)==J.encode(captured[60].faces))
+assert(captured[60].navigation_quality.position_sigma_m>captured[20].navigation_quality.position_sigma_m)
+assert(captured[80].navigation_quality.position_sigma_m<captured[60].navigation_quality.position_sigma_m)
+local R=GSA.bus_reference_sweep
+local ray,camera_face=nil,nil
+for _,face in ipairs(captured[60].faces) do
+    for _,feature in ipairs(face.features) do
+        if feature.target_id=='bus_stop_port_01' then
+            camera_face=face
+            ray=assert(R.estimated_ray(captured[60],face.sensor_id,feature.target_id))
+        end
+    end
+end
+assert(ray and camera_face and #ray.origin==3 and #ray.direction==3)
+local estimated=captured[60].estimated_body_pose
+local v=GSA.science.add(estimated.position_enu_m,GSA.science.rotate(estimated.body_to_map_xyzw,camera_face.lever_arm_body_m))
+local actual=GSA.science.add(physical.position_enu_m,GSA.science.rotate(physical.body_to_map_xyzw,camera_face.lever_arm_body_m))
+for k=1,3 do near(ray.origin[k],v[k]) end
+assert(J.encode(ray.origin)~=J.encode(actual))
+print('GSA_MTA_BUS_SHUTTER_NAVIGATION_PROVENANCE_PASS')

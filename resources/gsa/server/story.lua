@@ -345,6 +345,7 @@ local unavailable_chapters = {
         'Mestre Bastos: Original approval opens Kombi purchase at 20 City Hall reputation. This briefing is not a playable route or the full corridor delivery.'
     }},
     ['HIST-06'] = {title = 'The Harbor Tunnel', brief = {
+        'The University commissions the survey. Dona Clara leads the proposal, preparation and delivery; Arnaldo handles the discovery, and Inspector Bia the correction.',
         'Original assignment: scan the 200 m Port tunnel with Kombi LiDAR. There are no GNSS fixes under the roof.',
         'Record a zero-velocity update at each portal. Use protected LiDAR with calibrated mounting and recorded range observations.',
         'Original delivery calls for 90% of useful 2 m grid cells at 5 returns/m² or more, and mean density at least 5 returns/m².',

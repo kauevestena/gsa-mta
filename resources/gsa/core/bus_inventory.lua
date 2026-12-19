@@ -44,14 +44,8 @@ function I.scope(selected,faces)
         valid_image_fraction=fraction,valid_image_fraction_passed=#scoped>0 and fraction+1e-12>=.9}
 end
 
--- Replay selected reference-simulation faces through the existing Office
--- fraction only. Never return fabricated image receipts, masks or approval.
--- Caller IDs identify separate fixture shutter events; faces are addressed
--- as <sweep-id>/<sensor-id>. This is not a native or persisted adapter.
-function I.scope_reference(sweeps,selected)
-    if type(sweeps)~='table' or type(selected)~='table' then
-        return nil,'invalid_reference_selection'
-    end
+local function reference_index(sweeps)
+    if type(sweeps)~='table' then return nil,'invalid_reference_selection' end
     local references={}
     local sensors={'front','right','back','left','up','down'}
     for _,sweep in ipairs(sweeps) do
@@ -73,14 +67,32 @@ function I.scope_reference(sweeps,selected)
             end
             face_by_sensor[sensor]=face
         end
-        references[sweep.id]={faces=face_by_sensor,second_of_day=observation.second_of_day}
+        references[sweep.id]={faces=face_by_sensor,observation=observation,second_of_day=observation.second_of_day}
     end
+    return references
+end
+
+local function reference_face(references,id)
+    local sweep,sensor
+    if type(id)=='string' then sweep,sensor=id:match('^([%w_-]+)/([^/]+)$') end
+    local ref=references[sweep]
+    local face=ref and ref.faces[sensor]
+    return face,ref,sensor
+end
+
+-- Replay selected reference-simulation faces through the existing Office
+-- fraction only. Never return fabricated image receipts, masks or approval.
+-- Caller IDs identify separate fixture shutter events; faces are addressed
+-- as <sweep-id>/<sensor-id>. This is not a native or persisted adapter.
+function I.scope_reference(sweeps,selected)
+    if type(sweeps)~='table' or type(selected)~='table' then
+        return nil,'invalid_reference_selection'
+    end
+    local references,err=reference_index(sweeps)
+    if not references then return nil,err end
     local scoped_inputs={}
     for _,id in ipairs(selected) do
-        local sweep,sensor
-        if type(id)=='string' then sweep,sensor=id:match('^([%w_-]+)/([^/]+)$') end
-        local ref=references[sweep]
-        local face=ref and ref.faces[sensor]
+        local face,ref,sensor=reference_face(references,id)
         if not face then return nil,'unknown_reference_face' end
         if not scoped_inputs[id] then
             if type(face.technical_quality)~='table' or type(face.technical_quality.passed)~='boolean'
@@ -100,6 +112,36 @@ function I.scope_reference(sweeps,selected)
     end
     local result=I.scope(selected,scoped_inputs)
     result.source='original_reference_simulation'
+    return result
+end
+
+-- Reconstruct a required stop from a user-selected pair in the labeled
+-- simulator. This result is not a confirmed Office feature or a receipt.
+function I.reconstruct_reference_pair(sweeps,selected,first_id,second_id,target_id)
+    if type(selected)~='table' then return nil,'invalid_reference_selection' end
+    if not required_set[target_id] then return nil,'unknown_required_stop' end
+    if type(first_id)~='string' or type(second_id)~='string' then return nil,'unknown_reference_face' end
+    if first_id==second_id then return nil,'duplicate_reference_face' end
+    local references,err=reference_index(sweeps)
+    if not references then return nil,err end
+    local found_first,found_second=false,false
+    for _,id in ipairs(selected) do
+        if not reference_face(references,id) then return nil,'unknown_reference_face' end
+        found_first=found_first or id==first_id
+        found_second=found_second or id==second_id
+    end
+    if not found_first or not found_second then return nil,'reference_face_not_selected' end
+    local _,a_ref,a_sensor=reference_face(references,first_id)
+    local _,b_ref,b_sensor=reference_face(references,second_id)
+    local a,why=GSA.bus_reference_sweep.estimated_ray(a_ref.observation,a_sensor,target_id)
+    if not a then return nil,why,first_id end
+    local b,another=GSA.bus_reference_sweep.estimated_ray(b_ref.observation,b_sensor,target_id)
+    if not b then return nil,another,second_id end
+    local result,failure=GSA.camera.triangulate(a,b)
+    if not result then return nil,failure end
+    result.source='original_reference_simulation'
+    result.target_id=target_id
+    result.face_ids={first_id,second_id}
     return result
 end
 

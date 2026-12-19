@@ -206,3 +206,53 @@ assert(zero_orientation=='invalid_estimated_reference_pose')
 local _,unknown_sensor=R.estimated_ray(first,'camera-360-unknown',target)
 assert(unknown_sensor=='unknown_reference_face')
 print('GSA_MTA_BUS_ESTIMATED_RAY_PASS: separate estimated origin, exact pixel, and common-bias witness')
+
+-- Scope follows full selected face IDs, not just a target ID or any nearby
+-- unselected ray. No fixture approves, delivers or creates protected receipts.
+local pair={
+    {id='first',observation=first},{id='second',observation=second},
+    {id='glare',observation=glare},
+}
+local f='first/camera-360-left'
+local s='second/camera-360-left'
+local g='glare/camera-360-left'
+local function check(selected,one,two,required_stop)
+    return I.reconstruct_reference_pair(pair,selected,one,two,required_stop or target)
+end
+local function rejected(reason,bad_face,selected,one,two,target_id)
+    local result,why,id=check(selected,one,two,target_id)
+    assert(not result and why==reason and id==bad_face,tostring(why)..':'..tostring(id))
+end
+local projected=assert(check({f,f,s},f,s))
+assert(projected.source=='original_reference_simulation' and projected.target_id==target)
+assert(projected.face_ids[1]==f and projected.face_ids[2]==s)
+assert(projected.confirmed==nil and projected.status==nil and projected.receipt==nil)
+assert(norm(S.sub(projected.enu_m,witness.enu_m))<1e-8)
+assert(math.abs(projected.convergence_rad-witness.convergence_rad)<1e-10)
+assert(projected.ray_separation_m<1e-8)
+local reverse=assert(check({f,s},s,f))
+assert(norm(S.sub(projected.enu_m,reverse.enu_m))<1e-8)
+rejected('reference_face_not_selected',nil,{f,f},f,s)
+rejected('duplicate_reference_face',nil,{f,f,s},f,f)
+rejected('unknown_reference_face',nil,{f,s,'nonexistent/camera-360-left'},f,s)
+rejected('unknown_required_stop',nil,{f,s},f,s,'unrelated')
+rejected('reference_target_not_observed',f,{f,s},f,s,'bus_stop_waterfront_01')
+rejected('reference_capture_quality_rejected',g,{f,g,s},f,g)
+local original_time=second.second_of_day
+second.second_of_day=16*3600
+rejected('invalid_reference_observation',nil,{f,s},f,s)
+second.second_of_day=original_time
+
+local same={id='duplicate-view',observation=first}
+pair[#pair+1]=same
+local same_id='duplicate-view/camera-360-left'
+rejected('coincident_views',nil,{f,same_id},f,same_id)
+table.remove(pair)
+
+-- Poisoning a truth-looking field must not reveal or improve the output.
+first.physical_body_pose={position_enu_m={0,0,0}}
+second.physical_body_pose={position_enu_m={-7,-3,110}}
+assert(GSA.codec.encode(assert(check({f,s},f,s)))==GSA.codec.encode(projected))
+first.physical_body_pose=nil
+second.physical_body_pose=nil
+print('GSA_MTA_BUS_SELECTED_REFERENCE_PAIR_PASS')

@@ -150,4 +150,6 @@
     <script src="server/finale_practice.lua" type="server" />
     <script src="client/main.lua" type="client" />
     <script src="client/park_preview.lua" type="client" />
+    <script src="client/park_visual_frame.lua" type="client" />
+    <export function="parkArtControl" type="client" />
 </meta>

@@ -83,6 +83,15 @@ HARBOR_PROBE = """        for _, name in ipairs({'gsa_harbor_tunnel','gsa_harbor
         outputServerLog('GSA_HARBOR_NATIVE_SERVER PASS (no client or road contact)')
 """
 
+PARK_RESOURCES = ("gsa_park_course",)
+PARK_PROBE = """        local park = assert(getResourceFromName('gsa_park_course'))
+        assert(getResourceState(park) == 'running')
+        local parkroot = assert(getResourceRootElement(park))
+        assert(#getElementsByType('object', parkroot) == 0 and #getElementsByType('player') == 0)
+        outputServerLog('GSA_PARK_NATIVE_SERVER_REGISTRATION_PASS (no player or model mount)')
+"""
+
+
 # Executed with trusted system Python inside bwrap, before the binary. The
 # outer unshare creates the network namespace; bwrap mounts a fresh /proc.
 GUARD = """import fcntl, os, pathlib, socket, struct, sys
@@ -171,7 +180,7 @@ def copy_regular(archive, member, target, mode):
             shutil.copyfileobj(source, out)
 
 
-def prepare(archive_path, expected, scratch, *, harbor=False):
+def prepare(archive_path, expected, scratch, *, harbor=False, park=False):
     # Pin the same bytes that are inspected and copied (no second path read).
     with archive_path.open("rb") as source:
         blob = source.read(64 * 1024 * 1024 + 1)
@@ -203,7 +212,8 @@ def prepare(archive_path, expected, scratch, *, harbor=False):
     git_tree = subprocess.check_output(["/usr/bin/git", "-C", ROOT, "rev-parse", revision + "^{tree}"], text=True).strip()
     data = scratch / "deathmatch"
     resources = data / "resources"
-    source_names = ("gsa",) + (HARBOR_RESOURCES if harbor else ())
+    extra = HARBOR_RESOURCES if harbor else (PARK_RESOURCES if park else ())
+    source_names = ("gsa",) + extra
     for name in source_names:
         resource_path = f"resources/{name}"
         manifest = resource_manifest(git_tree, resource_path)
@@ -220,18 +230,18 @@ def prepare(archive_path, expected, scratch, *, harbor=False):
     (data / "logs").mkdir()
     (scratch / "home").mkdir()
     config = CONFIG
-    if harbor:
+    if extra:
         entries = "".join(f' <resource src="{name}" startup="1" protected="0"/>\n'
-                          for name in HARBOR_RESOURCES)
+                          for name in extra)
         config = CONFIG.replace(' <resource src="clock_probe"', entries + ' <resource src="clock_probe"')
     (data / "mtaserver.conf").write_text(config, encoding="utf-8")
     (data / "acl.xml").write_text(ACL, encoding="utf-8")
     (data / "banlist.xml").write_text("<banlist/>\n", encoding="utf-8")
     (probe / "meta.xml").write_text('<meta><script src="probe.lua" type="server"/></meta>\n', encoding="utf-8")
     probe_check = PROBE
-    if harbor:
+    if extra:
         anchor = "        local gsa = assert(getResourceFromName('gsa'))"
-        probe_check = PROBE.replace(anchor, HARBOR_PROBE + anchor, 1)
+        probe_check = PROBE.replace(anchor, (HARBOR_PROBE if harbor else PARK_PROBE) + anchor, 1)
     (probe / "probe.lua").write_text(probe_check, encoding="utf-8")
     print(f"GSA {revision}; local archive SHA-256 {expected}; {len(blob)} bytes", flush=True)
     return revision
@@ -272,14 +282,15 @@ def prepare_viaduct(scratch, spec, revision):
         "-- Wait for the separate Office replay to finish."), encoding="utf-8")
 
 
-def smoke(scratch, *, viaduct=False, harbor=False):
+def smoke(scratch, *, viaduct=False, harbor=False, park=False):
+    extra = HARBOR_RESOURCES if harbor else (PARK_RESOURCES if park else ())
     budget = 70 if viaduct else 25
     guard = GUARD.replace("'25s'", f"'{budget}s'")
-    if harbor:
-        # Independently verify that the two additional resources were mounted read-only.
+    if extra:
+        # Independently verify additional resources are mounted read-only.
         checks = "\n".join(
             f"need('ro' in mounts.get('/server/mods/deathmatch/resources/{name}', []), "
-            f"'{name} read-only mount')" for name in HARBOR_RESOURCES)
+            f"'{name} read-only mount')" for name in extra)
         guard = guard.replace("data = pathlib.Path", checks + "\ndata = pathlib.Path", 1)
     host_net, host_pid = [os.readlink("/proc/self/ns/" + ns) for ns in ("net", "pid")]
     engine, data = scratch / "engine", scratch / "deathmatch"
@@ -291,7 +302,7 @@ def smoke(scratch, *, viaduct=False, harbor=False):
         "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
         "--ro-bind", engine, "/server", "--bind", data, "/server/mods/deathmatch",
         "--ro-bind", data / "resources/gsa", "/server/mods/deathmatch/resources/gsa",
-        *[part for name in (HARBOR_RESOURCES if harbor else ())
+        *[part for name in extra
           for part in ("--ro-bind", data / "resources" / name, f"/server/mods/deathmatch/resources/{name}")],
         "--bind", scratch / "home", "/private-home",
         "--setenv", "HOME", "/private-home", "--setenv", "XDG_CONFIG_HOME", "/private-home/config",
@@ -302,13 +313,15 @@ def smoke(scratch, *, viaduct=False, harbor=False):
     result = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, errors="replace", timeout=budget + 10)
     print(result.stdout, end="")
-    required = ["GSA_CLOCK_GUARD PASS", f"Resources: {4 if harbor else 2} loaded, 0 failed", "GSA mobile mapping training loaded.",
+    required = ["GSA_CLOCK_GUARD PASS", f"Resources: {2 + len(extra)} loaded, 0 failed", "GSA mobile mapping training loaded.",
                 "GSA_CLOCK_NATIVE registered; no players", "GSA_CLOCK_NATIVE PASS (no player command invoked)",
                 "Server shutdown as requested by resource " + ("gsa" if viaduct else "clock_probe"),
                 "Server stopped!"] + [
                     "GSA_CLOCK_NATIVE " + case for case in CASES]
     if harbor:
         required.append("GSA_HARBOR_NATIVE_SERVER PASS (no client or road contact)")
+    if park:
+        required.append("GSA_PARK_NATIVE_SERVER_REGISTRATION_PASS (no player or model mount)")
     if viaduct:
         required += ["gsaviaductpractice registered on native server", "gsatunnelreview registered on native server", "gsatunnelstop registered on native server", "gsatunnelwalk registered on native server", "NATIVE_REVIEW_PENDING_1980",
                      "NATIVE_REVIEW_PROTECTED_2000", "NATIVE_REVIEW_SAME_CLOUD_CORRECTED"]
@@ -328,6 +341,8 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--harbor-preview", action="store_true",
                       help="also verify the committed Harbor asset kit, preview command and ground API")
+    mode.add_argument("--park-art-registration", action="store_true",
+                      help="load the optional art resource without any player or model mount")
     mode.add_argument("--viaduct-spec", type=Path,
                         help="run the separate native viaduct replay using this pinned gsa-spec checkout")
     args = parser.parse_args()
@@ -337,10 +352,10 @@ def main():
     try:
         with tempfile.TemporaryDirectory(prefix="gsa-native-clock-", dir=args.scratch.resolve(strict=True)) as path:
             scratch = Path(path)
-            revision = prepare(args.archive, args.sha256, scratch, harbor=args.harbor_preview)
+            revision = prepare(args.archive, args.sha256, scratch, harbor=args.harbor_preview, park=args.park_art_registration)
             if args.viaduct_spec:
                 prepare_viaduct(scratch, args.viaduct_spec, revision)
-            smoke(scratch, viaduct=args.viaduct_spec is not None, harbor=args.harbor_preview)
+            smoke(scratch, viaduct=args.viaduct_spec is not None, harbor=args.harbor_preview, park=args.park_art_registration)
     except subprocess.TimeoutExpired as err:
         if err.stdout:
             print(err.stdout.decode("utf-8", "replace"), end="")

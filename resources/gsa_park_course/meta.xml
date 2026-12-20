@@ -1,0 +1,10 @@
+<meta>
+    <info name="GSA Park Sprint visual kit" type="script" version="0.1.0"
+        description="Optional local visual model; nothing mounts on start." />
+    <min_mta_version client="1.6.0" />
+    <include resource="gsa" />
+    <script src="client.lua" type="client" />
+    <file src="assets/gsa_park_markings.dff" />
+    <export function="mountParkArt" type="client" />
+    <export function="unmountParkArt" type="client" />
+</meta>

@@ -150,6 +150,13 @@ jobs:
           path: shared-rain-protected-input
           sparse-checkout: fixtures/hist-08-original-protected-input
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 43806619fae0d639053a0d1b0007f45dd2873946
+          path: shared-rain-pending-trace
+          sparse-checkout: fixtures/hist-08-original-pending-trace
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -219,6 +226,9 @@ jobs:
       - run: >-
           ${{ matrix.lua }} tests/rain_protected_input.lua resources/gsa
           shared-rain-protected-input/fixtures/hist-08-original-protected-input/0.1.0
+      - run: >-
+          ${{ matrix.lua }} tests/rain_pending_trace.lua resources/gsa
+          shared-rain-pending-trace/fixtures/hist-08-original-pending-trace/0.1.0
       - uses: actions/upload-artifact@v4
         with:
           name: conformance-${{ matrix.lua }}

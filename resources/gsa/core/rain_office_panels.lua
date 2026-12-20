@@ -7,7 +7,7 @@ local HALF_WINDOW=0.8
 local ABSOLUTE_LIMIT,RELATIVE_LIMIT,RELATIVE_MIN=0.20,0.10,5
 
 function P.review(samples)
-    assert(#samples<=64,'panel practice requires a bounded witness')
+    assert(#samples<=256,'panel practice requires a bounded witness')
     local site=L.read()
     local _,_,road,tolerance=L.office_bounds(site)
     local in_support,unique,ids,keys={},{},{},{}

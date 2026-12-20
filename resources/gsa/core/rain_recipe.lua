@@ -35,7 +35,7 @@ local function inside_clip(p, clip)
     return true
 end
 
-local function review(raw, recipe, inside)
+local function review(raw, recipe, inside, include_points)
     assert(#raw <= 256, 'exhaustive rain review is for small fixtures only')
     assert(recipe == 'filtered' or recipe == 'unfiltered', 'unknown rain recipe')
     local retained, retained_ids, derived_ids = {}, {}, {}
@@ -46,17 +46,21 @@ local function review(raw, recipe, inside)
         end
     end
     local recipe_removed = #raw - #retained
+    local derived = include_points and {} or nil
     for _, point in ipairs(retained) do
-        if inside(point.position_enu_m) then derived_ids[#derived_ids+1] = point.id end
+        if inside(point.position_enu_m) then
+            derived_ids[#derived_ids+1] = point.id
+            if derived then derived[#derived+1] = point end
+        end
     end
     return {recipe = recipe, input_count = #raw, removed_by_recipe = recipe_removed,
-        retained_ids = retained_ids, derived_ids = derived_ids}, #retained - #derived_ids
+        retained_ids = retained_ids, derived_ids = derived_ids}, #retained - #derived_ids, derived
 end
 
 function R.review(raw, recipe, clip)
     return review(raw,recipe,function(p) return inside_clip(p,clip) end)
 end
 
-function R.review_original_office(raw, recipe, site)
-    return review(raw,recipe,function(p) return GSA.rain_reference_layout.office_contains(site,p) end)
+function R.review_original_office(raw, recipe, site, include_points)
+    return review(raw,recipe,function(p) return GSA.rain_reference_layout.office_contains(site,p) end,include_points)
 end

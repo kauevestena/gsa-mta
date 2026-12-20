@@ -60,7 +60,7 @@ function O.select(view)
     return result
 end
 
-function O.replay(view,recipe)
+local function replay(view,recipe,include_points)
     if recipe~='filtered' and recipe~='unfiltered' then return nil,invalid end
     local accepted=O.select(view)
     if not accepted then return nil,invalid end
@@ -75,11 +75,40 @@ function O.replay(view,recipe)
         end)
         if not ok then return nil,invalid end
         for _,p in ipairs(samples) do
-            points[#points+1]={id=p.id,position_enu_m={p.east,p.north,p.up},intensity=p.intensity}
+            points[#points+1]={id=p.id,position_enu_m={p.east,p.north,p.up},intensity=p.intensity,
+                time_s=p.time_s,number=p.number}
             passes[#passes+1]=item.pass
         end
     end
-    local report,clipped=Recipe.review_original_office(points,recipe,Layout.read())
+    local report,clipped,derived=Recipe.review_original_office(points,recipe,Layout.read(),include_points)
     return {available=true,batch_ids=accepted.batch_ids,source_passes=passes,report=report,clipped=clipped,
-        format_valid=#points>0}
+        format_valid=#points>0},derived
+end
+
+function O.replay(view,recipe)
+    local result,detail=replay(view,recipe,false)
+    if not result then return nil,detail end
+    return result
+end
+
+-- Cumulative read-only witness. The bounded replay cannot cover the full
+-- avenue, and this function never calls custody, campaign or settlement APIs.
+function O.review_office(view,recipe)
+    local result,derived=replay(view,recipe,true)
+    if not result then return nil,derived end
+    local density,panels,cloud_pass
+    if result.available then
+        density=GSA.rain_office_density.review(derived)
+        panels=GSA.rain_office_panels.review(derived)
+        cloud_pass=density.coverage_pass and density.mean_density_pass
+            and panels.absolute_status=='passed' and panels.relative_status=='passed'
+    end
+    local report=result.report
+    local closeout=assert(GSA.rain_office_closeout.review({
+        protected_batches=#result.batch_ids,eligible_raw_returns=report and report.input_count or 0,
+        retained_after_recipe=report and #report.retained_ids or 0,
+        inside_pavement=report and #report.derived_ids or 0,
+        cloud_pass=cloud_pass==true,filter_selected=recipe=='filtered',
+    }))
+    return {input=result,density=density,panels=panels,closeout=closeout}
 end

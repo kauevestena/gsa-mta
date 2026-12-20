@@ -243,6 +243,7 @@ jobs:
           ${{ matrix.lua }} tests/park_sprint_layout.lua resources/gsa
           shared-park-sprint-layout/fixtures/park-sprint-layout/0.1.0/layout.json
           shared-park-sprint-replay/fixtures/park-sprint-replay/0.1.0/cases.json
+      - run: ${{ matrix.lua }} tests/park_visual_control.lua resources/gsa
       - run: >-
           python tests/park_native_markings.py
           shared-park-sprint-layout/fixtures/park-sprint-layout/0.1.0/layout.json

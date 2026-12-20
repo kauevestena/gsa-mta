@@ -164,6 +164,13 @@ jobs:
           path: shared-rain-cumulative-office
           sparse-checkout: fixtures/hist-08-original-cumulative-office
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 1f6b7e2663604175e9567b9dfb7db8c680426c54
+          path: shared-rain-resume-settlement
+          sparse-checkout: fixtures/hist-08-original-resume-settlement
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -238,6 +245,10 @@ jobs:
           shared-rain-pending-trace/fixtures/hist-08-original-pending-trace/0.1.0
       - run: >-
           ${{ matrix.lua }} tests/rain_cumulative_office.lua resources/gsa
+          shared-rain-cumulative-office/fixtures/hist-08-original-cumulative-office/0.1.0
+      - run: >-
+          ${{ matrix.lua }} tests/rain_resume_rehearsal.lua resources/gsa
+          shared-rain-resume-settlement/fixtures/hist-08-original-resume-settlement/0.1.0
           shared-rain-cumulative-office/fixtures/hist-08-original-cumulative-office/0.1.0
       - uses: actions/upload-artifact@v4
         with:

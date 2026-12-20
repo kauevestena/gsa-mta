@@ -1,4 +1,4 @@
-local root,file=assert(arg[1]),assert(arg[2])
+local root,file,crop_file=assert(arg[1]),assert(arg[2]),assert(arg[3])
 dofile(root..'/core/codec.lua')
 dofile(root..'/core/rain_reference_layout.lua')
 local f=assert(io.open(file,'rb'))
@@ -32,6 +32,19 @@ end
 layout.pads[1][1]=0
 same(L.read().pads[1],fixture.upload_pads_enu_m[1])
 print('GSA_MTA_RAIN_ORIGINAL_LAYOUT_PASS 16')
+local crop_stream=assert(io.open(crop_file,'rb'))
+local crop=assert(GSA.codec.decode(assert(crop_stream:read('*a'))))
+assert(crop_stream:close())
+assert(crop.suite=='hist-08-original-office-crop/0.1.0' and crop.mission==fixture.mission)
+local lo,hi,road,tolerance=L.office_bounds(layout)
+same(lo,crop.bounds_east_north_m[1]); same(hi,crop.bounds_east_north_m[2])
+assert(road==crop.road_up_m and tolerance==crop.elevation_tolerance_m and #crop.probes==12)
+for _,probe in ipairs(crop.probes) do
+    assert(L.contains(layout,probe.point_enu_m)==probe.in_lane,probe.id)
+    assert(L.office_contains(layout,probe.point_enu_m)==probe.in_office_crop,probe.id)
+end
+print('GSA_MTA_RAIN_ORIGINAL_OFFICE_CROP_PASS 12')
+
 
 local guest,other,nonplayer = {},{},{}
 local lines,handler = {},nil
@@ -64,7 +77,13 @@ local pads=run(4,'layout','pads')
 has(pads,'pad 1 | E 501342 / N 7400836 / U 100'); has(pads,'pad 4 | E 501658')
 local panels=run(3,'layout','checks')
 has(panels,'99.69 m | 4 cm above road'); has(panels,'99.73 m | 8 cm above road'); has(panels,'99.77 m | 12 cm above road')
-has(run(1,'layout','bad'),'layout [pads|checks]')
+local office=run(3,'layout','office')
+has(office,'E 501350 to 501650; N 7400834 to 7400838')
+has(office,'within 0.40 m of the 99.65 m road'); has(office,'8 m approaches')
+has(office,'pads 2 and 3'); has(office,'no upload was reviewed')
+assert(run(3,'layout','office')==office)
+print('GSA_MTA_RAIN_ORIGINAL_OFFICE_CROP_PRACTICE_PASS')
+has(run(1,'layout','bad'),'layout [pads|checks|office]')
 has(run(1,'layout','pads','extra'),'[off|on]')
 assert(run(3,'layout')==overview)
 print('GSA_MTA_RAIN_ORIGINAL_LAYOUT_PRACTICE_PASS')

@@ -45,5 +45,6 @@ function Clock.new()
     end
     preview.pose = function() return actor.pose() end
     preview.score = function() return actor.score() end
+    preview.head = function() return actor.head() end
     return preview
 end

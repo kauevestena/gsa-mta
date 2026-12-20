@@ -76,6 +76,11 @@ for i, trace in ipairs(fixture.traces) do
         press('space',control[3]==1); press('a',control[4]==1); press('d',control[4]==-1)
         for _=1,control[1] do tick(dt) end
     end
+    text={}
+    paint()
+    local pitch,roll=active.head()
+    local expected=('Last head sample (pitch / roll): %+.1f° / %+.1f°'):format(pitch,roll)
+    assert(table.concat(text,'|'):find(expected,1,true))
     assert(active.score().state==trace.outcome.state)
     assert(math.abs(active.score().seconds-trace.outcome.seconds)<1e-9)
     assert(active.score().medal==trace.outcome.medal)
@@ -86,4 +91,5 @@ text={}; paint(); assert(#text==0)
 open(); dead=true; tick(dt)
 press('w',true); assert(blocked==before)
 text={}; paint(); assert(#text==0)
+print('GSA_MTA_PARK_PREVIEW_HEAD_DISPLAY_PASS')
 print('GSA_MTA_PARK_CLIENT_PREVIEW_PASS 2')

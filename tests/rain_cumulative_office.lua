@@ -91,3 +91,51 @@ local overflow={}; for i=1,7201 do overflow[i]=boundary[1] end
 assert(not Core.review_prepared(overflow,1,'filtered'))
 assert(not pcall(GSA.rain_recipe.review_original_office,overflow,'filtered',site))
 print('GSA_MTA_RAIN_CUMULATIVE_NEIGHBORS_PASS')
+
+-- The player sees the measured fixture outcomes without re-running the
+-- full scan on the server thread or reading anything about the player.
+local guest,second,ped={},{},{}
+local handler,inbox=nil,{}
+function addCommandHandler(name,cb) assert(name=='gsarainpractice' and not handler);handler=cb end
+function isElement(player) return player==guest or player==second or player==ped end
+function getElementType(player) return player==ped and 'ped' or 'player' end
+function outputChatBox(msg,to)
+    assert(to==guest or to==second)
+    assert(#msg<=256)
+    inbox[to]=inbox[to] or {}
+    table.insert(inbox[to],msg)
+end
+function getElementPosition() error('prepared comparison read a live position') end
+function getPlayerAccount() error('prepared comparison read an account') end
+function triggerClientEvent() error('prepared comparison triggered a live action') end
+Core.review_prepared=function() error('chat lesson recalculated the full review') end
+dofile(source..'/server/rain_practice.lua')
+handler(false,'gsarainpractice','layout','cumulative')
+handler(ped,'gsarainpractice','layout','cumulative')
+assert(next(inbox)==nil)
+handler(guest,'gsarainpractice','layout','cumulative')
+assert(not inbox[second] and #inbox[guest]==5)
+local function contains(row,part) assert(inbox[guest][row]:find(part,1,true),inbox[guest][row]) end
+local west=reports.west_offloaded
+local pending=reports.middle_still_pending
+local all_off=reports.full_filter_off
+local all_on=reports.full_same_batches_filter_on
+local function facts(row,report)
+    contains(row,string.format('%d raw, %d removed by the recipe, %d in pavement, %d/%d cells',
+        report.eligible_raw_returns,report.closeout.removed_by_recipe,report.inside_pavement,
+        report.density.covered,report.density.useful_cells))
+end
+assert(not reports.nothing_protected.closeout.report_available)
+contains(1,'No protected upload: no Office report')
+facts(2,west)
+assert(not west.cloud_pass); contains(2,'Geometry fails')
+contains(3,string.format('unchanged (%d raw, %d/%d cells)',
+    pending.eligible_raw_returns,pending.density.covered,pending.density.useful_cells))
+facts(4,all_off)
+assert(all_off.cloud_pass and not all_off.closeout.passed)
+contains(4,'Geometry passes but the report is not eligible')
+facts(5,all_on)
+assert(all_on.closeout.passed); contains(5,'does not submit or pay')
+handler(second,'gsarainpractice','layout','cumulative')
+assert(J.encode(inbox[second])==J.encode(inbox[guest]))
+print('GSA_MTA_RAIN_CUMULATIVE_OFFICE_PRACTICE_PASS')

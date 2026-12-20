@@ -241,9 +241,36 @@ local function practice_deadline(player, example)
     tell(player,'The Office attempt, not capture or upload, sets this time. Quality still must pass. Practice only; nothing is accepted or paid.')
 end
 
+local function practice_weather(player, example)
+    local weather=GSA.rain_weather_reference
+    if example=='start' then
+        local now,_,intensity=weather.start(75600)
+        local tomorrow=weather.start(75601)
+        tell(player,string.format('Start at 21:00 exactly and wait %d s. Start one second later and wait %d h 59 min 59 s to the next 21:00. Rain starts at intensity %.1f.',
+            now-75600,math.floor((tomorrow-75601)/3600),intensity))
+    elseif example=='edge' or example=='expired' then
+        local at=example=='edge' and 102600 or 102601
+        local locked,raining=weather.manual('HIST-08',true,at,102600,true,.8)
+        if locked then
+            tell(player,'04:30 exactly: still active. The manual switch is locked and cannot turn off the rain.')
+        elseif not raining then
+            tell(player,'04:30:01: expired. The manual switch can turn off rain, but that cannot reopen delivery.')
+        end
+    else
+        tell(player,'Use /gsarainpractice weather start, edge or expired.')
+        return
+    end
+    tell(player,'Prepared calendar and weather only. No live clock, weather, observations or save are changed.')
+end
+
 addCommandHandler('gsarainpractice', function(player, _, ...)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
     local mode, part = ...
+    if mode == 'weather' then
+        if select('#', ...) ~= 2 then part = nil end
+        practice_weather(player, part)
+        return
+    end
     if mode == 'deadline' then
         if select('#', ...) ~= 2 then part = nil end
         practice_deadline(player, part)

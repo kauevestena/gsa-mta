@@ -272,6 +272,16 @@ jobs:
       - run: >
           ${{ matrix.lua }} tests/rain_calendar_window.lua resources/gsa
           shared-rain-calendar-window/fixtures/hist-08-calendar-window/0.1.0/cases.json
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 472a7768dbeeffd869e9a3d1e0ec9543c81e7464
+          path: shared-rain-weather
+          sparse-checkout: fixtures/hist-08-rain-weather
+          sparse-checkout-cone-mode: false
+      - run: >
+          ${{ matrix.lua }} tests/rain_weather_reference.lua resources/gsa
+          shared-rain-weather/fixtures/hist-08-rain-weather/0.1.0/cases.json
       - run: >-
           ${{ matrix.lua }} tests/rain_course_frame.lua resources/gsa
           shared-rain-original-layout/fixtures/hist-08-original-layout/0.1.0/layout.json

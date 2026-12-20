@@ -17,8 +17,8 @@ local function tell(player, message)
 end
 
 local function layout(player, part)
-    if part ~= nil and part ~= 'pads' and part ~= 'checks' and part ~= 'office' and part ~= 'stations' and part ~= 'ranges' and part ~= 'replay' and part ~= 'density' and part ~= 'accuracy' then
-        tell(player, 'Use /gsarainpractice layout [pads|checks|office|stations|ranges|replay|density|accuracy].')
+    if part ~= nil and part ~= 'pads' and part ~= 'checks' and part ~= 'office' and part ~= 'stations' and part ~= 'ranges' and part ~= 'replay' and part ~= 'density' and part ~= 'accuracy' and part ~= 'field' then
+        tell(player, 'Use /gsarainpractice layout [pads|checks|office|stations|ranges|replay|density|accuracy|field].')
         return
     end
     local site = GSA.rain_reference_layout.read()
@@ -100,6 +100,15 @@ local function layout(player, part)
             tell(player,'Three hits on panel 3 can support its plane, but five are needed to estimate its mean for the relative check.')
         end
         tell(player,'Compare limits of 0.20 m absolute and 0.10 m relative. These prepared samples cannot approve a delivery.')
+    elseif part == 'field' then
+        local Field=GSA.rain_field_reference
+        local open,profile,slice=Field.opening(),Field.profile(),Field.slice(17)
+        tell(player,string.format('Original job opens at %02d:00 in rain. Due after %.1f hours, expires after %.1f hours.',
+            open.hour,open.due_after_s/3600,open.expires_after_s/3600))
+        tell(player,'Recording requires LiDAR on, an owned working pickup or van, rain at night, and the original lane. Calm City still needs rain.')
+        tell(player,string.format('Both use L5: %d scans/s, %d m return cutoff. At tick %d the original schedules %d pulses, not guaranteed returns.',
+            profile.scan_rate_hz,profile.max_measured_range_m,slice.tick,slice.pulse_slots))
+        tell(player,'A rack needing calibration can record a flagged slice; it cannot enter Office review. Original field reference only.')
     elseif part == 'office' then
         local lo, hi, road, tolerance = GSA.rain_reference_layout.office_bounds(site)
         tell(player, string.format('Original Office crop after recipe choice: E %d to %d; N %d to %d m (inclusive).',
@@ -116,7 +125,7 @@ local function layout(player, part)
             west[1], east[1], west[2], east[1]-west[1]))
         tell(player, string.format('The lane is %d m long by %d m wide including both approaches: %d < U < %d m. Road width: %.1f m.',
             east[1]-west[1]+2*site.extension, 2*site.half_width, site.open_up[1], site.open_up[2], site.road_width))
-        tell(player, 'Use /gsarainpractice layout pads, layout checks, layout office, layout stations, layout ranges, layout replay, layout density or layout accuracy. Reference only; these are not MTA map positions.')
+        tell(player, 'Use /gsarainpractice layout pads, layout checks, layout office, layout stations, layout ranges, layout replay, layout density, layout accuracy or layout field. Reference only; these are not MTA map positions.')
     end
 end
 

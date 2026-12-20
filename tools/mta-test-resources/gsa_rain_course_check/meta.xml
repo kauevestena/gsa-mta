@@ -1,0 +1,7 @@
+<meta>
+    <info name="GSA private Night of Rain test console" type="script" version="0.1.0"
+        description="Optional manual client check. Installs no world, vehicles, server events or progress." />
+    <min_mta_version client="1.6.0" />
+    <script src="placement.lua" type="client" />
+    <script src="client.lua" type="client" />
+</meta>

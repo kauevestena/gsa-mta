@@ -1,0 +1,66 @@
+local folder=assert(arg[1])
+local mounted,stopped,inspected=0,0,0
+local dimension,interior=0,0
+local resource,object={},{}
+local ready,exists=false,false
+local events,texts={},{}
+local command
+localPlayer,resourceRoot={},{}
+function addCommandHandler(name,handler) assert(name=='gsaraincoursecheck');command=handler end
+function addEventHandler(name,el,handler) assert(el==localPlayer or el==resourceRoot);events[name]=handler end
+function getResourceFromName(n) assert(n=='gsa_rain_course');return resource end
+function getResourceState(r) assert(r==resource);return ready and 'running' or 'loaded' end
+function isElement(el) return el==object and exists end
+function getElementDimension(el) assert(el==localPlayer);return dimension end
+function getElementInterior(el) assert(el==localPlayer);return interior end
+function outputChatBox(text) texts[#texts+1]=text end
+exports={gsa_rain_course={
+    mountRainCourse=function(_,w,e,n,d)
+        assert(d==71 and w[1]==10 and e[1]==310 and n[2]==24)
+        mounted=mounted+1;exists=true;return object
+    end,
+    inspectRainCourse=function(_,station)
+        inspected=inspected+1
+        if station=='north' then error('unsupported command passed through') end
+        if station=='west_end' then return {surface_up_m=0,verified_outside_end=true} end
+        if station=='east' then return false,'not_streamed' end
+        return {surface_up_m=0.04,adjacent_deck_up_m=0}
+    end,
+    unmountRainCourse=function() assert(exists);exists=false;stopped=stopped+1 end,
+}}
+dofile(folder..'/placement.lua')
+dofile(folder..'/client.lua')
+assert(mounted==0 and stopped==0 and inspected==0 and #texts==0)
+local function run(action,part,extra)
+    command('gsaraincoursecheck',action,extra)
+    assert(texts[#texts]:find(part,1,true), texts[#texts])
+end
+run('mount','configure a private')
+RainCourseCheckPlacement={dimension=71,west={10,20,400},east={310,20,400},north={10,24,400}}
+run('mount','Join the configured')
+dimension=71;interior=1;run('mount','Join the configured');interior=0
+run('mount','Start gsa_rain_course');ready=true
+run('west','Mount the course')
+run('mount','Use mount','extra')
+run('north','Use mount')
+assert(mounted==0 and stopped==0 and inspected==0)
+run('mount','Mounted locally')
+run('mount','already mounted')
+run('west','panel 0.040 m; adjacent deck 0.000 m')
+run('west_end','outside end clear')
+run('east','not_streamed')
+dimension=72;run('west','Join the configured');dimension=71
+assert(mounted==1 and stopped==0 and inspected==3)
+events.onClientElementDimensionChange()
+assert(stopped==1 and not exists)
+run('mount','Mounted locally')
+events.onClientElementInteriorChange()
+assert(stopped==2 and not exists)
+run('mount','Mounted locally')
+events.onClientResourceStop()
+assert(stopped==3 and not exists)
+run('mount','Mounted locally')
+run('stop','Check stopped')
+run('stop','Check stopped')
+assert(stopped==4 and not exists)
+print('GSA_MTA_RAIN_COURSE_CHECK_CONSOLE_PASS')

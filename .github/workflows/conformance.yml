@@ -245,6 +245,7 @@ jobs:
           python tests/rain_course_native_assets.py
           shared-rain-course-surface/fixtures/hist-08-original-course-surface/0.1.0/surfaces.json
       - run: ${{ matrix.lua }} tests/rain_course_asset_kit.lua resources/gsa_rain_course
+      - run: ${{ matrix.lua }} tests/rain_course_check_console.lua tools/mta-test-resources/gsa_rain_course_check
       - run: >-
           ${{ matrix.lua }} tests/rain_course_frame.lua resources/gsa
           shared-rain-original-layout/fixtures/hist-08-original-layout/0.1.0/layout.json

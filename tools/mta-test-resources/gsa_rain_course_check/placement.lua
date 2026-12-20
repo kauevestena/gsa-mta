@@ -1,0 +1,11 @@
+-- Copy this optional resource onto a disposable server and fill in the
+-- operator-approved private dimension and three level world anchors.
+-- No defaults: shipping this file must never select a live game site.
+RainCourseCheckPlacement = false
+-- Example schema, not world coordinates:
+-- RainCourseCheckPlacement = {
+--     dimension = <private dimension>,
+--     west = {<x>, <y>, <road z>},
+--     east = {<x>, <y>, <road z>}, -- 300 m in the course direction
+--     north = {<x>, <y>, <road z>}, -- 4 m to the left from west
+-- }

@@ -94,6 +94,13 @@ jobs:
           path: shared-rain-stations
           sparse-checkout: fixtures/hist-08-original-range-stations
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 78aa87d994d6eb673c666531f473fa158080ae0d
+          path: shared-rain-range-replay
+          sparse-checkout: fixtures/hist-08-original-range-replay
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -139,6 +146,9 @@ jobs:
           shared-rain-original-layout/fixtures/hist-08-original-layout/0.1.0/layout.json
           shared-rain-office-crop/fixtures/hist-08-original-office-crop/0.1.0/support.json
           shared-rain-stations/fixtures/hist-08-original-range-stations/0.1.0/stations.json
+      - run: >-
+          ${{ matrix.lua }} tests/rain_range_replay.lua resources/gsa
+          shared-rain-range-replay/fixtures/hist-08-original-range-replay/0.1.0
       - uses: actions/upload-artifact@v4
         with:
           name: conformance-${{ matrix.lua }}

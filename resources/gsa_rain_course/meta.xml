@@ -1,0 +1,10 @@
+<meta>
+    <info name="GSA Night of Rain course kit" type="script" version="0.1.0"
+        description="Optional local course geometry. No world or campaign changes on start." />
+    <min_mta_version client="1.6.0" />
+    <script src="client.lua" type="client" />
+    <file src="assets/gsa_rain_course.col" />
+    <file src="assets/gsa_rain_course.dff" />
+    <export function="mountRainCourse" type="client" />
+    <export function="unmountRainCourse" type="client" />
+</meta>

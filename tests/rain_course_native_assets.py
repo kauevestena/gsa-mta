@@ -7,7 +7,7 @@ import struct
 import sys
 
 
-asset = Path("assets/night-of-rain")
+asset = Path("resources/gsa_rain_course/assets")
 fixture = json.loads(Path(sys.argv[1]).read_text())
 pivot = (150, 0, 0)
 relative = [(tuple(a-p for a,p in zip(b["min_offset_m"], pivot)),

@@ -59,6 +59,13 @@ jobs:
           path: shared-serra-layout
           sparse-checkout: fixtures/hist-09-original-layout
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 4ae9ae04a6b832b55d8f914e7008c751928fd969
+          path: shared-serra-raw-office
+          sparse-checkout: fixtures/hist-09-raw-to-office
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -93,6 +100,9 @@ jobs:
       - run: >-
           ${{ matrix.lua }} tests/serra_original_layout.lua resources/gsa
           shared-serra-layout/fixtures/hist-09-original-layout/0.1.0/layout.json
+      - run: >-
+          ${{ matrix.lua }} tests/serra_raw_to_office.lua resources/gsa
+          shared-serra-raw-office/fixtures/hist-09-raw-to-office/0.1.0
       - uses: actions/upload-artifact@v4
         with:
           name: conformance-${{ matrix.lua }}

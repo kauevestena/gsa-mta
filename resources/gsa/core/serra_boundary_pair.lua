@@ -80,3 +80,20 @@ function Boundary.review(published, occupations)
     result.displaced = result.resolved and result.horizontal_offset_m >= 1.5
     return result
 end
+
+-- Adapt validated raw ENU shots to the original per-station newest-tick review.
+-- Do not change the supplied field records or the published reference.
+function Boundary.review_raw(site, shots)
+    local occupations = {}
+    local stations = {site.station_a_ground_enu_m, site.station_b_ground_enu_m}
+    for _, raw in ipairs(shots) do
+        local reduced = Boundary.reduce_shot(site.id, stations, raw)
+        if reduced then
+            occupations[#occupations + 1] = {
+                station = raw.station_index == 0 and 'A' or 'B',
+                tick = raw.physics_tick, point_enu_m = reduced
+            }
+        end
+    end
+    return Boundary.review(site.published_prism_enu_m, occupations)
+end

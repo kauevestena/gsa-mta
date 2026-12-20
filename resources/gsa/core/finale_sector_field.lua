@@ -52,3 +52,14 @@ function F.delivery_entry(pending_lidar_returns)
     if pending_lidar_returns>0 then return false,'upload_first' end
     return true,'review_protected'
 end
+
+
+-- Prepared calendar comparison; not a quality or settlement decision.
+-- Both clocks are the same non-resetting in-game calendar.
+function F.calendar_window(accepted_calendar_s, office_calendar_s)
+    if not finite(accepted_calendar_s) or not finite(office_calendar_s)
+            or accepted_calendar_s < 0 or office_calendar_s < accepted_calendar_s then return nil end
+    if office_calendar_s > accepted_calendar_s + 30 * 3600 then return 'expired' end
+    local late = math.max(0, (office_calendar_s - (accepted_calendar_s + 24 * 3600)) / 3600)
+    return late > 0 and 'late' or 'on_time', math.min(.5, late * .05)
+end

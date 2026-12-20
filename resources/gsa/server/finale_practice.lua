@@ -166,13 +166,38 @@ local function practice_grid(player, even)
     end
 end
 
+local function practice_deadline(player, example)
+    local offsets = {due=86400, late=88200, edge=108000, expired=108001}
+    if not offsets[example] then
+        tell(player, 'Use /gsafinalepractice deadline due, late, edge or expired.')
+        return
+    end
+    -- Prepare a fixed acceptance instant; never read the server clock,
+    -- an account, capture buffer, Office result, or career ledger.
+    local window, factor = Field.calendar_window(72000, 72000 + offsets[example])
+    local example_time = {due='24 h exactly', late='24 h 30 min', edge='30 h exactly', expired='30 h and 1 s'}
+    if window == 'expired' then
+        tell(player, example_time[example] .. ' since acceptance: expired; this Office attempt is outside the calendar window.')
+    elseif window == 'late' then
+        tell(player, string.format('%s since acceptance: still in the window; %.1f%% late reduction in Coords, not XP.',
+            example_time[example], factor * 100))
+    else
+        tell(player, example_time[example] .. ' since acceptance: on time, no late reduction in Coords.')
+    end
+    tell(player, 'Calendar example only. Quality still must pass. This does not start a timer, accept a delivery or pay.')
+end
+
 addCommandHandler('gsafinalepractice', function(player, _, ...)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
     local mode, horizontal, vertical = ...
+    if mode == 'deadline' then
+        practice_deadline(player, select('#', ...) == 2 and horizontal or nil)
+        return
+    end
     if select('#', ...) == 0 then
         tell(player, 'Arnaldo | Great Survey practice: four batches arrived from the contracted roads. Do they cover all four sectors? This drill does not affect the campaign.')
         tell(player, 'Try before, after, cloud or profile for Office practice; grid-even and grid-clustered compare coverage; grid-thin shows the reverse failure. Use strip wide-only for pavement support.')
-        tell(player, 'Try handoff pending or handoff cleared for Office entry; planes gap, planes limit, pad 3 4, same-sector and other-sector are separate drills.')
+        tell(player, 'Try handoff pending or handoff cleared for Office entry; planes gap, planes limit, pad 3 4, same-sector and other-sector are separate drills. Try deadline due.')
         return
     end
     if mode=='handoff' then

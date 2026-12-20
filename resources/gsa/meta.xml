@@ -70,6 +70,7 @@
     <script src="core/rain_office_panels.lua" type="server" />
     <script src="core/rain_field_reference.lua" type="server" />
     <script src="core/rain_office_closeout.lua" type="server" />
+    <script src="core/rain_cumulative_office.lua" type="server" />
     <script src="core/rain_offload_reference.lua" type="server" />
     <script src="core/rain_protected_input.lua" type="server" />
     <script src="core/rain_pending_trace.lua" type="server" />

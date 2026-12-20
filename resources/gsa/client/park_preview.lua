@@ -69,6 +69,18 @@ local function draw()
             dxDrawText(('Next: %s  |  %s  |  %s'):format(label,along,drift),
                 x+12,y+h*0.26,x+w-12,y+h*0.37,pale,size,'default')
         end
+    elseif report.state=='missed_gate' then
+        local miss = rider.missed_gate()
+        local line = miss and layout.gates[miss.index]
+        if line then
+            local label = line.role=='finish' and 'Finish' or ('Gate '..(miss.index-1))
+            local outside = math.abs(miss.offset)-miss.half_width
+            local distance = outside<0.01 and '<0.01 m' or ('%.2f m'):format(outside)
+            local direction = miss.offset>0 and 'north' or 'south'
+            dxDrawText(('%s crossing: %s outside the %s edge (±%.2f m).'):format(
+                label,distance,direction,miss.half_width),
+                x+12,y+h*0.26,x+w-12,y+h*0.37,pale,size,'default')
+        end
     end
     local left,top = pos(-12,layout.corridor_north_limit_m)
     dxDrawRectangle(left,top,221*scale,2*layout.corridor_north_limit_m*scale,land)

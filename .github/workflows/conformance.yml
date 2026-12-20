@@ -203,6 +203,13 @@ jobs:
           path: shared-park-sprint-controls
           sparse-checkout: fixtures/park-sprint-controls
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 172bbe910892f0cfa27ae6d02874445d16998a24
+          path: shared-park-sprint-layout
+          sparse-checkout: fixtures/park-sprint-layout
+          persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y ${{ matrix.lua }}
       - run: bash -n tools/install-server-linux.sh
       - run: python -m pip install -r shared-spec/requirements.txt
@@ -226,6 +233,10 @@ jobs:
       - run: >-
           ${{ matrix.lua }} tests/park_sprint_controls.lua resources/gsa
           shared-park-sprint-controls/fixtures/park-sprint-controls/0.1.0/cases.json
+      - run: >-
+          ${{ matrix.lua }} tests/park_sprint_layout.lua resources/gsa
+          shared-park-sprint-layout/fixtures/park-sprint-layout/0.1.0/layout.json
+          shared-park-sprint-replay/fixtures/park-sprint-replay/0.1.0/cases.json
       - run: >-
           ${{ matrix.lua }} tests/hist02_rain_onset.lua resources/gsa
           shared-weather/fixtures/hist-02-rain-onset/cases.json

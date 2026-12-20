@@ -118,6 +118,7 @@ end
 function Park.new_bicycle_preview()
     local rider, score = {}, Park.new()
     local pose, phase, bank = {grid_east, 0, 0, 0}, 0, 0
+    local pitch_deg, roll_deg = 0, 0
     function rider.tick(dt, throttle, brake, steer)
         local state = score.summary().state
         if state ~= 'ready' and state ~= 'riding' then return end
@@ -127,11 +128,16 @@ function Park.new_bicycle_preview()
         bank = Park.body_roll('bicycle', state == 'riding', pose[3], next_pose[3], dt, next_pose[4], steer, bank)
         local head_pitch, head_roll, next_phase = Park.head_attitude(0, phase, dt, pitch, bank)
         phase = next_phase
-        score.step(dt, pose, next_pose, 'bicycle', math.deg(head_pitch), math.deg(head_roll), false)
+        pitch_deg, roll_deg = math.deg(head_pitch), math.deg(head_roll)
+        score.step(dt, pose, next_pose, 'bicycle', pitch_deg, roll_deg, false)
         pose = next_pose
     end
     function rider.pose()
         return {pose[1], pose[2], pose[3], pose[4]}
+    end
+    -- A copy of the latest modeled residual, not access to run state.
+    function rider.head()
+        return pitch_deg, roll_deg
     end
     rider.score = score.summary
     return rider

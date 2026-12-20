@@ -429,7 +429,8 @@ Backspace to close. The arrow shows your heading, while the next-line readout
 shows how far along and to which side you are. Neither readout is a scored
 crossing. The clock starts only at the start line. Pass through the
 other four lines in order while keeping both residual head angles within 5°
-on at least 95% of the timed steps. The south-side labels are promenade signs,
+on at least 95% of the timed steps. The head readout shows the latest modeled
+angles separately from the running percentage. The south-side labels are promenade signs,
 not scored gates.
 
 The diagram does not move your character, place a physical park in GTA,

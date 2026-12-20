@@ -108,7 +108,15 @@ local function draw()
         dxDrawLine(tipx,tipy,bx,by,active,2)
     end
     dxDrawRectangle(px-4,py-4,8,8,active)
-    dxDrawText(help,x+12,y+h*0.84,x+w-12,y+h-6,pale,math.min(size,1),'default')
+    -- Show the exact latest modeled angles used by the scorer,
+    -- distinct from the fraction accumulated since the start line.
+    if report.gate>0 then
+        local pitch,roll = rider.head()
+        local level = math.abs(pitch)<=5 and math.abs(roll)<=5
+        local sample = ('Last head sample (pitch / roll): %+.1f° / %+.1f°'):format(pitch,roll)
+        dxDrawText(sample,x+12,y+h*0.84,x+w-12,y+h*0.90,level and chalk or active,math.min(size,0.95),'default')
+    end
+    dxDrawText(help,x+12,y+h*0.91,x+w-12,y+h-6,pale,math.min(size,1),'default')
 end
 
 addCommandHandler('gsaparkpreview',function(...)

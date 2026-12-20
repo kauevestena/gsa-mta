@@ -21,11 +21,20 @@ local function run_trace(trace, segments)
         local count = command[1]
         while count > 0 do
             local group = math.min(count,segments)
+            local previous = session.score()
             if segments == 1 then
                 near(session.frame(5,true),0)
                 near(session.frame(dt-5,true),1)
             else
                 near(session.frame(group*dt,true),group)
+            end
+            if segments == 1 then
+                local current = session.score()
+                local pitch,roll = session.head()
+                if current.samples == previous.samples + 1 then
+                    local passes = math.abs(pitch)<=5 and math.abs(roll)<=5
+                    assert(current.stable-previous.stable == (passes and 1 or 0))
+                end
             end
             count = count-group
         end

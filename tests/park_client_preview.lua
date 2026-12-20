@@ -5,7 +5,7 @@ dofile(base..'/core/park_preview_clock.lua')
 local f = assert(io.open(fixture_path,'rb'))
 local fixture = assert(GSA.codec.decode(f:read('*a'))); f:close()
 
-local listeners, commands, blocked, text = {}, {}, 0, {}
+local listeners, commands, blocked, text, lines = {}, {}, 0, {}, {}
 local chat, console, menu, panel, vehicle, dead = false,false,false,false,false,false
 root,localPlayer = {},{}
 function addEventHandler(name, source, fn) assert(source==root); listeners[name]=fn end
@@ -19,7 +19,7 @@ function isPedDead(p) assert(p==localPlayer); return dead end
 function outputChatBox(t) text[#text+1]=t end
 function guiGetScreenSize() return 1280,720 end
 function dxDrawRectangle() end
-function dxDrawLine() end
+function dxDrawLine(...) lines[#lines+1]={...} end
 function dxDrawText(t) text[#text+1]=t end
 function tocolor() return 1 end
 local new = GSA.park_preview_clock.new
@@ -45,6 +45,22 @@ local before = blocked
 press('w',true); press('w',false); assert(blocked==before+1)
 press('w',true); focused=false; focus(false); tick(dt); focused=true; focus(true)
 assert(active.pose()[1]==-7)
+-- A stopped bike on the starting grid points east, and the computed
+-- distances are current local offsets rather than credited progress.
+text,lines={},{}
+paint()
+shown=table.concat(text,'|')
+assert(shown:find('Next: Start  |  7.0 m ahead  |  aligned',1,true))
+local shaft=lines[#lines-2]
+assert(shaft[3]-shaft[1]>12 and math.abs(shaft[4]-shaft[2])<1e-8)
+press('a',true); tick(dt); press('a',false)
+text,lines={},{}
+paint()
+shaft=lines[#lines-2]
+assert(shaft[3]>shaft[1] and shaft[4]<shaft[2])
+assert(active.score().state=='ready' and active.score().gate==0)
+press('r',true)
+print('GSA_MTA_PARK_PREVIEW_HEADING_PASS')
 for _,overlay in ipairs({'chat','console','menu','panel'}) do
     if overlay=='chat' then chat=true elseif overlay=='console' then console=true
     elseif overlay=='menu' then menu=true else panel=true end

@@ -69,6 +69,19 @@ for _,overlay in ipairs({'chat','console','menu','panel'}) do
     text={}; paint(); assert(#text==0)
     chat,console,menu,panel=false,false,false,false
 end
+-- Endpoint is centred but the actual crossing is outside either edge.
+for _,direction in ipairs({1,-1}) do
+    local run = GSA.park_sprint.new()
+    assert(not run.missed_gate())
+    assert(run.step(1,{-1,0},{1,0},'bicycle',0,0,false))
+    assert(run.step(1,{43,-6.6+6.6*direction},{45,-6.6},'bicycle',0,0,false))
+    local miss=assert(run.missed_gate())
+    assert(run.summary().state=='missed_gate' and miss.index==2)
+    assert(math.abs(miss.offset-3.3*direction)<1e-9 and miss.half_width==2.05)
+    miss.offset=0
+    assert(math.abs(run.missed_gate().offset-3.3*direction)<1e-9)
+end
+local misses=0
 for i, trace in ipairs(fixture.traces) do
     press('r',true)
     for _, control in ipairs(trace.inputs) do
@@ -84,7 +97,22 @@ for i, trace in ipairs(fixture.traces) do
     assert(active.score().state==trace.outcome.state)
     assert(math.abs(active.score().seconds-trace.outcome.seconds)<1e-9)
     assert(active.score().medal==trace.outcome.medal)
+    local miss = active.missed_gate()
+    if trace.outcome.state=='missed_gate' then
+        local offset = math.abs(miss.offset)-miss.half_width
+        local distance = offset<0.01 and '<0.01 m' or ('%.2f m'):format(offset)
+        local label = miss.index==5 and 'Finish' or ('Gate '..(miss.index-1))
+        local expected_miss=('%s crossing: %s outside the %s edge (±2.05 m).'):format(
+            label, distance, miss.offset>0 and 'north' or 'south')
+        assert(table.concat(text,'|'):find(expected_miss,1,true))
+        misses=misses+1
+        press('r',true); assert(not active.missed_gate())
+    else
+        assert(not miss and not table.concat(text,'|'):find('outside the',1,true))
+    end
 end
+assert(misses==1)
+print('GSA_MTA_PARK_GATE_MISS_READOUT_PASS')
 press('backspace',true); before=blocked
 press('w',true); assert(blocked==before)
 text={}; paint(); assert(#text==0)

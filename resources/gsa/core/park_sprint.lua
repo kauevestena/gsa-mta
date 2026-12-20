@@ -236,6 +236,7 @@ function Park.new_bicycle_preview()
         return pitch_deg, roll_deg
     end
     rider.score = score.summary
+    rider.missed_gate = score.missed_gate
     return rider
 end
 
@@ -251,6 +252,11 @@ function Park.new()
     local state, medal, platform = 'ready', 'none', nil
     local seconds, gate, samples, stable = 0, 0, 0, 0
     local run = {}
+    local missed
+    function run.missed_gate()
+        if not missed then return nil end
+        return {index=missed.index, offset=missed.offset, half_width=gate_half_width}
+    end
     function run.summary()
         return {state=state, medal=medal, seconds=seconds, gate=gate, samples=samples, stable=stable}
     end
@@ -263,7 +269,8 @@ function Park.new()
         local target = gates[gate + 1]
         local crosses = from[1] < target[1] and at[1] >= target[1]
         local fraction = crosses and (target[1] - from[1]) / (at[1] - from[1]) or 0
-        local inside = crosses and math.abs(from[2] + (at[2] - from[2]) * fraction - target[2]) <= gate_half_width
+        local lateral = crosses and from[2] + (at[2] - from[2]) * fraction - target[2] or 0
+        local inside = crosses and math.abs(lateral) <= gate_half_width
         if state == 'ready' then
             if not inside or not max_speed[mode] or fled then return true end
             state, platform, gate = 'riding', mode, gate + 1
@@ -271,7 +278,12 @@ function Park.new()
         else
             if mode ~= platform or fled then state = 'lost_partner'; return true end
             if math.abs(at[2]) > corridor_north or at[1] < retreat_east then state = 'left_course'; return true end
-            if crosses and not inside then state = 'missed_gate'; return true end
+            if crosses and not inside then
+                -- The end-of-step pose is not the gate crossing position.
+                missed = {index=gate+1, offset=lateral}
+                state = 'missed_gate'
+                return true
+            end
             if inside then
                 gate = gate + 1
                 if gate == #gates then dt = dt * fraction end

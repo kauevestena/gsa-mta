@@ -73,6 +73,13 @@ jobs:
           path: shared-bus-original-layout
           sparse-checkout: fixtures/hist-05-original-layout
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 58e809ff6c8211382d7e8cf67377625b27693c92
+          path: shared-rain-original-layout
+          sparse-checkout: fixtures/hist-08-original-layout
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -113,6 +120,9 @@ jobs:
       - run: >-
           ${{ matrix.lua }} tests/bus_original_layout.lua resources/gsa
           shared-bus-original-layout/fixtures/hist-05-original-layout/0.1.0/layout.json
+      - run: >-
+          ${{ matrix.lua }} tests/rain_original_layout.lua resources/gsa
+          shared-rain-original-layout/fixtures/hist-08-original-layout/0.1.0/layout.json
       - uses: actions/upload-artifact@v4
         with:
           name: conformance-${{ matrix.lua }}

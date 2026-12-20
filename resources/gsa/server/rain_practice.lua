@@ -16,9 +16,41 @@ local function tell(player, message)
     outputChatBox('[GSA Rain Practice] ' .. message, player, 180, 230, 255)
 end
 
+local function pending_lesson(player, site)
+    local P=GSA.rain_pending_trace
+    local field={mission='HIST-08',product='point_cloud',active=true,enabled=true,owned=true,disabled=false,
+        rain=true,now_s=22*3600,expires_at_s=28.5*3600,platform='pickup',
+        enu_m=site.centerline[1],rack_needs_calibration=true}
+    local vehicle={pending_returns=999,pending_slices=9,protected_returns=0,free_units=0,
+        remaining_autonomy_s=10,gimbalina_fled=false}
+    local function prepare(tick, ranges)
+        local observations={}
+        for _,range in ipairs(ranges) do
+            observations[#observations+1]={azimuth_rad=0.1,elevation_rad=0,range_m=range,
+                intensity=0.5,number=1,total=1,rain=false}
+        end
+        return P.prepare(field,{tick=tick,ranges=GSA.rain_range_replay.reference_packet(),returns=observations},vehicle)
+    end
+    tell(player,'Prepared pickup: 999 pending returns and no new storage units available.')
+    local next_slice=prepare(40,{6.001,6.0})
+    if not next_slice then return end
+    tell(player,string.format('6.001 m is discarded; 6.000 m counts. Now %d pending; %d extra storage units used.',
+        next_slice.pending_returns,next_slice.units_taken))
+    vehicle.pending_returns,vehicle.pending_slices=next_slice.pending_returns,next_slice.pending_slices
+    local none,empty=prepare(41,{6.001})
+    local failed,full=prepare(42,{5.99})
+    if not none and empty=='empty' and not failed and full=='capacity' then
+        tell(player,string.format('An all-cut slice uses no space. A 5.99 m return would start a new unit, so it is rejected; %d stay pending.',
+            vehicle.pending_returns))
+    end
+    if next_slice.pending.rack_needs_calibration then
+        tell(player,'Pending scans are not Office evidence. Even after offload, the flagged rack slice cannot count. Practice only; nothing is stored.')
+    end
+end
+
 local function layout(player, part)
-    if part ~= nil and part ~= 'pads' and part ~= 'checks' and part ~= 'office' and part ~= 'stations' and part ~= 'ranges' and part ~= 'replay' and part ~= 'density' and part ~= 'accuracy' and part ~= 'field' and part ~= 'closeout' and part ~= 'offload' then
-        tell(player, 'Use /gsarainpractice layout [pads|checks|office|stations|ranges|replay|density|accuracy|field|closeout|offload].')
+    if part ~= nil and part ~= 'pads' and part ~= 'checks' and part ~= 'office' and part ~= 'stations' and part ~= 'ranges' and part ~= 'replay' and part ~= 'density' and part ~= 'accuracy' and part ~= 'field' and part ~= 'closeout' and part ~= 'offload' and part ~= 'pending' then
+        tell(player, 'Use /gsarainpractice layout [pads|checks|office|stations|ranges|replay|density|accuracy|field|closeout|offload|pending].')
         return
     end
     local site = GSA.rain_reference_layout.read()
@@ -141,6 +173,8 @@ local function layout(player, part)
         if result=='upload_failed' then
             tell(player,string.format('A failed operation keeps all %d pending returns. This example neither transfers nor delivers anything.',remaining))
         end
+    elseif part == 'pending' then
+        pending_lesson(player,site)
     elseif part == 'office' then
         local lo, hi, road, tolerance = GSA.rain_reference_layout.office_bounds(site)
         tell(player, string.format('Original Office crop after recipe choice: E %d to %d; N %d to %d m (inclusive).',
@@ -157,7 +191,7 @@ local function layout(player, part)
             west[1], east[1], west[2], east[1]-west[1]))
         tell(player, string.format('The lane is %d m long by %d m wide including both approaches: %d < U < %d m. Road width: %.1f m.',
             east[1]-west[1]+2*site.extension, 2*site.half_width, site.open_up[1], site.open_up[2], site.road_width))
-        tell(player, 'Use /gsarainpractice layout with pads, checks, office, stations, ranges, replay, density, accuracy, field, closeout or offload. Reference only; these are not MTA map positions.')
+        tell(player, 'Use /gsarainpractice layout with pads, checks, office, stations, ranges, replay, density, accuracy, field, closeout, offload or pending. Reference only; these are not MTA map positions.')
     end
 end
 

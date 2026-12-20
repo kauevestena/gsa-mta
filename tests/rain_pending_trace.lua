@@ -86,3 +86,32 @@ field.rain=false
 local rejected,why=P.prepare(field,f,v)
 assert(not rejected and why=='field_gate')
 print('GSA_MTA_RAIN_PENDING_TO_PROTECTED_REPLAY_PASS')
+
+local guest,ped,other={}, {}, {}
+local handler
+local lines={}
+function addCommandHandler(n,h) assert(n=='gsarainpractice' and not handler);handler=h end
+function isElement(x) return x==guest or x==ped or x==other end
+function getElementType(x) return x==ped and 'ped' or 'player' end
+function outputChatBox(msg,to)
+    assert(to==guest or to==other)
+    assert(#msg<=256)
+    lines[to]=lines[to] or {}
+    lines[to][#lines[to]+1]=msg
+end
+function getElementPosition() error('pending example accessed a live map coordinate') end
+function getPlayerAccount() error('pending example accessed a live account') end
+function triggerClientEvent() error('prepared pending drill ran a live action') end
+dofile(source..'/server/rain_practice.lua')
+handler(false,'gsarainpractice','layout','pending')
+handler(ped,'gsarainpractice','layout','pending')
+assert(next(lines)==nil)
+handler(guest,'gsarainpractice','layout','pending')
+assert(#lines[guest]==4 and not lines[other])
+assert(lines[guest][1]:find('999 pending',1,true))
+assert(lines[guest][2]:find('6.000 m counts. Now 1000 pending; 0 extra',1,true))
+assert(lines[guest][3]:find('it is rejected; 1000 stay pending',1,true))
+assert(lines[guest][4]:find('flagged rack slice cannot count',1,true))
+handler(other,'gsarainpractice','layout','pending')
+assert(J.encode(lines[other])==J.encode(lines[guest]))
+print('GSA_MTA_RAIN_PENDING_PRACTICE_PASS')

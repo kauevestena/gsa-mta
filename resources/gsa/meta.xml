@@ -72,6 +72,7 @@
     <script src="core/rain_office_closeout.lua" type="server" />
     <script src="core/rain_offload_reference.lua" type="server" />
     <script src="core/rain_protected_input.lua" type="server" />
+    <script src="core/rain_pending_trace.lua" type="server" />
     <script src="core/serra_boundary_pair.lua" type="server" />
     <script src="core/port_works_review.lua" type="server" />
     <script src="core/port_works_transfer.lua" type="server" />

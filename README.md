@@ -162,7 +162,7 @@ Read the [original Night of Rain briefing](https://github.com/kauevestena/gsa-sp
 
 ## Standalone Serra boundary practice
 
-Read the original commission with `/gsastory hist-09`. Use `/gsaserrapractice` before comparing `agree` and `recheck`. Run `/gsaserrapractice shot` to reduce one raw reading with the original east-origin azimuth and instrument height. Both pairs show a 2 m horizontal difference from the published mark. Only the first passes the separate 3D repeat check. This private, synthetic exercise uses the [original per-mark review](https://github.com/kauevestena/gsa-spec/blob/dce068bf38de3d686fd1f68d342c475285008f43/specs/hist-09-boundary-pair-conformance.md) without editing the historical coordinate, writing a campaign save or delivering HIST-09. The MTA client was not playtested.
+Read the original commission with `/gsastory hist-09`. Use `/gsaserrapractice` before comparing `agree` and `recheck`. Run `/gsaserrapractice shot` to reduce one raw reading with the original east-origin azimuth and instrument height. Use `/gsaserrapractice layout 1` (up to 6) to compare the original mark’s published prism coordinate, station grounds and instrument elevations. This is a reference, not a port route. Both pairs show a 2 m horizontal difference from the published mark. Only the first passes the separate 3D repeat check. This private, synthetic exercise uses the [original per-mark review](https://github.com/kauevestena/gsa-spec/blob/dce068bf38de3d686fd1f68d342c475285008f43/specs/hist-09-boundary-pair-conformance.md) without editing the historical coordinate, writing a campaign save or delivering HIST-09. The MTA client was not playtested.
 
 ## Optional University sidewalk commissions
 

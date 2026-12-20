@@ -15,9 +15,39 @@ local function tell(player, message)
     outputChatBox('[GSA Rain Practice] ' .. message, player, 180, 230, 255)
 end
 
+local function layout(player, part)
+    if part ~= nil and part ~= 'pads' and part ~= 'checks' then
+        tell(player, 'Use /gsarainpractice layout [pads|checks].')
+        return
+    end
+    local site = GSA.rain_reference_layout.read()
+    local west, east = site.centerline[1], site.centerline[2]
+    if part == 'pads' then
+        for i, p in ipairs(site.pads) do
+            tell(player, string.format('Original upload pad %d | E %d / N %d / U %d m.', i, p[1], p[2], p[3]))
+        end
+    elseif part == 'checks' then
+        for i, panel in ipairs(site.panels) do
+            local p = panel.point
+            tell(player, string.format('Original check panel %d top | E %d / N %d / U %.2f m | %.0f cm above road.',
+                i, p[1], p[2], p[3], panel.rise*100))
+        end
+    else
+        tell(player, string.format('Original fictional ENU: E %d–%d at N %d; %d m nominal avenue.',
+            west[1], east[1], west[2], east[1]-west[1]))
+        tell(player, string.format('The lane is %d m long by %d m wide including both approaches: %d < U < %d m. Road width: %.1f m.',
+            east[1]-west[1]+2*site.extension, 2*site.half_width, site.open_up[1], site.open_up[2], site.road_width))
+        tell(player, 'Use /gsarainpractice layout pads or layout checks. Reference only; these are not MTA map positions.')
+    end
+end
+
 addCommandHandler('gsarainpractice', function(player, _, ...)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
-    local mode = ...
+    local mode, part = ...
+    if mode == 'layout' and select('#', ...) <= 2 then
+        layout(player, part)
+        return
+    end
     if select('#', ...) == 0 then
         tell(player, 'Inspector Bia | Night of Rain practice: keep the raw upload, compare recipe off and on, then crop to the road.')
         tell(player, 'Road East 0 to 3 m. Keep intensity >= 0.24 with at least two other raw points within 0.45 m, even dim or outside the road.')
@@ -30,7 +60,7 @@ addCommandHandler('gsarainpractice', function(player, _, ...)
         return
     end
     if select('#', ...) ~= 1 or (mode ~= 'off' and mode ~= 'on') then
-        tell(player, 'Use /gsarainpractice [off|on].')
+        tell(player, 'Use /gsarainpractice [off|on]. For the reference, use /gsarainpractice layout.')
         return
     end
     local result, clipped = R.review(protected, mode == 'on' and 'filtered' or 'unfiltered', clip)

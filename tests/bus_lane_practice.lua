@@ -175,6 +175,29 @@ assert(math.abs(assert(pair({first},{second(5.1,1)}))-5.1)<1e-6)
 assert(not pair({first},{second(30,-1)}))
 assert(not pair({first},{first}))
 print('GSA_MTA_BUS_PRACTICE_ACUTE_ANGLE_PASS 6')
+
+-- Review a saved geometry pair without reading a new position or clock.
+ask_command(player,'snapshot','pair','Remember two practice framings')
+ask_command(player,'snapshot','second','Second simulated framing remembered','port-02')
+wagon.point=at(0,230)
+hour,minute=16,0
+local get_clock,get_position=getTime,getElementPosition
+getTime=function() error('Stored pair does not read the live clock') end
+getElementPosition=function() error('Stored pair does not read a new position') end
+local stored=ask_command(player,'snapshot','pair','Stored framings: 10:00 first and 10:00 second',
+    'horizontal separation 5.0 m','39.8° acute angle','no image quality or credit')
+assert(not stored:find('Closest unframed stop',1,true))
+ask_command(visitor,'snapshot','pair','wagon you own')
+getTime,getElementPosition=get_clock,get_position
+ask_command(player,'snapshot','second','10:00 to before 16:00')
+ask_command(player,'snapshot','pair','horizontal separation 5.0 m','39.8° acute angle')
+hour,minute=10,0
+wagon.point=at(0,170)
+wagon.forward={-.8,.6,0,0}; wagon.right=nil
+ask(player,'snapshot','Simulated framing remembered','port-02 · right panorama face')
+ask_command(player,'snapshot','pair','Remember two practice framings')
+wagon.forward={.8,-.6,0,0}; wagon.right={-.6,-.8,0,0}
+print('GSA_MTA_BUS_STORED_FRAMING_PAIR_PASS')
 wagon.point=at(0,0)
 ask_command(player,'snapshot','compare','No modeled stop is visible in both framings.',
     'Only in remembered framing: port-02.',

@@ -184,7 +184,7 @@ end
 local function stop_label(id)
     return (id:gsub('^bus_stop_',''):gsub('_','-'))
 end
-local function compare_framing(player,saved,view,labels,frame,world,rays)
+local function compare_framing(player,saved,view,labels,frame,world,rays,stored_pair)
     local east,north=view.east_m-saved.east_m,view.north_m-saved.north_m
     local separation=math.sqrt(east*east+north*north)
     tell(player,string.format('From the remembered framing: E %+.1f m / N %+.1f m; horizontal separation %.1f m.',
@@ -204,12 +204,14 @@ local function compare_framing(player,saved,view,labels,frame,world,rays)
     if #shared==0 then tell(player,'No modeled stop is visible in both framings.')
     else tell(player,'Modeled stops in both framings: '..table.concat(shared,', ')..'.') end
     if #remembered_only>0 then tell(player,'Only in remembered framing: '..table.concat(remembered_only,', ')..'.') end
-    if #current_only>0 then tell(player,'Only in current framing: '..table.concat(current_only,', ')..'.') end
+    if #current_only>0 then
+        tell(player,(stored_pair and 'Only in second framing: ' or 'Only in current framing: ')..table.concat(current_only,', ')..'.')
+    end
     if #missing>0 then
         tell(player,'Not framed in either view: '..table.concat(missing,', ')..'.')
         local nearest,offset,distance
         for _,name in ipairs(missing) do
-            local candidate=A.waypoint_offset(frame,world,name)
+            local candidate=world and A.waypoint_offset(frame,world,name)
             if candidate then
                 local squared=candidate.east_m^2+candidate.north_m^2
                 if not distance or squared<distance then nearest,offset,distance=name,candidate,squared end
@@ -337,13 +339,29 @@ addCommandHandler(cmd,function(player,_,action,label)
         show_framing(player,saved.labels)
         return
     end
+    if action=='snapshot' and label=='pair' then
+        local first,second=plan.last_framing,plan.second_framing
+        if not first or not second then
+            tell(player,'Remember two practice framings with /'..cmd..' snapshot, then snapshot second.')
+            return
+        end
+        tell(player,string.format('Stored framings: %02d:%02d first and %02d:%02d second. No new framing or live route is calculated.',
+            first.hour,first.minute,second.hour,second.minute))
+        compare_framing(player,first,second,second.labels,plan.frame,nil,second.rays,true)
+        return
+    end
     local compare=action=='snapshot' and label=='compare'
+    local second=action=='snapshot' and label=='second'
+    if second and not plan.last_framing then
+        tell(player,'Remember the first framing with /'..cmd..' snapshot before keeping a second.')
+        return
+    end
     if compare and not plan.last_framing then
         tell(player,'No reference snapshot yet. Remember one with /'..cmd..' snapshot first.')
         return
     end
-    if action=='snapshot' and label~=nil and not compare then
-        tell(player,'Use /'..cmd..' snapshot to remember this framing, snapshot last to review it, or snapshot compare.')
+    if action=='snapshot' and label~=nil and not compare and not second then
+        tell(player,'Use /'..cmd..' snapshot to remember this framing, snapshot last to review it, snapshot compare, or snapshot second then snapshot pair.')
         return
     end
     if action=='preview' or action=='snapshot' then
@@ -363,10 +381,17 @@ addCommandHandler(cmd,function(player,_,action,label)
             return
         end
         if action=='snapshot' then
-            -- One temporary clear-scene framing/ideal ray set per plan.
-            -- No photos, quality evidence, account data or submission.
-            plan.last_framing={hour=hour,minute=minute,east_m=view.east_m,north_m=view.north_m,labels=labels,rays=rays}
-            tell(player,'Simulated framing remembered for this practice only. No real obstructions, images or credit.')
+            -- At most two temporary clear-scene framing/ideal ray sets
+            -- per plan. No photos, account records or official evidence.
+            local snapshot={hour=hour,minute=minute,east_m=view.east_m,north_m=view.north_m,labels=labels,rays=rays}
+            if second then
+                plan.second_framing=snapshot
+                tell(player,'Second simulated framing remembered. Use /'..cmd..' snapshot pair to compare the two.')
+            else
+                plan.last_framing=snapshot
+                plan.second_framing=nil
+                tell(player,'Simulated framing remembered for this practice only. No real obstructions, images or credit.')
+            end
         else
             tell(player,'Clear-scene reference preview from this wagon pose. No real obstructions, images or credit.')
         end

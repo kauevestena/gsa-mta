@@ -136,6 +136,13 @@ jobs:
           path: shared-rain-office-closeout
           sparse-checkout: fixtures/hist-08-original-office-closeout
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 43ef6f05474092615c35817589745cecf6945f15
+          path: shared-rain-offload-rules
+          sparse-checkout: fixtures/hist-08-original-offload
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -199,6 +206,9 @@ jobs:
       - run: >-
           ${{ matrix.lua }} tests/rain_office_closeout.lua resources/gsa
           shared-rain-office-closeout/fixtures/hist-08-original-office-closeout/0.1.0
+      - run: >-
+          ${{ matrix.lua }} tests/rain_offload_reference.lua resources/gsa
+          shared-rain-offload-rules/fixtures/hist-08-original-offload/0.1.0
       - uses: actions/upload-artifact@v4
         with:
           name: conformance-${{ matrix.lua }}

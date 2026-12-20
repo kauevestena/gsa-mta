@@ -16,6 +16,37 @@ local function point(v)
     return type(v) == 'table' and finite(v[1]) and finite(v[2])
 end
 
+local function clamp(x, lo, hi)
+    return math.max(lo, math.min(hi, x))
+end
+
+-- Positive-duration prepared ticks, with heading/phase in radians and speed in m/s.
+function Park.body_roll(mode, riding, old_heading, heading, dt, speed, steer, old_bank)
+    if mode ~= 'bicycle' or not riding then
+        return clamp(0.03 * steer * math.abs(speed), -0.14, 0.14)
+    end
+    local delta, tau = heading - old_heading, 2 * math.pi
+    local wrapped = math.fmod(delta, tau)
+    -- IEEE remainder rounds quotient ties to even; ordinary modulo does not.
+    if math.abs(wrapped) > math.pi or
+            (math.abs(wrapped) == math.pi and math.floor(math.abs(delta) / tau) % 2 == 1) then
+        wrapped = wrapped - (wrapped < 0 and -tau or tau)
+    end
+    local lean = math.atan(speed * (wrapped / dt) / 9.80665)
+    return old_bank + (lean - old_bank) * (1 - math.exp(-dt / 0.085))
+end
+
+-- Prepared stress is supplied after any rest or startle updates. The residual
+-- is in radians; convert to degrees only at the existing score boundary.
+function Park.head_attitude(stress, phase, dt, body_pitch, body_roll)
+    local tau = 2 * math.pi
+    phase = (phase + tau * 4.5 * dt) % tau
+    local amplitude = math.rad(5) * clamp((stress - 60) / 40, 0, 1)
+    local compensation = math.rad(45)
+    return body_pitch - clamp(body_pitch, -compensation, compensation) + amplitude * math.sin(phase),
+        body_roll - clamp(body_roll, -compensation, compensation) + 0.7 * amplitude * math.cos(phase), phase
+end
+
 function Park.medal_limits(mode)
     local speed = max_speed[mode]
     if not speed then return nil end

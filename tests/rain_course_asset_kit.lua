@@ -100,8 +100,58 @@ local a=assert(mountRainCourse(w,e,n,dimension))
 exact(a.position[1],10);exact(a.position[2],170);exact(a.position[3],400);exact(a.rotation,90)
 assert(a.dimension==71 and not mountRainCourse(w,e,n,dimension))
 assert(table.concat(calls,',')=='request,load_col,replace_col,load_dff,replace_dff,lod,create,dimension,freeze')
+local position,streamed,responses,casts={9,70,401},true,{},0
+function getElementPosition(el)
+    assert(el==localPlayer)
+    return (table.unpack or unpack)(position)
+end
+function isElementStreamedIn(el) assert(el==a);return streamed end
+function processLineOfSight(x,y,z,tx,ty,tz,b,v,p,o,d)
+    assert(x==tx and y==ty and z==400.75 and tz==399.65)
+    assert(not b and not v and not p and o and not d)
+    casts=casts+1
+    local q=assert(table.remove(responses,1),'unexpected collision query')
+    exact(x,q[1]);exact(y,q[2])
+    if q[3]==false then return false end
+    return true,x,y,q[3],q[4] or a
+end
+local function reject(section,reason)
+    local report,why=inspectRainCourse(section)
+    assert(not report and why==reason, tostring(why))
+end
+reject('no','unknown_section')
+position={10,20,401}
+reject('west','too_far')
+position={9,70,401}
+streamed=false;reject('west','not_streamed');streamed=true
+dimension=72;reject('west','outside_course');dimension=71
+interior=1;reject('west','outside_course');interior=0
+assert(casts==0)
+for _,t in ipairs({{'west',70,0.04},{'middle',170,0.08},{'east',270,0.12}}) do
+    position={9,t[2],401}
+    responses={{10,t[2],400+t[3]}, {8,t[2],400}}
+    local report=assert(inspectRainCourse(t[1]))
+    exact(report.surface_up_m,t[3]);exact(report.adjacent_deck_up_m,0)
+    assert(not report.verified_outside_end)
+end
+for _,t in ipairs({{'west_end',5.1,4.9},{'east_end',334.9,335.1}}) do
+    position={10,t[2],401}
+    responses={{10,t[2],400}, {10,t[3],false}}
+    local report=assert(inspectRainCourse(t[1]))
+    exact(report.surface_up_m,0);assert(report.verified_outside_end and report.adjacent_deck_up_m==nil)
+end
+position={9,70,401}
+responses={{10,70,false}};reject('west','missing_surface')
+responses={{10,70,400.04,{foreign=true}}};reject('west','wrong_surface')
+responses={{10,70,400.02}};reject('west','height_mismatch')
+responses={{10,70,400.04},{8,70,400.04}};reject('west','height_mismatch')
+position={10,334.9,401}
+responses={{10,334.9,400},{10,335.1,400}}
+reject('east_end','unexpected_surface')
+print('GSA_MTA_RAIN_COURSE_CLIENT_INSPECTION_PASS')
 assert(handlers.onClientElementDimensionChange.callback())
 assert(a.destroyed and not allocated and not unmountRainCourse())
+reject('west','not_mounted')
 local b=assert(mountRainCourse(w,{-290,20,400},{10,16,400},dimension))
 exact(b.position[1],-140);exact(b.position[2],20);exact(math.abs(b.rotation),180)
 assert(handlers.onClientResourceStop.callback())

@@ -6,5 +6,6 @@
     <file src="assets/gsa_rain_course.col" />
     <file src="assets/gsa_rain_course.dff" />
     <export function="mountRainCourse" type="client" />
+    <export function="inspectRainCourse" type="client" />
     <export function="unmountRainCourse" type="client" />
 </meta>

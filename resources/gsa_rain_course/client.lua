@@ -3,8 +3,15 @@
 local assets = 'assets/gsa_rain_course'
 local anchor_m = 150
 local tolerance = 0.001
+-- Offsets from the original HIST-08 course surface fixture. Use
+-- interior/exterior samples with a margin, not exact float32 edges.
+local witness = {
+    west={50,0.04}, middle={150,0.08}, east={250,0.12},
+    west_end={-14.90,0,-15.10}, east_end={314.90,0,315.10},
+}
 local active
 local atan2 = math.atan2 or math.atan
+local unpack = table.unpack or unpack
 
 local function finite(x)
     return type(x) == 'number' and x == x and math.abs(x) < math.huge
@@ -65,8 +72,52 @@ function mountRainCourse(west,east,north,dimension)
     state.object=createObject(state.model,x,y,wz,0,0,math.deg(atan2(ey,ex)))
     if not state.object or not setElementDimension(state.object,dimension)
         or not setElementFrozen(state.object,true) then return fail('placement_failed') end
+    state.frame={wx,wy,wz,ex,ey,dimension}
     active=state
     return state.object
+end
+
+-- On-demand diagnostic for a real client. It neither moves the player
+-- nor enables capture. Stock terrain or another object never passes.
+function inspectRainCourse(section)
+    local probe=type(section)=='string' and witness[section]
+    if not probe then return false,'unknown_section' end
+    local state=active
+    if not state or not isElement(state.object) then return false,'not_mounted' end
+    local wx,wy,wz,ex,ey,dimension=unpack(state.frame)
+    if getElementDimension(localPlayer)~=dimension or getElementInterior(localPlayer)~=0 then
+        return false,'outside_course'
+    end
+    local px,py,pz=getElementPosition(localPlayer)
+    local cx,cy=wx+probe[1]*ex,wy+probe[1]*ey
+    if not finite(px) or not finite(py) or not finite(pz)
+            or (px-cx)^2+(py-cy)^2+(pz-wz)^2>25^2 then return false,'too_far' end
+    if not isElementStreamedIn(state.object) then return false,'not_streamed' end
+    local function cast(east,north,relative)
+        local x,y=wx+east*ex-north*ey,wy+east*ey+north*ex
+        local hit,_,_,z,element=processLineOfSight(x,y,wz+0.75,x,y,wz-0.35,
+            false,false,false,true,false)
+        if relative==nil then
+            if hit then return false,'unexpected_surface' end
+            return true
+        end
+        if not hit then return false,'missing_surface' end
+        if element~=state.object then return false,'wrong_surface' end
+        if not finite(z) or math.abs(z-(wz+relative))>0.01 then return false,'height_mismatch' end
+        return true,z-wz
+    end
+    local present,top=cast(probe[1],0,probe[2])
+    if not present then return false,top end
+    local pass,check
+    if probe[3] then
+        pass,check=cast(probe[3],0,nil)
+    else
+        -- The deck beside each pad must not share the pad height.
+        pass,check=cast(probe[1],2,0)
+    end
+    if not pass then return false,check end
+    return {section=section,surface_up_m=top,adjacent_deck_up_m=check,
+        verified_outside_end=probe[3]~=nil}
 end
 
 addEventHandler('onClientResourceStop',resourceRoot,unmountRainCourse)

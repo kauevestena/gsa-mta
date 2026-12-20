@@ -5,6 +5,9 @@ notes:close()
 local factions_notes = assert(io.open(assert(arg[4]), 'rb'))
 local factions_source = factions_notes:read('*a')
 factions_notes:close()
+local park_notes = assert(io.open(assert(arg[5]), 'rb'))
+local park_source = park_notes:read('*a')
+park_notes:close()
 dofile(resource .. '/core/codec.lua')
 local evidence_file = assert(io.open(assert(arg[3]), 'rb'))
 local evidence = GSA.codec.decode(evidence_file:read('*a'))
@@ -139,6 +142,18 @@ for _, lang in ipairs({'en','pt-BR'}) do
     end
     contains(2, 'GNSS')
     contains(4, lang == 'en' and 'alone does not prove' or 'sozinho não comprova')
+    local known_camera = camera_calls
+    command('parksprint', lang, 6)
+    local park_title = assert(chat[1]:match('^%[GSA Geopédia%] (.+)$'))
+    assert(park_source:find(park_title, 1, true))
+    for _, token in ipairs({'200 m','±5°','95','94','20 s','24 s','Coords'}) do
+        assert(park_source:find(token, 1, true), token)
+        local seen = false
+        for i = 2, #chat do if chat[i]:find(token, 1, true) then seen = true end end
+        assert(seen, token)
+    end
+    contains(6, lang == 'en' and 'not a playable sprint' or 'não inicia uma prova')
+    assert(camera_calls == known_camera)
     command('parallax', lang, 5)
     contains(2, '0/1')
     contains(3, '0/1')
@@ -150,7 +165,7 @@ for _, lang in ipairs({'en','pt-BR'}) do
 
 end
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
-command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio')
+command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|parksprint')
 command('frame','es',1); contains(1, '[en|pt]')
 command('unknown','en',1); contains(1, '[en|pt]')
 chat = {}
@@ -165,3 +180,4 @@ print('GSA_MTA_GEOPEDIA_CAMERA_PARALLAX_PASS 3')
 print('GSA_MTA_GEOPEDIA_TIME_SYNC_PASS 2')
 print('GSA_MTA_GEOPEDIA_FACTIONS_PASS 5')
 print('GSA_MTA_GEODESY_FM_TRANSCRIPTS_PASS 3')
+print('GSA_MTA_GEOPEDIA_PARK_SPRINT_PASS 2')

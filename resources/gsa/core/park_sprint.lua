@@ -78,6 +78,69 @@ function Park.course_visual_control(start, finish, check)
     return {frame=frame, model_pivot=pivot, heading_rad=heading}
 end
 
+-- Suggested ground observations for the four painted legs. The preview
+-- never substitutes missing ground evidence or turns it into collision.
+function Park.course_visual_ground_targets(control)
+    if type(control) ~= 'table' or type(control.frame) ~= 'table' or
+            type(control.frame.to_world) ~= 'function' then
+        return nil, 'invalid_visual_frame'
+    end
+    local requests = {}
+    for leg = 1, #gates - 1 do
+        local a, b = gates[leg], gates[leg+1]
+        local de, dn = b[1] - a[1], b[2] - a[2]
+        local length = math.sqrt(de^2 + dn^2)
+        -- Probe center and both shoulders twice per leg, including just
+        -- inside each broad painted side. Do not sample a beveled edge.
+        for _, fraction in ipairs({0.20, 0.80}) do
+            for _, offset in ipairs({-2.1, 0, 2.1}) do
+                local e = a[1] + de * fraction - dn / length * offset
+                local n = a[2] + dn * fraction + de / length * offset
+                local at = control.frame.to_world(e, n, 0)
+                if not at then return nil, 'invalid_visual_frame' end
+                requests[#requests+1] = at
+            end
+        end
+    end
+    return requests
+end
+
+function Park.course_visual_ground_report(control, observations)
+    local expected, why = Park.course_visual_ground_targets(control)
+    if not expected then return nil, why end
+    if type(observations) ~= 'table' then return nil, 'no_ground_observations' end
+    -- The original visible track slab is [-.210, -.170] m below the
+    -- authored reference. A sample at U=0 buries all painted layers.
+    -- A small margin inside the slab keeps even flat test ground from
+    -- showing a floating strip or coplanar faces. This is an art fit
+    -- criterion at checked locations, not a new survey/scoring rule.
+    local low, high = -0.205, -0.175
+    local report = {checked=0, issues={}, scope='sampled_only'}
+    for i, target in ipairs(expected) do
+        local p = observations[i]
+        local issue
+        if p == nil then
+            issue = 'missing'
+        elseif type(p) ~= 'table' or #p ~= 3 or
+                not finite(p[1]) or not finite(p[2]) or not finite(p[3]) then
+            issue = 'invalid'
+        elseif (p[1]-target[1])^2 + (p[2]-target[2])^2 > 0.02^2 then
+            issue = 'wrong_position'
+        else
+            report.checked = report.checked + 1
+            local up = p[3] - target[3]
+            if up < low - 1e-10 then
+                issue = 'strip_above_surface'
+            elseif up > high + 1e-10 then
+                issue = 'insufficient_paint_clearance'
+            end
+        end
+        if issue then report.issues[#report.issues+1] = {sample=i, reason=issue} end
+    end
+    report.ok = #report.issues == 0
+    return report
+end
+
 -- Fresh placement descriptors; no visual dimensions reach the score reducer.
 function Park.course_layout()
     local layout = {

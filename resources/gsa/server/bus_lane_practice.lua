@@ -21,6 +21,33 @@ local function day_and_time(seconds)
     local minutes=math.floor(seconds/60)
     return string.format('day %d at %02d:%02d',math.floor(minutes/1440)+1,math.floor(minutes/60)%24,minutes%60)
 end
+local function original_layout(player,label)
+    if label~=nil and label~='port' and label~='waterfront' then
+        tell(player,'Use /'..cmd..' layout [port|waterfront].')
+        return
+    end
+    local source=GSA.bus_lane.reference_layout()
+    tell(player,string.format('Original fictional ENU: two 230 m legs; %.2f m lane width. These positions do not place roads, signs, or survey marks in MTA.',
+        2*source.lane_half_width_m))
+    if label==nil then
+        tell(player,'Port runs south to the corner. Waterfront runs east. Blue signs sit 6 m off their centerlines, not inside the lane.')
+        tell(player,'Use /'..cmd..' layout port or layout waterfront to read coordinates. No vehicle required.')
+        return
+    end
+    for _,leg in ipairs(source.legs) do
+        if leg.id==label then
+            tell(player,string.format('%s centerline E/N/U: (%d, %d, %d) to (%d, %d, %d) m.',
+                label,leg.start[1],leg.start[2],leg.start[3],leg.finish[1],leg.finish[2],leg.finish[3]))
+        end
+    end
+    for _,sign in ipairs(source.stop_signs) do
+        if sign.region==label then
+            tell(player,string.format('%s sign center: E %d / N %d / U %d m. Roadside target, not a control or a lane position.',
+                sign.id,sign.center_enu_m[1],sign.center_enu_m[2],sign.center_enu_m[3]))
+        end
+    end
+end
+
 local function deadline_preview(player,label)
     local hour,minute
     if label==nil then
@@ -210,6 +237,7 @@ local function compare_framing(player,saved,view,labels,frame,world,rays)
 end
 addCommandHandler(cmd,function(player,_,action,label)
     if not isElement(player) or getElementType(player)~='player' then return end
+    if action=='layout' then original_layout(player,label); return end
     if action=='deadline' then deadline_preview(player,label); return end
     if action=='marker' and label=='clear' then
         clear_marker(plans[player])
@@ -223,7 +251,7 @@ addCommandHandler(cmd,function(player,_,action,label)
     end
     if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy' and action~='stops' and action~='waypoint' and action~='marker' and action~='guide' and action~='preview' and action~='snapshot') then
         tell(player,'In your owned survey wagon on a clear, level outdoor site, use /'..cmd..' start.')
-        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint, marker, guide, preview, snapshot, deadline or cancel. No campaign credit.')
+        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint, marker, guide, preview, snapshot, layout, deadline or cancel. No campaign credit.')
         return
     end
     local vehicle=is_driver(player)

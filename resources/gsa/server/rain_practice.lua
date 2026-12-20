@@ -16,8 +16,8 @@ local function tell(player, message)
 end
 
 local function layout(player, part)
-    if part ~= nil and part ~= 'pads' and part ~= 'checks' then
-        tell(player, 'Use /gsarainpractice layout [pads|checks].')
+    if part ~= nil and part ~= 'pads' and part ~= 'checks' and part ~= 'office' then
+        tell(player, 'Use /gsarainpractice layout [pads|checks|office].')
         return
     end
     local site = GSA.rain_reference_layout.read()
@@ -32,12 +32,23 @@ local function layout(player, part)
             tell(player, string.format('Original check panel %d top | E %d / N %d / U %.2f m | %.0f cm above road.',
                 i, p[1], p[2], p[3], panel.rise*100))
         end
+    elseif part == 'office' then
+        local lo, hi, road, tolerance = GSA.rain_reference_layout.office_bounds(site)
+        tell(player, string.format('Original Office crop after recipe choice: E %d to %d; N %d to %d m (inclusive).',
+            lo[1], hi[1], lo[2], hi[2]))
+        tell(player, string.format('Return height must be within %.2f m of the %.2f m road. The %d m approaches are in the lane but not in review.',
+            tolerance, road, site.extension))
+        local included = {}
+        for i, pad in ipairs(site.pads) do
+            if GSA.rain_reference_layout.office_contains(site, pad) then included[#included+1] = tostring(i) end
+        end
+        tell(player, 'Inside this crop at pad height: pads '..table.concat(included, ' and ')..'. Original reference only; no upload was reviewed.')
     else
         tell(player, string.format('Original fictional ENU: E %d–%d at N %d; %d m nominal avenue.',
             west[1], east[1], west[2], east[1]-west[1]))
         tell(player, string.format('The lane is %d m long by %d m wide including both approaches: %d < U < %d m. Road width: %.1f m.',
             east[1]-west[1]+2*site.extension, 2*site.half_width, site.open_up[1], site.open_up[2], site.road_width))
-        tell(player, 'Use /gsarainpractice layout pads or layout checks. Reference only; these are not MTA map positions.')
+        tell(player, 'Use /gsarainpractice layout pads, layout checks or layout office. Reference only; these are not MTA map positions.')
     end
 end
 

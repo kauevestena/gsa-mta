@@ -47,6 +47,47 @@ function Park.head_attitude(stress, phase, dt, body_pitch, body_roll)
         body_roll - clamp(body_roll, -compensation, compensation) + 0.7 * amplitude * math.cos(phase), phase
 end
 
+-- Flat, contact-free original bicycle integrator. Input state is prepared
+-- by the caller; no GTA engine steering, accounts, saves, or rewards here.
+function Park.advance_bicycle(pose, input, dt, grip)
+    local speed = pose[4]
+    local multiplier = 1.9
+    local cap, accel, brake, turn = 6 * multiplier, 6 * multiplier, 10 * multiplier, 2.8
+    local authority = 0.45 + 0.55 * math.min(1, math.abs(speed) / 0.5)
+    local heading = (pose[3] + input[3] * turn * grip * authority * dt + math.pi) % (2 * math.pi) - math.pi
+    if input[2] > 0 then
+        speed = (speed < 0 and -1 or 1) * math.max(0, math.abs(speed) - brake * grip * input[2] * dt)
+    elseif math.abs(input[1]) > 1e-6 then
+        speed = clamp(speed + accel * grip * input[1] * dt, -0.5 * cap, cap)
+    else
+        speed = (speed < 0 and -1 or 1) * math.max(0, math.abs(speed) - brake * 0.45 * dt)
+    end
+    return {pose[1] + math.cos(heading) * speed * dt, pose[2] + math.sin(heading) * speed * dt, heading, speed}
+end
+
+-- A disposable dry practice witness, not a registered command or client run.
+function Park.new_bicycle_preview()
+    local rider, score = {}, Park.new()
+    local pose, phase, bank = {-7, 0, 0, 0}, 0, 0
+    function rider.tick(dt, throttle, brake, steer)
+        local state = score.summary().state
+        if state ~= 'ready' and state ~= 'riding' then return end
+        throttle, brake, steer = clamp(throttle, -1, 1), clamp(brake, 0, 1), clamp(steer, -1, 1)
+        local next_pose = Park.advance_bicycle(pose, {throttle, brake, steer}, dt, 1)
+        local pitch = clamp((pose[4] - next_pose[4]) * 0.04, -0.14, 0.14)
+        bank = Park.body_roll('bicycle', state == 'riding', pose[3], next_pose[3], dt, next_pose[4], steer, bank)
+        local head_pitch, head_roll, next_phase = Park.head_attitude(0, phase, dt, pitch, bank)
+        phase = next_phase
+        score.step(dt, pose, next_pose, 'bicycle', math.deg(head_pitch), math.deg(head_roll), false)
+        pose = next_pose
+    end
+    function rider.pose()
+        return {pose[1], pose[2], pose[3], pose[4]}
+    end
+    rider.score = score.summary
+    return rider
+end
+
 function Park.medal_limits(mode)
     local speed = max_speed[mode]
     if not speed then return nil end

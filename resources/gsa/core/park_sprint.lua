@@ -45,6 +45,39 @@ function Park.course_frame(east_m, north_m, up_m, heading_rad)
     return {to_world=to_world, from_world=from_world}
 end
 
+-- Fit a rigid horizontal frame from the authored start and finish centres.
+-- The finish is 1.4 m south of the east axis; it is not an east-only marker.
+-- A third, independently observed control is 4 m left of local east at start.
+-- The controls establish alignment only: no player, collision or world edits.
+function Park.course_visual_control(start, finish, check)
+    local function point3(v)
+        return type(v) == 'table' and #v == 3 and finite(v[1]) and finite(v[2]) and finite(v[3])
+    end
+    if not point3(start) or not point3(finish) or not point3(check) then
+        return nil, 'invalid_visual_control'
+    end
+    local dx, dy = finish[1] - start[1], finish[2] - start[2]
+    local tail = gates[#gates]
+    local baseline = math.sqrt(dx^2 + dy^2)
+    local authored_length = math.sqrt(tail[1]^2 + tail[2]^2)
+    local tol = 0.001
+    if not finite(baseline) or math.abs(baseline - authored_length) > tol or
+            math.abs(finish[3] - start[3]) > tol then
+        return nil, 'inconsistent_visual_baseline'
+    end
+    local atan2 = math.atan2 or math.atan
+    local heading = atan2(dy, dx) - atan2(tail[2], tail[1])
+    local frame = Park.course_frame(start[1], start[2], start[3], heading)
+    local wanted = frame.to_world(0, 4, 0)
+    if not wanted or math.abs(check[3] - wanted[3]) > tol or
+            math.sqrt((check[1] - wanted[1])^2 + (check[2] - wanted[2])^2) > tol then
+        return nil, 'inconsistent_visual_check'
+    end
+    local pivot = frame.to_world(100, 0, 0)
+    if not pivot then return nil, 'invalid_visual_pivot' end
+    return {frame=frame, model_pivot=pivot, heading_rad=heading}
+end
+
 -- Fresh placement descriptors; no visual dimensions reach the score reducer.
 function Park.course_layout()
     local layout = {

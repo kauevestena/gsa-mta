@@ -7,6 +7,8 @@ GSA.park_sprint = Park
 -- East/north metre offsets from the original start, not MTA map positions.
 local gates = {{0, 0}, {44, -6.6}, {96, -0.2}, {148, -7.6}, {200, -1.4}}
 local max_speed = {bicycle = 6, handcart = 2}
+local gate_half_width, corridor_north, retreat_east = 2.05, 13, -12
+local grid_east = -7
 
 local function finite(v)
     return type(v) == 'number' and v == v and math.abs(v) ~= math.huge
@@ -18,6 +20,53 @@ end
 
 local function clamp(x, lo, hi)
     return math.max(lo, math.min(hi, x))
+end
+
+-- Project the authored local offsets onto a caller-selected flat native frame.
+-- Heading turns east toward north; U remains native Z. No map site is assumed.
+function Park.course_frame(east_m, north_m, up_m, heading_rad)
+    if not finite(east_m) or not finite(north_m) or not finite(up_m) or not finite(heading_rad) then
+        return nil, 'invalid_frame'
+    end
+    local c, s = math.cos(heading_rad), math.sin(heading_rad)
+    local function to_world(e, n, u)
+        if not finite(e) or not finite(n) or not finite(u) then return nil, 'invalid_point' end
+        local x, y, z = east_m + c * e - s * n, north_m + s * e + c * n, up_m + u
+        if not finite(x) or not finite(y) or not finite(z) then return nil, 'invalid_point' end
+        return {x, y, z}
+    end
+    local function from_world(x, y, z)
+        if not finite(x) or not finite(y) or not finite(z) then return nil, 'invalid_point' end
+        local dx, dy = x - east_m, y - north_m
+        local e, n, u = c * dx + s * dy, -s * dx + c * dy, z - up_m
+        if not finite(e) or not finite(n) or not finite(u) then return nil, 'invalid_point' end
+        return {e, n, u}
+    end
+    return {to_world=to_world, from_world=from_world}
+end
+
+-- Fresh placement descriptors; no visual dimensions reach the score reducer.
+function Park.course_layout()
+    local layout = {
+        grid={grid_east, 0, 0}, corridor_north_limit_m=corridor_north,
+        retreat_east_m=retreat_east, scored_half_width_m=gate_half_width,
+        post_half_span_m=2.23, paint_width_m=4.8, markings_collide=false,
+        stall_dimensions={5.6, 3.2, 2.7}, gates={},
+        stalls={
+            {label='CALDO DE CANA', center={22,-15,1.35}, canopy_rgb='358c7c'},
+            {label='CAFÉ DO PARQUE', center={102,-15,1.35}, canopy_rgb='cb6348'},
+            {label='OFICINA PEDAL', center={161,-15,1.35}, canopy_rgb='487ab0'},
+        },
+    }
+    for i, gate in ipairs(gates) do
+        local role = i == 1 and 'start' or (i == #gates and 'finish' or 'intermediate')
+        local e, n = gate[1], gate[2]
+        layout.gates[i] = {
+            role=role, center={e, n, 0}, height_m=role == 'intermediate' and 2.8 or 4.1,
+            posts={{e, n-layout.post_half_span_m, 0}, {e, n+layout.post_half_span_m, 0}},
+        }
+    end
+    return layout
 end
 
 -- Positive-duration prepared ticks, with heading/phase in radians and speed in m/s.
@@ -68,7 +117,7 @@ end
 -- A disposable dry practice witness, not a registered command or client run.
 function Park.new_bicycle_preview()
     local rider, score = {}, Park.new()
-    local pose, phase, bank = {-7, 0, 0, 0}, 0, 0
+    local pose, phase, bank = {grid_east, 0, 0, 0}, 0, 0
     function rider.tick(dt, throttle, brake, steer)
         local state = score.summary().state
         if state ~= 'ready' and state ~= 'riding' then return end
@@ -112,14 +161,14 @@ function Park.new()
         local target = gates[gate + 1]
         local crosses = from[1] < target[1] and at[1] >= target[1]
         local fraction = crosses and (target[1] - from[1]) / (at[1] - from[1]) or 0
-        local inside = crosses and math.abs(from[2] + (at[2] - from[2]) * fraction - target[2]) <= 2.05
+        local inside = crosses and math.abs(from[2] + (at[2] - from[2]) * fraction - target[2]) <= gate_half_width
         if state == 'ready' then
             if not inside or not max_speed[mode] or fled then return true end
             state, platform, gate = 'riding', mode, gate + 1
             dt = dt * (1 - fraction)
         else
             if mode ~= platform or fled then state = 'lost_partner'; return true end
-            if math.abs(at[2]) > 13 or at[1] < -12 then state = 'left_course'; return true end
+            if math.abs(at[2]) > corridor_north or at[1] < retreat_east then state = 'left_course'; return true end
             if crosses and not inside then state = 'missed_gate'; return true end
             if inside then
                 gate = gate + 1

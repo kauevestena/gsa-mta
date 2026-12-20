@@ -17,34 +17,10 @@ local function append(raw,p,intensity)
 end
 local site=L.read()
 local lo,_,road=L.office_bounds(site)
-local catalog={}
-for name,batch in pairs(spec.batches) do
-    local positions={}
-    for cell=batch.first_cell,batch.end_cell-1 do
-        for j=0,19 do
-            positions[#positions+1]={lo[1]+math.floor(cell/2)*2+0.125+(j%6)*0.25,
-                lo[2]+(cell%2)*2+0.125+math.floor(j/6)*0.25,road}
-        end
-    end
-    for _,slot in ipairs(batch.panels) do
-        local p=site.panels[slot+1].point
-        for _,de in ipairs({-0.30,-0.15,0,0.15,0.30}) do
-            positions[#positions+1]={p[1]+de,p[2],p[3]}
-        end
-    end
-    if batch.isolated then positions[#positions+1]={lo[1]+100,lo[2]+2,road+1.8} end
-    catalog[name]=positions
-end
-local function witness_view(case)
-    local raw={}
-    for _,name in ipairs(case.protected) do
-        for _,p in ipairs(catalog[name]) do append(raw,p) end
-    end
-    return raw
-end
+local prepare=dofile('tests/rain_cumulative_fixture.lua')(L,spec.batches)
 local reports,number={},0
 for name,case in pairs(spec.cases) do
-    local raw=witness_view(case)
+    local raw=prepare(case.protected)
     local before=J.encode(raw)
     local r=assert(Core.review_prepared(raw,#case.protected,case.filter and 'filtered' or 'unfiltered'))
     local actual={r.eligible_raw_returns,r.closeout.removed_by_recipe or J.null,r.inside_pavement,

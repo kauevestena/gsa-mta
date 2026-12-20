@@ -425,7 +425,9 @@ or format, submit the inventory, or place a playable mission in the world.
 On a private MTA session, run `/gsaparkpreview` while on foot. This client-local
 rehearsal uses the original bicycle controls and the five lines on a top-down
 diagram: W/S to pedal or reverse, A/D to steer, Space to brake, R to restart and
-Backspace to close. The clock starts only at the start line. Pass through the
+Backspace to close. The arrow shows your heading, while the next-line readout
+shows how far along and to which side you are. Neither readout is a scored
+crossing. The clock starts only at the start line. Pass through the
 other four lines in order while keeping both residual head angles within 5°
 on at least 95% of the timed steps. The south-side labels are promenade signs,
 not scored gates.

@@ -54,6 +54,22 @@ local function draw()
         status[report.state] or 'Attempt ended.',report.gate,#layout.gates,report.seconds,steady,
         report.medal ~= 'none' and (' | '..report.medal:upper()) or '')
     dxDrawText(running,x+12,y+h*0.16,x+w-12,y+h*0.27,chalk,size,'default')
+    if report.state=='ready' or report.state=='riding' then
+        local pick = report.gate+1
+        local next_line = layout.gates[pick]
+        if next_line then
+            local label = next_line.role=='start' and 'Start' or
+                (next_line.role=='finish' and 'Finish' or ('Gate '..(pick-1)))
+            local lateral = pose[2]-next_line.center[2]
+            local drift = math.abs(lateral)<0.05 and 'aligned' or
+                ('%.1f m %s of centre'):format(math.abs(lateral), lateral>0 and 'north' or 'south')
+            local ahead = next_line.center[1]-pose[1]
+            local along = math.abs(ahead)<0.05 and 'at the line' or
+                ('%.1f m %s'):format(math.abs(ahead), ahead>0 and 'ahead' or 'behind')
+            dxDrawText(('Next: %s  |  %s  |  %s'):format(label,along,drift),
+                x+12,y+h*0.26,x+w-12,y+h*0.37,pale,size,'default')
+        end
+    end
     local left,top = pos(-12,layout.corridor_north_limit_m)
     dxDrawRectangle(left,top,221*scale,2*layout.corridor_north_limit_m*scale,land)
     for i,gate in ipairs(layout.gates) do
@@ -76,6 +92,21 @@ local function draw()
     end
     -- Clamp only the display after a failed run, never the scoring pose.
     px,py = math.max(x+5,math.min(x+w-5,px)), math.max(y+5,math.min(y+h-5,py))
+    if report.state=='ready' or report.state=='riding' then
+        -- Local east points right, north points up. Camera coordinates
+        -- only; no predictions or marks in the measurement reducer.
+        local ux,uy = math.cos(pose[3]),-math.sin(pose[3])
+        local function arrow_point(along,cross)
+            return math.max(x+2,math.min(x+w-2,px+along*ux-cross*uy)),
+                math.max(y+2,math.min(y+h-2,py+along*uy+cross*ux))
+        end
+        local tipx,tipy = arrow_point(13,0)
+        local ax,ay = arrow_point(6,-4)
+        local bx,by = arrow_point(6,4)
+        dxDrawLine(px,py,tipx,tipy,active,2)
+        dxDrawLine(tipx,tipy,ax,ay,active,2)
+        dxDrawLine(tipx,tipy,bx,by,active,2)
+    end
     dxDrawRectangle(px-4,py-4,8,8,active)
     dxDrawText(help,x+12,y+h*0.84,x+w-12,y+h-6,pale,math.min(size,1),'default')
 end

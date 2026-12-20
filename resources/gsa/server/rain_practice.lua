@@ -59,9 +59,18 @@ local cumulative_lesson = {
     'Same uploads, filter on: 6016 raw, 1 removed by the recipe, 6015 in pavement, 300/300 cells. The report is eligible; this example does not submit or pay.',
 }
 
+-- Read-only projection of the shared seven-step recovery rehearsal.
+local function recovery_lesson(player)
+    tell(player, 'Three protected uploads, rain at night. With the recipe OFF the geometry passes, but the Office refuses delivery. No credit.')
+    tell(player, 'Enable the recipe before saving. After reload it is still ON, but the old report is not restored. Review the same uploads again.')
+    tell(player, 'The fresh filtered review accepts the prepared delivery once. After another reload the story is complete.')
+    tell(player, 'Starting it again is refused. Repeating delivery finds no active contract and earns no second credit.')
+    tell(player, 'This practice changes nothing: no save, upload, payout, or story progress.')
+end
+
 local function layout(player, part)
-    if part ~= nil and part ~= 'pads' and part ~= 'checks' and part ~= 'office' and part ~= 'stations' and part ~= 'ranges' and part ~= 'replay' and part ~= 'density' and part ~= 'accuracy' and part ~= 'field' and part ~= 'closeout' and part ~= 'offload' and part ~= 'pending' and part ~= 'cumulative' then
-        tell(player, 'Use /gsarainpractice layout [pads|checks|office|stations|ranges|replay|density|accuracy|field|closeout|offload|pending|cumulative].')
+    if part ~= nil and part ~= 'pads' and part ~= 'checks' and part ~= 'office' and part ~= 'stations' and part ~= 'ranges' and part ~= 'replay' and part ~= 'density' and part ~= 'accuracy' and part ~= 'field' and part ~= 'closeout' and part ~= 'offload' and part ~= 'pending' and part ~= 'cumulative' and part ~= 'recovery' then
+        tell(player, 'Use /gsarainpractice layout [pads|checks|office|stations|ranges|replay|density|accuracy|field|closeout|offload|pending|cumulative|recovery].')
         return
     end
     local site = GSA.rain_reference_layout.read()
@@ -188,6 +197,8 @@ local function layout(player, part)
         pending_lesson(player,site)
     elseif part == 'cumulative' then
         for _,line in ipairs(cumulative_lesson) do tell(player,line) end
+    elseif part == 'recovery' then
+        recovery_lesson(player)
     elseif part == 'office' then
         local lo, hi, road, tolerance = GSA.rain_reference_layout.office_bounds(site)
         tell(player, string.format('Original Office crop after recipe choice: E %d to %d; N %d to %d m (inclusive).',
@@ -204,7 +215,7 @@ local function layout(player, part)
             west[1], east[1], west[2], east[1]-west[1]))
         tell(player, string.format('The lane is %d m long by %d m wide including both approaches: %d < U < %d m. Road width: %.1f m.',
             east[1]-west[1]+2*site.extension, 2*site.half_width, site.open_up[1], site.open_up[2], site.road_width))
-        tell(player, 'Use /gsarainpractice layout with pads, checks, office, stations, ranges, replay, density, accuracy, field, closeout, offload, pending or cumulative. Reference only; these are not MTA map positions.')
+        tell(player, 'Use /gsarainpractice layout with pads, checks, office, stations, ranges, replay, density, accuracy, field, closeout, offload, pending, cumulative or recovery. Reference only; these are not MTA map positions.')
     end
 end
 

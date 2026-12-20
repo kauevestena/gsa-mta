@@ -90,6 +90,19 @@ end
 local function waypoint(p,label,...)
     ask_command(p,'waypoint',label,...)
 end
+-- Original layout is readable without a car, plan, live clock or account read.
+local account_reader,venue_clock=getPlayerAccount,getTime
+getPlayerAccount=function() error('Reference layout must not read account state') end
+getTime=function() error('Reference layout does not use the lane clock') end
+ask(visitor,'layout','two 230 m legs','4.50 m','6 m off','No vehicle required')
+ask_command(visitor,'layout','port','(500900, 7401130, 100) to (500900, 7400900, 100)',
+    'bus_stop_port_01 sign center: E 500906 / N 7401030 / U 102')
+ask_command(visitor,'layout','waterfront','(500900, 7400900, 100) to (501130, 7400900, 100)',
+    'bus_stop_waterfront_03 sign center: E 501110 / N 7400906 / U 102')
+ask_command(visitor,'layout','wrong','layout [port|waterfront]')
+getPlayerAccount,getTime=account_reader,venue_clock
+assert(#blips==0 and player.account.race=='unchanged' and visitor.account.race=='other')
+print('GSA_MTA_BUS_ORIGINAL_LAYOUT_PRACTICE_PASS')
 -- Practice planning uses a continuous game calendar, independent of both
 -- the repeating lane gate and the physical shutter timestamp.
 local L=GSA.bus_lane

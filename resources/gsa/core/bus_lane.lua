@@ -31,6 +31,16 @@ function B.reference_stops()
     return out
 end
 
+-- Original ENU inventory only. Copy references for read-only practice;
+-- the modeled wagon route still uses its own declared projection.
+function B.reference_layout()
+    local port,waterfront=legs[1],legs[2]
+    return {lane_half_width_m=width,legs={
+        {id='port',start={port[3],port[4],100},finish={port[1],port[2],100}},
+        {id='waterfront',start={waterfront[1],waterfront[2],100},finish={waterfront[3],waterfront[4],100}}
+    },stop_signs=B.reference_stops()}
+end
+
 function B.required_stop_ids()
     local ids={}
     for i,stop in ipairs(stops) do ids[i]=stop[1] end

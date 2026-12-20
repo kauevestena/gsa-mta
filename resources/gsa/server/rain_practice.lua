@@ -17,8 +17,8 @@ local function tell(player, message)
 end
 
 local function layout(player, part)
-    if part ~= nil and part ~= 'pads' and part ~= 'checks' and part ~= 'office' and part ~= 'stations' and part ~= 'ranges' and part ~= 'replay' and part ~= 'density' and part ~= 'accuracy' and part ~= 'field' then
-        tell(player, 'Use /gsarainpractice layout [pads|checks|office|stations|ranges|replay|density|accuracy|field].')
+    if part ~= nil and part ~= 'pads' and part ~= 'checks' and part ~= 'office' and part ~= 'stations' and part ~= 'ranges' and part ~= 'replay' and part ~= 'density' and part ~= 'accuracy' and part ~= 'field' and part ~= 'closeout' then
+        tell(player, 'Use /gsarainpractice layout [pads|checks|office|stations|ranges|replay|density|accuracy|field|closeout].')
         return
     end
     local site = GSA.rain_reference_layout.read()
@@ -109,6 +109,24 @@ local function layout(player, part)
         tell(player,string.format('Both use L5: %d scans/s, %d m return cutoff. At tick %d the original schedules %d pulses, not guaranteed returns.',
             profile.scan_rate_hz,profile.max_measured_range_m,slice.tick,slice.pulse_slots))
         tell(player,'A rack needing calibration can record a flagged slice; it cannot enter Office review. Original field reference only.')
+    elseif part == 'closeout' then
+        local C=GSA.rain_office_closeout
+        -- One prepared geometry-passing summary, not an actual upload.
+        local row={protected_batches=1,eligible_raw_returns=6500,retained_after_recipe=6500,
+            inside_pavement=6500,cloud_pass=true,filter_selected=false}
+        local off=C.review(row)
+        if off.next=='city.rain_survey.apply_filter' then
+            tell(player,'Cloud geometry passes but the recipe is off: reprocess the same protected upload with the rain filter on.')
+        end
+        row.filter_selected=true
+        row.retained_after_recipe=6290
+        row.inside_pavement=6240
+        local on=C.review(row)
+        if on.passed then
+            tell(player,string.format('Filter on and geometry still passes: %d removed by the recipe, %d more outside the pavement.',
+                on.removed_by_recipe,row.retained_after_recipe-row.inside_pavement))
+            tell(player,'The original quality report is now eligible for settlement. This prepared example does not submit anything or pay Coords.')
+        end
     elseif part == 'office' then
         local lo, hi, road, tolerance = GSA.rain_reference_layout.office_bounds(site)
         tell(player, string.format('Original Office crop after recipe choice: E %d to %d; N %d to %d m (inclusive).',
@@ -125,7 +143,7 @@ local function layout(player, part)
             west[1], east[1], west[2], east[1]-west[1]))
         tell(player, string.format('The lane is %d m long by %d m wide including both approaches: %d < U < %d m. Road width: %.1f m.',
             east[1]-west[1]+2*site.extension, 2*site.half_width, site.open_up[1], site.open_up[2], site.road_width))
-        tell(player, 'Use /gsarainpractice layout pads, layout checks, layout office, layout stations, layout ranges, layout replay, layout density, layout accuracy or layout field. Reference only; these are not MTA map positions.')
+        tell(player, 'Use /gsarainpractice layout pads, layout checks, layout office, layout stations, layout ranges, layout replay, layout density, layout accuracy, layout field or layout closeout. Reference only; these are not MTA map positions.')
     end
 end
 

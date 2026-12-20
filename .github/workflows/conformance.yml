@@ -129,6 +129,13 @@ jobs:
           path: shared-rain-field-gate
           sparse-checkout: fixtures/hist-08-original-field-gate
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: e900d4d7042d3305f8d21cb1d57b0a3adb2f7104
+          path: shared-rain-office-closeout
+          sparse-checkout: fixtures/hist-08-original-office-closeout
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -189,6 +196,9 @@ jobs:
       - run: >-
           ${{ matrix.lua }} tests/rain_field_reference.lua resources/gsa
           shared-rain-field-gate/fixtures/hist-08-original-field-gate/0.1.0
+      - run: >-
+          ${{ matrix.lua }} tests/rain_office_closeout.lua resources/gsa
+          shared-rain-office-closeout/fixtures/hist-08-original-office-closeout/0.1.0
       - uses: actions/upload-artifact@v4
         with:
           name: conformance-${{ matrix.lua }}

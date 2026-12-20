@@ -17,8 +17,8 @@ local function tell(player, message)
 end
 
 local function layout(player, part)
-    if part ~= nil and part ~= 'pads' and part ~= 'checks' and part ~= 'office' and part ~= 'stations' and part ~= 'ranges' and part ~= 'replay' and part ~= 'density' and part ~= 'accuracy' and part ~= 'field' and part ~= 'closeout' then
-        tell(player, 'Use /gsarainpractice layout [pads|checks|office|stations|ranges|replay|density|accuracy|field|closeout].')
+    if part ~= nil and part ~= 'pads' and part ~= 'checks' and part ~= 'office' and part ~= 'stations' and part ~= 'ranges' and part ~= 'replay' and part ~= 'density' and part ~= 'accuracy' and part ~= 'field' and part ~= 'closeout' and part ~= 'offload' then
+        tell(player, 'Use /gsarainpractice layout [pads|checks|office|stations|ranges|replay|density|accuracy|field|closeout|offload].')
         return
     end
     local site = GSA.rain_reference_layout.read()
@@ -127,6 +127,20 @@ local function layout(player, part)
                 on.removed_by_recipe,row.retained_after_recipe-row.inside_pavement))
             tell(player,'The original quality report is now eligible for settlement. This prepared example does not submit anything or pay Coords.')
         end
+    elseif part == 'offload' then
+        local R=GSA.rain_offload_reference
+        local pad=site.pads[2]
+        local on=R.near({pad[1],pad[2],pad[3]+8},{})
+        local over=R.near({pad[1],pad[2],pad[3]+8.01},{})
+        if on and not over then
+            tell(player,'Original field pad radius: 8 m in 3D. At the same map position, 8.00 m above qualifies; 8.01 m above does not.')
+        end
+        tell(player,'Recognized generic city unloads use 10 m horizontally. The driving lane alone is not an unload point.')
+        local result,remaining=R.preview({active_contract=true,state_after_clock='rework',pending_returns=64,
+            position_enu_m=pad,generic_markers={},custody_outcome='failed'})
+        if result=='upload_failed' then
+            tell(player,string.format('A failed operation keeps all %d pending returns. This example neither transfers nor delivers anything.',remaining))
+        end
     elseif part == 'office' then
         local lo, hi, road, tolerance = GSA.rain_reference_layout.office_bounds(site)
         tell(player, string.format('Original Office crop after recipe choice: E %d to %d; N %d to %d m (inclusive).',
@@ -143,7 +157,7 @@ local function layout(player, part)
             west[1], east[1], west[2], east[1]-west[1]))
         tell(player, string.format('The lane is %d m long by %d m wide including both approaches: %d < U < %d m. Road width: %.1f m.',
             east[1]-west[1]+2*site.extension, 2*site.half_width, site.open_up[1], site.open_up[2], site.road_width))
-        tell(player, 'Use /gsarainpractice layout pads, layout checks, layout office, layout stations, layout ranges, layout replay, layout density, layout accuracy, layout field or layout closeout. Reference only; these are not MTA map positions.')
+        tell(player, 'Use /gsarainpractice layout with pads, checks, office, stations, ranges, replay, density, accuracy, field, closeout or offload. Reference only; these are not MTA map positions.')
     end
 end
 

@@ -234,6 +234,9 @@ jobs:
           ${{ matrix.lua }} tests/park_sprint_controls.lua resources/gsa
           shared-park-sprint-controls/fixtures/park-sprint-controls/0.1.0/cases.json
       - run: >-
+          ${{ matrix.lua }} tests/park_client_preview.lua resources/gsa
+          shared-park-sprint-controls/fixtures/park-sprint-controls/0.1.0/cases.json
+      - run: >-
           ${{ matrix.lua }} tests/park_preview_clock.lua resources/gsa
           shared-park-sprint-controls/fixtures/park-sprint-controls/0.1.0/cases.json
       - run: >-

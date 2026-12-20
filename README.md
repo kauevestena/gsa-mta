@@ -418,3 +418,21 @@ sun-angle, base-clipping and lens-obstruction inputs. It follows the original
 and preserves stop observations on failed faces. It does not assess privacy
 or format, submit the inventory, or place a playable mission in the world.
 
+
+
+### Gimbalina’s Park Sprint: closed-course diagram
+
+On a private MTA session, run `/gsaparkpreview` while on foot. This client-local
+rehearsal uses the original bicycle controls and the five lines on a top-down
+diagram: W/S to pedal or reverse, A/D to steer, Space to brake, R to restart and
+Backspace to close. The clock starts only at the start line. Pass through the
+other four lines in order while keeping both residual head angles within 5°
+on at least 95% of the timed steps. The south-side labels are promenade signs,
+not scored gates.
+
+The diagram does not move your character, place a physical park in GTA,
+write a record or pay Coords. It pauses input while other MTA windows are
+active and clears held inputs on focus changes. Use it away from live traffic;
+the surrounding game world is not paused. Lua tests run the original
+keyboard traces through the client event adapter with mock MTA drawing and
+input functions; they are not a client playthrough.

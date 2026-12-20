@@ -6,8 +6,7 @@ GSA.rain_office_panels=P
 local HALF_WINDOW=0.8
 local ABSOLUTE_LIMIT,RELATIVE_LIMIT,RELATIVE_MIN=0.20,0.10,5
 
-function P.review(samples)
-    assert(#samples<=256,'panel practice requires a bounded witness')
+local function review(samples)
     local site=L.read()
     local _,_,road,tolerance=L.office_bounds(site)
     local in_support,unique,ids,keys={},{},{},{}
@@ -74,6 +73,16 @@ function P.review(samples)
         absolute_status=not no_panel and worst<=ABSOLUTE_LIMIT+1e-12 and 'passed' or 'failed',
         worst_plane_rmse_m=not no_panel and worst or nil,
         relative_status=relative_status,relative_rmse_m=relative,relative_pair_count=pairs}
+end
+
+function P.review(samples)
+    assert(#samples<=256,'panel practice requires a bounded witness')
+    return review(samples)
+end
+
+function P.review_prepared(samples)
+    assert(#samples<=7200,'invalid full-size panel witness')
+    return review(samples)
 end
 
 function P.prepared_example(residuals,additional)

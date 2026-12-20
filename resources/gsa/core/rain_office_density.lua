@@ -14,6 +14,22 @@ local function finite(value)
     return type(value)=='number' and value==value and math.abs(value)<math.huge
 end
 
+function D.valid_prepared_point(sample)
+    if type(sample)~='table' then return false end
+    local p=sample.position_enu_m
+    return finite(sample.id) and sample.id%1==0 and math.abs(sample.id)<2^53
+        and finite(sample.time_s) and math.abs(sample.time_s)*1e9<2^53
+        and finite(sample.number) and sample.number%1==0 and sample.number>=1 and sample.number<=3
+        and type(p)=='table' and finite(p[1]) and finite(p[2]) and finite(p[3])
+end
+
+function D.scientific_key(sample)
+    local p=sample.position_enu_m
+    -- String format must preserve all integer digits on Lua 5.1.
+    return string.format('%.0f:%.0f:%.0f:%.0f:%d',near_even(sample.time_s*1e9),
+        near_even(p[1]*1e5),near_even(p[2]*1e5),near_even(p[3]*1e5),sample.number)
+end
+
 function D.review(points)
     local site=L.read()
     local lo,hi=L.office_bounds(site)
@@ -22,18 +38,12 @@ function D.review(points)
     local submitted,unique=0,0
     for _,sample in ipairs(points) do
         local p=sample.position_enu_m
-        assert(finite(sample.id) and sample.id%1==0 and math.abs(sample.id)<2^53
-            and finite(sample.time_s) and math.abs(sample.time_s)*1e9<2^53
-            and finite(sample.number) and sample.number%1==0 and sample.number>=1 and sample.number<=3
-            and type(p)=='table' and finite(p[1]) and finite(p[2]) and finite(p[3]),
-            'invalid prepared rain return')
+        assert(D.valid_prepared_point(sample),'invalid prepared rain return')
         if L.office_contains(site,p) then
             submitted=submitted+1
             if not ids[sample.id] then
                 ids[sample.id]=true
-                -- String format must preserve all integer digits on Lua 5.1.
-                local key=string.format('%.0f:%.0f:%.0f:%.0f:%d',near_even(sample.time_s*1e9),
-                    near_even(p[1]*1e5),near_even(p[2]*1e5),near_even(p[3]*1e5),sample.number)
+                local key=D.scientific_key(sample)
                 if not keys[key] then
                     keys[key]=true
                     local east=math.min(nx-1,math.floor((p[1]-lo[1])/SIDE))

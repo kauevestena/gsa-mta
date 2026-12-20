@@ -17,8 +17,8 @@ local function tell(player, message)
 end
 
 local function layout(player, part)
-    if part ~= nil and part ~= 'pads' and part ~= 'checks' and part ~= 'office' and part ~= 'stations' and part ~= 'ranges' and part ~= 'replay' and part ~= 'density' then
-        tell(player, 'Use /gsarainpractice layout [pads|checks|office|stations|ranges|replay|density].')
+    if part ~= nil and part ~= 'pads' and part ~= 'checks' and part ~= 'office' and part ~= 'stations' and part ~= 'ranges' and part ~= 'replay' and part ~= 'density' and part ~= 'accuracy' then
+        tell(player, 'Use /gsarainpractice layout [pads|checks|office|stations|ranges|replay|density|accuracy].')
         return
     end
     local site = GSA.rain_reference_layout.read()
@@ -83,6 +83,23 @@ local function layout(player, part)
         end
         for _,line in ipairs(density_lesson) do tell(player,line) end
         tell(player,'The mean includes all 1,200 m², even the empty squares. This compares two prepared results, not a delivery.')
+    elseif part == 'accuracy' then
+        local P=GSA.rain_office_panels
+        local common={0.25,0.25,0.25,0.25,0.25}
+        local high={0.07,0.07,0.07,0.07,0.07}
+        local low={-0.07,-0.07,-0.07,-0.07,-0.07}
+        local zero={0,0,0,0,0}
+        local uniform=P.review(P.prepared_example({common,common,common}))
+        local alternate=P.review(P.prepared_example({high,low,high}))
+        local sparse=P.review(P.prepared_example({zero,zero,{0,0,0}}))
+        tell(player,string.format('Common +25 cm: absolute RMSE %.2f m (%s); relative RMSE %.2f m (%s).',
+            uniform.worst_plane_rmse_m,uniform.absolute_status,uniform.relative_rmse_m,uniform.relative_status))
+        tell(player,string.format('Alternating +7, -7, +7 cm: absolute %.2f m (%s); relative %.2f m (%s).',
+            alternate.worst_plane_rmse_m,alternate.absolute_status,alternate.relative_rmse_m,alternate.relative_status))
+        if sparse.relative_status=='insufficient_data' then
+            tell(player,'Three hits on panel 3 can support its plane, but five are needed to estimate its mean for the relative check.')
+        end
+        tell(player,'Compare limits of 0.20 m absolute and 0.10 m relative. These prepared samples cannot approve a delivery.')
     elseif part == 'office' then
         local lo, hi, road, tolerance = GSA.rain_reference_layout.office_bounds(site)
         tell(player, string.format('Original Office crop after recipe choice: E %d to %d; N %d to %d m (inclusive).',
@@ -99,7 +116,7 @@ local function layout(player, part)
             west[1], east[1], west[2], east[1]-west[1]))
         tell(player, string.format('The lane is %d m long by %d m wide including both approaches: %d < U < %d m. Road width: %.1f m.',
             east[1]-west[1]+2*site.extension, 2*site.half_width, site.open_up[1], site.open_up[2], site.road_width))
-        tell(player, 'Use /gsarainpractice layout pads, layout checks, layout office, layout stations, layout ranges, layout replay or layout density. Reference only; these are not MTA map positions.')
+        tell(player, 'Use /gsarainpractice layout pads, layout checks, layout office, layout stations, layout ranges, layout replay, layout density or layout accuracy. Reference only; these are not MTA map positions.')
     end
 end
 

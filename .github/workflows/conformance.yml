@@ -115,6 +115,13 @@ jobs:
           path: shared-rain-office-density
           sparse-checkout: fixtures/hist-08-original-office-density
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: b6b27ef3730cdbb21ee1886475466cd756d4bd3d
+          path: shared-rain-office-panels
+          sparse-checkout: fixtures/hist-08-original-office-panels
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -169,6 +176,9 @@ jobs:
       - run: >-
           ${{ matrix.lua }} tests/rain_office_density.lua resources/gsa
           shared-rain-office-density/fixtures/hist-08-original-office-density/0.1.0
+      - run: >-
+          ${{ matrix.lua }} tests/rain_office_panels.lua resources/gsa
+          shared-rain-office-panels/fixtures/hist-08-original-office-panels/0.1.0
       - uses: actions/upload-artifact@v4
         with:
           name: conformance-${{ matrix.lua }}

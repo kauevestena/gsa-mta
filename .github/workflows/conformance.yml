@@ -122,6 +122,13 @@ jobs:
           path: shared-rain-office-panels
           sparse-checkout: fixtures/hist-08-original-office-panels
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: dc53686f777cc9fc6854222c5e35206e83aec072
+          path: shared-rain-field-gate
+          sparse-checkout: fixtures/hist-08-original-field-gate
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -179,6 +186,9 @@ jobs:
       - run: >-
           ${{ matrix.lua }} tests/rain_office_panels.lua resources/gsa
           shared-rain-office-panels/fixtures/hist-08-original-office-panels/0.1.0
+      - run: >-
+          ${{ matrix.lua }} tests/rain_field_reference.lua resources/gsa
+          shared-rain-field-gate/fixtures/hist-08-original-field-gate/0.1.0
       - uses: actions/upload-artifact@v4
         with:
           name: conformance-${{ matrix.lua }}

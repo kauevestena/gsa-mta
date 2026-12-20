@@ -231,6 +231,16 @@ jobs:
       - run: >-
           ${{ matrix.lua }} tests/rain_field_reference.lua resources/gsa
           shared-rain-field-gate/fixtures/hist-08-original-field-gate/0.1.0
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 33ea9fc8ef921db0e41cac6600bd4eba869a9f45
+          path: shared-rain-course-surface
+          sparse-checkout: fixtures/hist-08-original-course-surface
+          sparse-checkout-cone-mode: false
+      - run: >-
+          python tests/rain_course_asset_source.py
+          shared-rain-course-surface/fixtures/hist-08-original-course-surface/0.1.0/surfaces.json
       - run: >-
           ${{ matrix.lua }} tests/rain_course_frame.lua resources/gsa
           shared-rain-original-layout/fixtures/hist-08-original-layout/0.1.0/layout.json

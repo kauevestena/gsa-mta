@@ -143,6 +143,13 @@ jobs:
           path: shared-rain-offload-rules
           sparse-checkout: fixtures/hist-08-original-offload
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 9a6ccaa0bebc2bed97dea4886af090365662bb93
+          path: shared-rain-protected-input
+          sparse-checkout: fixtures/hist-08-original-protected-input
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -209,6 +216,9 @@ jobs:
       - run: >-
           ${{ matrix.lua }} tests/rain_offload_reference.lua resources/gsa
           shared-rain-offload-rules/fixtures/hist-08-original-offload/0.1.0
+      - run: >-
+          ${{ matrix.lua }} tests/rain_protected_input.lua resources/gsa
+          shared-rain-protected-input/fixtures/hist-08-original-protected-input/0.1.0
       - uses: actions/upload-artifact@v4
         with:
           name: conformance-${{ matrix.lua }}

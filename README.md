@@ -221,6 +221,8 @@ mission or connected to live Office acceptance.
 
 ### HIST-11 · The Great Survey reference
 
+Use `/gsafinalepractice summary` for [the original Office roll-up](https://github.com/kauevestena/gsa-spec/blob/af1e261593a19c10777a9f723fba44e126edb20c/specs/hist-11-sector-report-rollup.md): compare the limiting row with a citywide average, a tied density result with the first sector, and insufficient roughness data with a numerical failure. This uses prepared results, not your Office submission or payout.
+
 Use `/gsafinalepractice deadline due`, `late`, `edge`, or `expired` to compare [the original delivery window](https://github.com/kauevestena/gsa-spec/blob/470ba5ed5f528b06a6f31c08654789e973e2d462/specs/hist-11-calendar-window.md). Exactly 24 calendar hours is on time; 24 h 30 min reduces Coords by 2.5%; exactly 30 hours is still in the window; one second later is expired. These examples do not run a real timer, take an upload or pay.
 
 

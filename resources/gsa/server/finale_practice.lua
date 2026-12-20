@@ -210,9 +210,46 @@ local function practice_point_view(player, mode)
     tell(player, 'Prepared display example only. The scene points are not measured LiDAR. No unlock, data change, or payout.')
 end
 
+local function practice_summary(player)
+    local function row(name,status,value)
+        return {name=name,status=status,value=value}
+    end
+    -- Hand-authored projection of the original shared roll-up witness,
+    -- not an Office receipt, live sector result or campaign verdict.
+    local function prepared(id,coverage,density,plane,pavement,slope,roughness,roughness_status,coverage_status,plane_status)
+        return {id=id,cloud_metrics={row('lidar_coverage',coverage_status,coverage),
+            row('lidar_density_points_per_m2','passed',density),row('plane_to_plane_rmse_m',plane_status,plane)},
+            pavement_metrics={row('pavement_coverage','passed',pavement),row('pavement_cross_slope_rmse','passed',slope),
+            row('pavement_iri_rmse_m_per_km',roughness_status,roughness)},reasons={},areas={}}
+    end
+    local examples={
+        prepared(old,.91,21,.040,.99,.0040,.20,'passed','passed','passed'),
+        prepared(port,.89,23,.065,.96,.0048,.19,'passed','failed','failed'),
+        prepared(waterfront,.93,21,.071,.95,.0044,nil,'insufficient_data','passed','failed'),
+        prepared(serra,.87,25,.033,.97,.0048,.81,'failed','failed','passed'),
+    }
+    local result=F.summarize(examples)
+    local m={}
+    for _,item in ipairs(result.metrics) do m[item.name]=item end
+    local name={[old]='Old Center',[port]='Port',[waterfront]='Waterfront',[serra]='Serra'}
+    tell(player,'Arnaldo | The Office keeps one limiting row per metric, not a citywide average.')
+    local cover,density,plane=m.lidar_coverage,m.lidar_density_points_per_m2,m.plane_to_plane_rmse_m
+    tell(player,string.format('Cloud: %.0f%% coverage (%s, failed); %.0f returns/m² (%s, earliest tie); %.3f m plane RMSE (%s, failed).',
+        cover.value*100,name[cover.sector_id],density.value,name[density.sector_id],plane.value,name[plane.sector_id]))
+    local pavement,slope,roughness=m.pavement_coverage,m.pavement_cross_slope_rmse,m.pavement_iri_rmse_m_per_km
+    tell(player,string.format('Pavement: %.0f%% coverage (%s); %.2f%% cross-slope RMSE (%s). IRI RMSE: insufficient data (%s), not zero.',
+        pavement.value*100,name[pavement.sector_id],slope.value*100,name[slope.sector_id],name[roughness.sector_id]))
+    tell(player,'The missing IRI row takes precedence over the numeric failure. Every sector still needs its own upload and both checks. No Office submission or payout.')
+end
+
 addCommandHandler('gsafinalepractice', function(player, _, ...)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
     local mode, horizontal, vertical = ...
+    if mode == 'summary' then
+        if select('#', ...) == 1 then practice_summary(player)
+        else tell(player, 'Use /gsafinalepractice summary.') end
+        return
+    end
     if mode == 'view' then
         practice_point_view(player, select('#', ...) == 2 and horizontal or nil)
         return

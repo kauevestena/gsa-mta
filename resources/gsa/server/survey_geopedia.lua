@@ -104,6 +104,20 @@ local text = {
             'A antena e a câmera ficam em lugares diferentes. Ao virar com o veículo, considere essa separação calibrada.',
             'Uma parada confirmada pode fornecer ao filtro uma observação de velocidade zero. O semáforo sozinho não comprova a parada.'},
     },
+    parksprint = {
+        en = {'Gimbalina’s Park Sprint',
+            'Elias and Gimbalina take on a 200 m Central Park slalom, with three gates between start and finish.',
+            'On a bicycle or handcart, the clock starts at the line, not during the approach.',
+            'Both head angles must stay within ±5°: 95 steady samples of 100 qualify; 94 do not.',
+            'The original bicycle earns gold through 20 s or silver through 24 s. A steady valid run otherwise earns bronze.',
+            'The original quick run tracks best times but pays no Coords. This is a reference, not a playable sprint or survey contract.'},
+        pt = {'Desafio da Gimbalina',
+            'Elias e Gimbalina encaram 200 m de slalom no Parque Central, com três portões entre a largada e a chegada.',
+            'De bicicleta ou carrinho de mão, o cronômetro começa na linha, e não durante a aproximação.',
+            'Os dois ângulos da cabeça devem ficar dentro de ±5°: 95 amostras estáveis de 100 passam; 94 não.',
+            'Na bicicleta original, o ouro vale até 20 s e a prata até 24 s. Uma prova válida e estável acima desse tempo rende bronze.',
+            'A prova rápida original registra recordes, mas não paga Coords. Este verbete não inicia uma prova nem um contrato.'},
+    },
     checks = {
         en = {'Control Targets vs Independent Checkpoints',
             'Control observations fit the solution. Independent checks test it after fitting.',
@@ -180,7 +194,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local key = topic and topic:lower()
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
-        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio> [en|pt]')
+        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|parksprint> [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -203,7 +217,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_parallax(player, lines)
     elseif key == 'relative' then
         show_relative(player, lines, selected == 'pt')
-    elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' then
+    elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'parksprint' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

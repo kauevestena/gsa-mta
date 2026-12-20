@@ -1,6 +1,7 @@
 local source,fixtures=assert(arg[1]),assert(arg[2])
 for _,name in ipairs({'codec','science','tunnel_pose','tunnel_slice','rain_reference_layout',
-        'rain_range_replay','rain_recipe','rain_polar_replay','rain_protected_input'}) do
+        'rain_range_replay','rain_recipe','rain_polar_replay','rain_office_density',
+        'rain_office_panels','rain_office_closeout','rain_protected_input'}) do
     dofile(source..'/core/'..name..'.lua')
 end
 local O,J=GSA.rain_protected_input,GSA.codec
@@ -64,3 +65,45 @@ local broken=entry('west',1,{captured(17,1,1)})
 broken.slices[1].recorded.mount.time_offset_s=1
 assert(not O.replay({contract='HIST-08',machine_protected_batch_ids={'west'},artifacts={broken}},'filtered'))
 print('GSA_MTA_RAIN_ORIGINAL_PROTECTED_REPLAY_PASS 7')
+
+local review=assert(O.review_office(view,'filtered'))
+local unfiltered=assert(O.review_office(view,'unfiltered'))
+assert(J.encode(review.input)==J.encode(on) and J.encode(unfiltered.input)==J.encode(off))
+assert(review.density.in_support==4 and unfiltered.density.in_support==5)
+assert(review.density.useful_cells==300 and review.density.covered==0)
+assert(not review.density.coverage_pass and not review.density.mean_density_pass)
+assert(review.panels.absolute_status=='failed' and review.panels.relative_status=='insufficient_data')
+assert(review.closeout.format_valid and not review.closeout.passed and review.closeout.removed_by_recipe==3)
+assert(review.closeout.next=='city.rain_survey.cloud_rework')
+assert(unfiltered.closeout.next=='city.rain_survey.apply_filter')
+assert(J.encode(view)==before)
+
+local none=assert(O.review_office({contract='HIST-08',machine_protected_batch_ids={'pending'},artifacts={a}},'filtered'))
+assert(not none.closeout.report_available and not none.density and not none.panels)
+assert(none.closeout.next=='city.office.requires_lidar')
+
+local only_calibration=assert(O.review_office({contract='HIST-08',machine_protected_batch_ids={'calibrate'},artifacts={skip}},'filtered'))
+assert(only_calibration.closeout.report_available and not only_calibration.closeout.format_valid)
+assert(only_calibration.density.unique==0 and only_calibration.panels.relative_status=='insufficient_data')
+assert(only_calibration.closeout.next=='city.rain_survey.cloud_rework')
+
+local isolated=entry('isolated',1,{captured(17,1,1)})
+local sparse=assert(O.review_office({contract='HIST-08',machine_protected_batch_ids={'isolated'},artifacts={isolated}},'filtered'))
+assert(sparse.closeout.format_valid and sparse.closeout.removed_by_recipe==1)
+assert(sparse.density.in_support==0 and sparse.closeout.next=='city.rain_survey.cloud_rework')
+assert(not O.review_office({contract='HIST-08',machine_protected_batch_ids={'west'},artifacts={broken}},'filtered'))
+local slices={}
+for i=1,37 do slices[i]=captured(20+i,1,7) end
+local packed=entry('packed',1,slices)
+local function packed_view()
+    return {contract='HIST-08',machine_protected_batch_ids={'packed'},artifacts={packed}}
+end
+-- Protect the cumulative witness from accidentally reintroducing the old
+-- 64-point panel-only cap. Reject overflow before projecting the next slice.
+slices[37]=nil
+local multi=assert(O.review_office(packed_view(),'unfiltered'))
+assert(multi.input.report.input_count==252 and multi.panels.in_office==180)
+assert(not multi.closeout.passed)
+slices[37]=captured(57,1,7)
+assert(not O.review_office(packed_view(),'unfiltered'))
+print('GSA_MTA_RAIN_ORIGINAL_PROTECTED_OFFICE_PASS 8')

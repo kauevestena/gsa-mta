@@ -92,8 +92,8 @@
     <script src="core/finale_sector_slice.lua" type="server" />
     <script src="core/finale_sector_field.lua" type="server" />
     <script src="core/finale_point_view.lua" type="server" />
-    <script src="core/park_sprint.lua" type="server" />
-    <script src="core/park_preview_clock.lua" type="server" />
+    <script src="core/park_sprint.lua" type="shared" />
+    <script src="core/park_preview_clock.lua" type="shared" />
     <script src="core/finale_sector_camera.lua" type="server" />
     <script src="core/finale_sector_capture.lua" type="server" />
     <script src="core/finale_sector_pending.lua" type="server" />
@@ -149,4 +149,5 @@
     <script src="server/port_works_practice.lua" type="server" />
     <script src="server/finale_practice.lua" type="server" />
     <script src="client/main.lua" type="client" />
+    <script src="client/park_preview.lua" type="client" />
 </meta>

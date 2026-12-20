@@ -1,0 +1,97 @@
+-- Disposable keyboard rehearsal over a scale drawing, not a GTA-world
+-- mission. Never moves the local ped, creates a vehicle or calls the server.
+local Park, Clock = GSA.park_sprint, GSA.park_preview_clock
+local rider, layout
+local keymap = {w=true,s=true,a=true,d=true,space=true,r=true,backspace=true}
+local status = {
+    ready='Cross the start eastbound to begin.', riding='Keep both head angles within 5 degrees.',
+    missed_gate='Missed a gate. Press R to retry.', left_course='Left the lane. Press R to retry.',
+    unsteady='Not steady enough. Press R to retry.', finished='Finished. Press R to retry.',
+}
+local title, help = 'Gimbalina’s Park Sprint', 'W/S Pedal or reverse  |  A/D Steer  |  Space Brake  |  R Retry  |  Backspace Close'
+
+local function ui_owns_keys()
+    return isMTAWindowFocused() and not isMTAWindowActive()
+end
+
+local function key(button, pressed)
+    if not rider or not keymap[button] or not ui_owns_keys() then return end
+    if pressed then cancelEvent() end -- MTA key releases cannot be cancelled.
+    if button == 'backspace' then
+        if pressed then rider,layout = nil,nil end
+    elseif button == 'r' then
+        if pressed then rider.retry() end
+    else
+        rider.input(button,pressed)
+    end
+end
+
+local function pre_render(ms)
+    if not rider then return end
+    if isPedInVehicle(localPlayer) or isPedDead(localPlayer) then rider,layout=nil,nil; return end
+    rider.frame(ms,ui_owns_keys())
+end
+
+local function draw()
+    if not rider or not ui_owns_keys() then return end
+    local sw,sh = guiGetScreenSize()
+    local y,h = sh*0.22, sh*0.55
+    local w = math.min(sw*0.94, h*3.65)
+    local x = (sw-w)/2
+    local scale = math.min(w/232, h/65)
+    local ox,oy = x+(w-232*scale)/2+18*scale, y+h*0.56
+    local function pos(e,n) return ox+e*scale, oy-n*scale end
+    local ink, land = tocolor(14,22,26,248), tocolor(38,62,53)
+    local chalk, active, pale = tocolor(117,173,159), tocolor(255,194,84), tocolor(240,233,216)
+    local report = rider.score()
+    local pose = rider.pose()
+    local px,py = pos(pose[1],pose[2])
+    dxDrawRectangle(x,y,w,h,ink)
+    local size = math.max(0.70,math.min(1.4,sw/1060))
+    dxDrawText(title..'  |  Closed-course diagram',x+12,y+7,x+w-12,y+h*0.15,pale,size,'default-bold')
+    local steady = report.samples>0 and 100*report.stable/report.samples or 0
+    local running = ('%s   %d/%d lines   %.2f s   %.1f%% steady %s'):format(
+        status[report.state] or 'Attempt ended.',report.gate,#layout.gates,report.seconds,steady,
+        report.medal ~= 'none' and (' | '..report.medal:upper()) or '')
+    dxDrawText(running,x+12,y+h*0.16,x+w-12,y+h*0.27,chalk,size,'default')
+    local left,top = pos(-12,layout.corridor_north_limit_m)
+    dxDrawRectangle(left,top,221*scale,2*layout.corridor_north_limit_m*scale,land)
+    for i,gate in ipairs(layout.gates) do
+        local gx,gy = pos(gate.center[1],gate.center[2])
+        if i>1 then
+            local last = layout.gates[i-1].center
+            local a,b = pos(last[1],last[2])
+            dxDrawLine(a,b,gx,gy,tocolor(75,99,87),layout.paint_width_m*scale)
+        end
+    end
+    for i,gate in ipairs(layout.gates) do
+        local gx,gy = pos(gate.center[1],gate.center[2])
+        local half = layout.scored_half_width_m * scale
+        dxDrawLine(gx,gy-half,gx,gy+half,i==report.gate+1 and active or chalk,math.max(2,scale*0.46))
+    end
+    for _,stall in ipairs(layout.stalls) do
+        local sx,sy = pos(stall.center[1],stall.center[2])
+        local s = math.max(32,29*scale)
+        dxDrawText(stall.label,sx-s,sy+2,sx+s,sy+18,pale,math.min(size,0.82),'default','center')
+    end
+    -- Clamp only the display after a failed run, never the scoring pose.
+    px,py = math.max(x+5,math.min(x+w-5,px)), math.max(y+5,math.min(y+h-5,py))
+    dxDrawRectangle(px-4,py-4,8,8,active)
+    dxDrawText(help,x+12,y+h*0.84,x+w-12,y+h-6,pale,math.min(size,1),'default')
+end
+
+addCommandHandler('gsaparkpreview',function(...)
+    if select('#',...) ~= 1 then return end
+    if rider then rider,layout=nil,nil; return end
+    if isPedInVehicle(localPlayer) or isPedDead(localPlayer) then
+        outputChatBox('[GSA] Open Park Sprint on foot.',230,200,120)
+        return
+    end
+    layout, rider = Park.course_layout(), Clock.new()
+end)
+addEventHandler('onClientKey',root,key)
+addEventHandler('onClientPreRender',root,pre_render)
+addEventHandler('onClientRender',root,draw)
+addEventHandler('onClientMTAFocusChange',root,function()
+    if rider then rider.clear_input() end
+end)

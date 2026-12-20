@@ -7,6 +7,7 @@ function L.read()
     return {
         centerline={{501350,7400836,99.65},{501650,7400836,99.65}},
         extension=8, half_width=2, open_up={98,103}, road_width=13.5, office_up_tolerance=0.40,
+        station_spacing=10, station_north_offset=3.8, station_up=100,
         pads={{501342,7400836,100},{501450,7400836,100},{501550,7400836,100},{501658,7400836,100}},
         panels={
             {id='RainCheckPanel0',point={501400,7400836,99.69},rise=0.04},
@@ -33,4 +34,24 @@ function L.office_contains(data,point)
     local lo,hi,road,tolerance=L.office_bounds(data)
     return point[1]>=lo[1] and point[1]<=hi[1] and point[2]>=lo[2] and point[2]<=hi[2]
         and math.abs(point[3]-road)<=tolerance
+end
+
+function L.station_last(data)
+    return (data.centerline[2][1]-data.centerline[1][1])/data.station_spacing
+end
+
+-- Original selection at a half interval chooses the even ID (not always up).
+function L.station_at_east(data,east)
+    local raw=(east-data.centerline[1][1])/data.station_spacing
+    local before=math.floor(raw)
+    local fraction=raw-before
+    local nearest=before
+    if fraction>0.5 or (fraction==0.5 and before%2~=0) then nearest=before+1 end
+    return math.max(0,math.min(nearest,L.station_last(data)))
+end
+
+function L.station_origin(data,id)
+    if type(id)~='number' or id<0 or id>L.station_last(data) or id~=math.floor(id) then return nil end
+    local west=data.centerline[1]
+    return {west[1]+id*data.station_spacing,west[2]+data.station_north_offset,data.station_up}
 end

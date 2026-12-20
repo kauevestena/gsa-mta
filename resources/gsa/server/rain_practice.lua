@@ -16,8 +16,8 @@ local function tell(player, message)
 end
 
 local function layout(player, part)
-    if part ~= nil and part ~= 'pads' and part ~= 'checks' and part ~= 'office' then
-        tell(player, 'Use /gsarainpractice layout [pads|checks|office].')
+    if part ~= nil and part ~= 'pads' and part ~= 'checks' and part ~= 'office' and part ~= 'stations' then
+        tell(player, 'Use /gsarainpractice layout [pads|checks|office|stations].')
         return
     end
     local site = GSA.rain_reference_layout.read()
@@ -32,6 +32,18 @@ local function layout(player, part)
             tell(player, string.format('Original check panel %d top | E %d / N %d / U %.2f m | %.0f cm above road.',
                 i, p[1], p[2], p[3], panel.rise*100))
         end
+    elseif part == 'stations' then
+        local layout = GSA.rain_reference_layout
+        local last = layout.station_last(site)
+        local first_point = layout.station_origin(site, 0)
+        local last_point = layout.station_origin(site, last)
+        tell(player, string.format('Original range origins %d–%d: every %d m from E %d to %d, all at N %.1f / U %d m.',
+            0, last, site.station_spacing, first_point[1], last_point[1], first_point[2], first_point[3]))
+        local first_tie = first_point[1]+site.station_spacing/2
+        local second_tie = first_tie+site.station_spacing
+        tell(player, string.format('At a midpoint choose the even station: E %d uses %d, E %d uses %d.',
+            first_tie, layout.station_at_east(site, first_tie), second_tie, layout.station_at_east(site, second_tie)))
+        tell(player, 'The approaches do not add stations. These are original range origins, not MTA navigation or upload pads.')
     elseif part == 'office' then
         local lo, hi, road, tolerance = GSA.rain_reference_layout.office_bounds(site)
         tell(player, string.format('Original Office crop after recipe choice: E %d to %d; N %d to %d m (inclusive).',
@@ -48,7 +60,7 @@ local function layout(player, part)
             west[1], east[1], west[2], east[1]-west[1]))
         tell(player, string.format('The lane is %d m long by %d m wide including both approaches: %d < U < %d m. Road width: %.1f m.',
             east[1]-west[1]+2*site.extension, 2*site.half_width, site.open_up[1], site.open_up[2], site.road_width))
-        tell(player, 'Use /gsarainpractice layout pads, layout checks or layout office. Reference only; these are not MTA map positions.')
+        tell(player, 'Use /gsarainpractice layout pads, layout checks, layout office or layout stations. Reference only; these are not MTA map positions.')
     end
 end
 

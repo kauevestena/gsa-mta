@@ -219,9 +219,36 @@ local function layout(player, part)
     end
 end
 
+local function practice_deadline(player, example)
+    local office_s,window,fraction,elapsed=GSA.rain_calendar_window.example(example)
+    if not office_s then
+        tell(player, 'Use /gsarainpractice deadline midnight, due, late, edge or expired.')
+        return
+    end
+    local hour=math.floor(office_s/3600)%24
+    local minute=math.floor(office_s/60)%60
+    local time=string.format('Next day %02d:%02d',hour,minute)
+    if office_s%60~=0 then time=time..string.format(':%02d',office_s%60) end
+    if window=='expired' then
+        tell(player,time..' | Outside the delivery window: strictly after 04:30.')
+    elseif window=='late' then
+        tell(player,string.format('%s | Still in the window: %.1f%% late reduction in Coords, not XP.',time,fraction*100))
+    elseif elapsed==10800 then
+        tell(player,time..' | 3 h since acceptance at 21:00. Midnight does not restart the clock.')
+    else
+        tell(player,time..' | On time at the 03:00 target. No late reduction in Coords.')
+    end
+    tell(player,'The Office attempt, not capture or upload, sets this time. Quality still must pass. Practice only; nothing is accepted or paid.')
+end
+
 addCommandHandler('gsarainpractice', function(player, _, ...)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
     local mode, part = ...
+    if mode == 'deadline' then
+        if select('#', ...) ~= 2 then part = nil end
+        practice_deadline(player, part)
+        return
+    end
     if mode == 'layout' and select('#', ...) <= 2 then
         layout(player, part)
         return

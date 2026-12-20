@@ -2,6 +2,7 @@
 local F = GSA.finale_sector_review
 local G = GSA.finale_sector_geometry
 local Field = GSA.finale_sector_field
+local PointView = GSA.finale_point_view
 local CloudGrid = GSA.finale_sector_cloud_grid
 local CloudPlanes = GSA.finale_sector_cloud_planes
 local Pavement = GSA.finale_sector_pavement_replay
@@ -187,9 +188,35 @@ local function practice_deadline(player, example)
     tell(player, 'Calendar example only. Quality still must pass. This does not start a timer, accept a delivery or pay.')
 end
 
+local function practice_point_view(player, mode)
+    if mode=='refresh' then
+        local anchor={0,0,100}
+        local short=PointView.needs_refresh(true,anchor,{29.999,0,100})
+        local exact=PointView.needs_refresh(true,anchor,{0,24,118})
+        tell(player, 'From the last view: 29.999 m ' .. (short and 'refreshes' or 'keeps the sample')
+            .. '; 24 m horizontal and 18 m up ' .. (exact and 'refreshes' or 'keeps the sample') .. ' at exactly 30 m in 3D.')
+    else
+        local demo={locked={true,false,false,true},scene={true,true,false,true},ordinary={false,true,true,true}}
+        local input=demo[mode]
+        if not input then
+            tell(player, 'Use /gsafinalepractice view locked, scene, ordinary or refresh.')
+            return
+        end
+        local shown=PointView.visibility(input[1],input[2],input[3],input[4])
+        local function status(v) return v and 'visible' or 'hidden' end
+        tell(player, 'Ordinary city: ' ..status(shown[1]) .. ' | Scene point view: ' ..status(shown[2])
+            .. ' | Survey overlay: ' ..status(shown[3]) .. '.')
+    end
+    tell(player, 'Prepared display example only. The scene points are not measured LiDAR. No unlock, data change, or payout.')
+end
+
 addCommandHandler('gsafinalepractice', function(player, _, ...)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
     local mode, horizontal, vertical = ...
+    if mode == 'view' then
+        practice_point_view(player, select('#', ...) == 2 and horizontal or nil)
+        return
+    end
     if mode == 'deadline' then
         practice_deadline(player, select('#', ...) == 2 and horizontal or nil)
         return
@@ -197,7 +224,7 @@ addCommandHandler('gsafinalepractice', function(player, _, ...)
     if select('#', ...) == 0 then
         tell(player, 'Arnaldo | Great Survey practice: four batches arrived from the contracted roads. Do they cover all four sectors? This drill does not affect the campaign.')
         tell(player, 'Try before, after, cloud or profile for Office practice; grid-even and grid-clustered compare coverage; grid-thin shows the reverse failure. Use strip wide-only for pavement support.')
-        tell(player, 'Try handoff pending or handoff cleared for Office entry; planes gap, planes limit, pad 3 4, same-sector and other-sector are separate drills. Try deadline due.')
+        tell(player, 'Try handoff pending or handoff cleared for Office entry; planes gap, planes limit, pad 3 4, same-sector and other-sector are separate drills. Try deadline due or view locked.')
         return
     end
     if mode=='handoff' then

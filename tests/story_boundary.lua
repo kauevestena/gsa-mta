@@ -263,7 +263,9 @@ assert(#chat == ghost_chat + 5
     and chat[ghost_chat+3].message:find('calibrated field upload before Office review', 1, true)
     and chat[ghost_chat+4].message:find('not the upload or survey checks', 1, true)
     and chat[ghost_chat+5].message:find('Only Office approval', 1, true)
-    and chat[ghost_chat+5].message:find('van still requires reputation', 1, true))
+    and chat[ghost_chat+5].message:find('opens van purchase', 1, true)
+    and chat[ghost_chat+5].message:find('60 global reputation', 1, true)
+    and chat[ghost_chat+5].message:find('60,000 Coords base price', 1, true))
 for j = ghost_chat + 1, #chat do
     assert(chat[j].recipient == player and #chat[j].message < 200)
 end
@@ -280,6 +282,7 @@ assert(#chat == ghost_chat + 12
 assert(writes == ghost_writes and GSA.codec.encode(player.account) == ghost_account_bytes
     and GSA.codec.encode(guest.account) == ghost_guest_bytes)
 print('GSA_MTA_GHOST_CONSTRUCTION_BRIEFING_PASS')
+print('GSA_MTA_GHOST_ORIGINAL_VAN_GATE_PASS')
 chat = {}
 
 commands.gsastory(player, 'gsastory', 'hist-11')

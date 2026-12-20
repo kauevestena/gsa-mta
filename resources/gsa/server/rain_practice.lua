@@ -16,8 +16,8 @@ local function tell(player, message)
 end
 
 local function layout(player, part)
-    if part ~= nil and part ~= 'pads' and part ~= 'checks' and part ~= 'office' and part ~= 'stations' and part ~= 'ranges' then
-        tell(player, 'Use /gsarainpractice layout [pads|checks|office|stations|ranges].')
+    if part ~= nil and part ~= 'pads' and part ~= 'checks' and part ~= 'office' and part ~= 'stations' and part ~= 'ranges' and part ~= 'replay' then
+        tell(player, 'Use /gsarainpractice layout [pads|checks|office|stations|ranges|replay].')
         return
     end
     local site = GSA.rain_reference_layout.read()
@@ -52,6 +52,21 @@ local function layout(player, part)
         tell(player,string.format('Station %d, eight recorded ranges. Recovered E %.3f / N %.3f / U %.3f m; heading %.2f deg from east.',
             raw.station,p[1],p[2],p[3],math.deg(pose.heading_rad)))
         tell(player,'This synthetic replay used no capture pose. The position envelope is not the driving lane or Office crop.')
+    elseif part == 'replay' then
+        local demo=GSA.rain_polar_replay
+        local slice=demo.reference_slice()
+        local strategies={{'off','unfiltered'},{'on','filtered'}}
+        tell(player,'One calibrated synthetic slice: seven recorded polar returns, reprojected from eight ranges and the recorded tilted mount.')
+        for _,strategy in ipairs(strategies) do
+            local result=demo.replay(slice,strategy[2])
+            local labels={}
+            for _,id in ipairs(result.review.derived_ids) do
+                labels[#labels+1]=string.char(65 + id - slice.tick*1024)
+            end
+            tell(player,string.format('Recipe %s, then original Office crop: road points %s.',
+                strategy[1],table.concat(labels,', ')))
+        end
+        tell(player,'Dim returns B and C support A before cropping. Bright G has no support. No live scan or Office upload.')
     elseif part == 'office' then
         local lo, hi, road, tolerance = GSA.rain_reference_layout.office_bounds(site)
         tell(player, string.format('Original Office crop after recipe choice: E %d to %d; N %d to %d m (inclusive).',
@@ -68,7 +83,7 @@ local function layout(player, part)
             west[1], east[1], west[2], east[1]-west[1]))
         tell(player, string.format('The lane is %d m long by %d m wide including both approaches: %d < U < %d m. Road width: %.1f m.',
             east[1]-west[1]+2*site.extension, 2*site.half_width, site.open_up[1], site.open_up[2], site.road_width))
-        tell(player, 'Use /gsarainpractice layout pads, layout checks, layout office, layout stations or layout ranges. Reference only; these are not MTA map positions.')
+        tell(player, 'Use /gsarainpractice layout pads, layout checks, layout office, layout stations, layout ranges or layout replay. Reference only; these are not MTA map positions.')
     end
 end
 

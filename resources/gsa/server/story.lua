@@ -377,7 +377,7 @@ local unavailable_chapters = {
         'City Hall commissions Elias to map the Port worksite perimeter with Kombi LiDAR. Dona Clara leads the briefing.',
         'The original route covers four sides of the site. Stop at a red point and complete a calibrated field upload before Office review.',
         'Calm City removes the Cement Cartel pursuit during the upload, not the upload or survey checks.',
-        'Only Office approval clears the story gate for the MMS van and the finale prerequisite. The van still requires reputation. Compare /gsaworkspractice.'
+        'Only Office approval opens van purchase and clears the finale prerequisite. Original shop: 60 global reputation and 60,000 Coords base price. See /gsaworkspractice.'
     }},
     ['HIST-11'] = {title = 'The Great Survey', brief = {
         'City Hall asks Elias to survey the contracted roads for a citywide pavement profile. Arnaldo leads the proposal and delivery.',

@@ -439,3 +439,20 @@ active and clears held inputs on focus changes. Use it away from live traffic;
 the surrounding game world is not paused. Lua tests run the original
 keyboard traces through the client event adapter with mock MTA drawing and
 input functions; they are not a client playthrough.
+
+The unplaced Park Sprint art can be generated with the same pinned layout and
+replay JSON files as the CI checks above:
+
+```sh
+python tools/export_park_markings.py --layout /path/to/layout.json \
+  --replay /path/to/cases.json --output /tmp/gsa-park-source
+python tools/build_park_markings_model.py --layout /path/to/layout.json \
+  --replay /path/to/cases.json --dragonff /path/to/DragonFF \
+  --output /tmp/gsa-park-native
+```
+
+The first command writes OBJ/MTL and local gate-label coordinates; the second
+also builds a visual-only DFF with its origin 100 m east of the start. No
+collision model, GTA world position, or runtime resource is supplied. The local
+vertical offsets are relative to the original course, not the GTA ground.
+The build verifies the native model round-trip against its source geometry.

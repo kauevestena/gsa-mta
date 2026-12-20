@@ -244,6 +244,10 @@ jobs:
           shared-park-sprint-layout/fixtures/park-sprint-layout/0.1.0/layout.json
           shared-park-sprint-replay/fixtures/park-sprint-replay/0.1.0/cases.json
       - run: >-
+          python tests/park_native_markings.py
+          shared-park-sprint-layout/fixtures/park-sprint-layout/0.1.0/layout.json
+          shared-park-sprint-replay/fixtures/park-sprint-replay/0.1.0/cases.json
+      - run: >-
           ${{ matrix.lua }} tests/hist02_rain_onset.lua resources/gsa
           shared-weather/fixtures/hist-02-rain-onset/cases.json
       - run: ${{ matrix.lua }} tests/hist02_drainage_calendar.lua resources/gsa

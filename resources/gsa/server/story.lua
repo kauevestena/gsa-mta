@@ -371,6 +371,8 @@ local unavailable_chapters = {
     ['HIST-09'] = {title = 'Grilleiros in the Rearview', subtitle = 'Serra Boundary Survey', brief = {
         'City Hall commissions Elias to survey six suspected moved boundary marks. Mestre Bastos leads the briefing.',
         'Compare the field readings with the historical cadastre and report discrepancies. Do not overwrite the recorded marks.',
+        'In the original, stop at both orange stations A and B for each mark, then upload at a blue pad. The upload protects the readings; it is not Office approval.',
+        'Calm City removes the pursuit but keeps the same readings, rewards and campaign progression.',
         'The original Act 2 closes at approved Office delivery, not in the field. Try the separate /gsaserrapractice drill.'
     }},
     ['HIST-10'] = {title = 'Ghost Construction', brief = {

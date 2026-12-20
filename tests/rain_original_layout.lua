@@ -1,4 +1,4 @@
-local root,file,crop_file=assert(arg[1]),assert(arg[2]),assert(arg[3])
+local root,file,crop_file,stations_file=assert(arg[1]),assert(arg[2]),assert(arg[3]),assert(arg[4])
 dofile(root..'/core/codec.lua')
 dofile(root..'/core/rain_reference_layout.lua')
 local f=assert(io.open(file,'rb'))
@@ -44,6 +44,19 @@ for _,probe in ipairs(crop.probes) do
     assert(L.office_contains(layout,probe.point_enu_m)==probe.in_office_crop,probe.id)
 end
 print('GSA_MTA_RAIN_ORIGINAL_OFFICE_CROP_PASS 12')
+local stations_stream=assert(io.open(stations_file,'rb'))
+local stations=assert(GSA.codec.decode(assert(stations_stream:read('*a'))))
+assert(stations_stream:close())
+assert(stations.suite=='hist-08-original-range-stations/0.1.0' and stations.mission==fixture.mission
+    and stations.corridor==fixture.area and stations.nearest_tie=='even')
+assert(layout.station_spacing==stations.station_spacing_m and layout.station_north_offset==stations.north_offset_m
+    and layout.station_up==stations.station_up_m and L.station_last(layout)==stations.station_ids_inclusive[2])
+assert(#stations.anchors==4 and #stations.probes==12)
+for _,anchor in ipairs(stations.anchors) do same(assert(L.station_origin(layout,anchor.id)),anchor.enu_m) end
+for _,probe in ipairs(stations.probes) do assert(L.station_at_east(layout,probe.east_m)==probe.station,probe.east_m) end
+for _,id in ipairs({-1,31,1.5,'2'}) do assert(L.station_origin(layout,id)==nil) end
+print('GSA_MTA_RAIN_ORIGINAL_STATIONS_PASS 12')
+
 
 
 local guest,other,nonplayer = {},{},{}
@@ -83,7 +96,14 @@ has(office,'within 0.40 m of the 99.65 m road'); has(office,'8 m approaches')
 has(office,'pads 2 and 3'); has(office,'no upload was reviewed')
 assert(run(3,'layout','office')==office)
 print('GSA_MTA_RAIN_ORIGINAL_OFFICE_CROP_PRACTICE_PASS')
-has(run(1,'layout','bad'),'layout [pads|checks|office]')
+local counter=run(3,'layout','stations')
+has(counter,'origins 0–30: every 10 m from E 501350 to 501650')
+has(counter,'N 7400839.8 / U 100 m')
+has(counter,'E 501355 uses 0, E 501365 uses 2')
+has(counter,'not MTA navigation or upload pads')
+assert(run(3,'layout','stations')==counter)
+print('GSA_MTA_RAIN_ORIGINAL_STATIONS_PRACTICE_PASS')
+has(run(1,'layout','bad'),'layout [pads|checks|office|stations]')
 has(run(1,'layout','pads','extra'),'[off|on]')
 assert(run(3,'layout')==overview)
 print('GSA_MTA_RAIN_ORIGINAL_LAYOUT_PRACTICE_PASS')

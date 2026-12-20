@@ -64,6 +64,7 @@
     <script src="core/viaduct_height_form.lua" type="server" />
     <script src="core/rain_recipe.lua" type="server" />
     <script src="core/rain_calendar_window.lua" type="server" />
+    <script src="core/rain_weather_reference.lua" type="server" />
     <script src="core/rain_reference_layout.lua" type="server" />
     <script src="core/rain_range_replay.lua" type="server" />
     <script src="core/rain_polar_replay.lua" type="server" />

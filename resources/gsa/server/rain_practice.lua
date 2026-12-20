@@ -1,5 +1,6 @@
 -- Private, stateless Inspector Bia exercise; no campaign or Office receipts.
 local R = GSA.rain_recipe
+local density_lesson
 -- A–G from the pinned synthetic corridor. North and Up are zero throughout.
 local protected = {
     {id='A', position_enu_m={0.05,0,0}, intensity=0.699999988079071},
@@ -16,8 +17,8 @@ local function tell(player, message)
 end
 
 local function layout(player, part)
-    if part ~= nil and part ~= 'pads' and part ~= 'checks' and part ~= 'office' and part ~= 'stations' and part ~= 'ranges' and part ~= 'replay' then
-        tell(player, 'Use /gsarainpractice layout [pads|checks|office|stations|ranges|replay].')
+    if part ~= nil and part ~= 'pads' and part ~= 'checks' and part ~= 'office' and part ~= 'stations' and part ~= 'ranges' and part ~= 'replay' and part ~= 'density' then
+        tell(player, 'Use /gsarainpractice layout [pads|checks|office|stations|ranges|replay|density].')
         return
     end
     local site = GSA.rain_reference_layout.read()
@@ -67,6 +68,21 @@ local function layout(player, part)
                 strategy[1],table.concat(labels,', ')))
         end
         tell(player,'Dim returns B and C support A before cropping. Bright G has no support. No live scan or Office upload.')
+    elseif part == 'density' then
+        -- Public synthetic examples do not depend on player state. Keep
+        -- just the fixed display lines, not the prepared point clouds.
+        if not density_lesson then
+            local D=GSA.rain_office_density
+            density_lesson={}
+            for i,witness in ipairs({{270,20},{269,23}}) do
+                local result=D.review(D.prepared_example(witness[1],witness[2]))
+                density_lesson[i]=string.format('%d/%d squares: coverage %s. %.3f points/m²: mean density %s.',
+                    result.covered,result.useful_cells,result.coverage_pass and 'passes' or 'fails',
+                    result.mean_density,result.mean_density_pass and 'passes' or 'fails')
+            end
+        end
+        for _,line in ipairs(density_lesson) do tell(player,line) end
+        tell(player,'The mean includes all 1,200 m², even the empty squares. This compares two prepared results, not a delivery.')
     elseif part == 'office' then
         local lo, hi, road, tolerance = GSA.rain_reference_layout.office_bounds(site)
         tell(player, string.format('Original Office crop after recipe choice: E %d to %d; N %d to %d m (inclusive).',
@@ -83,7 +99,7 @@ local function layout(player, part)
             west[1], east[1], west[2], east[1]-west[1]))
         tell(player, string.format('The lane is %d m long by %d m wide including both approaches: %d < U < %d m. Road width: %.1f m.',
             east[1]-west[1]+2*site.extension, 2*site.half_width, site.open_up[1], site.open_up[2], site.road_width))
-        tell(player, 'Use /gsarainpractice layout pads, layout checks, layout office, layout stations, layout ranges or layout replay. Reference only; these are not MTA map positions.')
+        tell(player, 'Use /gsarainpractice layout pads, layout checks, layout office, layout stations, layout ranges, layout replay or layout density. Reference only; these are not MTA map positions.')
     end
 end
 

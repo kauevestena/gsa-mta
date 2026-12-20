@@ -32,6 +32,25 @@ function Boundary.reduce_shot(site_id, stations, shot)
         ground[3] + 1.45 + slope * math.sin(elevation)}
 end
 
+local function reference_ground(east, north)
+    local function clip(value) return math.max(0, math.min(1, value)) end
+    return {east, north, 100 + 28 * (clip((east - 501000)/1000) + clip((north - 7401000)/1000))}
+end
+
+-- Original fictional geometry only; the port's mission layout is not inferred.
+function Boundary.reference_layout()
+    local sites = {}
+    for i = 1, 6 do
+        local east, north = 501260 + 85*i, 7401620 + 35*(i % 2)
+        local prism = reference_ground(east, north)
+        prism[3] = prism[3] + 0.70
+        sites[i] = {id = string.format('serra_divisa_marco_%02d', i), published_prism_enu_m = prism,
+            station_a_ground_enu_m = reference_ground(east - 4, north - 8),
+            station_b_ground_enu_m = reference_ground(east + 4, north - 8)}
+    end
+    return sites, {reference_ground(501305, 7401608), reference_ground(501810, 7401608)}
+end
+
 function Boundary.review(published, occupations)
     assert(point(published), 'invalid published ENU reference')
     local latest = {}

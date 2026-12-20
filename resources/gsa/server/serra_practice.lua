@@ -8,7 +8,25 @@ end
 
 addCommandHandler('gsaserrapractice', function(player, _, ...)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
-    local mode = ...
+    local mode, mark = ...
+    local count = select('#', ...)
+    if mode == 'layout' and count <= 2 then
+        local index = tonumber(mark or '1')
+        if not index or index % 1 ~= 0 or index < 1 or index > 6 then
+            tell(player, 'Use /gsaserrapractice layout with a mark number from 1 to 6.')
+            return
+        end
+        local sites, pads = Boundary.reference_layout()
+        local site = sites[index]
+        local prism, first, second = site.published_prism_enu_m, site.station_a_ground_enu_m, site.station_b_ground_enu_m
+        tell(player, string.format('Original mark %02d | Historical prism ENU (%.0f, %.0f, %.3f) m. Nothing is measured or edited here.',
+            index, prism[1], prism[2], prism[3]))
+        tell(player, string.format('A ground (%.0f, %.0f, %.3f) m; B ground (%.0f, %.0f, %.3f) m. Instrument elevations: %.3f / %.3f m.',
+            first[1], first[2], first[3], second[1], second[2], second[3], first[3] + 1.45, second[3] + 1.45))
+        tell(player, string.format('Two upload pads at E %.0f and %.0f, both at N %.0f. Pads are not observing stations. This is the original fictional layout, not a playable route.',
+            pads[1][1], pads[2][1], pads[1][2]))
+        return
+    end
     if select('#', ...) == 0 then
         tell(player, 'Mestre Bastos | Serra practice: compare two station readings with the historical record; report discrepancies without moving the published mark.')
         tell(player, 'Both pairs average 2 m east of the record. Do they both confirm movement? Try /gsaserrapractice agree or recheck; use shot to reduce one raw reading.')
@@ -24,7 +42,7 @@ addCommandHandler('gsaserrapractice', function(player, _, ...)
         return
     end
     if select('#', ...) ~= 1 or (mode ~= 'agree' and mode ~= 'recheck') then
-        tell(player, 'Use /gsaserrapractice [agree|recheck|shot].')
+        tell(player, 'Use /gsaserrapractice [agree|recheck|shot|layout <1–6>].')
         return
     end
 

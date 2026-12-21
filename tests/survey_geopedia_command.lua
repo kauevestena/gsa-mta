@@ -72,6 +72,11 @@ local drift = GSA.codec.decode(drift_file:read('*a'))
 drift_file:close()
 assert(drift.scope == 'original_reference_not_mission_gate' and drift.id == 'geopedia.trajectory_drift')
 assert(drift.source.original_revision == news.original_revision)
+local lidar_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-lidar-occlusion.json', 'rb'))
+local lidar = GSA.codec.decode(lidar_file:read('*a'))
+lidar_file:close()
+assert(lidar.id == 'geopedia.lidar_occlusion' and lidar.scope == 'original_reference_not_mission_gate')
+assert(lidar.source.original_revision == news.original_revision)
 local phone_file = assert(io.open(resource .. '/../../tests/fixtures/dispatch-payphone.json', 'rb'))
 local phone = GSA.codec.decode(phone_file:read('*a'))
 phone_file:close()
@@ -327,11 +332,20 @@ for _, lang in ipairs({'en', 'pt'}) do
     end
     contains(6, lang == 'en' and 'not MTA controls or live offers' or 'não comandos nem ofertas do MTA')
 end
+for _, lang in ipairs({'en', 'pt'}) do
+    local locale = lang == 'en' and 'en-US' or 'pt-BR'
+    command('LIDAR-OCCLUSION', lang, 5)
+    for index, field in ipairs({'title', 'example', 'unit_effect', 'model_limit'}) do
+        assert(chat[index] == '[GSA Geopédia] ' .. lidar.article[field][locale])
+    end
+    contains(5, lang == 'en' and 'does not record a pass' or 'não registra uma passada')
+end
+command('lidar-occlusion', nil, 5); contains(1, lidar.article.title['en-US'])
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
 for _, args in ipairs({{}, {'drift', 'es'}, {'unknown', 'en'}}) do
     command(args[1], args[2], 2)
     contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront')
-    contains(2, 'timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone [en|pt]')
+    contains(2, 'timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone|lidar-occlusion [en|pt]')
 end
 chat = {}
 handler(false,'gsageopedia','frame')
@@ -357,3 +371,4 @@ print('GSA_MTA_MOUNT_REVISION_REFERENCE_PASS 4')
 print('GSA_MTA_GEOPEDIA_DMI_ZUPT_PASS 2')
 print('GSA_MTA_GEOPEDIA_TRAJECTORY_DRIFT_PASS 2')
 print('GSA_MTA_GEOPEDIA_DISPATCH_PAYPHONE_PASS 2')
+print('GSA_MTA_GEOPEDIA_LIDAR_OCCLUSION_PASS 2')

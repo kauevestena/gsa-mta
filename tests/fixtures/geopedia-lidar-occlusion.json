@@ -1,0 +1,33 @@
+{
+  "version": "0.1.0",
+  "id": "geopedia.lidar_occlusion",
+  "scope": "original_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po",
+    "locale_lines": [
+      1418,
+      1428
+    ],
+    "catalog": "src/Gsa.Missions/Presentation/GeopediaAndMvpLocalizationCatalog.cs"
+  },
+  "article": {
+    "title": {
+      "en-US": "LiDAR: occlusion and passes",
+      "pt-BR": "LiDAR: oclusão e passadas"
+    },
+    "example": {
+      "en-US": "A facade or vehicle can hide the required surface. Another pass with a different line of sight can fill the gap.",
+      "pt-BR": "Uma fachada ou veículo pode ocultar a superfície exigida. Outra passada com linha de visada diferente pode preencher a lacuna."
+    },
+    "unit_effect": {
+      "en-US": "Coverage is observed useful area divided by required area. High density in one part does not compensate for an unobserved area.",
+      "pt-BR": "Cobertura é área útil observada dividida pela área exigida. Alta densidade em uma parte não compensa uma área sem observações."
+    },
+    "model_limit": {
+      "en-US": "The preview does not certify completeness. Octrees, chunks and LOD representatives speed queries and drawing; QC still uses original samples.",
+      "pt-BR": "A prévia não certifica completude. Octree, chunks e representantes de LOD aceleram consulta e desenho; o CQ continua usando amostras originais."
+    }
+  }
+}

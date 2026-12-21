@@ -121,6 +121,23 @@ local text = {
             "A atualização não corrige a posição. O texto não registra uma parada no túnel, não libera equipamentos e não aprova o levantamento.",
         },
     },
+    -- Original Geopédia reading only; no acquisition, review or account access.
+    ["lidar-occlusion"] = {
+        en = {
+            "LiDAR: occlusion and passes",
+            "A facade or vehicle can hide the required surface. Another pass with a different line of sight can fill the gap.",
+            "Coverage is observed useful area divided by required area. High density in one part does not compensate for an unobserved area.",
+            "The preview does not certify completeness. Octrees, chunks and LOD representatives speed queries and drawing; QC still uses original samples.",
+            "Reading this does not record a pass, change observations, or approve a survey.",
+        },
+        pt = {
+            "LiDAR: oclusão e passadas",
+            "Uma fachada ou veículo pode ocultar a superfície exigida. Outra passada com linha de visada diferente pode preencher a lacuna.",
+            "Cobertura é área útil observada dividida pela área exigida. Alta densidade em uma parte não compensa uma área sem observações.",
+            "A prévia não certifica completude. Octree, chunks e representantes de LOD aceleram consulta e desenho; o CQ continua usando amostras originais.",
+            "Ler isso não registra uma passada, altera observações nem aprova um levantamento.",
+        },
+    },
     -- Archived street signs only: no interactive phone and no player state reads.
     ["dispatch-phone"] = {
         en = {
@@ -345,7 +362,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
         tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront')
-        tell(player, 'Original references: timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone [en|pt]')
+        tell(player, 'Original references: timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone|lidar-occlusion [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -369,7 +386,8 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     elseif key == 'relative' then
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
-            or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'dispatch-phone' then
+            or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'dispatch-phone'
+            or key == 'lidar-occlusion' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

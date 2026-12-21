@@ -509,19 +509,48 @@ local sidewalk_voices = {
         pt = "Inspetora Bia: O CQ da universidade aprovou a entrega e liberou a motoneta para rotas mais rápidas."},
 }
 
-local function showSidewalkVoices(player, language, campaign)
+local signs_voices = {
+    {en = "Engineer Arnaldo: City Hall commissioned a full 12-sign corridor inventory along Commerce Avenue using the motor scooter.",
+        pt = "Engenheiro Arnaldo: A Prefeitura encomendou o inventário completo de 12 placas da Avenida do Comércio com a motoneta."},
+    {en = "Dona Clara: Roll out on the motor scooter with the initial RGB camera, basic GNSS, and corridor control targets.",
+        pt = "Dona Clara: Saia de motoneta com câmera RGB inicial, GNSS básico e os alvos de controle da avenida."},
+    {en = "Engineer Arnaldo: Oblique camera angles cut retroreflective sign glare so sign legends stay legible for extraction.",
+        pt = "Engenheiro Arnaldo: Ângulos oblíquos reduzem o brilho retrorrefletivo das placas e mantêm o texto legível na captura."},
+    {en = "Inspector Bia: Verify every sign segment against blind checkpoints and mask any pedestrian or plate before shipping.",
+        pt = "Inspetora Bia: Valide cada placa contra checkpoints cegos e mascare pedestres ou veículos antes da entrega."},
+    {en = "Engineer Arnaldo: Act 1 closed cleanly: City Hall approved the survey, unlocking the survey car, Port, and Waterfront districts.",
+        pt = "Engenheiro Arnaldo: Ato 1 concluído: a Prefeitura aprovou o lote, liberando o carro de pesquisa e os setores Porto e Orla."},
+}
+
+local voice_catalogs = {
+    ['HIST-03'] = {
+        lines = sidewalk_voices,
+        title = {en = 'Accessible sidewalk: original dialogue from the University contract.',
+            pt = 'Calçada acessível: falas originais do contrato da universidade.'},
+        unlock = {en = 'Delivery unlocks scooter purchase eligibility. Check ownership or the quote with /gsastoryshop.',
+            pt = 'A entrega permite comprar a motoneta. Consulte a posse ou o preço em /gsastoryshop'}
+    },
+    ['HIST-04'] = {
+        lines = signs_voices,
+        title = {en = 'Avenue Traffic Signs: original dialogue from the City Hall contract.',
+            pt = 'Placas da avenida: falas originais do contrato da Prefeitura.'},
+        unlock = {en = 'Delivery unlocks car purchase eligibility, not ownership. Port and Waterfront travel is not playable in this build. /gsastoryshop',
+            pt = 'A entrega permite comprar o carro. Ainda não há viagem ao Porto nem à Orla nesta versão. /gsastoryshop'}
+    }
+}
+
+local function showOriginalVoices(player, language, campaign, mission)
     local lang = language and language:lower() or 'en'
     if lang ~= 'en' and lang ~= 'pt' then
-        tell(player, 'Usage: /gsastory hist-03 brief [en|pt]')
+        tell(player, 'Usage: /gsastory ' .. mission:lower() .. ' brief [en|pt]')
         return
     end
-    tell(player, lang == 'pt' and 'Calçada acessível: falas originais do contrato da universidade.'
-        or 'Accessible sidewalk: original dialogue from the University contract.')
-    for index = 1, 4 do tell(player, sidewalk_voices[index][lang]) end
+    local briefing = voice_catalogs[mission]
+    tell(player, briefing.title[lang])
+    for index = 1, 4 do tell(player, briefing.lines[index][lang]) end
     if campaign.state == 'completed' then
-        tell(player, sidewalk_voices[5][lang])
-        tell(player, lang == 'pt' and 'A entrega permite comprar a motoneta. Consulte a posse ou o preço em /gsastoryshop'
-            or 'Delivery unlocks scooter purchase eligibility. Check ownership or the quote with /gsastoryshop.')
+        tell(player, briefing.lines[5][lang])
+        tell(player, briefing.unlock[lang])
     end
 end
 
@@ -533,8 +562,8 @@ addCommandHandler('gsastory', function(player, _, argument, action, language)
         local campaign, account, reason = Story.load(player, mission)
         if not campaign then
             if reason ~= 'player_required' then tell(player, followup.messages[reason] or messages[reason]) end
-        elseif mission == 'HIST-03' and action and action:lower() == 'brief' then
-            showSidewalkVoices(player, language, campaign)
+        elseif voice_catalogs[mission] and action and action:lower() == 'brief' then
+            showOriginalVoices(player, language, campaign, mission)
         elseif campaign.state == 'available' then
             tell(player, string.format('%s: %s is available. /gsastorystart %s [ordinary|calm]',
                 mission, followup.title, mission:lower()))

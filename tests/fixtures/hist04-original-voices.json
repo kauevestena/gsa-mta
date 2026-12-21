@@ -1,0 +1,68 @@
+{
+  "version": "0.1.0",
+  "mission_id": "HIST-04",
+  "scope": "original_dialogue_only",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po",
+    "locale_lines": [
+      644,
+      657
+    ],
+    "script": "src/Gsa.Missions/Campaign/Act1ClosureAndFullCampaignScripts.cs"
+  },
+  "delivery_gate": "approved_delivery_committed",
+  "beats": [
+    {
+      "id": "proposal",
+      "dialogue_key": "mission.hist_04.beat.proposal",
+      "speaker_id": "eng_arnaldo",
+      "previewable": true,
+      "text": {
+        "en-US": "City Hall commissioned a full 12-sign corridor inventory along Commerce Avenue using the motor scooter.",
+        "pt-BR": "A Prefeitura encomendou o inventário completo de 12 placas da Avenida do Comércio com a motoneta."
+      }
+    },
+    {
+      "id": "preparation",
+      "dialogue_key": "mission.hist_04.beat.preparation",
+      "speaker_id": "dona_clara",
+      "previewable": true,
+      "text": {
+        "en-US": "Roll out on the motor scooter with the initial RGB camera, basic GNSS, and corridor control targets.",
+        "pt-BR": "Saia de motoneta com câmera RGB inicial, GNSS básico e os alvos de controle da avenida."
+      }
+    },
+    {
+      "id": "technical_discovery",
+      "dialogue_key": "mission.hist_04.beat.technical_discovery",
+      "speaker_id": "eng_arnaldo",
+      "previewable": true,
+      "text": {
+        "en-US": "Oblique camera angles cut retroreflective sign glare so sign legends stay legible for extraction.",
+        "pt-BR": "Ângulos oblíquos reduzem o brilho retrorrefletivo das placas e mantêm o texto legível na captura."
+      }
+    },
+    {
+      "id": "setback_or_correction",
+      "dialogue_key": "mission.hist_04.beat.setback_or_correction",
+      "speaker_id": "inspetora_bia",
+      "previewable": true,
+      "text": {
+        "en-US": "Verify every sign segment against blind checkpoints and mask any pedestrian or plate before shipping.",
+        "pt-BR": "Valide cada placa contra checkpoints cegos e mascare pedestres ou veículos antes da entrega."
+      }
+    },
+    {
+      "id": "delivery_and_consequence",
+      "dialogue_key": "mission.hist_04.beat.delivery_and_consequence",
+      "speaker_id": "eng_arnaldo",
+      "previewable": false,
+      "text": {
+        "en-US": "Act 1 closed cleanly: City Hall approved the survey, unlocking the survey car, Port, and Waterfront districts.",
+        "pt-BR": "Ato 1 concluído: a Prefeitura aprovou o lote, liberando o carro de pesquisa e os setores Porto e Orla."
+      }
+    }
+  ]
+}

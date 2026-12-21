@@ -1067,6 +1067,38 @@ print('PASS scooter deployment: ownership, campaign vehicle switching, rider gat
 local avenue = reconnected_scooter_owner
 local hist04_key = 'gsa.story.hist04.v1'
 local signs_key = 'gsa.story.hist04.survey.v1'
+local signs_voice_file = assert(io.open(resource .. '/../../tests/fixtures/hist04-original-voices.json', 'rb'))
+local hist04_voices = GSA.codec.decode(signs_voice_file:read('*a'))
+signs_voice_file:close()
+assert(hist04_voices.scope == 'original_dialogue_only' and hist04_voices.mission_id == 'HIST-04')
+assert(hist04_voices.source.original_revision == 'bb4b6fc15fde66c893e6b1059a47b3425388e0f4')
+assert(hist04_voices.delivery_gate == 'approved_delivery_committed' and #hist04_voices.beats == 5)
+local function signsOriginalBrief(player_arg, lang, gate)
+    local previous, before, saved = #chat, writes, GSA.codec.encode(player_arg.account)
+    local locale = lang == 'pt' and 'pt-BR' or 'en-US'
+    commands.gsastory(player_arg, 'gsastory', 'hist-04', 'brief', lang)
+    if gate == 'preview' or gate == 'complete' then
+        local complete = gate == 'complete'
+        assert(#chat == previous + (complete and 7 or 5))
+        for i, row in ipairs(hist04_voices.beats) do
+            assert(row.previewable == (i <= 4))
+            if row.previewable or complete then
+                assert(chat[previous + i + 1].message == '[GSA Story] ' .. speaker_names[row.speaker_id][lang]
+                    .. ': ' .. row.text[locale])
+            end
+        end
+        if complete then
+            assert(chat[#chat].message:find('/gsastoryshop', 1, true))
+            assert(chat[#chat].message:find(lang == 'en' and 'not playable' or 'Ainda não há viagem', 1, true))
+        end
+    else
+        assert(#chat == previous + 1 and chat[#chat].message:find(gate, 1, true))
+    end
+    for i = previous + 1, #chat do
+        assert(chat[i].recipient == player_arg and #chat[i].message < 200)
+    end
+    assert(writes == before and GSA.codec.encode(player_arg.account) == saved)
+end
 local before_signs_brief = #chat
 local before_signs_writes = writes
 commands.gsastory(avenue, 'gsastory', 'hist-04')
@@ -1079,6 +1111,11 @@ assert(#chat == before_signs_brief + 2 and chat[#chat - 1].recipient == avenue
     and chat[#chat].message:find('scooter survey of 12 signs', 1, true)
     and chat[#chat].message:find('oblique angle on the same side', 1, true))
 assert(writes == before_signs_writes and not avenue.account[hist04_key] and not avenue.account[signs_key])
+signsOriginalBrief(signs_locked_player, 'en', 'Deliver HIST-03')
+signsOriginalBrief(guest, 'pt', 'Log in to save campaign progress.')
+signsOriginalBrief(avenue, 'en', 'preview')
+signsOriginalBrief(avenue, 'pt', 'preview')
+signsOriginalBrief(avenue, 'es', 'Usage: /gsastory hist-04 brief [en|pt]')
 commands.gsastorystart(avenue, 'gsastorystart', 'hist-04', 'ordinary')
 assert(Story.load(avenue, 'HIST-04').state == 'active')
 local before_preparation = writes
@@ -1088,6 +1125,7 @@ assert(chat[#chat - 1].recipient == avenue and chat[#chat].recipient == avenue
     and chat[#chat - 1].message:find('basic GNSS and published controls', 1, true)
     and chat[#chat].message:find('/gsasignssite', 1, true))
 assert(writes == before_preparation and not avenue.account[signs_key])
+signsOriginalBrief(avenue, 'pt', 'preview')
 commands.gsasignssite(avenue)
 assert(chat[#chat].message:find('sign_01 west view', 1, true))
 deploy(avenue)
@@ -1185,9 +1223,11 @@ fail_write = true
 commands.gsasignsdeliver(avenue)
 assert(#chat == before_completion_chat + 1
     and chat[#chat].message:find('Delivery save failed', 1, true) and Shop.inspect(avenue).balance == 159)
+signsOriginalBrief(avenue, 'en', 'preview')
+local before_committed_signs_chat = #chat
 fail_write = false
 commands.gsasignsdeliver(avenue)
-assert(#chat == before_completion_chat + 3 and chat[#chat - 1].recipient == avenue
+assert(#chat == before_committed_signs_chat + 2 and chat[#chat - 1].recipient == avenue
     and chat[#chat - 1].message:find('Act 1 complete', 1, true))
 local unlocks_notice = chat[#chat].message
 assert(chat[#chat].recipient == avenue
@@ -1210,6 +1250,9 @@ commands.gsasignsdeliver(avenue)
 assert(avenue.account[hist04_key] == final_save and Shop.inspect(avenue).balance == 1059
     and avenue.account[scooter_key] == scooter_receipt and avenue.account[hist03_key] == sidewalk_save)
 print('PASS HIST-04 ride: scooter gate, glare recovery, relative controls, reconnect and one-time Act 1 closure')
+signsOriginalBrief(avenue, 'en', 'complete')
+signsOriginalBrief(avenue, 'pt', 'complete')
+print('GSA_MTA_HIST04_ORIGINAL_VOICES_PASS 10')
 
 local function bus_practice_handoff(p, ...)
     local before = #chat

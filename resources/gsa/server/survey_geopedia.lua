@@ -121,6 +121,23 @@ local text = {
             "A atualização não corrige a posição. O texto não registra uma parada no túnel, não libera equipamentos e não aprova o levantamento.",
         },
     },
+    -- Original Geopédia lesson only; never invokes a scanner.
+    ["lidar-returns"] = {
+        en = {
+            "LiDAR: multiple returns",
+            "In transmissive vegetation, one pulse can reach multiple surfaces. Return number identifies the order within a pulse.",
+            "The simulator permits up to three returns and stops below 0.1 energy, beyond range or at an opaque surface.",
+            "This is a discrete material-and-energy model without a full waveform. The city preview does not establish multiple-return vegetation acquisition.",
+            "Two vegetation surfaces at 4 m and 7 m leave 0.40 and 0.16 of the starting energy. Opaque ground at 11 m can give a third return. This example does not record a scan.",
+        },
+        pt = {
+            "LiDAR: múltiplos retornos",
+            "Na vegetação transmissiva, um pulso pode alcançar mais de uma superfície. Número de retorno identifica a ordem dentro do pulso.",
+            "O simulador admite até três retornos e encerra com energia abaixo de 0,1, alcance excedido ou superfície opaca.",
+            "É um modelo discreto de material e energia, sem forma de onda completa. A prévia urbana não comprova aquisição multirretorno de vegetação.",
+            "Duas superfícies de vegetação a 4 m e 7 m deixam 0,40 e 0,16 da energia inicial. O solo opaco a 11 m pode dar o terceiro retorno. O exemplo não registra uma varredura.",
+        },
+    },
     -- The original bench article is read-only, not a calibration service.
     ["camera-bench"] = {
         en = {
@@ -379,7 +396,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
         tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront')
-        tell(player, 'Original references: timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone|lidar-occlusion|camera-bench [en|pt]')
+        tell(player, 'Original references: timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone|lidar-occlusion|camera-bench|lidar-returns [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -404,7 +421,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
             or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'dispatch-phone'
-            or key == 'lidar-occlusion' or key == 'camera-bench' then
+            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

@@ -1,0 +1,50 @@
+{
+  "version": "0.1.0",
+  "id": "geopedia.lidar_returns",
+  "scope": "original_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po",
+    "locale_lines": [
+      1430,
+      1440
+    ],
+    "catalog": "src/Gsa.Missions/Presentation/GeopediaAndMvpLocalizationCatalog.cs",
+    "pulse_tracer": "src/Gsa.Core/Sensors/Lidar/PairedMultiReturnLidarAcquisition.cs",
+    "materials": "src/Gsa.Core/Sensors/Lidar/LidarMaterialProperties.cs"
+  },
+  "article": {
+    "title": {
+      "en-US": "LiDAR: multiple returns",
+      "pt-BR": "LiDAR: múltiplos retornos"
+    },
+    "example": {
+      "en-US": "In transmissive vegetation, one pulse can reach multiple surfaces. Return number identifies the order within a pulse.",
+      "pt-BR": "Na vegetação transmissiva, um pulso pode alcançar mais de uma superfície. Número de retorno identifica a ordem dentro do pulso."
+    },
+    "unit_effect": {
+      "en-US": "The simulator permits up to three returns and stops below 0.1 energy, beyond range or at an opaque surface.",
+      "pt-BR": "O simulador admite até três retornos e encerra com energia abaixo de 0,1, alcance excedido ou superfície opaca."
+    },
+    "model_limit": {
+      "en-US": "This is a discrete material-and-energy model without a full waveform. The city preview does not establish multiple-return vegetation acquisition.",
+      "pt-BR": "É um modelo discreto de material e energia, sem forma de onda completa. A prévia urbana não comprova aquisição multirretorno de vegetação."
+    }
+  },
+  "teaching_example": {
+    "scope": "synthetic_zero_noise_pulse",
+    "vegetation_transmission": 0.4,
+    "minimum_residual_energy": 0.1,
+    "maximum_trace_steps": 3,
+    "accepted_ranges_m": [
+      4,
+      7,
+      11
+    ],
+    "residual_energy_after_vegetation": [
+      0.4,
+      0.16
+    ]
+  }
+}

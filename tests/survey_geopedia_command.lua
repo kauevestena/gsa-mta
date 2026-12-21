@@ -83,6 +83,11 @@ local lidar = GSA.codec.decode(lidar_file:read('*a'))
 lidar_file:close()
 assert(lidar.id == 'geopedia.lidar_occlusion' and lidar.scope == 'original_reference_not_mission_gate')
 assert(lidar.source.original_revision == news.original_revision)
+local returns_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-lidar-returns.json', 'rb'))
+local returns = GSA.codec.decode(returns_file:read('*a'))
+returns_file:close()
+assert(returns.id == 'geopedia.lidar_returns' and returns.scope == 'original_reference_not_mission_gate')
+assert(returns.source.original_revision == news.original_revision)
 local phone_file = assert(io.open(resource .. '/../../tests/fixtures/dispatch-payphone.json', 'rb'))
 local phone = GSA.codec.decode(phone_file:read('*a'))
 phone_file:close()
@@ -362,11 +367,28 @@ for _, lang in ipairs({'en', 'pt'}) do
     contains(5, lang == 'en' and 'does not calibrate' or 'não calibra')
 end
 command('camera-bench', nil, 5); contains(1, bench.article.title['en-US'])
+for _, lang in ipairs({'en', 'pt'}) do
+    local locale = lang == 'en' and 'en-US' or 'pt-BR'
+    command('LIDAR-RETURNS', lang, 5)
+    for index, field in ipairs({'title', 'example', 'unit_effect', 'model_limit'}) do
+        assert(chat[index] == '[GSA Geopédia] ' .. returns.article[field][locale])
+    end
+    for _, distance in ipairs(returns.teaching_example.accepted_ranges_m) do
+        contains(5, ('%d m'):format(distance))
+    end
+    for _, energy in ipairs(returns.teaching_example.residual_energy_after_vegetation) do
+        local s = ('%.2f'):format(energy)
+        if lang == 'pt' then s = s:gsub('%.', ',') end
+        contains(5, s)
+    end
+    contains(5, lang == 'en' and 'does not record a scan' or 'não registra uma varredura')
+end
+command('lidar-returns', nil, 5); contains(1, returns.article.title['en-US'])
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
 for _, args in ipairs({{}, {'drift', 'es'}, {'unknown', 'en'}}) do
     command(args[1], args[2], 2)
     contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront')
-    contains(2, 'timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone|lidar-occlusion|camera-bench [en|pt]')
+    contains(2, 'timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone|lidar-occlusion|camera-bench|lidar-returns [en|pt]')
 end
 chat = {}
 handler(false,'gsageopedia','frame')
@@ -394,3 +416,4 @@ print('GSA_MTA_GEOPEDIA_TRAJECTORY_DRIFT_PASS 2')
 print('GSA_MTA_GEOPEDIA_DISPATCH_PAYPHONE_PASS 2')
 print('GSA_MTA_GEOPEDIA_LIDAR_OCCLUSION_PASS 2')
 print('GSA_MTA_GEOPEDIA_CAMERA_BENCH_PASS 2')
+print('GSA_MTA_GEOPEDIA_LIDAR_RETURNS_PASS 2')

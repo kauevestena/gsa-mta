@@ -283,6 +283,7 @@ jobs:
       - run: >-
           ${{ matrix.lua }} tests/projection_card_command.lua resources/gsa
           shared-lore/fixtures/projection-card-catalog/0.1.0/catalog.json
+      - run: echo "b30236b9db5aa291d9591237c49c9f2b52ab644a47d776609aa776e74d8ba944  tests/fixtures/geopedia-lidar-returns.json" | sha256sum --check
       - run: >-
           ${{ matrix.lua }} tests/survey_geopedia_command.lua resources/gsa
           shared-lore/specs/geopedia-survey-reference.md story-image-results.json shared-lore/specs/gameplay.md

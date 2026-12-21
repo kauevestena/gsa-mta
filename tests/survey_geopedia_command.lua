@@ -62,6 +62,11 @@ assert(rack.cases[2].sample_s == 24.999 and rack.cases[2].expected_revision == G
 assert(rack.cases[3].sample_s == rack.revisions[2].effective_s and rack.cases[3].expected_revision == rack.revisions[2].id)
 assert(rack.cases[4].sample_s == 26 and rack.cases[4].expected_abs_error_m == 0.60)
 assert(not rack.revisions[1].needs_inspection and rack.revisions[2].needs_inspection)
+local dmi_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-dmi-zupt.json', 'rb'))
+local dmi = GSA.codec.decode(dmi_file:read('*a'))
+dmi_file:close()
+assert(dmi.scope == 'original_reference_not_mission_gate' and dmi.id == 'geopedia.dmi_zupt')
+assert(dmi.source.original_revision == news.original_revision)
 local evidence_file = assert(io.open(assert(arg[3]), 'rb'))
 local evidence = GSA.codec.decode(evidence_file:read('*a'))
 evidence_file:close()
@@ -282,8 +287,16 @@ for _, lang in ipairs({'en','pt-BR'}) do
 
 
 end
+for _, lang in ipairs({'en', 'pt'}) do
+    local locale = lang == 'en' and 'en-US' or 'pt-BR'
+    command('DMI-ZUPT', lang, 5)
+    for index, field in ipairs({'title', 'example', 'unit_effect', 'model_limit'}) do
+        assert(chat[index] == '[GSA Geopédia] ' .. dmi.article[field][locale])
+    end
+    contains(5, lang == 'en' and 'does not log a tunnel stop' or 'não registra uma parada no túnel')
+end
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
-command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|timing-note|mentors|radio-original|rack-history')
+command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|timing-note|mentors|radio-original|rack-history|dmi-zupt')
 command('frame','es',1); contains(1, '[en|pt]')
 command('unknown','en',1); contains(1, '[en|pt]')
 chat = {}
@@ -307,3 +320,4 @@ print('GSA_MTA_CAMPAIGN_MENTOR_VOICES_PASS 3')
 
 print('GSA_MTA_GEODESY_FM_ORIGINAL_ARCHIVE_PASS 3')
 print('GSA_MTA_MOUNT_REVISION_REFERENCE_PASS 4')
+print('GSA_MTA_GEOPEDIA_DMI_ZUPT_PASS 2')

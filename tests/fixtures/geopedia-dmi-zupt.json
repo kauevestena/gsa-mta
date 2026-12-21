@@ -1,0 +1,34 @@
+{
+  "version": "0.1.0",
+  "id": "geopedia.dmi_zupt",
+  "scope": "original_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po",
+    "locale_lines": [
+      1382,
+      1392
+    ],
+    "catalog": "src/Gsa.Missions/Presentation/GeopediaAndMvpLocalizationCatalog.cs",
+    "detector": "src/Gsa.Core/Sensors/Fusion/DmiKalmanAndPpkTrajectory.cs"
+  },
+  "article": {
+    "title": {
+      "en-US": "DMI and zero-velocity update",
+      "pt-BR": "DMI e atualização de velocidade zero"
+    },
+    "example": {
+      "en-US": "DMI observes longitudinal speed. ZUPT uses a sensor-confirmed stop to update zero velocity.",
+      "pt-BR": "DMI observa velocidade longitudinal. ZUPT usa uma parada comprovada pelos sensores para atualizar velocidade zero."
+    },
+    "unit_effect": {
+      "en-US": "DMI in m/s; wet roads multiply its longitudinal variance by 25. ZUPT requires 2 s with speed <0.05 m/s, rotation <0.01 rad/s and gravity difference <0.1 m/s².",
+      "pt-BR": "DMI em m/s; na pista molhada sua variância longitudinal é multiplicada por 25. ZUPT exige 2 s com velocidade <0,05 m/s, giro <0,01 rad/s e diferença da gravidade <0,1 m/s²."
+    },
+    "model_limit": {
+      "en-US": "A visually stopped vehicle is insufficient: without enough observed evidence the filter does not apply ZUPT. DMI also has scale error and slip.",
+      "pt-BR": "Parar visualmente o veículo não basta: sem evidência observada suficiente, o filtro não aplica ZUPT. O DMI também sofre escala e derrapagem."
+    }
+  }
+}

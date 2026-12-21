@@ -104,6 +104,23 @@ local text = {
             "Inspetora Bia: Checkpoint é gabarito cego — nunca misture no ajustamento da trajetória.",
             "Diálogo original. Ler não aceita contrato, calibra equipamento nem aprova um levantamento."},
     },
+    -- Original Geopédia reading only: no ZUPT detector, mission, or account access.
+    ["dmi-zupt"] = {
+        en = {
+            "DMI and zero-velocity update",
+            "DMI observes longitudinal speed. ZUPT uses a sensor-confirmed stop to update zero velocity.",
+            "DMI in m/s; wet roads multiply its longitudinal variance by 25. ZUPT requires 2 s with speed <0.05 m/s, rotation <0.01 rad/s and gravity difference <0.1 m/s².",
+            "A visually stopped vehicle is insufficient: without enough observed evidence the filter does not apply ZUPT. DMI also has scale error and slip.",
+            "A velocity update does not fix position. This reference does not log a tunnel stop, unlock equipment, or approve a survey.",
+        },
+        pt = {
+            "DMI e atualização de velocidade zero",
+            "DMI observa velocidade longitudinal. ZUPT usa uma parada comprovada pelos sensores para atualizar velocidade zero.",
+            "DMI em m/s; na pista molhada sua variância longitudinal é multiplicada por 25. ZUPT exige 2 s com velocidade <0,05 m/s, giro <0,01 rad/s e diferença da gravidade <0,1 m/s².",
+            "Parar visualmente o veículo não basta: sem evidência observada suficiente, o filtro não aplica ZUPT. O DMI também sofre escala e derrapagem.",
+            "A atualização não corrige a posição. O texto não registra uma parada no túnel, não libera equipamentos e não aprova o levantamento.",
+        },
+    },
     -- Prepared rack revision witness only; never read actual calibration or campaign state.
     ["rack-history"] = {
         en = {"Camera mount history",
@@ -289,7 +306,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local key = topic and topic:lower()
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
-        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|timing-note|mentors|radio-original|rack-history> [en|pt]')
+        tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|timing-note|mentors|radio-original|rack-history|dmi-zupt [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -313,7 +330,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     elseif key == 'relative' then
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
-            or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' then
+            or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

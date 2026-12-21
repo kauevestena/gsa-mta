@@ -522,3 +522,5 @@ the regular Park Sprint diagram, physics, progress and rewards alone.
 Dimension/interior changes or resource shutdown remove it. Local API mocks
 cover the mounting and cleanup paths; a real MTA client and a surveyed private
 site are still needed to assess placement and rendering.
+
+Use `/gsageopedia dmi-zupt en` or `pt` to read the [original DMI and zero-velocity article](https://github.com/kauevestena/gsa-spec/blob/8c360b327918d65c30bf0da68dbd4a8d31b2cb48/fixtures/geopedia-dmi-zupt/0.1.0/catalog.json). A visually stopped vehicle alone is not enough. The article does not log a portal stop, change equipment, or approve a survey.

@@ -51,6 +51,17 @@ for index, id in ipairs({'radio_geo_01_rtk_multipath','radio_geo_02_lever_arm','
     local cue = helena.cues[index]
     assert(cue.id == id and cue.speaker_id == 'host_prof_helena' and cue.program_id == 'radio_geodesia_fm')
 end
+local rack_file = assert(io.open(resource .. '/../../tests/fixtures/mount-revision-reference.json', 'rb'))
+local rack = GSA.codec.decode(rack_file:read('*a'))
+rack_file:close()
+assert(rack.scope == 'prepared_reference_only' and rack.component == 'original_body_x_m')
+assert(rack.source.original_revision == news.original_revision)
+assert(#rack.revisions == 2 and #rack.cases == 4)
+assert(rack.cases[1].sample_s == 12 and rack.cases[1].expected_revision == rack.revisions[1].id)
+assert(rack.cases[2].sample_s == 24.999 and rack.cases[2].expected_revision == GSA.codec.null)
+assert(rack.cases[3].sample_s == rack.revisions[2].effective_s and rack.cases[3].expected_revision == rack.revisions[2].id)
+assert(rack.cases[4].sample_s == 26 and rack.cases[4].expected_abs_error_m == 0.60)
+assert(not rack.revisions[1].needs_inspection and rack.revisions[2].needs_inspection)
 local evidence_file = assert(io.open(assert(arg[3]), 'rb'))
 local evidence = GSA.codec.decode(evidence_file:read('*a'))
 evidence_file:close()
@@ -224,6 +235,26 @@ for _, lang in ipairs({'en','pt-BR'}) do
     end
     contains(5, lang == 'en' and 'does not accept a job' or 'não aceita contrato')
     assert(camera_calls == known_camera)
+    command('RACK-HISTORY', lang, 5)
+    local function local_value(value, pattern)
+        local formatted = pattern:format(value)
+        if locale == 'pt-BR' then formatted = formatted:gsub('%.', ',') end
+        return formatted:gsub('^%-', '−')
+    end
+    exact(1, lang == 'en' and 'Camera mount history' or 'Histórico da montagem da câmera')
+    contains(2, tostring(rack.revisions[1].effective_s) .. ' s')
+    contains(2, local_value(rack.revisions[1].physical_m, '%+.2f') .. ' m')
+    contains(2, lang == 'en' and 'body X, not map East' or 'eixo X do veículo, não no Leste do mapa')
+    contains(3, tostring(rack.cases[1].sample_s) .. ' s')
+    contains(3, local_value(rack.cases[2].sample_s, '%.3f') .. ' s')
+    contains(3, lang == 'en' and 'keeps slot A’s original revision' or 'mantém a revisão do suporte A')
+    contains(4, tostring(rack.revisions[2].effective_s) .. ' s')
+    contains(4, local_value(rack.revisions[2].physical_m, '%+.2f') .. ' m')
+    contains(4, local_value(rack.revisions[2].estimated_m, '%+.2f') .. ' m')
+    contains(5, tostring(rack.cases[4].sample_s) .. ' s')
+    contains(5, local_value(rack.cases[4].expected_abs_error_m, '%.2f') .. ' m')
+    contains(5, lang == 'en' and 'not survey RMSE' or 'não é o RMSE do levantamento')
+    assert(camera_calls == known_camera)
     command('MARKS', lang, 5)
     for i, field in ipairs({'title','example','unit_effect','model_limit'}) do
         exact(i, marks.article[field][locale])
@@ -252,7 +283,7 @@ for _, lang in ipairs({'en','pt-BR'}) do
 
 end
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
-command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|timing-note|mentors|radio-original')
+command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|timing-note|mentors|radio-original|rack-history')
 command('frame','es',1); contains(1, '[en|pt]')
 command('unknown','en',1); contains(1, '[en|pt]')
 chat = {}
@@ -275,3 +306,4 @@ print('GSA_MTA_GEOPEDIA_ORIGINAL_TIME_SYNC_PASS 2')
 print('GSA_MTA_CAMPAIGN_MENTOR_VOICES_PASS 3')
 
 print('GSA_MTA_GEODESY_FM_ORIGINAL_ARCHIVE_PASS 3')
+print('GSA_MTA_MOUNT_REVISION_REFERENCE_PASS 4')

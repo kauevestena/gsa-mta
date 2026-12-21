@@ -104,6 +104,19 @@ local text = {
             "Inspetora Bia: Checkpoint é gabarito cego — nunca misture no ajustamento da trajetória.",
             "Diálogo original. Ler não aceita contrato, calibra equipamento nem aprova um levantamento."},
     },
+    -- Prepared rack revision witness only; never read actual calibration or campaign state.
+    ["rack-history"] = {
+        en = {"Camera mount history",
+            "Teaching example: at 10 s, slot A has a +0.25 m physical and estimated lever arm along body X, not map East.",
+            "The 12 s capture keeps slot A’s original revision. Slot B has no mount at 24.999 s in this example.",
+            "From 25 s, slot B is physically −0.35 m but still estimated at +0.25 m. The estimate is stale; inspect the mount.",
+            "At 26 s, the 0.60 m mount discrepancy is not survey RMSE. Reading does not calibrate anything."},
+        pt = {"Histórico da montagem da câmera",
+            "Exemplo didático: aos 10 s, a posição física e estimada no suporte A é +0,25 m no eixo X do veículo, não no Leste do mapa.",
+            "A captura aos 12 s mantém a revisão do suporte A. Neste exemplo, o suporte B ainda não tem montagem aos 24,999 s.",
+            "A partir de 25 s, no suporte B a posição física é −0,35 m, mas a estimativa segue em +0,25 m. Inspecione a montagem.",
+            "Aos 26 s, a diferença de 0,60 m na montagem não é o RMSE do levantamento. Este verbete não calibra sensores."},
+    },
     factions = {
         en = {'Fictional factions of São Datum',
             'Crooked Benchmark Syndicate: moves survey marks to dispute parcel boundaries.',
@@ -276,7 +289,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local key = topic and topic:lower()
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
-        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|timing-note|mentors|radio-original> [en|pt]')
+        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|timing-note|mentors|radio-original|rack-history> [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -300,7 +313,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     elseif key == 'relative' then
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
-            or key == 'timing-note' or key == 'mentors' or key == 'radio-original' then
+            or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

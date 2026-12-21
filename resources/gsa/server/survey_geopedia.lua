@@ -182,6 +182,25 @@ local text = {
             "O diagnóstico da cidade original não é uma regra de reconstrução compartilhada.",
         },
     },
+    -- Original absolute-accuracy reference; no new estimator or delivery gate.
+    ["rmse"] = {
+        en = {
+            "RMSE and independent checks",
+            "Compare estimated positions with independent check references. Points used in adjustment do not replace checkpoints.",
+            "Absolute RMSE in metres: square root of the mean squared 3D distances. The game requires at least three matches and distribution across the area.",
+            "Without sufficient matches the result is insufficient, never zero. Filter sigma and inter-pass residual are not the same as absolute RMSE.",
+            "Teaching example: independent 3D errors of 0.30, 0.40 and 0.20 m give 0.311 m RMSE. A common vertical bias can leave relative differences unchanged.",
+            "Two checkpoints plus one fitting target are still only two checks. This does not score or approve a survey.",
+        },
+        pt = {
+            "RMSE e checagem independente",
+            "Compare posições estimadas com referências independentes de checagem. Os pontos usados no ajuste não substituem checkpoints.",
+            "RMSE absoluto em metros: raiz da média dos quadrados das distâncias 3D. O jogo exige pelo menos três correspondências e distribuição pela área.",
+            "Sem correspondências suficientes o resultado é insuficiente, nunca zero. Sigma do filtro e resíduo entre passadas não são o mesmo RMSE absoluto.",
+            "Exemplo didático: erros 3D independentes de 0,30, 0,40 e 0,20 m resultam em RMSE de 0,311 m. Um viés vertical comum pode preservar as diferenças relativas.",
+            "Dois checkpoints e um alvo de ajuste ainda são só duas checagens. Isso não avalia nem aprova um levantamento.",
+        },
+    },
     -- Original boresight reference; no calibration or survey state.
     ["boresight"] = {
         en = {
@@ -475,7 +494,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local key = topic and topic:lower()
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
-        tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront')
+        tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse')
         tell(player, 'Original references: timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base [en|pt]')
         tell(player, 'Mount and navigation references: rack-history|camera-bench|lever-arm|imu-ins|boresight [en|pt]')
         return
@@ -502,7 +521,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
             or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'dispatch-phone'
-            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' then
+            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

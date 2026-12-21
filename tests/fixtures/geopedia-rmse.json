@@ -1,0 +1,106 @@
+{
+  "version": "0.1.0",
+  "id": "geopedia.rmse",
+  "scope": "original_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po",
+    "locale_lines": [
+      1442,
+      1452
+    ],
+    "quality": "src/Gsa.Missions/Quality/QualityEvaluator.cs"
+  },
+  "article": {
+    "title": {
+      "en-US": "RMSE and independent checks",
+      "pt-BR": "RMSE e checagem independente"
+    },
+    "example": {
+      "en-US": "Compare estimated positions with independent check references. Points used in adjustment do not replace checkpoints.",
+      "pt-BR": "Compare posições estimadas com referências independentes de checagem. Os pontos usados no ajuste não substituem checkpoints."
+    },
+    "unit_effect": {
+      "en-US": "Absolute RMSE in metres: square root of the mean squared 3D distances. The game requires at least three matches and distribution across the area.",
+      "pt-BR": "RMSE absoluto em metros: raiz da média dos quadrados das distâncias 3D. O jogo exige pelo menos três correspondências e distribuição pela área."
+    },
+    "model_limit": {
+      "en-US": "Without sufficient matches the result is insufficient, never zero. Filter sigma and inter-pass residual are not the same as absolute RMSE.",
+      "pt-BR": "Sem correspondências suficientes o resultado é insuficiente, nunca zero. Sigma do filtro e resíduo entre passadas não são o mesmo RMSE absoluto."
+    }
+  },
+  "teaching_example": {
+    "scope": "synthetic_checkpoint_offsets_not_acceptance",
+    "minimum_matches": 3,
+    "cases": [
+      {
+        "id": "three-axis-distances",
+        "independent_errors_enu_m": [
+          [
+            0.3,
+            0,
+            0
+          ],
+          [
+            0,
+            -0.4,
+            0
+          ],
+          [
+            0.12,
+            0,
+            0.16
+          ]
+        ],
+        "fit_only_errors_enu_m": [],
+        "absolute_rmse_m": 0.3109126351029605
+      },
+      {
+        "id": "shared-up-bias",
+        "independent_errors_enu_m": [
+          [
+            0,
+            0,
+            0.4
+          ],
+          [
+            0,
+            0,
+            0.4
+          ],
+          [
+            0,
+            0,
+            0.4
+          ]
+        ],
+        "fit_only_errors_enu_m": [],
+        "absolute_rmse_m": 0.4
+      },
+      {
+        "id": "fit-targets-not-checks",
+        "independent_errors_enu_m": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        "fit_only_errors_enu_m": [
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        "absolute_rmse_m": null
+      }
+    ]
+  }
+}

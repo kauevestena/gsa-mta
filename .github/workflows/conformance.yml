@@ -238,6 +238,13 @@ jobs:
           path: shared-gimbalina-recovery
           sparse-checkout: fixtures/gimbalina-recovery
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 33e3fdad2a1bc8e9ef3c85b55e04f721f4246d74
+          path: shared-blooper-album
+          sparse-checkout: fixtures/blooper-album
+          persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y ${{ matrix.lua }}
       - run: bash -n tools/install-server-linux.sh
       - run: python -m pip install -r shared-spec/requirements.txt
@@ -257,6 +264,9 @@ jobs:
       - run: >-
           ${{ matrix.lua }} tests/gimbalina_recovery.lua resources/gsa
           shared-gimbalina-recovery/fixtures/gimbalina-recovery/0.1.0/cases.json
+      - run: >-
+          ${{ matrix.lua }} tests/blooper_album.lua resources/gsa
+          shared-blooper-album/fixtures/blooper-album/0.1.0/cases.json
       - run: >-
           ${{ matrix.lua }} tests/gimbalina_practice_command.lua resources/gsa
           shared-gimbalina-recovery/fixtures/gimbalina-recovery/0.1.0/cases.json

@@ -93,6 +93,11 @@ local gnss_base = GSA.codec.decode(base_file:read('*a'))
 base_file:close()
 assert(gnss_base.id == 'geopedia.base_rtk_ppk' and gnss_base.scope == 'original_reference_not_mission_gate')
 assert(gnss_base.source.original_revision == news.original_revision)
+local bore_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-boresight.json', 'rb'))
+local bore = GSA.codec.decode(bore_file:read('*a'))
+bore_file:close()
+assert(bore.id == 'geopedia.boresight' and bore.scope == 'original_reference_not_mission_gate')
+assert(bore.source.original_revision == news.original_revision)
 local imu_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-imu-ins.json', 'rb'))
 local imu = GSA.codec.decode(imu_file:read('*a'))
 imu_file:close()
@@ -450,12 +455,30 @@ for _, lang in ipairs({'en', 'pt'}) do
     contains(7, lang == 'en' and 'not a shared reconstruction rule' or 'não é uma regra de reconstrução compartilhada')
 end
 command('imu-ins', nil, 7); contains(1, imu.article.title['en-US'])
+for _, lang in ipairs({'en', 'pt'}) do
+    local locale = lang == 'en' and 'en-US' or 'pt-BR'
+    command('BORESIGHT', lang, 6)
+    for index, field in ipairs({'title', 'example', 'unit_effect', 'model_limit'}) do
+        assert(chat[index] == '[GSA Geopédia] ' .. bore.article[field][locale])
+    end
+    local sample = bore.teaching_example
+    local value = ('%.2f'):format(sample.lateral_offset_m)
+    if lang == 'pt' then value = value:gsub('%.', ',') end
+    contains(3, ('%d m'):format(sample.target_range_m))
+    contains(3, value .. ' m')
+    assert(sample.normal_sets[1].expected_determinant > 0 and sample.normal_sets[2].expected_determinant == 0)
+    contains(5, lang == 'en' and 'lack a vertical normal component' or 'não têm componente vertical')
+    contains(6, lang == 'en' and 'does not fit or validate' or 'Não ajusta nem valida')
+end
+command('boresight', nil, 6); contains(1, bore.article.title['en-US'])
+
 
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
 for _, args in ipairs({{}, {'drift', 'es'}, {'unknown', 'en'}}) do
-    command(args[1], args[2], 2)
+    command(args[1], args[2], 3)
     contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront')
-    contains(2, 'timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone|lidar-occlusion|camera-bench|lidar-returns|gnss-base|lever-arm|imu-ins [en|pt]')
+    contains(2, 'timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base [en|pt]')
+    contains(3, 'rack-history|camera-bench|lever-arm|imu-ins|boresight [en|pt]')
 end
 chat = {}
 handler(false,'gsageopedia','frame')
@@ -487,3 +510,4 @@ print('GSA_MTA_GEOPEDIA_LIDAR_RETURNS_PASS 2')
 print('GSA_MTA_GEOPEDIA_GNSS_BASE_PASS 2')
 print('GSA_MTA_GEOPEDIA_LEVER_ARM_PASS 2')
 print('GSA_MTA_GEOPEDIA_IMU_INS_PASS 2')
+print('GSA_MTA_GEOPEDIA_BORESIGHT_PASS 2')

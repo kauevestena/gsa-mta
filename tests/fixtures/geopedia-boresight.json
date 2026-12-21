@@ -1,0 +1,83 @@
+{
+  "version": "0.1.0",
+  "id": "geopedia.boresight",
+  "scope": "original_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po",
+    "locale_lines": [
+      1346,
+      1356
+    ],
+    "workshop": "src/Gsa.Missions/Office/CalibrationWorkshopAndSolvers.cs"
+  },
+  "article": {
+    "title": {
+      "en-US": "Boresight: mounting orientation",
+      "pt-BR": "Boresight: orientação de montagem"
+    },
+    "example": {
+      "en-US": "In the workshop passes, fit the relative sensor-to-body orientation using shared surfaces.",
+      "pt-BR": "Nas passadas da oficina, ajuste a orientação relativa entre sensor e veículo usando superfícies comuns."
+    },
+    "unit_effect": {
+      "en-US": "Radians; at 100 m, a 0.001 rad angular error causes approximately 0.10 m of lateral displacement.",
+      "pt-BR": "Radianos; a 100 m, um erro angular de 0,001 rad causa aproximadamente 0,10 m de desvio lateral."
+    },
+    "model_limit": {
+      "en-US": "The workshop requires at least three nonparallel planes to observe the full adjustment. A low residual on one plane does not guarantee full calibration.",
+      "pt-BR": "A oficina exige pelo menos três planos não paralelos para observar o ajuste completo. Resíduo baixo em um único plano não garante calibração completa."
+    }
+  },
+  "teaching_example": {
+    "scope": "synthetic_normal_coverage_only_not_calibration",
+    "rotation_rad": 0.001,
+    "target_range_m": 100,
+    "lateral_offset_m": 0.09999998333333417,
+    "normal_sets": [
+      {
+        "id": "span-enu",
+        "normals_enu": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "expected_determinant": 0.037037037037037035
+      },
+      {
+        "id": "three-different-vertical-planes",
+        "normals_enu": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0.7071067811865476,
+            0.7071067811865476,
+            0
+          ]
+        ],
+        "expected_determinant": 0
+      }
+    ]
+  }
+}

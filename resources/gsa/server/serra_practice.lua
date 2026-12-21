@@ -47,10 +47,65 @@ local function office_sample(player, example)
     end
 end
 
+-- These are synthetic reduced observations on the six original marks.
+-- A rehearsal does not read or alter any real custody ledger or contract.
+local function inventory_sample(player, example)
+    if example ~= 'pending' and example ~= 'protected' and example ~= 'repeat' and example ~= 'unconfirmed' then
+        tell(player, 'Use /gsaserrapractice inventory [pending|protected|repeat|unconfirmed].')
+        return
+    end
+    local sites = Boundary.reference_layout()
+    local sets = {first = {}, last = {}, later = {}}
+    for i, site in ipairs(sites) do
+        local prism = site.published_prism_enu_m
+        local offset = (i == 6 and example == 'unconfirmed') and 0.9 or 2.0
+        local destination = i == 6 and sets.last or sets.first
+        for station_index = 0, 1 do
+            local delta = station_index == 0 and 0.02 or -0.02
+            destination[#destination + 1] = {site_id = site.id, station = station_index == 0 and 'A' or 'B',
+                physics_tick = 2*i + station_index, observed_enu_m = {prism[1] + offset, prism[2], prism[3] + delta}}
+        end
+        if i == 4 then
+            sets.later[1] = {site_id = site.id, station = 'B', physics_tick = 100,
+                observed_enu_m = {prism[1] + offset, prism[2], prism[3] - 0.08}}
+        end
+    end
+    local example_input = {id = example, active_contract = 'hist-09',
+        receipted_batch_ids = {'first'}, protected_batches = {
+            {batch_id = 'first', contract = 'hist-09', shot_set = 'first'}
+        }, pending_shot_sets = {}}
+    if example ~= 'pending' then
+        example_input.receipted_batch_ids[2] = 'last'
+        example_input.protected_batches[2] = {batch_id = 'last', contract = 'hist-09', shot_set = 'last'}
+    else
+        example_input.pending_shot_sets[1] = 'last'
+    end
+    if example == 'repeat' then
+        example_input.receipted_batch_ids[3] = 'later'
+        example_input.protected_batches[3] = {batch_id = 'later', contract = 'hist-09', shot_set = 'later'}
+    end
+    local result = Boundary.prepared_office_review({references = sites, shot_sets = sets}, example_input)
+    tell(player, string.format('Prepared Office: %d/6 protected A/B pairs; %d pass the 3D repeat; %d confirm horizontal displacement.',
+        result.paired_marks, result.resolved_marks, result.displaced_marks))
+    if result.quality_passed then
+        tell(player, 'All six marks pass the original checks in this rehearsal. No delivery or reward was recorded.')
+    elseif example == 'pending' then
+        tell(player, 'Mark 06 has a field pair, but it is still pending. The Office needs its protected upload first.')
+    elseif example == 'repeat' then
+        tell(player, 'Reobserve mark 04. Its newer protected station B gives a 0.10 m repeat difference; the limit is 0.08 m.')
+    else
+        tell(player, 'Mark 06 passes the repeat, but 0.90 m is below the 1.50 m horizontal displacement threshold.')
+    end
+end
+
 addCommandHandler('gsaserrapractice', function(player, _, ...)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
     local mode, mark = ...
     local count = select('#', ...)
+    if mode == 'inventory' and count <= 2 then
+        inventory_sample(player, mark or 'pending')
+        return
+    end
     if mode == 'office' and count <= 2 then
         office_sample(player, mark or 'confirm')
         return
@@ -87,7 +142,7 @@ addCommandHandler('gsaserrapractice', function(player, _, ...)
         return
     end
     if select('#', ...) ~= 1 or (mode ~= 'agree' and mode ~= 'recheck') then
-        tell(player, 'Use /gsaserrapractice [agree|recheck|shot|layout <1–6>|office].')
+        tell(player, 'Use /gsaserrapractice [agree|recheck|shot|layout <1–6>|office|inventory].')
         return
     end
 

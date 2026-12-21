@@ -97,3 +97,52 @@ function Boundary.review_raw(site, shots)
     end
     return Boundary.review(site.published_prism_enu_m, occupations)
 end
+
+-- The prepared Office replay starts with reduced observations. Live custody,
+-- field state, approval, and settlement are outside this function.
+function Boundary.prepared_office_review(fixture, example)
+    local upload_first = 'city.office.upload_first'
+    local recollect = 'city.boundary.recollect'
+    local unconfirmed = 'city.boundary.unconfirmed'
+    local receipt = {}
+    for _, id in ipairs(example.receipted_batch_ids) do receipt[id] = true end
+    local active_shots, by_site = 0, {}
+    for _, batch in ipairs(example.protected_batches) do
+        if batch.contract == example.active_contract and receipt[batch.batch_id] then
+            for _, row in ipairs(fixture.shot_sets[batch.shot_set]) do
+                local same_site = by_site[row.site_id] or {}
+                same_site[#same_site + 1] = {
+                    station = row.station, tick = row.physics_tick, point_enu_m = row.observed_enu_m
+                }
+                by_site[row.site_id] = same_site
+                active_shots = active_shots + 1
+            end
+        end
+    end
+    if active_shots == 0 then return {id = example.id, reviewed = false, feedback_key = upload_first} end
+    local passed_repeat, confirmed, paired, maximum = 0, 0, 0, nil
+    local gaps = {}
+    for _, site in ipairs(fixture.references) do
+        local result = Boundary.review(site.published_prism_enu_m, by_site[site.id] or {})
+        if result.repeat_3d_m ~= nil then
+            paired = paired + 1
+            maximum = math.max(maximum or 0, result.repeat_3d_m)
+        end
+        if result.resolved then passed_repeat = passed_repeat + 1 end
+        if result.displaced then
+            confirmed = confirmed + 1
+        else
+            gaps[#gaps + 1] = {site_id = site.id, reason_key = result.resolved and unconfirmed or recollect}
+        end
+    end
+    local required = #fixture.references
+    local repeat_status = paired < required and 'insufficient_data' or
+        (passed_repeat == required and 'passed' or 'failed')
+    local failures = {}
+    if repeat_status ~= 'passed' then failures[#failures + 1] = recollect end
+    if confirmed ~= required then failures[#failures + 1] = unconfirmed end
+    return {id = example.id, reviewed = true, protected_shots_reviewed = active_shots,
+        paired_marks = paired, resolved_marks = passed_repeat, displaced_marks = confirmed,
+        maximum_repeat_m = maximum, repeat_status = repeat_status, quality_passed = #failures == 0,
+        failure_keys = failures, recollect = gaps}
+end

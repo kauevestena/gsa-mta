@@ -120,6 +120,8 @@ Use `/gsageopedia parallax en` to compare single, repeated, and separated camera
 
 For city lore, `/gsageopedia factions en` lists the five original fictional factions and distinguishes the neighborhood association. `/gsageopedia radio en` shows Professor Helena’s three Geodesy FM transcripts; it does not play audio. Use `pt` for Portuguese on any page. The notes do not reveal mission checkpoints, start a survey, or change progress. See the [shared São Datum reference](https://github.com/kauevestena/gsa-spec/blob/aa1e2a3e37b2c2d6abb8bbc633ce85da859bf2a0/specs/gameplay.md#campaign-voices).
 
+Use `/gsalandmarkdrill edge`, `short`, or `repeatvisit` with optional `en` or `pt` to compare prepared occupation examples. The drill teaches the 4 m horizontal limit, 5 s hold, and original one-time reward. It does not place or occupy a landmark, unlock history, or change the player's save or balance. It uses the [shared prepared cases](https://github.com/kauevestena/gsa-spec/tree/3ec96dc625d52d1d200b89d0eb7a32114886d7b8/fixtures/survey-landmark-occupation/0.1.0).
+
 ## Bus Corridor clock check (training only)
 
 After Act 1, `/gsastory hist-05` gives the next practice step based on the verified car quote and your career balance: paid City Hall work, purchase review, or deployment of a wagon you already own. Reading the briefing spends nothing and cannot start the mission. The [original campaign voices](https://github.com/kauevestena/gsa-spec/blob/69fe75a6553b2f6274f54890605ebaaf3d65aa6d/specs/progression.md#hist-05--bus-corridor--adaptation-handoff-proposed) guide the briefing; Mestre Bastos speaks for the commission, while City Hall remains the client.

@@ -121,6 +121,7 @@
     <script src="server/drainage_calendar.lua" type="server" />
     <script src="server/projection_cards.lua" type="server" />
     <script src="server/survey_geopedia.lua" type="server" />
+    <script src="server/landmark_drill.lua" type="server" />
     <script src="server/tunnel_chunk_store.lua" type="server" />
     <script src="server/viaduct_chunk_store.lua" type="server" />
     <script src="server/finale_chunk_staging.lua" type="server" />

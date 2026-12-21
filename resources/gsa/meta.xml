@@ -119,6 +119,7 @@
     <script src="server/facades.lua" type="server" />
     <script src="server/story.lua" type="server" />
     <script src="server/drainage_calendar.lua" type="server" />
+    <script src="core/projection_card_claims.lua" type="server" />
     <script src="server/projection_cards.lua" type="server" />
     <script src="server/survey_geopedia.lua" type="server" />
     <script src="server/landmark_drill.lua" type="server" />

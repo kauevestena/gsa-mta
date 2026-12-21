@@ -1,0 +1,35 @@
+{
+  "version": "0.1.0",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "catalog": "src/Gsa.Missions/Presentation/GeopediaAndMvpLocalizationCatalog.cs",
+    "locales": {
+      "en-US": "game/localization/en_US.po",
+      "pt-BR": "game/localization/pt_BR.po"
+    }
+  },
+  "entry_id": "geopedia_historical_geodesy",
+  "scope": "read_only_reference",
+  "related_landmark_ids": [
+    "landmark_old_center_zero_stone",
+    "landmark_old_center_clock_tower"
+  ],
+  "article": {
+    "title": {
+      "en-US": "Survey marks and historical geodesy",
+      "pt-BR": "Marcos e geodésia histórica"
+    },
+    "example": {
+      "en-US": "Zero Stone and Clock Tower connect the São Datum network to position and height references. Verify a displaced mark before using it as control.",
+      "pt-BR": "O Marco Zero e a Torre do Relógio conectam a rede de São Datum às referências de posição e altura. Verifique um marco deslocado antes de usá-lo como controle."
+    },
+    "unit_effect": {
+      "en-US": "Coordinates and heights in metres need a declared reference. The game separates a mark’s catalogued coordinate from its physical position.",
+      "pt-BR": "Coordenadas e alturas em metros só têm significado com referência declarada. O jogo distingue coordenada catalogada e posição física do marco."
+    },
+    "model_limit": {
+      "en-US": "São Datum and its history are fictional; the local system has no EPSG code. The network is not a historical reconstruction of a real survey.",
+      "pt-BR": "São Datum e sua história são fictícios; o sistema local não possui código EPSG. A rede não é uma reconstrução histórica de um levantamento real."
+    }
+  }
+}

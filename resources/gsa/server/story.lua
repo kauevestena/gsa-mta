@@ -46,6 +46,23 @@ local function loadCampaign(player, variant)
     return Story.load(player, 'HIST-01', variant)
 end
 
+-- Story Dispatch and paid commissions use the original single-contract
+-- acceptance boundary. Read the existing desks, without closing their jobs.
+local function paidDeskBlock(account)
+    local city = GSA.drainage_commission
+    if city and city.active_paid then
+        local active = city.active_paid(account)
+        if active == nil then return 'invalid_paid_city_hall' end
+        if active then return 'paid_city_hall_active' end
+    end
+    local university = GSA.university_commission
+    if university and university.active_paid then
+        local active = university.active_paid(account)
+        if active == nil then return 'invalid_paid_university' end
+        if active then return 'paid_university_active' end
+    end
+end
+
 function Story.start(player, variant, mission_id)
     variant = variant or 'ordinary'
     if variant ~= 'ordinary' and variant ~= 'calm' then return 'invalid_variant' end
@@ -56,6 +73,10 @@ function Story.start(player, variant, mission_id)
         local shop, _, shop_reason = GSA.story_shop.inspect(player, platform)
         if not shop then return shop_reason end
         if not shop.owned then return platform .. '_required' end
+    end
+    if campaign.state == 'available' then
+        local busy = paidDeskBlock(account)
+        if busy then return busy end
     end
     local outcome = P.start(campaign, previous)
     if outcome == 'started' then
@@ -113,6 +134,10 @@ local messages = {
     already_settled = 'HIST-01 has already been delivered.',
     login_required = 'Log in to save campaign progress.',
     invalid_save = 'Campaign save could not be loaded.',
+    paid_city_hall_active = 'Finish or cancel your active paid City Hall job before starting a story contract. Use /gsacitydrain status.',
+    paid_university_active = 'Finish, claim or cancel your active paid University commission before starting a story contract. Use /gsauniversity offers.',
+    invalid_paid_city_hall = 'Could not verify your paid City Hall job. No story contract was started. Use /gsacitydrain status.',
+    invalid_paid_university = 'Could not verify your paid University work. No story contract was started. Use /gsauniversity offers.',
     mission_locked = 'Deliver HIST-01 to unlock HIST-02: Lost storm drains.',
     invalid_variant = 'Usage: /gsastorystart [ordinary|calm]',
     save_failed = 'Campaign save failed. Retry accepting HIST-01.'

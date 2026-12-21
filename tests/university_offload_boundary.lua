@@ -45,7 +45,7 @@ function getAccountData(ac,k)
     return ac[k] or false
 end
 function setAccountData(ac,k,v)
-    assert(k == key or k == key7 or k == key2 or k == key8 or extra_keys[k])
+    assert(k == 'gsa.career.city_drainage.v1' or k == key or k == key7 or k == key2 or k == key8 or extra_keys[k])
     if policy == 'deny' then return false end
     if policy == 'pretend' then return true end
     ac[k]=v
@@ -68,7 +68,8 @@ function getElementVelocity() return 0,0,0 end
 dofile(root..'/server/optional_sidewalk.lua')
 dofile(root..'/server/university_commission.lua')
 dofile(root..'/server/story.lua')
-GSA.drainage_commission={earned=function() return {coords=0} end}
+GSA.drainage_commission={earned=function() return {coords=0} end,
+    active_paid=function() return false end}
 dofile(root..'/server/story_shop.lua')
 local University, Shop = GSA.university_commission, GSA.story_shop
 local function action(actor,verb,found,option,seed)
@@ -530,6 +531,74 @@ end
 assert(at7.account[key8]==receipt8 and at7.account[key2]==receipt2
     and at7.account[key7]==receipt7 and at7.account[key]==prior3)
 print('GSA_MTA_UNIVERSITY_ORIGINAL_SUBSETS_PASS ten distinct selected routes and receipts')
+
+-- Both real command handlers now share the slot, without changing
+-- protected copies, touching practice or migrating older active records.
+p, another = person(), person()
+local city_key = 'gsa.career.city_drainage.v1'
+for _, name in ipairs({'optional_contract_clock','drainage_receipt','drainage_career'}) do
+    dofile(root..'/core/'..name..'.lua')
+end
+function addEventHandler() end
+function setTimer(_, interval, count) assert(interval == 30000 and count == 0) end
+function getTickCount() return 0 end
+function getMinuteDuration() return 1000 end
+function getAccountID(account) return account == p.account and 800 or 801 end
+dofile(arg[1]..'/server/drainage_commission.lua')
+local function city(actor, verb, option, fragment)
+    local before=#chat
+    handlers.gsacitydrain(actor,'gsacitydrain',verb,option)
+    local found=false
+    for i=before+1,#chat do
+        assert(chat[i][2]==actor)
+        found=found or chat[i][1]:find(fragment,1,true)
+    end
+    assert(found,chat[#chat][1])
+end
+action(p,'accept','Commission accepted')
+local university_witness = p.account[key]
+local count = writes
+city(p,'start','7','Finish, claim or cancel your active paid University')
+assert(writes==count and p.account[key]==university_witness and not p.account[city_key])
+action(p,'cancel','Commission cleared','confirm')
+city(p,'start','7','Paid job accepted')
+local city_witness = p.account[city_key]
+count=writes
+action(p,'accept','Finish or cancel your active paid City Hall')
+assert(writes==count and p.account[city_key]==city_witness and not p.account[key])
+-- Independent player is unaffected. Seed a valid older overlapping record
+-- directly into the fixture: existing status and explicit cancel still work.
+action(another,'accept','Commission accepted')
+p.account[key]=university_witness
+count=writes
+action(p,'status','0/3 segments')
+city(p,'status',nil,'0/4 drains')
+assert(p.account[key]==university_witness and p.account[city_key]==city_witness)
+action(p,'cancel','Commission cleared','confirm')
+city(p,'cancel','confirm','Active job cancelled')
+action(p,'accept','Commission accepted')
+assert(p.account[key] and not J.decode(p.account[city_key]).active)
+-- Submission is not an award. A submitted but unclaimed receipt blocks
+-- another paid start; a verified paid receipt does not occupy the slot.
+another.account[key]=submitted
+count=writes
+city(another,'start','8','Finish, claim or cancel your active paid University')
+assert(writes==count and not another.account[city_key])
+another.account[key]=settled
+city(another,'start','8','Paid job accepted')
+city(another,'cancel','confirm','Active job cancelled')
+assert(another.account[key]==settled)
+-- Unverifiable other-scope bytes cannot open a second paid slot.
+another.account[key]='unverified fixture'
+local city_cleared=another.account[city_key]
+count=writes
+city(another,'start','8','Could not verify paid University work')
+assert(writes==count and another.account[city_key]==city_cleared)
+p.account[key]=false
+p.account[city_key]='unverified fixture'
+action(p,'accept','Could not verify paid City Hall work')
+assert(writes==count and p.account[city_key]=='unverified fixture')
+print('GSA_MTA_SHARED_PAID_JOB_SLOT_PASS 7')
 
 -- Imported only by the Act 1 economy witness inside an isolated Lua
 -- environment. These are the ten field evidence/award records actually

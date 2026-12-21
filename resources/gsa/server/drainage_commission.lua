@@ -31,6 +31,11 @@ function Hall.earned(account)
     local _,credit=load(account)
     return credit
 end
+function Hall.active_paid(account)
+    local state=load(account)
+    if not state then return nil end
+    return state.active~=nil
+end
 local function persist(account,state,expected)
     local data=P.encode(state)
     return data and getAccountData(account,key)==expected
@@ -192,6 +197,13 @@ addCommandHandler(cmd,function(p,_,action,arg)
         if not routes[arg] then tell(p,'Choose offer 7, 8, 21 or 22.'); return end
         if not on_ground(p) or getElementInterior(p)~=0 then
             tell(p,'Stand on level outdoor ground before setting the field desk.'); return
+        end
+        local university=GSA.university_commission
+        local busy=university and university.active_paid and university.active_paid(a)
+        if busy~=false then
+            tell(p,busy and 'Finish, claim or cancel your active paid University commission first. Use /gsauniversity offers.'
+                or 'Could not verify paid University work. No job was started.')
+            return
         end
         local assignment,reason=P.begin(state,routes[arg],{getElementPosition(p)},getElementDimension(p),0,getMinuteDuration())
         if not assignment then report_error(p,reason); return end

@@ -43,6 +43,7 @@ function hash(_,bytes)
     for i=1,#bytes do h=(h*131+bytes:byte(i))%2147483647 end
     return string.rep(string.format('%08x',h),8)
 end
+GSA.university_commission={active_paid=function() return false end}
 dofile(resource..'/server/drainage_commission.lua')
 local function event(p,e,...)
     source=p

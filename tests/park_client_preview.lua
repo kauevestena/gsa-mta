@@ -2,6 +2,7 @@ local base, fixture_path = assert(arg[1]), assert(arg[2])
 dofile(base..'/core/codec.lua')
 dofile(base..'/core/park_sprint.lua')
 dofile(base..'/core/park_preview_clock.lua')
+dofile(base..'/core/park_practice_records.lua')
 local f = assert(io.open(fixture_path,'rb'))
 local fixture = assert(GSA.codec.decode(f:read('*a'))); f:close()
 
@@ -22,6 +23,32 @@ function dxDrawRectangle() end
 function dxDrawLine(...) lines[#lines+1]={...} end
 function dxDrawText(t) text[#text+1]=t end
 function tocolor() return 1 end
+local disk, writes = {},0
+local function private(path)
+    assert(path:match('^@gsa%-park%-practice%-v1%-bicycle%-[12]%.txt$'))
+    return path
+end
+function fileExists(path) return disk[private(path)]~=nil end
+function fileOpen(path,ro)
+    assert(ro==true)
+    if not fileExists(path) then return false end
+    return {path=path,data=disk[path],read=true}
+end
+function fileGetSize(stream) assert(not stream.closed); return #stream.data end
+function fileRead(stream,n) assert(stream.read and not stream.closed); return stream.data:sub(1,n) end
+function fileCreate(path) private(path); return {path=path,data=''} end
+function fileWrite(stream,data)
+    assert(not stream.read and not stream.closed)
+    writes=writes+1
+    stream.data=stream.data..data
+    return #data
+end
+function fileFlush(stream)
+    assert(not stream.read and not stream.closed)
+    disk[stream.path]=stream.data
+    return true
+end
+function fileClose(stream) assert(not stream.closed); stream.closed=true; return true end
 local new = GSA.park_preview_clock.new
 local active
 GSA.park_preview_clock.new = function() active = new(); return active end
@@ -81,7 +108,7 @@ for _,direction in ipairs({1,-1}) do
     miss.offset=0
     assert(math.abs(run.missed_gate().offset-3.3*direction)<1e-9)
 end
-local misses=0
+local misses,qualified,best=0,0,nil
 for i, trace in ipairs(fixture.traces) do
     press('r',true)
     for _, control in ipairs(trace.inputs) do
@@ -97,6 +124,14 @@ for i, trace in ipairs(fixture.traces) do
     assert(active.score().state==trace.outcome.state)
     assert(math.abs(active.score().seconds-trace.outcome.seconds)<1e-9)
     assert(active.score().medal==trace.outcome.medal)
+    if trace.outcome.state=='finished' then
+        qualified=qualified+1
+        best=best and math.min(best,trace.outcome.seconds) or trace.outcome.seconds
+        assert(table.concat(text,'|'):find(('Practice best: %.2f s'):format(best),1,true))
+    end
+    local after=writes
+    for _=1,12 do tick(dt); paint() end
+    assert(writes==after)
     local miss = active.missed_gate()
     if trace.outcome.state=='missed_gate' then
         local offset = math.abs(miss.offset)-miss.half_width
@@ -111,13 +146,18 @@ for i, trace in ipairs(fixture.traces) do
         assert(not miss and not table.concat(text,'|'):find('outside the',1,true))
     end
 end
-assert(misses==1)
+assert(misses==1 and qualified==1 and writes==1)
 print('GSA_MTA_PARK_GATE_MISS_READOUT_PASS')
 press('backspace',true); before=blocked
 press('w',true); assert(blocked==before)
 text={}; paint(); assert(#text==0)
-open(); dead=true; tick(dt)
-press('w',true); assert(blocked==before)
-text={}; paint(); assert(#text==0)
+dofile(base..'/client/park_preview.lua') -- Same private files, new client-script state.
+open()
+text={}; listeners.onClientRender()
+assert(table.concat(text,'|'):find(('Practice best: %.2f s'):format(best),1,true) and writes==1)
+print('GSA_MTA_PARK_PREVIEW_PERSISTED_BEST_PASS')
+dead=true; listeners.onClientPreRender(dt)
+listeners.onClientKey('w',true); assert(blocked==before)
+text={}; listeners.onClientRender(); assert(#text==0)
 print('GSA_MTA_PARK_PREVIEW_HEAD_DISPLAY_PASS')
 print('GSA_MTA_PARK_CLIENT_PREVIEW_PASS 2')

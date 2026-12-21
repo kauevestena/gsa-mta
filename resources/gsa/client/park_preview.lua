@@ -2,6 +2,40 @@
 -- mission. Never moves the local ped, creates a vehicle or calls the server.
 local Park, Clock = GSA.park_sprint, GSA.park_preview_clock
 local rider, layout
+local records, known_best, best_saved, submitted
+local record_mode = 'bicycle'
+
+local function record_path(mode, slot)
+    return ('@gsa-park-practice-v1-%s-%d.txt'):format(mode,slot)
+end
+
+local function read_record(mode, slot)
+    local path = record_path(mode,slot)
+    if type(fileExists)~='function' then return false end
+    if not fileExists(path) then return nil end
+    local stream = fileOpen(path,true)
+    if not stream then return false end
+    local size = fileGetSize(stream)
+    local packet
+    if type(size)~='number' or size<0 then packet=false
+    elseif size>96 or size==0 then packet=''
+    else
+        packet=fileRead(stream,size)
+        if type(packet)~='string' or #packet~=size then packet=false end
+    end
+    if not fileClose(stream) then return false end
+    return packet
+end
+
+local function write_record(mode, slot, packet)
+    local path = record_path(mode,slot)
+    local stream = fileCreate(path)
+    if not stream then return false end
+    local written = fileWrite(stream,packet)
+    local flushed = fileFlush(stream)
+    local closed = fileClose(stream)
+    return written==#packet and flushed==true and closed==true
+end
 local keymap = {w=true,s=true,a=true,d=true,space=true,r=true,backspace=true}
 local status = {
     ready='Cross the start eastbound to begin.', riding='Keep both head angles within 5 degrees.',
@@ -20,7 +54,7 @@ local function key(button, pressed)
     if button == 'backspace' then
         if pressed then rider,layout = nil,nil end
     elseif button == 'r' then
-        if pressed then rider.retry() end
+        if pressed then rider.retry(); submitted=false end
     else
         rider.input(button,pressed)
     end
@@ -30,6 +64,14 @@ local function pre_render(ms)
     if not rider then return end
     if isPedInVehicle(localPlayer) or isPedDead(localPlayer) then rider,layout=nil,nil; return end
     rider.frame(ms,ui_owns_keys())
+    if not submitted then
+        local score = rider.score()
+        if score.state=='finished' then
+            submitted=true
+            records.submit(record_mode,score)
+            known_best,best_saved=records.best(record_mode)
+        end
+    end
 end
 
 local function draw()
@@ -128,6 +170,10 @@ local function draw()
         local sample = ('Last head sample (pitch / roll): %+.1f° / %+.1f°'):format(pitch,roll)
         dxDrawText(sample,x+12,y+h*0.84,x+w-12,y+h*0.90,level and chalk or active,math.min(size,0.95),'default')
     end
+    if known_best then
+        local best = ('Practice best: %.2f s%s'):format(known_best,best_saved and '' or ' (this session only)')
+        dxDrawText(best,x+12,y+h*0.77,x+w-12,y+h*0.83,pale,math.min(size,0.95),'default')
+    end
     dxDrawText(help,x+12,y+h*0.91,x+w-12,y+h-6,pale,math.min(size,1),'default')
 end
 
@@ -138,6 +184,9 @@ addCommandHandler('gsaparkpreview',function(...)
         outputChatBox('[GSA] Open Park Sprint on foot.',230,200,120)
         return
     end
+    records = records or GSA.park_practice_records.new(read_record,write_record)
+    known_best,best_saved=records.best(record_mode)
+    submitted=false
     layout, rider = Park.course_layout(), Clock.new()
 end)
 addEventHandler('onClientKey',root,key)

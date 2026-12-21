@@ -182,6 +182,25 @@ local text = {
             "O diagnóstico da cidade original não é uma regra de reconstrução compartilhada.",
         },
     },
+    -- Original boresight reference; no calibration or survey state.
+    ["boresight"] = {
+        en = {
+            "Boresight: mounting orientation",
+            "In the workshop passes, fit the relative sensor-to-body orientation using shared surfaces.",
+            "Radians; at 100 m, a 0.001 rad angular error causes approximately 0.10 m of lateral displacement.",
+            "The workshop requires at least three nonparallel planes to observe the full adjustment. A low residual on one plane does not guarantee full calibration.",
+            "A floor and two perpendicular walls span three directions. Three angled vertical walls lack a vertical normal component.",
+            "This is only a plane-coverage example. It does not fit or validate a mounting orientation.",
+        },
+        pt = {
+            "Boresight: orientação de montagem",
+            "Nas passadas da oficina, ajuste a orientação relativa entre sensor e veículo usando superfícies comuns.",
+            "Radianos; a 100 m, um erro angular de 0,001 rad causa aproximadamente 0,10 m de desvio lateral.",
+            "A oficina exige pelo menos três planos não paralelos para observar o ajuste completo. Resíduo baixo em um único plano não garante calibração completa.",
+            "Um piso e duas paredes perpendiculares cobrem três direções. Três paredes verticais inclinadas em planta não têm componente vertical na normal.",
+            "O exemplo só trata da cobertura de direções. Não ajusta nem valida a orientação de montagem.",
+        },
+    },
     -- Read-only original mount reference; no calibration or survey state.
     ["lever-arm"] = {
         en = {
@@ -457,7 +476,8 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
         tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront')
-        tell(player, 'Original references: timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone|lidar-occlusion|camera-bench|lidar-returns|gnss-base|lever-arm|imu-ins [en|pt]')
+        tell(player, 'Original references: timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base [en|pt]')
+        tell(player, 'Mount and navigation references: rack-history|camera-bench|lever-arm|imu-ins|boresight [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -482,7 +502,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
             or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'dispatch-phone'
-            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' then
+            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

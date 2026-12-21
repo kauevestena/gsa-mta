@@ -1,0 +1,84 @@
+{
+  "version": "0.1.0",
+  "id": "geopedia.camera_calibration",
+  "scope": "original_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po",
+    "locale_lines": [
+      1454,
+      1464
+    ],
+    "catalog": "src/Gsa.Missions/Presentation/GeopediaAndMvpLocalizationCatalog.cs",
+    "workshop": "src/Gsa.Missions/Office/CalibrationWorkshopAndSolvers.cs"
+  },
+  "article": {
+    "title": {
+      "en-US": "Camera calibration",
+      "pt-BR": "Calibração de câmera"
+    },
+    "example": {
+      "en-US": "On the bench, observe a known grid in at least three distinct poses and reserve another pose for validation.",
+      "pt-BR": "Na bancada, observe uma grade conhecida em pelo menos três poses distintas e reserve outra pose para validação."
+    },
+    "unit_effect": {
+      "en-US": "Intrinsics fx, fy, cx and cy are in pixels; k1 and k2 describe normalized radial distortion. The solver minimizes reprojection residuals.",
+      "pt-BR": "Intrínsecos fx, fy, cx e cy em pixels; k1 e k2 descrevem distorção radial normalizada. O solver minimiza resíduos de reprojeção."
+    },
+    "model_limit": {
+      "en-US": "Pinhole model with two radial terms. A low residual on the fitted grid does not replace independent validation or mounting calibration.",
+      "pt-BR": "Modelo pinhole com dois termos radiais. Um resíduo baixo na grade usada no ajuste não substitui validação independente nem calibração de montagem."
+    }
+  },
+  "prepared_validation": {
+    "minimum_training_poses": 3,
+    "minimum_holdout_poses": 1,
+    "maximum_holdout_rmse_px": 1.5,
+    "cases": [
+      {
+        "id": "low_training_fails_holdout",
+        "heldout_residuals_px": [
+          [
+            1.2,
+            1.2
+          ]
+        ],
+        "expected_rmse_px": 1.697056274847714,
+        "expected": "above_limit"
+      },
+      {
+        "id": "two_axes_at_limit",
+        "heldout_residuals_px": [
+          [
+            0.9,
+            1.2
+          ]
+        ],
+        "expected_rmse_px": 1.5,
+        "expected": "within_limit"
+      },
+      {
+        "id": "equal_and_opposite_do_not_cancel",
+        "heldout_residuals_px": [
+          [
+            2,
+            0
+          ],
+          [
+            -2,
+            0
+          ]
+        ],
+        "expected_rmse_px": 2,
+        "expected": "above_limit"
+      },
+      {
+        "id": "no_heldout_pose",
+        "heldout_residuals_px": [],
+        "expected_rmse_px": null,
+        "expected": "missing_holdout"
+      }
+    ]
+  }
+}

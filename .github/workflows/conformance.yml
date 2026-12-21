@@ -69,6 +69,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: kauevestena/gsa-spec
+          ref: 145e3b9804922649e9be114331210cd6698a6b8b
+          path: shared-serra-protected-office
+          sparse-checkout: fixtures/hist-09-protected-office
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
           ref: c8a284d09764e70b88a94ff5e684218d1413eafa
           path: shared-bus-original-layout
           sparse-checkout: fixtures/hist-05-original-layout
@@ -340,6 +347,9 @@ jobs:
       - run: >-
           ${{ matrix.lua }} tests/serra_raw_to_office.lua resources/gsa
           shared-serra-raw-office/fixtures/hist-09-raw-to-office/0.1.0
+      - run: >-
+          ${{ matrix.lua }} tests/serra_protected_office.lua resources/gsa
+          shared-serra-protected-office/fixtures/hist-09-protected-office/0.1.0
       - run: >-
           ${{ matrix.lua }} tests/bus_original_layout.lua resources/gsa
           shared-bus-original-layout/fixtures/hist-05-original-layout/0.1.0/layout.json

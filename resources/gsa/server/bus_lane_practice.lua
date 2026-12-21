@@ -339,6 +339,16 @@ addCommandHandler(cmd,function(player,_,action,label)
         tell(player,'Offsets use your original starting direction as north. No route or capture is set.')
         return
     end
+    if action=='snapshot' and label=='clear' then
+        if not plan.last_framing and not plan.second_framing then
+            tell(player,'No practice framings to clear. The modeled lane and radar guide are unchanged.')
+            return
+        end
+        plan.last_framing=nil
+        plan.second_framing=nil
+        tell(player,'Practice framings cleared. The modeled lane and radar guide are unchanged.')
+        return
+    end
     if action=='snapshot' and label=='last' then
         local saved=plan.last_framing
         if not saved then tell(player,'No reference snapshot yet. Use /'..cmd..' snapshot in the lane during its survey window.'); return end
@@ -369,7 +379,7 @@ addCommandHandler(cmd,function(player,_,action,label)
         return
     end
     if action=='snapshot' and label~=nil and not compare and not second then
-        tell(player,'Use /'..cmd..' snapshot to remember this framing, snapshot last to review it, snapshot compare, or snapshot second then snapshot pair.')
+        tell(player,'Use /'..cmd..' snapshot to remember this framing, snapshot last to review it, snapshot compare, snapshot second then snapshot pair, or snapshot clear.')
         return
     end
     if action=='preview' or action=='snapshot' then

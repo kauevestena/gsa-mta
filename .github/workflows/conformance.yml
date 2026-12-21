@@ -231,6 +231,13 @@ jobs:
           path: shared-projection-card-unlocks
           sparse-checkout: fixtures/projection-card-unlock
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: ae459228f2c90344ae68d5d858d4612293832c7d
+          path: shared-gimbalina-recovery
+          sparse-checkout: fixtures/gimbalina-recovery
+          persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y ${{ matrix.lua }}
       - run: bash -n tools/install-server-linux.sh
       - run: python -m pip install -r shared-spec/requirements.txt
@@ -247,6 +254,9 @@ jobs:
       - run: >-
           ${{ matrix.lua }} tests/projection_card_claims.lua resources/gsa
           shared-projection-card-unlocks/fixtures/projection-card-unlock/0.1.0/cases.json
+      - run: >-
+          ${{ matrix.lua }} tests/gimbalina_recovery.lua resources/gsa
+          shared-gimbalina-recovery/fixtures/gimbalina-recovery/0.1.0/cases.json
       - run: >-
           ${{ matrix.lua }} tests/projection_card_command.lua resources/gsa
           shared-lore/fixtures/projection-card-catalog/0.1.0/catalog.json

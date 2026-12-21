@@ -1,0 +1,31 @@
+{
+  "version": "0.1.0",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "catalog": "src/Gsa.Missions/Presentation/GeopediaAndMvpLocalizationCatalog.cs",
+    "localization": {
+      "en-US": "game/localization/en_US.po",
+      "pt-BR": "game/localization/pt_BR.po"
+    }
+  },
+  "article_id": "geopedia_time_sync",
+  "scope": "read_only_reference",
+  "text": {
+    "en-US": {
+      "title": "Time synchronization",
+      "example": "A 0.02 s sensor-to-trajectory offset at 10 m/s shifts a point by approximately 0.20 m.",
+      "unit_effect": "Seconds; processing queries the pose at sensor time plus the estimated offset and interpolates position and attitude.",
+      "model_limit": "Returns outside the trajectory interval are invalid. Constant speed alone cannot separate time offset from a longitudinal lever arm."
+    },
+    "pt-BR": {
+      "title": "Sincronização temporal",
+      "example": "Uma diferença de 0,02 s entre sensor e trajetória, a 10 m/s, desloca o ponto em aproximadamente 0,20 m.",
+      "unit_effect": "Segundos; o processamento consulta a pose no tempo do sensor mais o offset estimado e interpola posição e atitude.",
+      "model_limit": "Fora do intervalo da trajetória, o retorno é inválido. Velocidade constante sozinha não separa offset temporal de braço longitudinal."
+    }
+  },
+  "display_note": {
+    "en-US": "Reference only. Reading this does not calibrate a sensor, validate a survey, or unlock a mission.",
+    "pt-BR": "Apenas referência. Ler este artigo não calibra um sensor, valida um levantamento nem libera uma missão."
+  }
+}

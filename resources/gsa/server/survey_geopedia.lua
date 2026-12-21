@@ -78,6 +78,19 @@ local text = {
             'Suporte estimado 0,20 m à frente do correto: +0,20 m nas duas velocidades.',
             'Passadas retas fictícias, com rumo fixo. Erros iguais em uma velocidade não identificam a causa.'},
     },
+    -- Original Geopédia article, distinct from the two-speed exercise.
+    ["timing-note"] = {
+        en = {"Time synchronization",
+            "A 0.02 s sensor-to-trajectory offset at 10 m/s shifts a point by approximately 0.20 m.",
+            "Seconds; processing queries the pose at sensor time plus the estimated offset and interpolates position and attitude.",
+            "Returns outside the trajectory interval are invalid. Constant speed alone cannot separate time offset from a longitudinal lever arm.",
+            "Reference only. Reading this does not calibrate a sensor, validate a survey, or unlock a mission."},
+        pt = {"Sincronização temporal",
+            "Uma diferença de 0,02 s entre sensor e trajetória, a 10 m/s, desloca o ponto em aproximadamente 0,20 m.",
+            "Segundos; o processamento consulta a pose no tempo do sensor mais o offset estimado e interpola posição e atitude.",
+            "Fora do intervalo da trajetória, o retorno é inválido. Velocidade constante sozinha não separa offset temporal de braço longitudinal.",
+            "Apenas referência. Ler este artigo não calibra um sensor, valida um levantamento nem libera uma missão."},
+    },
     factions = {
         en = {'Fictional factions of São Datum',
             'Crooked Benchmark Syndicate: moves survey marks to dispute parcel boundaries.',
@@ -237,7 +250,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local key = topic and topic:lower()
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
-        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront> [en|pt]')
+        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|timing-note> [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -260,7 +273,8 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_parallax(player, lines)
     elseif key == 'relative' then
         show_relative(player, lines, selected == 'pt')
-    elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront' then
+    elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
+            or key == 'timing-note' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

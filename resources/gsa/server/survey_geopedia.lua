@@ -123,6 +123,18 @@ local text = {
             "A rádio noticia menos disputas sobre calçadas e drenagem no centro após a atualização do cadastro municipal."},
     },
     -- Bilingual archival Geopédia entry; no occupation or equipment unlock.
+    waterfront = {
+        en = {"Tropica Waterfront FM | DJ Sol",
+            "Tropica Waterfront FM: clear skies and steady light along the bay — prime conditions for facade capture.",
+            "Tropica Waterfront FM: coastal shower arrives at 4 PM; adjust shutter exposure before raindrops hit.",
+            "Tropica Waterfront FM: acoustic sunset session as field crews wrap up twilight collections.",
+            "Original radio transcript. This is not live weather, audio, or a survey instruction."},
+        pt = {"Orla Trópica FM | DJ Sol",
+            "Orla Trópica FM: céu aberto e brisa leve na Orla — luz difusa ideal para fotogrametria de fachadas.",
+            "Orla Trópica FM: frente úmida prevista às 16h; ajuste a exposição antes da chuva chegar.",
+            "Orla Trópica FM: som acústico enquanto as equipes recolhem os últimos dados do crepúsculo.",
+            "Transcrição original de rádio. Não é previsão ao vivo, áudio nem instrução de levantamento."},
+    },
     marks = {
         en = {"Survey marks and historical geodesy",
             "Zero Stone and Clock Tower connect the São Datum network to position and height references. Verify a displaced mark before using it as control.",
@@ -225,7 +237,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local key = topic and topic:lower()
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
-        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks> [en|pt]')
+        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront> [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -248,7 +260,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_parallax(player, lines)
     elseif key == 'relative' then
         show_relative(player, lines, selected == 'pt')
-    elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' then
+    elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

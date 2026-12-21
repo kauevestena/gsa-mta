@@ -522,7 +522,25 @@ local signs_voices = {
         pt = "Engenheiro Arnaldo: Ato 1 concluído: a Prefeitura aprovou o lote, liberando o carro de pesquisa e os setores Porto e Orla."},
 }
 
+local facade_voices = {
+    {en = "Dona Clara: City Hall needs a clean inventory of all 20 Commerce Street facades.",
+        pt = "Dona Clara: A prefeitura precisa de um levantamento limpo das 20 fachadas da Rua do Comércio."},
+    {en = "Dona Clara: Mount the initial camera and basic GNSS on your handcart—no advanced sensors needed.",
+        pt = "Dona Clara: Monte a câmera inicial e o GNSS básico no carrinho — nenhum sensor avançado é necessário."},
+    {en = "Engineer Arnaldo: Use control targets to adjust your local trajectory; checkpoints are held back solely for final CQ verification.",
+        pt = "Engenheiro Arnaldo: Use os alvos de controle para ajustar o levantamento; os pontos de checagem ficam reservados apenas para a verificação final do CQ."},
+    -- The original correction reports two specific findings; keep live QC feedback instead.
+    [5] = {en = "Dona Clara: Deliver the approved bundle once to settle payment and unlock Mission HIST-02.",
+        pt = "Dona Clara: Entregue o pacote aprovado uma vez para receber o pagamento e desbloquear a missão HIST-02."},
+}
+
 local voice_catalogs = {
+    ['HIST-01'] = {
+        lines = facade_voices,
+        preview_count = 3,
+        title = {en = 'Commerce Street facades: original dialogue from the City Hall contract.',
+            pt = 'Fachadas da Rua do Comércio: falas originais do contrato da Prefeitura.'}
+    },
     ['HIST-03'] = {
         lines = sidewalk_voices,
         title = {en = 'Accessible sidewalk: original dialogue from the University contract.',
@@ -547,10 +565,10 @@ local function showOriginalVoices(player, language, campaign, mission)
     end
     local briefing = voice_catalogs[mission]
     tell(player, briefing.title[lang])
-    for index = 1, 4 do tell(player, briefing.lines[index][lang]) end
+    for index = 1, briefing.preview_count or 4 do tell(player, briefing.lines[index][lang]) end
     if campaign.state == 'completed' then
         tell(player, briefing.lines[5][lang])
-        tell(player, briefing.unlock[lang])
+        if briefing.unlock then tell(player, briefing.unlock[lang]) end
     end
 end
 
@@ -587,6 +605,10 @@ addCommandHandler('gsastory', function(player, _, argument, action, language)
     local campaign, account, reason = loadCampaign(player, 'ordinary')
     if not campaign then
         if reason ~= 'player_required' then tell(player, messages[reason]) end
+        return
+    end
+    if mission == 'HIST-01' and action and action:lower() == 'brief' then
+        showOriginalVoices(player, language, campaign, mission)
         return
     end
     local view = P.view(campaign)

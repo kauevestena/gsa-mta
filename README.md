@@ -80,6 +80,8 @@ Run `/gsastoryredact` to mask the fictional sensitive patches in the current thu
 
 The internal bundle contains synthetic thumbnails, with no GTA screen or player data. Real San Andreas facades, world occlusion and interactive MTA client validation are pending. The Lua tests exercise the route and durable transitions with simulated MTA account calls.
 
+Read the [original Commerce Street dialogue](https://github.com/kauevestena/gsa-spec/blob/27203b7909239229b739f7b14f62b4d6f57eaa9e/fixtures/hist-01-original-voices/0.1.0/catalog.json) with `/gsastory hist-01 brief en` or `pt`. Three lines cover the commission, cart setup and independent checks. The last line appears only after approved delivery is saved; actual rework feedback still names the specific problem. Reading the briefing does not start or settle the job, write saves or reveal checkpoint locations.
+
 ## HIST-02 Lost storm drains
 
 After delivering HIST-01, use `/gsastorystart hist-02 [ordinary|calm]`. Use `/gsadrainsite` on foot in a clear, level area with room to walk 2 m west and 167 m east. The synthetic route keeps the original 12 drain IDs and 15 m spacing. `/gsastory hist-02` shows the next west or east camera station. Use `/gsadraincapture` at each side to reconstruct a drain from two views.

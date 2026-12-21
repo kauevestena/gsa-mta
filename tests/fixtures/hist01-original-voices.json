@@ -1,0 +1,68 @@
+{
+  "version": "0.1.0",
+  "mission_id": "HIST-01",
+  "scope": "original_dialogue_only",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po",
+    "locale_lines": [
+      119,
+      132
+    ],
+    "script": "src/Gsa.Missions/Campaign/Act1ClosureAndFullCampaignScripts.cs",
+    "mission": "content/missions/HIST-01.json"
+  },
+  "beats": [
+    {
+      "id": "proposal",
+      "dialogue_key": "mission.hist_01.beat.proposal",
+      "speaker_id": "dona_clara",
+      "display_gate": "briefing",
+      "text": {
+        "en-US": "City Hall needs a clean inventory of all 20 Commerce Street facades.",
+        "pt-BR": "A prefeitura precisa de um levantamento limpo das 20 fachadas da Rua do Comércio."
+      }
+    },
+    {
+      "id": "preparation",
+      "dialogue_key": "mission.hist_01.beat.preparation",
+      "speaker_id": "dona_clara",
+      "display_gate": "briefing",
+      "text": {
+        "en-US": "Mount the initial camera and basic GNSS on your handcart—no advanced sensors needed.",
+        "pt-BR": "Monte a câmera inicial e o GNSS básico no carrinho — nenhum sensor avançado é necessário."
+      }
+    },
+    {
+      "id": "technical_discovery",
+      "dialogue_key": "mission.hist_01.beat.technical_discovery",
+      "speaker_id": "eng_arnaldo",
+      "display_gate": "briefing",
+      "text": {
+        "en-US": "Use control targets to adjust your local trajectory; checkpoints are held back solely for final CQ verification.",
+        "pt-BR": "Use os alvos de controle para ajustar o levantamento; os pontos de checagem ficam reservados apenas para a verificação final do CQ."
+      }
+    },
+    {
+      "id": "setback_or_correction",
+      "dialogue_key": "mission.hist_01.beat.setback_or_correction",
+      "speaker_id": "inspetora_bia",
+      "display_gate": "qc_rework_required",
+      "text": {
+        "en-US": "QC flagged blurred facades and an unmasked privacy region—recollect the missing frames and redact thumbnails in the office.",
+        "pt-BR": "O CQ apontou fachadas borradas e uma região sem máscara de privacidade — recolete os trechos faltantes e aplique a redação no escritório."
+      }
+    },
+    {
+      "id": "delivery_and_consequence",
+      "dialogue_key": "mission.hist_01.beat.delivery_and_consequence",
+      "speaker_id": "dona_clara",
+      "display_gate": "approved_delivery_committed",
+      "text": {
+        "en-US": "Deliver the approved bundle once to settle payment and unlock Mission HIST-02.",
+        "pt-BR": "Entregue o pacote aprovado uma vez para receber o pagamento e desbloquear a missão HIST-02."
+      }
+    }
+  ]
+}

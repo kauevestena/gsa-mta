@@ -41,6 +41,16 @@ assert(voices.scope == 'read_only_campaign_cues' and #voices.cues == 3)
 assert(voices.source.original_revision == news.original_revision)
 assert(voices.cues[1].speaker_id == 'dona_clara' and voices.cues[2].speaker_id == 'eng_arnaldo'
     and voices.cues[3].speaker_id == 'inspetora_bia')
+local helena_file = assert(io.open(resource .. '/../../tests/fixtures/geodesy-fm-original.json', 'rb'))
+local helena = GSA.codec.decode(helena_file:read('*a'))
+helena_file:close()
+assert(helena.scope == 'read_only_original_technical_broadcast' and #helena.cues == 3)
+assert(helena.source.original_revision == news.original_revision)
+assert(helena.source.first_line == 673 and helena.source.last_line == 675)
+for index, id in ipairs({'radio_geo_01_rtk_multipath','radio_geo_02_lever_arm','radio_geo_03_imu_zupt'}) do
+    local cue = helena.cues[index]
+    assert(cue.id == id and cue.speaker_id == 'host_prof_helena' and cue.program_id == 'radio_geodesia_fm')
+end
 local evidence_file = assert(io.open(assert(arg[3]), 'rb'))
 local evidence = GSA.codec.decode(evidence_file:read('*a'))
 evidence_file:close()
@@ -185,6 +195,14 @@ for _, lang in ipairs({'en','pt-BR'}) do
         exact(2*i+1, bulletin.text[locale])
     end
     assert(camera_calls == known_camera)
+    command('RADIO-ORIGINAL', lang, 5)
+    exact(1, helena.station[locale] .. ' | ' .. helena.host[locale])
+    for i, cue in ipairs(helena.cues) do
+        exact(i + 1, cue.text[locale])
+    end
+    contains(5, lang == 'en' and 'alone does not prove a stop' or 'não comprova uma parada')
+    contains(5, lang == 'en' and 'not an error formula' or 'não é uma fórmula de erro')
+    assert(camera_calls == known_camera)
     command('WATERFRONT', lang, 5)
     exact(1, waterfront.station[locale] .. ' | DJ Sol')
     for i, program in ipairs(waterfront.programs) do
@@ -234,7 +252,7 @@ for _, lang in ipairs({'en','pt-BR'}) do
 
 end
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
-command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|timing-note|mentors')
+command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|timing-note|mentors|radio-original')
 command('frame','es',1); contains(1, '[en|pt]')
 command('unknown','en',1); contains(1, '[en|pt]')
 chat = {}
@@ -255,3 +273,5 @@ print('GSA_MTA_GEOPEDIA_HISTORICAL_MARKS_PASS 2')
 print('GSA_MTA_ORLA_TROPICA_TRANSCRIPTS_PASS 3')
 print('GSA_MTA_GEOPEDIA_ORIGINAL_TIME_SYNC_PASS 2')
 print('GSA_MTA_CAMPAIGN_MENTOR_VOICES_PASS 3')
+
+print('GSA_MTA_GEODESY_FM_ORIGINAL_ARCHIVE_PASS 3')

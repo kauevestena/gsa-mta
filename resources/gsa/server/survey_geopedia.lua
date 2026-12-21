@@ -121,6 +121,25 @@ local text = {
             "A atualização não corrige a posição. O texto não registra uma parada no túnel, não libera equipamentos e não aprova o levantamento.",
         },
     },
+    -- Archived street signs only: no interactive phone and no player state reads.
+    ["dispatch-phone"] = {
+        en = {
+            "Original dispatch payphone archive",
+            "Original dispatcher: DISPATCH PAYPHONE · SÃO DATUM",
+            "Original street sign: Dispatch Payphone [E]",
+            "Original prompt: [E] Answer Dispatch Payphone (Accept Street Contract)",
+            "Original unavailable message: No compatible dispatch offers right now. Upgrade your platform or check Tablet [Tab].",
+            "These are original labels, not MTA controls or live offers. Answering was separate from the story marker.",
+        },
+        pt = {
+            "Arquivo original do orelhão de despacho",
+            "Título original do despacho: ORELHÃO DE DESPACHO · SÃO DATUM",
+            "Placa original da rua: Orelhão de Despacho [E]",
+            "Comando original: [E] Atender Orelhão de Despacho (Aceitar Contrato)",
+            "Mensagem original sem oferta: Sem chamadas compatíveis agora. Evolua a plataforma ou abra o Tablet [Tab].",
+            "São textos originais, não comandos nem ofertas do MTA. O orelhão era separado do marcador da história.",
+        },
+    },
     -- Original reference only: no estimator, recorded trajectory, or account access.
     drift = {
         en = {
@@ -326,7 +345,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
         tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront')
-        tell(player, 'Original references: timing-note|mentors|radio-original|rack-history|dmi-zupt|drift [en|pt]')
+        tell(player, 'Original references: timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -350,7 +369,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     elseif key == 'relative' then
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
-            or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' then
+            or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'dispatch-phone' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

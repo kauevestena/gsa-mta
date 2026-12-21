@@ -1,0 +1,40 @@
+{
+  "version": "0.1.0",
+  "id": "dispatch_payphone",
+  "scope": "original_procedural_dispatch_reference_only",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "interaction": "src/Gsa.Engine/World/CityStreetInteractions.cs",
+    "locale_directory": "game/localization",
+    "locale_files": {
+      "en-US": "en_US.po",
+      "pt-BR": "pt_BR.po"
+    },
+    "localization_ids": {
+      "speaker": "city.payphone.speaker",
+      "prompt": "city.payphone.prompt",
+      "unavailable": "city.payphone.no_jobs",
+      "beacon": "beacon.payphone.label"
+    }
+  },
+  "district_ids": [
+    "old_center",
+    "port",
+    "waterfront",
+    "serra"
+  ],
+  "localized": {
+    "en-US": {
+      "speaker": "DISPATCH PAYPHONE · SÃO DATUM",
+      "prompt": "[E] Answer Dispatch Payphone (Accept Street Contract)",
+      "unavailable": "No compatible dispatch offers right now. Upgrade your platform or check Tablet [Tab].",
+      "beacon": "Dispatch Payphone [E]"
+    },
+    "pt-BR": {
+      "speaker": "ORELHÃO DE DESPACHO · SÃO DATUM",
+      "prompt": "[E] Atender Orelhão de Despacho (Aceitar Contrato)",
+      "unavailable": "Sem chamadas compatíveis agora. Evolua a plataforma ou abra o Tablet [Tab].",
+      "beacon": "Orelhão de Despacho [E]"
+    }
+  }
+}

@@ -72,6 +72,12 @@ local drift = GSA.codec.decode(drift_file:read('*a'))
 drift_file:close()
 assert(drift.scope == 'original_reference_not_mission_gate' and drift.id == 'geopedia.trajectory_drift')
 assert(drift.source.original_revision == news.original_revision)
+local phone_file = assert(io.open(resource .. '/../../tests/fixtures/dispatch-payphone.json', 'rb'))
+local phone = GSA.codec.decode(phone_file:read('*a'))
+phone_file:close()
+assert(phone.scope == 'original_procedural_dispatch_reference_only' and phone.id == 'dispatch_payphone')
+assert(phone.source.original_revision == news.original_revision)
+assert(table.concat(phone.district_ids, ',') == 'old_center,port,waterfront,serra')
 local evidence_file = assert(io.open(assert(arg[3]), 'rb'))
 local evidence = GSA.codec.decode(evidence_file:read('*a'))
 evidence_file:close()
@@ -311,11 +317,21 @@ for _, lang in ipairs({'en', 'pt'}) do
     contains(6, lang == 'en' and 'does not change a GNSS fix' or 'não altera uma solução GNSS')
 end
 command('drift',nil,6); contains(1, drift.article.title['en-US'])
+for _, lang in ipairs({'en', 'pt'}) do
+    local locale = lang == 'en' and 'en-US' or 'pt-BR'
+    command('DISPATCH-PHONE', lang, 6)
+    contains(1, lang == 'en' and 'Original dispatch payphone archive' or 'Arquivo original do orelhão de despacho')
+    local row = phone.localized[locale]
+    for index, field in ipairs({'speaker', 'beacon', 'prompt', 'unavailable'}) do
+        assert(chat[index + 1]:sub(-#row[field]) == row[field])
+    end
+    contains(6, lang == 'en' and 'not MTA controls or live offers' or 'não comandos nem ofertas do MTA')
+end
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
 for _, args in ipairs({{}, {'drift', 'es'}, {'unknown', 'en'}}) do
     command(args[1], args[2], 2)
     contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront')
-    contains(2, 'timing-note|mentors|radio-original|rack-history|dmi-zupt|drift [en|pt]')
+    contains(2, 'timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone [en|pt]')
 end
 chat = {}
 handler(false,'gsageopedia','frame')
@@ -340,3 +356,4 @@ print('GSA_MTA_GEODESY_FM_ORIGINAL_ARCHIVE_PASS 3')
 print('GSA_MTA_MOUNT_REVISION_REFERENCE_PASS 4')
 print('GSA_MTA_GEOPEDIA_DMI_ZUPT_PASS 2')
 print('GSA_MTA_GEOPEDIA_TRAJECTORY_DRIFT_PASS 2')
+print('GSA_MTA_GEOPEDIA_DISPATCH_PAYPHONE_PASS 2')

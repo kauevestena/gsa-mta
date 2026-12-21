@@ -495,7 +495,37 @@ addCommandHandler('gsastorystart', function(player, _, argument, variant)
     end
 end)
 
-addCommandHandler('gsastory', function(player, _, argument)
+-- Original dialogue only; the matching shared fixture is pinned in the README.
+local sidewalk_voices = {
+    {en = "Inspector Bia: The university needs curb heights and sidewalk widths along eight segments.",
+        pt = "Inspetora Bia: A universidade contratou o levantamento de altura de guia e largura de oito trechos de calçada."},
+    {en = "Dona Clara: Deploy on the bicycle with the supplied local control targets and reference planes.",
+        pt = "Dona Clara: Saia de bicicleta com os alvos e planos locais de controle fornecidos pelo contrato."},
+    {en = "Engineer Arnaldo: Local control planes tighten relative precision between camera passes even with basic GNSS.",
+        pt = "Engenheiro Arnaldo: Os planos de controle locais melhoram a precisão relativa entre passadas mesmo com GNSS básico."},
+    {en = "Inspector Bia: Keep independent checkpoints untouched until final CQ checks relative accuracy.",
+        pt = "Inspetora Bia: Mantenha os pontos de checagem isolados até a auditoria final do CQ relativa."},
+    {en = "Inspector Bia: University CQ passed and unlocked the motor scooter for faster routes.",
+        pt = "Inspetora Bia: O CQ da universidade aprovou a entrega e liberou a motoneta para rotas mais rápidas."},
+}
+
+local function showSidewalkVoices(player, language, campaign)
+    local lang = language and language:lower() or 'en'
+    if lang ~= 'en' and lang ~= 'pt' then
+        tell(player, 'Usage: /gsastory hist-03 brief [en|pt]')
+        return
+    end
+    tell(player, lang == 'pt' and 'Calçada acessível: falas originais do contrato da universidade.'
+        or 'Accessible sidewalk: original dialogue from the University contract.')
+    for index = 1, 4 do tell(player, sidewalk_voices[index][lang]) end
+    if campaign.state == 'completed' then
+        tell(player, sidewalk_voices[5][lang])
+        tell(player, lang == 'pt' and 'A entrega permite comprar a motoneta. Consulte a posse ou o preço em /gsastoryshop'
+            or 'Delivery unlocks scooter purchase eligibility. Check ownership or the quote with /gsastoryshop.')
+    end
+end
+
+addCommandHandler('gsastory', function(player, _, argument, action, language)
     local mission = argument and argument:upper()
     if answerUnavailableChapter(player, mission, true) then return end
     local followup = followups[mission]
@@ -503,6 +533,8 @@ addCommandHandler('gsastory', function(player, _, argument)
         local campaign, account, reason = Story.load(player, mission)
         if not campaign then
             if reason ~= 'player_required' then tell(player, followup.messages[reason] or messages[reason]) end
+        elseif mission == 'HIST-03' and action and action:lower() == 'brief' then
+            showSidewalkVoices(player, language, campaign)
         elseif campaign.state == 'available' then
             tell(player, string.format('%s: %s is available. /gsastorystart %s [ordinary|calm]',
                 mission, followup.title, mission:lower()))

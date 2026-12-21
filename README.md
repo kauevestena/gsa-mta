@@ -18,6 +18,8 @@ A step-by-step installation and first-playtest tutorial for Windows and Debian-b
 
 ## Numerical conformance
 
+The [original Gimbalina recovery fixture](https://github.com/kauevestena/gsa-spec/blob/ae459228f2c90344ae68d5d858d4612293832c7d/specs/gimbalina-recovery.md) compares 21 prepared stress, corn, retreat, and Office recovery steps. It does not place hazards, spend supplies, register a player command, or change live camera or campaign state.
+
 ```sh
 git clone https://github.com/kauevestena/gsa-spec.git ../gsa-spec
 git -C ../gsa-spec checkout "$(cat SPEC_REVISION)"

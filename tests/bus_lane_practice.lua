@@ -450,6 +450,43 @@ assert(player.account.race=='unchanged' and visitor.account.race=='other')
 print('GSA_MTA_BUS_LANE_OWNED_WAGON_PRACTICE_PASS')
 print('GSA_MTA_BUS_SIGNAL_LESSON_PASS')
 
+-- Clear only the two ephemeral reference observations. Keep the modeled
+-- corner, the same guide dot, and ownership boundaries even at closing time.
+hour,minute=10,0
+wagon.point=at(0,0); wagon.forward={-.8,.6,0,0}; wagon.right=nil
+ask(player,'start','Modeled corner set')
+ask_command(player,'guide','start','Practice point 1/7: port-03')
+local active_guide_dot=blips[#blips]
+local blips_before_clear=#blips
+wagon.point=at(0,170)
+ask(player,'snapshot','Simulated framing remembered')
+wagon.forward={.8,-.6,0,0}; wagon.right={-.6,-.8,0,0}; wagon.point=at(0,175)
+ask_command(player,'snapshot','second','Second simulated framing remembered')
+ask_command(player,'snapshot','pair','39.8° acute angle')
+hour,minute=16,0
+local clock_before_clear, position_before_clear=getTime,getElementPosition
+getTime=function() error('Clearing remembered framings does not sample time') end
+getElementPosition=function() error('Clearing remembered framings does not read position') end
+ask_command(visitor,'snapshot','clear','wagon you own')
+ask_command(player,'snapshot','pair','39.8° acute angle')
+ask_command(player,'snapshot','clear','Practice framings cleared.','radar guide are unchanged')
+ask_command(player,'snapshot','clear','No practice framings to clear')
+last_framing('No reference snapshot yet')
+ask_command(player,'snapshot','pair','Remember two practice framings')
+ask_command(player,'snapshot','second','Remember the first framing')
+ask_command(player,'snapshot','compare','No reference snapshot yet')
+getTime,getElementPosition=clock_before_clear,position_before_clear
+assert(#blips==blips_before_clear and not active_guide_dot.destroyed)
+ask(player,'guide','Practice point 1/7: port-03','window closed')
+ask(player,'check','inside the modeled lane','window closed')
+hour,minute=10,0
+ask(player,'snapshot','Simulated framing remembered')
+last_framing('N +175.0 m')
+ask(player,'cancel','Modeled lane cleared')
+assert(active_guide_dot.destroyed)
+print('GSA_MTA_BUS_PRACTICE_FRAMING_CLEAR_PASS 4')
+
+
 -- Independent projection of the expected rotated basis, including tilt,
 -- MTA-unit scaling, no translation in vectors and the 180-degree branch.
 local M,S=GSA.bus_wagon_motion,GSA.science

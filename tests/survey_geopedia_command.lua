@@ -93,6 +93,11 @@ local gnss_base = GSA.codec.decode(base_file:read('*a'))
 base_file:close()
 assert(gnss_base.id == 'geopedia.base_rtk_ppk' and gnss_base.scope == 'original_reference_not_mission_gate')
 assert(gnss_base.source.original_revision == news.original_revision)
+local lever_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-lever-arm.json', 'rb'))
+local lever = GSA.codec.decode(lever_file:read('*a'))
+lever_file:close()
+assert(lever.id == 'geopedia.lever_arm' and lever.scope == 'original_reference_not_mission_gate')
+assert(lever.source.original_revision == news.original_revision)
 local phone_file = assert(io.open(resource .. '/../../tests/fixtures/dispatch-payphone.json', 'rb'))
 local phone = GSA.codec.decode(phone_file:read('*a'))
 phone_file:close()
@@ -401,11 +406,27 @@ for _, lang in ipairs({'en', 'pt'}) do
     assert(shared_note == gnss_base.shared_rule.notes[locale])
 end
 command('gnss-base', nil, 8); contains(1, gnss_base.article.title['en-US'])
+for _, lang in ipairs({'en', 'pt'}) do
+    local locale = lang == 'en' and 'en-US' or 'pt-BR'
+    command('LEVER-ARM', lang, 5)
+    for index, field in ipairs({'title', 'example', 'unit_effect', 'model_limit'}) do
+        assert(chat[index] == '[GSA Geopédia] ' .. lever.article[field][locale])
+    end
+    local sample = lever.teaching_example.cases
+    local first = ('%.2f'):format(sample[1].offset_enu_m[1])
+    local second = ('%.2f'):format(sample[2].offset_enu_m[2])
+    if lang == 'pt' then first = first:gsub('%.', ','); second = second:gsub('%.', ',') end
+    contains(5, first .. (lang == 'en' and ' m East' or ' m a Leste'))
+    contains(5, second .. (lang == 'en' and ' m North' or ' m ao Norte'))
+    contains(5, ('+%d'):format(sample[2].map_yaw_degrees))
+    contains(5, lang == 'en' and 'does not calibrate' or 'não calibra')
+end
+command('lever-arm', nil, 5); contains(1, lever.article.title['en-US'])
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
 for _, args in ipairs({{}, {'drift', 'es'}, {'unknown', 'en'}}) do
     command(args[1], args[2], 2)
     contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront')
-    contains(2, 'timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone|lidar-occlusion|camera-bench|lidar-returns|gnss-base [en|pt]')
+    contains(2, 'timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone|lidar-occlusion|camera-bench|lidar-returns|gnss-base|lever-arm [en|pt]')
 end
 chat = {}
 handler(false,'gsageopedia','frame')
@@ -435,3 +456,4 @@ print('GSA_MTA_GEOPEDIA_LIDAR_OCCLUSION_PASS 2')
 print('GSA_MTA_GEOPEDIA_CAMERA_BENCH_PASS 2')
 print('GSA_MTA_GEOPEDIA_LIDAR_RETURNS_PASS 2')
 print('GSA_MTA_GEOPEDIA_GNSS_BASE_PASS 2')
+print('GSA_MTA_GEOPEDIA_LEVER_ARM_PASS 2')

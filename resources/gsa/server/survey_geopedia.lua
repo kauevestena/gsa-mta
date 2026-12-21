@@ -161,6 +161,27 @@ local text = {
             "A descrição da cidade original não altera essa regra nem torna o PPK um estado ao vivo.",
         },
     },
+    -- Original diagnostic reference; no live navigation or product changes.
+    ["imu-ins"] = {
+        en = {
+            "IMU and inertial navigation",
+            "In the navigation domain, the gyroscope integrates attitude and observed acceleration drives the position and velocity filter through GNSS outages.",
+            "Acceleration in m/s² and rotation in rad/s; bias and random walk accumulate drift. Game local gravity: 9.80665 m/s².",
+            "The teaching filter has six translational states and complementary attitude; it is not a full commercial INS.",
+            "The city connects an observed diagnostic; photos and cloud still use ideal poses.",
+            "Teaching example: +0.01 rad/s without a heading correction gives +0.05 rad after 5 s and +0.10 rad after 10 s.",
+            "The original city diagnostic is not a shared reconstruction rule.",
+        },
+        pt = {
+            "IMU e navegação inercial",
+            "No domínio de navegação, giroscópio integra atitude e aceleração observada alimenta o filtro de posição e velocidade durante interrupções GNSS.",
+            "Aceleração em m/s² e rotação em rad/s; bias e passeio aleatório acumulam deriva. Gravidade local do jogo: 9,80665 m/s².",
+            "O filtro didático tem seis estados de translação e atitude complementar; não é um INS comercial completo.",
+            "A cidade conecta um diagnóstico observado; fotos e nuvem ainda usam poses ideais.",
+            "Exemplo didático: +0,01 rad/s sem correção de rumo resulta em +0,05 rad após 5 s e +0,10 rad após 10 s.",
+            "O diagnóstico da cidade original não é uma regra de reconstrução compartilhada.",
+        },
+    },
     -- Read-only original mount reference; no calibration or survey state.
     ["lever-arm"] = {
         en = {
@@ -436,7 +457,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
         tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront')
-        tell(player, 'Original references: timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone|lidar-occlusion|camera-bench|lidar-returns|gnss-base|lever-arm [en|pt]')
+        tell(player, 'Original references: timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone|lidar-occlusion|camera-bench|lidar-returns|gnss-base|lever-arm|imu-ins [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -461,7 +482,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
             or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'dispatch-phone'
-            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' then
+            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

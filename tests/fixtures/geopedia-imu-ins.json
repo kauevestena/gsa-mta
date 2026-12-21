@@ -1,0 +1,51 @@
+{
+  "version": "0.1.0",
+  "id": "geopedia.imu_ins",
+  "scope": "original_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po",
+    "locale_lines": [
+      1370,
+      1380
+    ],
+    "catalog": "src/Gsa.Missions/Presentation/GeopediaAndMvpLocalizationCatalog.cs"
+  },
+  "article": {
+    "title": {
+      "en-US": "IMU and inertial navigation",
+      "pt-BR": "IMU e navegação inercial"
+    },
+    "example": {
+      "en-US": "In the navigation domain, the gyroscope integrates attitude and observed acceleration drives the position and velocity filter through GNSS outages.",
+      "pt-BR": "No domínio de navegação, giroscópio integra atitude e aceleração observada alimenta o filtro de posição e velocidade durante interrupções GNSS."
+    },
+    "unit_effect": {
+      "en-US": "Acceleration in m/s² and rotation in rad/s; bias and random walk accumulate drift. Game local gravity: 9.80665 m/s².",
+      "pt-BR": "Aceleração em m/s² e rotação em rad/s; bias e passeio aleatório acumulam deriva. Gravidade local do jogo: 9,80665 m/s²."
+    },
+    "model_limit": {
+      "en-US": "The teaching filter has six translational states and complementary attitude; it is not a full commercial INS. The city connects an observed diagnostic; photos and cloud still use ideal poses.",
+      "pt-BR": "O filtro didático tem seis estados de translação e atitude complementar; não é um INS comercial completo. A cidade conecta um diagnóstico observado; fotos e nuvem ainda usam poses ideais."
+    }
+  },
+  "teaching_example": {
+    "scope": "synthetic_yaw_bias_not_solver_or_mission_gate",
+    "gyro_bias_rad_s": 0.01,
+    "cases": [
+      {
+        "elapsed_s": 0,
+        "yaw_error_rad": 0
+      },
+      {
+        "elapsed_s": 5,
+        "yaw_error_rad": 0.05
+      },
+      {
+        "elapsed_s": 10,
+        "yaw_error_rad": 0.1
+      }
+    ]
+  }
+}

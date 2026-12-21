@@ -121,6 +121,25 @@ local text = {
             "A atualização não corrige a posição. O texto não registra uma parada no túnel, não libera equipamentos e não aprova o levantamento.",
         },
     },
+    -- Original reference only: no estimator, recorded trajectory, or account access.
+    drift = {
+        en = {
+            "Trajectory drift and uncertainty",
+            "During GNSS outages the filter propagates position, velocity and covariance. New observations can constrain uncertainty growth.",
+            "Position sigma in metres; 3D sigma is the square root of the sum of the three component variances. GNSS solution age is in seconds.",
+            "σ is model uncertainty, not error measured against truth.",
+            "City diagnostics use observations and retain a bounded trail; this trajectory does not replace product georeferencing.",
+            "This reading does not change a GNSS fix, approve a survey, or replace product georeferencing.",
+        },
+        pt = {
+            "Deriva e incerteza de trajetória",
+            "Durante interrupções GNSS, o filtro propaga posição, velocidade e covariância. Novas observações podem restringir o crescimento da incerteza.",
+            "Sigma de posição em metros; sigma 3D é a raiz da soma das variâncias das três componentes. Idade da solução GNSS em segundos.",
+            "σ é incerteza do modelo, não erro medido contra a verdade.",
+            "O diagnóstico da cidade usa observações e mantém um trajeto limitado; sua trajetória não substitui o georreferenciamento do produto.",
+            "A leitura não altera uma solução GNSS, aprova o levantamento ou substitui o georreferenciamento do produto.",
+        },
+    },
     -- Prepared rack revision witness only; never read actual calibration or campaign state.
     ["rack-history"] = {
         en = {"Camera mount history",
@@ -306,7 +325,8 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local key = topic and topic:lower()
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
-        tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|timing-note|mentors|radio-original|rack-history|dmi-zupt [en|pt]')
+        tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront')
+        tell(player, 'Original references: timing-note|mentors|radio-original|rack-history|dmi-zupt|drift [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -330,7 +350,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     elseif key == 'relative' then
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
-            or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' then
+            or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

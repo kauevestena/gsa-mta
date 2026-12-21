@@ -1,0 +1,34 @@
+{
+  "version": "0.1.0",
+  "id": "geopedia.trajectory_drift",
+  "scope": "original_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po",
+    "locale_lines": [
+      1478,
+      1488
+    ],
+    "catalog": "src/Gsa.Missions/Presentation/GeopediaAndMvpLocalizationCatalog.cs",
+    "filter": "src/Gsa.Core/Sensors/Fusion/DmiKalmanAndPpkTrajectory.cs"
+  },
+  "article": {
+    "title": {
+      "en-US": "Trajectory drift and uncertainty",
+      "pt-BR": "Deriva e incerteza de trajetória"
+    },
+    "example": {
+      "en-US": "During GNSS outages the filter propagates position, velocity and covariance. New observations can constrain uncertainty growth.",
+      "pt-BR": "Durante interrupções GNSS, o filtro propaga posição, velocidade e covariância. Novas observações podem restringir o crescimento da incerteza."
+    },
+    "unit_effect": {
+      "en-US": "Position sigma in metres; 3D sigma is the square root of the sum of the three component variances. GNSS solution age is in seconds.",
+      "pt-BR": "Sigma de posição em metros; sigma 3D é a raiz da soma das variâncias das três componentes. Idade da solução GNSS em segundos."
+    },
+    "model_limit": {
+      "en-US": "σ is model uncertainty, not error measured against truth. City diagnostics use observations and retain a bounded trail; this trajectory does not replace product georeferencing.",
+      "pt-BR": "σ é incerteza do modelo, não erro medido contra a verdade. O diagnóstico da cidade usa observações e mantém um trajeto limitado; sua trajetória não substitui o georreferenciamento do produto."
+    }
+  }
+}

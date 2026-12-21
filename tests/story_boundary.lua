@@ -320,6 +320,37 @@ print('GSA_MTA_HIST11_REFERENCE_BRIEF_PASS original cloud gates and no mission w
 print('GSA_MTA_HIST11_SCENE_VIEW_LORE_PASS')
 chat = {}
 
+local facade_file = assert(io.open(resource .. '/../../tests/fixtures/hist01-original-voices.json', 'rb'))
+local facade_dialogue = GSA.codec.decode(facade_file:read('*a'))
+facade_file:close()
+assert(facade_dialogue.scope == 'original_dialogue_only' and facade_dialogue.mission_id == 'HIST-01')
+assert(facade_dialogue.source.original_revision == 'bb4b6fc15fde66c893e6b1059a47b3425388e0f4')
+assert(#facade_dialogue.beats == 5 and facade_dialogue.beats[4].display_gate == 'qc_rework_required')
+local facade_speakers = {dona_clara = {en = 'Dona Clara', pt = 'Dona Clara'},
+    eng_arnaldo = {en = 'Engineer Arnaldo', pt = 'Engenheiro Arnaldo'}}
+local function facadeOriginalBrief(person, lang, gate)
+    local previous, before, saved = #chat, writes, GSA.codec.encode(person.account)
+    commands.gsastory(person, 'gsastory', 'hist-01', 'brief', lang)
+    if gate == 'preview' or gate == 'complete' then
+        local locale = lang == 'pt' and 'pt-BR' or 'en-US'
+        local language = lang or 'en'
+        assert(#chat == previous + (gate == 'complete' and 5 or 4))
+        local lines = gate == 'complete' and {1, 2, 3, 5} or {1, 2, 3}
+        for i, index in ipairs(lines) do
+            local row = facade_dialogue.beats[index]
+            assert(row.display_gate == (index == 5 and 'approved_delivery_committed' or 'briefing'))
+            assert(chat[previous + i + 1].message == '[GSA Story] ' .. facade_speakers[row.speaker_id][language]
+                .. ': ' .. row.text[locale])
+        end
+    else
+        assert(#chat == previous + 1 and chat[#chat].message:find(gate, 1, true))
+    end
+    for i = previous + 1, #chat do
+        assert(chat[i].recipient == person and #chat[i].message < 200)
+    end
+    assert(writes == before and GSA.codec.encode(person.account) == saved)
+end
+
 assert(Story.start(false) == 'player_required' and Story.start(guest) == 'login_required')
 assert(Story.start(player, 'invalid') == 'invalid_variant')
 commands.gsastory(false)
@@ -348,6 +379,10 @@ assert(not chat[3].message:find('grandmother', 1, true)
 local offer = chat[3].message
 commands.gsastory(another, 'gsastory', 'hist-01')
 assert(#chat == 6 and chat[6].recipient == another and chat[6].message == offer)
+facadeOriginalBrief(another, nil, 'preview')
+facadeOriginalBrief(another, 'pt', 'preview')
+facadeOriginalBrief(guest, 'en', 'Log in to save campaign progress.')
+facadeOriginalBrief(another, 'es', 'Usage: /gsastory hist-01 brief [en|pt]')
 assert(Story.deliver(player, 'contract_hist_01', report) == 'not_started')
 assert(writes == 0)
 
@@ -508,6 +543,7 @@ assert(#complete.feature_ids == 20 and complete.area_coverage == 1 and complete.
 commands.gsastorydeliver(returning, 'gsastorydeliver', 'privacy approved')
 assert(chat[#chat].message:find('Some thumbnails are unmasked', 1, true))
 assert(P.restore(returning.account[key]).state == 'active')
+facadeOriginalBrief(returning, 'pt', 'preview')
 
 fail_write = true
 commands.gsastoryredact(returning)
@@ -531,6 +567,7 @@ fail_write = true
 commands.gsastorydeliver(returning)
 assert(chat[#chat].message:find('Delivery save failed', 1, true))
 assert(P.restore(returning.account[key]).state == 'active')
+facadeOriginalBrief(returning, 'en', 'preview')
 fail_write = false
 local rejoined = {account = returning.account}
 commands.gsastorydeliver(rejoined)
@@ -541,6 +578,10 @@ assert(reward.story_coords == 400 and reward.story_xp == 100 and reward.story_re
     and reward.unlocked[1] == 'HIST-02' and #reward.vehicle_unlocks == 0)
 commands.gsastorydeliver(rejoined)
 assert(rejoined.account[key] == settled and chat[#chat].message:find('already been delivered', 1, true))
+facadeOriginalBrief(rejoined, 'en', 'complete')
+facadeOriginalBrief({account = rejoined.account}, 'pt', 'complete')
+print('GSA_MTA_HIST01_ORIGINAL_VOICES_PASS 8')
+
 
 local incomplete_support = {account = {}, x = 0, y = 0, z = 0}
 assert(Story.start(incomplete_support) == 'started')

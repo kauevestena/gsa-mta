@@ -1399,6 +1399,18 @@ for _,route in ipairs(drain_routes) do
     drain('review',nil,'Protected copy passes')
     tick=tick+480000
     drain('settle',nil,'Verified City Hall receipt')
+    if route[1]=='7' or route[1]=='8' then
+        local bridge=assert(Shop.inspect(avenue,'car'))
+        assert(bridge.price==4428 and bridge.eligible and not bridge.owned and not avenue.account[car_key])
+        if route[1]=='7' then
+            assert(bridge.balance==4347 and bridge.price-bridge.balance==81)
+            bus_practice_handoff(avenue,'4428 Coords','81 more','/gsacitydrain offers')
+        else
+            assert(bridge.balance==4635 and bridge.balance-bridge.price==207)
+            bus_practice_handoff(avenue,'/gsastorybuy car','No purchase was made.')
+            print('GSA_MTA_BUS_CAREER_TWO_OFFER_BRIDGE_PASS 2')
+        end
+    end
 end
 local before_full_board=writes
 local full_board_from=#chat

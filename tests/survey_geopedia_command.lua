@@ -9,6 +9,14 @@ local park_notes = assert(io.open(assert(arg[5]), 'rb'))
 local park_source = park_notes:read('*a')
 park_notes:close()
 dofile(resource .. '/core/codec.lua')
+local news_file = assert(io.open(resource .. '/../../tests/fixtures/sao-datum-news.json', 'rb'))
+local news = GSA.codec.decode(news_file:read('*a'))
+news_file:close()
+assert(news.station_id == 'radio_sao_datum_news' and news.speaker_id == 'anchor_lucas')
+assert(news.original_revision == 'bb4b6fc15fde66c893e6b1059a47b3425388e0f4')
+assert(#news.bulletins == 3 and news.bulletins[1].id == 'radio_news_01_calm_city_act'
+    and news.bulletins[2].id == 'radio_news_02_port_benchmarks'
+    and news.bulletins[3].id == 'radio_news_03_open_cadastre')
 local evidence_file = assert(io.open(assert(arg[3]), 'rb'))
 local evidence = GSA.codec.decode(evidence_file:read('*a'))
 evidence_file:close()
@@ -143,6 +151,16 @@ for _, lang in ipairs({'en','pt-BR'}) do
     contains(2, 'GNSS')
     contains(4, lang == 'en' and 'alone does not prove' or 'sozinho não comprova')
     local known_camera = camera_calls
+    command('NEWS', lang, 7)
+    local locale = lang == 'en' and 'en-US' or 'pt-BR'
+    local anchor = lang == 'en' and 'Anchor Lucas' or 'Locutor Lucas'
+    local function exact(i, expected) assert(chat[i] == '[GSA Geopédia] ' .. expected, chat[i]) end
+    exact(1, news.station[locale] .. ' | ' .. anchor)
+    for i, bulletin in ipairs(news.bulletins) do
+        exact(2*i, bulletin.headline[locale])
+        exact(2*i+1, bulletin.text[locale])
+    end
+    assert(camera_calls == known_camera)
     command('parksprint', lang, 6)
     local park_title = assert(chat[1]:match('^%[GSA Geopédia%] (.+)$'))
     assert(park_source:find(park_title, 1, true))
@@ -165,7 +183,7 @@ for _, lang in ipairs({'en','pt-BR'}) do
 
 end
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
-command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|parksprint')
+command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint')
 command('frame','es',1); contains(1, '[en|pt]')
 command('unknown','en',1); contains(1, '[en|pt]')
 chat = {}
@@ -180,4 +198,5 @@ print('GSA_MTA_GEOPEDIA_CAMERA_PARALLAX_PASS 3')
 print('GSA_MTA_GEOPEDIA_TIME_SYNC_PASS 2')
 print('GSA_MTA_GEOPEDIA_FACTIONS_PASS 5')
 print('GSA_MTA_GEODESY_FM_TRANSCRIPTS_PASS 3')
+print('GSA_MTA_SAO_DATUM_NEWS_TRANSCRIPTS_PASS 3')
 print('GSA_MTA_GEOPEDIA_PARK_SPRINT_PASS 2')

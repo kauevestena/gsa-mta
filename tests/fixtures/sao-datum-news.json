@@ -1,0 +1,45 @@
+{
+  "version": "0.1.0",
+  "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "station_id": "radio_sao_datum_news",
+  "speaker_id": "anchor_lucas",
+  "station": {
+    "en-US": "São Datum News",
+    "pt-BR": "Notícias São Datum"
+  },
+  "bulletins": [
+    {
+      "id": "radio_news_01_calm_city_act",
+      "headline": {
+        "en-US": "Municipal decree protects calm survey corridors",
+        "pt-BR": "Decreto municipal protege corredores de levantamento da Rota Calma"
+      },
+      "text": {
+        "en-US": "Eligible Calm Routes keep the same contract pay and quality requirements.",
+        "pt-BR": "As Rotas Calmas elegíveis mantêm o pagamento e as exigências de qualidade do contrato."
+      }
+    },
+    {
+      "id": "radio_news_02_port_benchmarks",
+      "headline": {
+        "en-US": "Questions over bronze survey marks near the Port wharves",
+        "pt-BR": "Marcos de bronze perto das docas do Porto são alvo de apuração"
+      },
+      "text": {
+        "en-US": "The condition and whereabouts of the marks are under investigation. The bulletin does not identify a cause.",
+        "pt-BR": "O estado e a localização dos marcos estão sendo investigados. O boletim não identifica uma causa."
+      }
+    },
+    {
+      "id": "radio_news_03_open_cadastre",
+      "headline": {
+        "en-US": "Open Municipal Cadastre milestone",
+        "pt-BR": "Avanço no Cadastro Municipal Aberto"
+      },
+      "text": {
+        "en-US": "The station reports fewer disputes over downtown sidewalks and drainage after the municipal cadastre update.",
+        "pt-BR": "A rádio noticia menos disputas sobre calçadas e drenagem no centro após a atualização do cadastro municipal."
+      }
+    }
+  ]
+}

@@ -106,6 +106,22 @@ function University.earned(account)
     return total
 end
 
+-- A submitted award that has not been claimed still occupies the paid
+-- slot. Verify records instead of inferring activity from an account key.
+function University.active_paid(account)
+    if not account or isGuestAccount(account) then return nil end
+    local active = false
+    for _, offer in ipairs(offers) do
+        local raw = getAccountData(account, offer.key)
+        if raw then
+            local ok, state = pcall(restore, raw, offer.id)
+            if not ok then return nil end
+            if not state.award then active = true end
+        end
+    end
+    return active
+end
+
 local function in_desk_reach(player, survey)
     local x, y, z = getElementPosition(player)
     return (x-survey.anchor[1])^2 + (y-survey.anchor[2])^2 <= 2.5^2 and math.abs(z-survey.anchor[3]) <= 1.5
@@ -218,6 +234,15 @@ addCommandHandler('gsauniversity', function(player, _, action, option, extra)
                     end
                 end
             end
+        end
+        -- Both paid boards share the original city's single active job.
+        -- Only acceptance is gated; legacy assignments can still finish.
+        local city = GSA.drainage_commission
+        local busy = city and city.active_paid and city.active_paid(account)
+        if busy ~= false then
+            tell(player, busy and 'Finish or cancel your active paid City Hall job first. Use /gsacitydrain status.'
+                or 'Could not verify paid City Hall work. No commission was started.')
+            return
         end
         local platform = player
         local dimension, interior = getElementDimension(player), getElementInterior(player)

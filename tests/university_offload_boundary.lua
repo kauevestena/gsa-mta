@@ -17,6 +17,7 @@ for _, offer in ipairs(more) do
 end
 local handlers, chat = {}, {}
 local policy, writes = 'normal', 0
+local story_writes_allowed = false
 local next_read_unverified
 local function person()
     return {x=20,y=40,z=2,account={['gsa.optional_sidewalk.loop_b_3.v1']='independent practice',
@@ -45,7 +46,8 @@ function getAccountData(ac,k)
     return ac[k] or false
 end
 function setAccountData(ac,k,v)
-    assert(k == 'gsa.career.city_drainage.v1' or k == key or k == key7 or k == key2 or k == key8 or extra_keys[k])
+    assert(k == 'gsa.career.city_drainage.v1' or k == key or k == key7 or k == key2 or k == key8 or extra_keys[k]
+        or story_writes_allowed and (k == 'gsa.story.hist01.v1' or k == 'gsa.story.hist02.v1'))
     if policy == 'deny' then return false end
     if policy == 'pretend' then return true end
     ac[k]=v
@@ -599,6 +601,52 @@ p.account[city_key]='unverified fixture'
 action(p,'accept','Could not verify paid City Hall work')
 assert(writes==count and p.account[city_key]=='unverified fixture')
 print('GSA_MTA_SHARED_PAID_JOB_SLOT_PASS 7')
+
+-- Real Story start command with both actual paid desks loaded.
+local hist01, hist02 = 'gsa.story.hist01.v1', 'gsa.story.hist02.v1'
+local function start_story(actor, a, v, fragment)
+    local previous_lines = #chat
+    handlers.gsastorystart(actor, 'gsastorystart', a, v)
+    assert(#chat == previous_lines + 1 and chat[#chat][2] == actor)
+    assert(chat[#chat][1]:find(fragment, 1, true), chat[#chat][1])
+end
+local function held_story(actor, a, v, fragment)
+    local before, before_writes = J.encode(actor.account), writes
+    start_story(actor, a, v, fragment)
+    assert(writes == before_writes and J.encode(actor.account) == before)
+end
+p, another = person(), person()
+city(p,'start','7','Paid job accepted')
+held_story(p,'ordinary',nil,'Finish or cancel your active paid City Hall')
+held_story(p,'calm',nil,'Finish or cancel your active paid City Hall')
+city(p,'cancel','confirm','Active job cancelled')
+action(p,'accept','Commission accepted')
+held_story(p,'ordinary',nil,'Finish, claim or cancel your active paid University')
+p.account[key] = submitted
+held_story(p,'ordinary',nil,'Finish, claim or cancel your active paid University')
+p.account[key] = 'unverified University fixture'
+held_story(p,'ordinary',nil,'Could not verify your paid University')
+p.account[key] = settled
+local city_state = p.account[city_key]
+p.account[city_key] = 'unverified City Hall fixture'
+held_story(p,'ordinary',nil,'Could not verify your paid City Hall')
+p.account[city_key] = city_state
+story_writes_allowed = true
+start_story(p,'ordinary',nil,'Accepted HIST-01')
+assert(p.account[key] == settled and p.account[city_key] == city_state)
+-- An older overlap is not migrated. A repeated Story start remains read-only.
+p.account[key] = submitted
+held_story(p,'ordinary',nil,'HIST-01 is already active')
+local phase = GSA.progression.restore(p.account[hist01])
+assert(GSA.progression.deliver(phase, 'contract_hist_01', true) == 'settled')
+p.account[hist01] = J.encode(phase)
+held_story(p,'hist-02','calm','Finish, claim or cancel your active paid University')
+assert(not p.account[hist02])
+-- Per-account boundary: the second player can still accept the story.
+start_story(another,'ordinary',nil,'Accepted HIST-01')
+assert(another.account[hist01] and not another.account[key])
+story_writes_allowed = false
+print('GSA_MTA_STORY_PAID_START_BOUNDARY_PASS 9')
 
 -- Imported only by the Act 1 economy witness inside an isolated Lua
 -- environment. These are the ten field evidence/award records actually

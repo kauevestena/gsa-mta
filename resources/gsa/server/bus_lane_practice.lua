@@ -184,6 +184,12 @@ end
 local function stop_label(id)
     return (id:gsub('^bus_stop_',''):gsub('_','-'))
 end
+local pair_advice={
+    insufficient_parallax='The smaller angle is under 5°. Move farther along the open lane and reframe this stop.',
+    behind_ray='An angle was wide enough, but its intersection lay behind a camera. Reframe so both views point toward the sign.',
+    coincident_views='The modeled ray origins coincide. Take the next view from a different position.',
+    missing_usable_reference_rays='No usable modeled ray pair. Check that this stop is framed in both views.',
+}
 local function compare_framing(player,saved,view,labels,frame,world,rays,stored_pair)
     local east,north=view.east_m-saved.east_m,view.north_m-saved.north_m
     local separation=math.sqrt(east*east+north*north)
@@ -228,12 +234,14 @@ local function compare_framing(player,saved,view,labels,frame,world,rays,stored_
     if separation>1e-9 then
         for _,id in ipairs(GSA.bus_lane.required_stop_ids()) do
             if reference[id] and current[id] then
-                local angle=GSA.bus_reference_sweep.practice_pair_angle((saved.rays or {})[id],(rays or {})[id])
+                local angle,reason=GSA.bus_reference_sweep.practice_pair_angle((saved.rays or {})[id],(rays or {})[id])
                 local result=angle and string.format("%.1f° acute angle; forward rays pass the practice geometry check.",angle)
-                    or "No modeled face pair passes the shared acute-angle and forward-ray rule."
+                    or pair_advice[reason]
                 tell(player,stop_label(id)..' · '..result)
             end
         end
+    elseif #shared>0 then
+        tell(player,'The wagon has not changed position. Move along the open lane before taking the second view.')
     end
     tell(player,'A different face at the same point is not a wider baseline. Planning only; no image quality or credit.')
 end

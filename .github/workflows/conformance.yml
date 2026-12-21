@@ -217,6 +217,13 @@ jobs:
           path: shared-landmark-occupation
           sparse-checkout: fixtures/survey-landmark-occupation
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: f1d89063ac87d43783639799468c521594aba254
+          path: shared-golden-egg-ledger
+          sparse-checkout: fixtures/golden-egg-ledger
+          persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y ${{ matrix.lua }}
       - run: bash -n tools/install-server-linux.sh
       - run: python -m pip install -r shared-spec/requirements.txt
@@ -227,6 +234,9 @@ jobs:
       - run: >-
           ${{ matrix.lua }} tests/landmark_drill_command.lua resources/gsa
           shared-landmark-occupation/fixtures/survey-landmark-occupation/0.1.0/cases.json
+      - run: >-
+          ${{ matrix.lua }} tests/golden_egg_practice_command.lua resources/gsa
+          shared-golden-egg-ledger/fixtures/golden-egg-ledger/0.1.0/cases.json
       - run: >-
           ${{ matrix.lua }} tests/projection_card_command.lua resources/gsa
           shared-lore/fixtures/projection-card-catalog/0.1.0/catalog.json

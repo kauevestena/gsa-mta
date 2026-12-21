@@ -1,0 +1,72 @@
+{
+  "version": "0.1.0",
+  "mission_id": "HIST-03",
+  "scope": "original_dialogue_only",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po",
+    "locale_lines": [
+      161,
+      174
+    ],
+    "script": "src/Gsa.Missions/Campaign/Act1ClosureAndFullCampaignScripts.cs"
+  },
+  "beats": [
+    {
+      "id": "proposal",
+      "dialogue_key": "mission.hist_03.beat.proposal",
+      "speaker_id": "inspetora_bia",
+      "original_trigger": "mission_unlocked",
+      "previewable": true,
+      "text": {
+        "en-US": "The university needs curb heights and sidewalk widths along eight segments.",
+        "pt-BR": "A universidade contratou o levantamento de altura de guia e largura de oito trechos de calçada."
+      }
+    },
+    {
+      "id": "preparation",
+      "dialogue_key": "mission.hist_03.beat.preparation",
+      "speaker_id": "dona_clara",
+      "original_trigger": "contract_accepted",
+      "previewable": true,
+      "text": {
+        "en-US": "Deploy on the bicycle with the supplied local control targets and reference planes.",
+        "pt-BR": "Saia de bicicleta com os alvos e planos locais de controle fornecidos pelo contrato."
+      }
+    },
+    {
+      "id": "technical_discovery",
+      "dialogue_key": "mission.hist_03.beat.technical_discovery",
+      "speaker_id": "eng_arnaldo",
+      "original_trigger": "local_controls_measured",
+      "previewable": true,
+      "text": {
+        "en-US": "Local control planes tighten relative precision between camera passes even with basic GNSS.",
+        "pt-BR": "Os planos de controle locais melhoram a precisão relativa entre passadas mesmo com GNSS básico."
+      }
+    },
+    {
+      "id": "setback_or_correction",
+      "dialogue_key": "mission.hist_03.beat.setback_or_correction",
+      "speaker_id": "inspetora_bia",
+      "original_trigger": "checkpoint_audit",
+      "previewable": true,
+      "text": {
+        "en-US": "Keep independent checkpoints untouched until final CQ checks relative accuracy.",
+        "pt-BR": "Mantenha os pontos de checagem isolados até a auditoria final do CQ relativa."
+      }
+    },
+    {
+      "id": "delivery_and_consequence",
+      "dialogue_key": "mission.hist_03.beat.delivery_and_consequence",
+      "speaker_id": "inspetora_bia",
+      "original_trigger": "contract_delivered",
+      "previewable": false,
+      "text": {
+        "en-US": "University CQ passed and unlocked the motor scooter for faster routes.",
+        "pt-BR": "O CQ da universidade aprovou a entrega e liberou a motoneta para rotas mais rápidas."
+      }
+    }
+  ]
+}

@@ -808,6 +808,46 @@ assert(vehicles[4].destroyed and rider.account[shop_key] == receipt)
 print('PASS campaign bicycle deployment: owner and dimension, failed spawn, recall, logout and restart')
 
 local hist03_key, sidewalk_key = 'gsa.story.hist03.v1', 'gsa.story.hist03.survey.v1'
+
+local voice_file = assert(io.open(resource .. '/../../tests/fixtures/hist03-original-voices.json', 'rb'))
+local hist03_voices = GSA.codec.decode(voice_file:read('*a'))
+voice_file:close()
+assert(hist03_voices.mission_id == 'HIST-03' and hist03_voices.scope == 'original_dialogue_only')
+assert(hist03_voices.source.original_revision == 'bb4b6fc15fde66c893e6b1059a47b3425388e0f4')
+assert(#hist03_voices.beats == 5)
+local speaker_names = {
+    inspetora_bia = {en = 'Inspector Bia', pt = 'Inspetora Bia'},
+    dona_clara = {en = 'Dona Clara', pt = 'Dona Clara'},
+    eng_arnaldo = {en = 'Engineer Arnaldo', pt = 'Engenheiro Arnaldo'}
+}
+local function originalSidewalkBrief(player_arg, language, gate)
+    local first, before, account_before = #chat, writes, GSA.codec.encode(player_arg.account)
+    commands.gsastory(player_arg, 'gsastory', 'hist-03', 'brief', language)
+    if gate == 'available' or gate == 'completed' then
+        local complete = gate == 'completed'
+        local lang = language and language:lower() or 'en'
+        assert(#chat == first + (complete and 7 or 5))
+        local expected_header = lang == 'pt'
+            and 'Calçada acessível: falas originais do contrato da universidade.'
+            or 'Accessible sidewalk: original dialogue from the University contract.'
+        assert(chat[first + 1].message == '[GSA Story] ' .. expected_header)
+        for i, beat in ipairs(hist03_voices.beats) do
+            assert(beat.previewable == (i <= 4))
+            if complete or beat.previewable then
+                local locale = lang == 'pt' and 'pt-BR' or 'en-US'
+                assert(chat[first + i + 1].message == '[GSA Story] ' .. speaker_names[beat.speaker_id][lang]
+                    .. ': ' .. beat.text[locale])
+            end
+        end
+        if complete then assert(chat[#chat].message:find('/gsastoryshop', 1, true)) end
+    else
+        assert(#chat == first + 1 and chat[#chat].message:find(gate, 1, true))
+    end
+    for i = first + 1, #chat do
+        assert(chat[i].recipient == player_arg and #chat[i].message < 200)
+    end
+    assert(writes == before and GSA.codec.encode(player_arg.account) == account_before)
+end
 local locked_player = {account = {}}
 local before_brief = #chat
 local before_brief_writes = writes
@@ -824,11 +864,21 @@ assert(#chat == before_brief + 4 and chat[#chat - 1].recipient == rider
     and chat[#chat].recipient == rider and chat[#chat].message:find('university', 1, true)
     and chat[#chat].message:find('independent checkpoints', 1, true))
 assert(writes == before_brief_writes and rider.account[hist03_key] == nil and rider.account[sidewalk_key] == nil)
+
+local no_player_voice_count = #chat
+commands.gsastory(false, 'gsastory', 'hist-03', 'brief', 'en')
+assert(#chat == no_player_voice_count)
+originalSidewalkBrief(locked_player, 'pt', 'Deliver HIST-02')
+originalSidewalkBrief(guest, 'en', 'Log in to save campaign progress.')
+originalSidewalkBrief(rider, nil, 'available')
+originalSidewalkBrief(rider, 'PT', 'available')
+originalSidewalkBrief(rider, 'es', 'Usage: /gsastory hist-03 brief [en|pt]')
 commands.gsastorystart(rider, 'gsastorystart', 'hist-03', 'calm')
 assert(Story.load(rider, 'HIST-03').variant == 'calm')
 commands.gsasidewalksite(rider)
 commands.gsastory(rider, 'gsastory', 'hist-03')
 assert(chat[#chat].message:find('Sidewalk segment 01 pass 1: east offset 23.0', 1, true))
+originalSidewalkBrief(rider, 'pt', 'available')
 local function preview(segment, expected)
     local before, saved, before_chat = writes, rider.account[sidewalk_key], #chat
     commands.gsasidewalkmeasure(rider, 'gsasidewalkmeasure', segment)
@@ -915,6 +965,7 @@ assert(chat[#chat - 2].recipient == rider and chat[#chat - 2].message:find('Inde
 assert(P.restore(rider.account[hist03_key]).state == 'active')
 assert(writes == diagnostic_writes and rider.account[sidewalk_key] == prior_sidewalk)
 print('GSA_MTA_HIST03_RELATIVE_COMPONENTS_PASS')
+originalSidewalkBrief(rider, 'en', 'available')
 survey_bike.x, survey_bike.y = -2, 0
 commands.gsasidewalkcapture(rider)
 survey_bike.y = 2
@@ -934,6 +985,7 @@ fail_write = true
 commands.gsasidewalkdeliver(returned)
 assert(chat[#chat].message:find('Delivery save failed', 1, true))
 assert(Shop.inspect(returned).balance == 652 and Shop.buy(returned, 'scooter') == 'locked')
+originalSidewalkBrief(returned, 'pt', 'available')
 fail_write = false
 commands.gsasidewalkdeliver(returned)
 assert(chat[#chat].message:find('HIST-04 unlocked', 1, true))
@@ -943,6 +995,10 @@ assert(sidewalk_reward.story_coords == 700 and sidewalk_reward.story_xp == 125
     and sidewalk_reward.story_reputation == 2 and sidewalk_reward.unlocked[1] == 'HIST-04'
     and sidewalk_reward.vehicle_unlocks[1] == 'scooter')
 assert(Shop.inspect(returned).balance == 1352)
+
+originalSidewalkBrief(returned, 'en', 'completed')
+originalSidewalkBrief(returned, 'pt', 'completed')
+print('GSA_MTA_HIST03_ORIGINAL_VOICES_PASS 10')
 commands.gsasidewalkmeasure(returned, 'gsasidewalkmeasure', '1')
 assert(chat[#chat].recipient == returned and chat[#chat].message:find('has already been delivered', 1, true))
 commands.gsasidewalkdeliver(returned)

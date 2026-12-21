@@ -1,0 +1,43 @@
+{
+  "version": "0.1.0",
+  "id": "geopedia.base_rtk_ppk",
+  "scope": "original_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po",
+    "locale_lines": [
+      1394,
+      1404
+    ],
+    "catalog": "src/Gsa.Missions/Presentation/GeopediaAndMvpLocalizationCatalog.cs"
+  },
+  "article": {
+    "title": {
+      "en-US": "Base, DGNSS, RTK and PPK",
+      "pt-BR": "Base, DGNSS, RTK e PPK"
+    },
+    "example": {
+      "en-US": "Install a base on a known mark to correct common error. PPK reapplies the time-stamped base log to the office product.",
+      "pt-BR": "Instale uma base em marco conhecido para corrigir erro comum. PPK reaplica o log temporal da base ao produto no escritório."
+    },
+    "unit_effect": {
+      "en-US": "In the RTK model: sky openness ≥0.4 permits float; ≥0.7 for 10 s and a base within 2 km permit fix, with a compatible profile and available corrections.",
+      "pt-BR": "No modelo RTK: abertura de céu ≥0,4 permite float; ≥0,7 por 10 s e base a ≤2 km permitem fix, com perfil compatível e correções disponíveis."
+    },
+    "model_limit": {
+      "en-US": "No RF carrier simulation. The base does not remove local multipath. PPK requires compatible logs and is never a live GNSS state. Without a connected base, the city reports autonomous GNSS.",
+      "pt-BR": "Sem simulação de portadora RF. A base não elimina multipath local. PPK exige logs compatíveis e nunca é um estado GNSS ao vivo. Sem base conectada, a cidade informa GNSS autônomo."
+    }
+  },
+  "shared_rule": {
+    "science_revision": "b2414d1f3f7111df08e5c6609bef383141101767",
+    "first_eligible_elapsed_ticks": 0,
+    "fix_dwell_ticks": 600,
+    "scope": "shared_teaching_only",
+    "notes": {
+      "en-US": "The first eligible sample starts the shared timer at zero; ten seconds must elapse after it. Missing sky evidence or loss of signal means unavailable, not autonomous. The original city description does not change that rule or make PPK a live state.",
+      "pt-BR": "A primeira amostra elegível inicia o temporizador compartilhado em zero; dez segundos precisam decorrer a partir dela. Sem evidência de céu ou com perda de sinal, a solução fica indisponível, não autônoma. A descrição da cidade original não altera essa regra nem torna o PPK um estado ao vivo."
+    }
+  }
+}

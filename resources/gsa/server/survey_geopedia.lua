@@ -138,6 +138,29 @@ local text = {
             "Duas superfícies de vegetação a 4 m e 7 m deixam 0,40 e 0,16 da energia inicial. O solo opaco a 11 m pode dar o terceiro retorno. O exemplo não registra uma varredura.",
         },
     },
+    -- Original text first; the shared timing note is separate.
+    ["gnss-base"] = {
+        en = {
+            "Base, DGNSS, RTK and PPK",
+            "Install a base on a known mark to correct common error. PPK reapplies the time-stamped base log to the office product.",
+            "In the RTK model: sky openness ≥0.4 permits float; ≥0.7 for 10 s and a base within 2 km permit fix, with a compatible profile and available corrections.",
+            "No RF carrier simulation. The base does not remove local multipath.",
+            "PPK requires compatible logs and is never a live GNSS state. Without a connected base, the city reports autonomous GNSS.",
+            "The first eligible sample starts the shared timer at zero; ten seconds must elapse after it.",
+            "Missing sky evidence or loss of signal means unavailable, not autonomous.",
+            "The original city description does not change that rule or make PPK a live state.",
+        },
+        pt = {
+            "Base, DGNSS, RTK e PPK",
+            "Instale uma base em marco conhecido para corrigir erro comum. PPK reaplica o log temporal da base ao produto no escritório.",
+            "No modelo RTK: abertura de céu ≥0,4 permite float; ≥0,7 por 10 s e base a ≤2 km permitem fix, com perfil compatível e correções disponíveis.",
+            "Sem simulação de portadora RF. A base não elimina multipath local.",
+            "PPK exige logs compatíveis e nunca é um estado GNSS ao vivo. Sem base conectada, a cidade informa GNSS autônomo.",
+            "A primeira amostra elegível inicia o temporizador compartilhado em zero; dez segundos precisam decorrer a partir dela.",
+            "Sem evidência de céu ou com perda de sinal, a solução fica indisponível, não autônoma.",
+            "A descrição da cidade original não altera essa regra nem torna o PPK um estado ao vivo.",
+        },
+    },
     -- The original bench article is read-only, not a calibration service.
     ["camera-bench"] = {
         en = {
@@ -396,7 +419,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
         tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront')
-        tell(player, 'Original references: timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone|lidar-occlusion|camera-bench|lidar-returns [en|pt]')
+        tell(player, 'Original references: timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone|lidar-occlusion|camera-bench|lidar-returns|gnss-base [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -421,7 +444,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
             or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'dispatch-phone'
-            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' then
+            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

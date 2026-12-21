@@ -122,6 +122,8 @@ Use `/gsageopedia frame`, `/gsageopedia heights pt`, `/gsageopedia checks`, `/gs
 
 Use `/gsageopedia parallax en` to compare single, repeated, and separated camera views; `/gsageopedia relative en` for horizontal sidewalk width and signed curb height; or `/gsageopedia timing en` to compare a late camera pose with a bad mounting offset at two speeds. See the [shared survey reference](https://github.com/kauevestena/gsa-spec/blob/aa1e2a3e37b2c2d6abb8bbc633ce85da859bf2a0/specs/geopedia-survey-reference.md).
 
+Use `/gsageopedia timing-note en` or `pt` to read the [original bilingual Geopédia article](https://github.com/kauevestena/gsa-spec/blob/a44aa26e330d5090b0a3e291a6d861ad05a7655a/specs/geopedia-survey-reference.md#time-synchronization--sincronização-temporal). It is separate from the existing two-speed exercise and does not calibrate equipment or change progress.
+
 For city lore, `/gsageopedia factions en` lists the five original fictional factions and distinguishes the neighborhood association. `/gsageopedia radio en` shows Professor Helena’s three Geodesy FM transcripts; it does not play audio. Use `pt` for Portuguese on any page. The notes do not reveal mission checkpoints, start a survey, or change progress. See the [shared São Datum reference](https://github.com/kauevestena/gsa-spec/blob/aa1e2a3e37b2c2d6abb8bbc633ce85da859bf2a0/specs/gameplay.md#campaign-voices).
 
 Use `/gsageopedia news en` or `/gsageopedia news pt` for anchor Lucas’s three [São Datum News bulletins](https://github.com/kauevestena/gsa-spec/blob/d27e09708bda5f2af702ddaa523ad6a558cb6f38/specs/sao-datum-news.md). This is a transcript, not a live broadcast or a mission update.

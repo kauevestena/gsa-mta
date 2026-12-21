@@ -29,6 +29,11 @@ local waterfront = GSA.codec.decode(waterfront_file:read('*a'))
 waterfront_file:close()
 assert(waterfront.station_id == 'radio_orla_tropica' and waterfront.speaker_id == 'dj_sol')
 assert(waterfront.scope == 'read_only_transcripts' and #waterfront.programs == 3)
+local timing_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-time-sync.json', 'rb'))
+local original_timing = GSA.codec.decode(timing_file:read('*a'))
+timing_file:close()
+assert(original_timing.article_id == 'geopedia_time_sync' and original_timing.scope == 'read_only_reference')
+assert(original_timing.source.original_revision == news.original_revision)
 local evidence_file = assert(io.open(assert(arg[3]), 'rb'))
 local evidence = GSA.codec.decode(evidence_file:read('*a'))
 evidence_file:close()
@@ -180,6 +185,12 @@ for _, lang in ipairs({'en','pt-BR'}) do
     end
     exact(5, waterfront.archive_note[locale])
     assert(camera_calls == known_camera)
+    command('TIMING-NOTE', lang, 5)
+    for i, field in ipairs({'title','example','unit_effect','model_limit'}) do
+        exact(i, original_timing.text[locale][field])
+    end
+    exact(5, original_timing.display_note[locale])
+    assert(camera_calls == known_camera)
     command('MARKS', lang, 5)
     for i, field in ipairs({'title','example','unit_effect','model_limit'}) do
         exact(i, marks.article[field][locale])
@@ -208,7 +219,7 @@ for _, lang in ipairs({'en','pt-BR'}) do
 
 end
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
-command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront')
+command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|timing-note')
 command('frame','es',1); contains(1, '[en|pt]')
 command('unknown','en',1); contains(1, '[en|pt]')
 chat = {}
@@ -227,3 +238,4 @@ print('GSA_MTA_SAO_DATUM_NEWS_TRANSCRIPTS_PASS 3')
 print('GSA_MTA_GEOPEDIA_PARK_SPRINT_PASS 2')
 print('GSA_MTA_GEOPEDIA_HISTORICAL_MARKS_PASS 2')
 print('GSA_MTA_ORLA_TROPICA_TRANSCRIPTS_PASS 3')
+print('GSA_MTA_GEOPEDIA_ORIGINAL_TIME_SYNC_PASS 2')

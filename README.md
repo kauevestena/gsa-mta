@@ -130,6 +130,8 @@ Use `/gsagimbalina corn`, `retreat`, or `office` to read a prepared example of t
 
 Use `/gsafleetlooks` or `/gsafleetlooks pt` to read the original fleet’s nine paints, stickers and horns. The Coords amounts are catalog references only. No item can be bought or equipped from this command.
 
+Use `/gsadetour [bypass|blocked|overlap|calm] [en|pt]` for prepared original city-event examples. It explains a signed detour, refusal to close the only bridge, and expiry of overlapping closures. It does not start events or close live roads.
+
 Use `/gsaeggpractice closure`, `reload`, or `nextday` (optional `en` or `pt`) to replay the original F18 golden-egg reward rules. Closures do not consume a slot, reloads do not repeat a reward, and the next campaign day has new IDs. These [shared prepared examples](https://github.com/kauevestena/gsa-spec/tree/f1d89063ac87d43783639799468c521594aba254/fixtures/golden-egg-ledger/0.1.0) do not place eggs, save progress, award Coords, or change the clock.
 
 ## Bus Corridor clock check (training only)

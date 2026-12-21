@@ -72,6 +72,12 @@ local drift = GSA.codec.decode(drift_file:read('*a'))
 drift_file:close()
 assert(drift.scope == 'original_reference_not_mission_gate' and drift.id == 'geopedia.trajectory_drift')
 assert(drift.source.original_revision == news.original_revision)
+local bench_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-camera-calibration.json', 'rb'))
+local bench = GSA.codec.decode(bench_file:read('*a'))
+bench_file:close()
+assert(bench.id == 'geopedia.camera_calibration' and bench.scope == 'original_reference_not_mission_gate')
+assert(bench.source.original_revision == news.original_revision)
+assert(bench.prepared_validation.minimum_training_poses == 3 and bench.prepared_validation.minimum_holdout_poses == 1)
 local lidar_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-lidar-occlusion.json', 'rb'))
 local lidar = GSA.codec.decode(lidar_file:read('*a'))
 lidar_file:close()
@@ -341,11 +347,26 @@ for _, lang in ipairs({'en', 'pt'}) do
     contains(5, lang == 'en' and 'does not record a pass' or 'não registra uma passada')
 end
 command('lidar-occlusion', nil, 5); contains(1, lidar.article.title['en-US'])
+for _, lang in ipairs({'en', 'pt'}) do
+    local locale = lang == 'en' and 'en-US' or 'pt-BR'
+    command('CAMERA-BENCH', lang, 5)
+    for index, field in ipairs({'title', 'example', 'unit_effect', 'model_limit'}) do
+        assert(chat[index] == '[GSA Geopédia] ' .. bench.article[field][locale])
+    end
+    local demo = bench.prepared_validation
+    local px = ('%.3f'):format(demo.cases[1].expected_rmse_px)
+    local cap = ('%.2f'):format(demo.maximum_holdout_rmse_px)
+    if lang == 'pt' then px = px:gsub('%.', ','); cap = cap:gsub('%.', ',') end
+    contains(5, px .. ' px')
+    contains(5, cap .. ' px')
+    contains(5, lang == 'en' and 'does not calibrate' or 'não calibra')
+end
+command('camera-bench', nil, 5); contains(1, bench.article.title['en-US'])
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
 for _, args in ipairs({{}, {'drift', 'es'}, {'unknown', 'en'}}) do
     command(args[1], args[2], 2)
     contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront')
-    contains(2, 'timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone|lidar-occlusion [en|pt]')
+    contains(2, 'timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone|lidar-occlusion|camera-bench [en|pt]')
 end
 chat = {}
 handler(false,'gsageopedia','frame')
@@ -372,3 +393,4 @@ print('GSA_MTA_GEOPEDIA_DMI_ZUPT_PASS 2')
 print('GSA_MTA_GEOPEDIA_TRAJECTORY_DRIFT_PASS 2')
 print('GSA_MTA_GEOPEDIA_DISPATCH_PAYPHONE_PASS 2')
 print('GSA_MTA_GEOPEDIA_LIDAR_OCCLUSION_PASS 2')
+print('GSA_MTA_GEOPEDIA_CAMERA_BENCH_PASS 2')

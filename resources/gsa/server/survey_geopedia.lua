@@ -121,6 +121,23 @@ local text = {
             "A atualização não corrige a posição. O texto não registra uma parada no túnel, não libera equipamentos e não aprova o levantamento.",
         },
     },
+    -- The original bench article is read-only, not a calibration service.
+    ["camera-bench"] = {
+        en = {
+            "Camera calibration",
+            "On the bench, observe a known grid in at least three distinct poses and reserve another pose for validation.",
+            "Intrinsics fx, fy, cx and cy are in pixels; k1 and k2 describe normalized radial distortion. The solver minimizes reprojection residuals.",
+            "Pinhole model with two radial terms. A low residual on the fitted grid does not replace independent validation or mounting calibration.",
+            "A held-out residual of 1.20 px on each axis is 1.697 px in 2D: above the original 1.50 px limit. This example does not calibrate the camera.",
+        },
+        pt = {
+            "Calibração de câmera",
+            "Na bancada, observe uma grade conhecida em pelo menos três poses distintas e reserve outra pose para validação.",
+            "Intrínsecos fx, fy, cx e cy em pixels; k1 e k2 descrevem distorção radial normalizada. O solver minimiza resíduos de reprojeção.",
+            "Modelo pinhole com dois termos radiais. Um resíduo baixo na grade usada no ajuste não substitui validação independente nem calibração de montagem.",
+            "Na pose reservada, 1,20 px em cada eixo dá 1,697 px em 2D: acima de 1,50 px. Este exemplo não calibra a câmera.",
+        },
+    },
     -- Original Geopédia reading only; no acquisition, review or account access.
     ["lidar-occlusion"] = {
         en = {
@@ -362,7 +379,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
         tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront')
-        tell(player, 'Original references: timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone|lidar-occlusion [en|pt]')
+        tell(player, 'Original references: timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone|lidar-occlusion|camera-bench [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -387,7 +404,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
             or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'dispatch-phone'
-            or key == 'lidar-occlusion' then
+            or key == 'lidar-occlusion' or key == 'camera-bench' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

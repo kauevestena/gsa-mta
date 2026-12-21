@@ -93,6 +93,11 @@ local gnss_base = GSA.codec.decode(base_file:read('*a'))
 base_file:close()
 assert(gnss_base.id == 'geopedia.base_rtk_ppk' and gnss_base.scope == 'original_reference_not_mission_gate')
 assert(gnss_base.source.original_revision == news.original_revision)
+local imu_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-imu-ins.json', 'rb'))
+local imu = GSA.codec.decode(imu_file:read('*a'))
+imu_file:close()
+assert(imu.id == 'geopedia.imu_ins' and imu.scope == 'original_reference_not_mission_gate')
+assert(imu.source.original_revision == news.original_revision)
 local lever_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-lever-arm.json', 'rb'))
 local lever = GSA.codec.decode(lever_file:read('*a'))
 lever_file:close()
@@ -422,11 +427,35 @@ for _, lang in ipairs({'en', 'pt'}) do
     contains(5, lang == 'en' and 'does not calibrate' or 'não calibra')
 end
 command('lever-arm', nil, 5); contains(1, lever.article.title['en-US'])
+for _, lang in ipairs({'en', 'pt'}) do
+    local locale = lang == 'en' and 'en-US' or 'pt-BR'
+    command('IMU-INS', lang, 7)
+    for index, field in ipairs({'title', 'example', 'unit_effect'}) do
+        assert(chat[index] == '[GSA Geopédia] ' .. imu.article[field][locale])
+    end
+    local limit_first = assert(chat[4]:match('^%[GSA Geopédia%] (.+)$'))
+    local limit_second = assert(chat[5]:match('^%[GSA Geopédia%] (.+)$'))
+    assert(limit_first .. ' ' .. limit_second == imu.article.model_limit[locale])
+    local example = imu.teaching_example
+    local bias = ('+%.2f'):format(example.gyro_bias_rad_s)
+    if lang == 'pt' then bias = bias:gsub('%.', ',') end
+    contains(6, bias .. ' rad/s')
+    for i = 2, 3 do
+        local data = example.cases[i]
+        local value = ('+%.2f'):format(data.yaw_error_rad)
+        if lang == 'pt' then value = value:gsub('%.', ',') end
+        contains(6, value .. ' rad')
+        contains(6, ('%d s'):format(data.elapsed_s))
+    end
+    contains(7, lang == 'en' and 'not a shared reconstruction rule' or 'não é uma regra de reconstrução compartilhada')
+end
+command('imu-ins', nil, 7); contains(1, imu.article.title['en-US'])
+
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
 for _, args in ipairs({{}, {'drift', 'es'}, {'unknown', 'en'}}) do
     command(args[1], args[2], 2)
     contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront')
-    contains(2, 'timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone|lidar-occlusion|camera-bench|lidar-returns|gnss-base|lever-arm [en|pt]')
+    contains(2, 'timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone|lidar-occlusion|camera-bench|lidar-returns|gnss-base|lever-arm|imu-ins [en|pt]')
 end
 chat = {}
 handler(false,'gsageopedia','frame')
@@ -457,3 +486,4 @@ print('GSA_MTA_GEOPEDIA_CAMERA_BENCH_PASS 2')
 print('GSA_MTA_GEOPEDIA_LIDAR_RETURNS_PASS 2')
 print('GSA_MTA_GEOPEDIA_GNSS_BASE_PASS 2')
 print('GSA_MTA_GEOPEDIA_LEVER_ARM_PASS 2')
+print('GSA_MTA_GEOPEDIA_IMU_INS_PASS 2')

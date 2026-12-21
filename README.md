@@ -124,6 +124,8 @@ Use `/gsageopedia parallax en` to compare single, repeated, and separated camera
 
 For city lore, `/gsageopedia factions en` lists the five original fictional factions and distinguishes the neighborhood association. `/gsageopedia radio en` shows Professor Helena’s three Geodesy FM transcripts; it does not play audio. Use `pt` for Portuguese on any page. The notes do not reveal mission checkpoints, start a survey, or change progress. See the [shared São Datum reference](https://github.com/kauevestena/gsa-spec/blob/aa1e2a3e37b2c2d6abb8bbc633ce85da859bf2a0/specs/gameplay.md#campaign-voices).
 
+Use `/gsageopedia news en` or `/gsageopedia news pt` for anchor Lucas’s three [São Datum News bulletins](https://github.com/kauevestena/gsa-spec/blob/d27e09708bda5f2af702ddaa523ad6a558cb6f38/specs/sao-datum-news.md). This is a transcript, not a live broadcast or a mission update.
+
 Use `/gsalandmarkdrill edge`, `short`, or `repeatvisit` with optional `en` or `pt` to compare prepared occupation examples. The drill teaches the 4 m horizontal limit, 5 s hold, and original one-time reward. It does not place or occupy a landmark, unlock history, or change the player's save or balance. It uses the [shared prepared cases](https://github.com/kauevestena/gsa-spec/tree/3ec96dc625d52d1d200b89d0eb7a32114886d7b8/fixtures/survey-landmark-occupation/0.1.0).
 
 Use `/gsagimbalina corn`, `retreat`, or `office` to read a prepared example of the original companion rules. Add `pt` for Portuguese. The practice does not change the campaign, inventory, or camera.

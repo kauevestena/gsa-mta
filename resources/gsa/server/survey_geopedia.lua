@@ -104,6 +104,24 @@ local text = {
             'A antena e a câmera ficam em lugares diferentes. Ao virar com o veículo, considere essa separação calibrada.',
             'Uma parada confirmada pode fornecer ao filtro uma observação de velocidade zero. O semáforo sozinho não comprova a parada.'},
     },
+    -- Read-only transcript, shared gsa-spec d27e09708bda5f2af702ddaa523ad6a558cb6f38.
+    -- Keep it separate from Professor Helena’s technical show.
+    news = {
+        en = {"São Datum News | Anchor Lucas",
+            "Municipal decree protects calm survey corridors",
+            "Eligible Calm Routes keep the same contract pay and quality requirements.",
+            "Questions over bronze survey marks near the Port wharves",
+            "The condition and whereabouts of the marks are under investigation. The bulletin does not identify a cause.",
+            "Open Municipal Cadastre milestone",
+            "The station reports fewer disputes over downtown sidewalks and drainage after the municipal cadastre update."},
+        pt = {"Notícias São Datum | Locutor Lucas",
+            "Decreto municipal protege corredores de levantamento da Rota Calma",
+            "As Rotas Calmas elegíveis mantêm o pagamento e as exigências de qualidade do contrato.",
+            "Marcos de bronze perto das docas do Porto são alvo de apuração",
+            "O estado e a localização dos marcos estão sendo investigados. O boletim não identifica uma causa.",
+            "Avanço no Cadastro Municipal Aberto",
+            "A rádio noticia menos disputas sobre calçadas e drenagem no centro após a atualização do cadastro municipal."},
+    },
     parksprint = {
         en = {'Gimbalina’s Park Sprint',
             'Elias and Gimbalina take on a 200 m Central Park slalom, with three gates between start and finish.',
@@ -194,7 +212,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local key = topic and topic:lower()
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
-        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|parksprint> [en|pt]')
+        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint> [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -217,7 +235,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_parallax(player, lines)
     elseif key == 'relative' then
         show_relative(player, lines, selected == 'pt')
-    elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'parksprint' then
+    elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

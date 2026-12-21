@@ -17,6 +17,13 @@ assert(news.original_revision == 'bb4b6fc15fde66c893e6b1059a47b3425388e0f4')
 assert(#news.bulletins == 3 and news.bulletins[1].id == 'radio_news_01_calm_city_act'
     and news.bulletins[2].id == 'radio_news_02_port_benchmarks'
     and news.bulletins[3].id == 'radio_news_03_open_cadastre')
+local mark_file = assert(io.open(resource .. '/../../tests/fixtures/historical-geodesy-reference.json', 'rb'))
+local marks = GSA.codec.decode(mark_file:read('*a'))
+mark_file:close()
+assert(marks.entry_id == 'geopedia_historical_geodesy' and marks.scope == 'read_only_reference')
+assert(marks.source.original_revision == news.original_revision)
+assert(marks.related_landmark_ids[1] == 'landmark_old_center_zero_stone'
+    and marks.related_landmark_ids[2] == 'landmark_old_center_clock_tower')
 local evidence_file = assert(io.open(assert(arg[3]), 'rb'))
 local evidence = GSA.codec.decode(evidence_file:read('*a'))
 evidence_file:close()
@@ -161,6 +168,12 @@ for _, lang in ipairs({'en','pt-BR'}) do
         exact(2*i+1, bulletin.text[locale])
     end
     assert(camera_calls == known_camera)
+    command('MARKS', lang, 5)
+    for i, field in ipairs({'title','example','unit_effect','model_limit'}) do
+        exact(i, marks.article[field][locale])
+    end
+    contains(5, lang == 'en' and 'does not count as a visit' or 'não registra uma visita')
+    assert(camera_calls == known_camera)
     command('parksprint', lang, 6)
     local park_title = assert(chat[1]:match('^%[GSA Geopédia%] (.+)$'))
     assert(park_source:find(park_title, 1, true))
@@ -183,7 +196,7 @@ for _, lang in ipairs({'en','pt-BR'}) do
 
 end
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
-command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint')
+command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks')
 command('frame','es',1); contains(1, '[en|pt]')
 command('unknown','en',1); contains(1, '[en|pt]')
 chat = {}
@@ -200,3 +213,4 @@ print('GSA_MTA_GEOPEDIA_FACTIONS_PASS 5')
 print('GSA_MTA_GEODESY_FM_TRANSCRIPTS_PASS 3')
 print('GSA_MTA_SAO_DATUM_NEWS_TRANSCRIPTS_PASS 3')
 print('GSA_MTA_GEOPEDIA_PARK_SPRINT_PASS 2')
+print('GSA_MTA_GEOPEDIA_HISTORICAL_MARKS_PASS 2')

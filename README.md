@@ -430,15 +430,21 @@ shows how far along and to which side you are. Neither readout is a scored
 crossing. The clock starts only at the start line. Pass through the
 other four lines in order while keeping both residual head angles within 5°
 on at least 95% of the timed steps. The head readout shows the latest modeled
-angles separately from the running percentage. The south-side labels are promenade signs,
-not scored gates.
+angles separately from the running percentage. After a missed gate, the
+readout shows how far the line crossing was outside the north or south edge
+of the 2.05 m half-width. The south-side labels are promenade signs, not gates.
 
-The diagram does not move your character, place a physical park in GTA,
-write a record or pay Coords. It pauses input while other MTA windows are
-active and clears held inputs on focus changes. Use it away from live traffic;
-the surrounding game world is not paused. Lua tests run the original
-keyboard traces through the client event adapter with mock MTA drawing and
-input functions; they are not a client playthrough.
+A qualifying run can update your local bicycle practice best. A slower or
+failed attempt will not replace it. The practice record stays separate from
+career progress and pays no Coords. See the [original quick-start and
+record rules](https://github.com/kauevestena/gsa-spec/blob/ca51809c9ff89ecb4bf89b459c2ca586fdabb8ac/specs/gimbalina-park-sprint.md#best-time-and-the-separate-activity-reward).
+
+The diagram does not move your character or place a physical park in GTA.
+It pauses input while other MTA windows are active and clears held inputs on
+focus changes. Use it away from live traffic; the surrounding game world is
+not paused. Lua tests use mock client input, drawing and file calls; the
+isolated native server check loads the resource without a player. These
+checks are not a live client playthrough.
 
 The unplaced Park Sprint art can be generated with the same pinned layout and
 replay JSON files as the CI checks above:

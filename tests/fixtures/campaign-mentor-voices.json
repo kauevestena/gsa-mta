@@ -1,0 +1,37 @@
+{
+  "version": "0.1.0",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "catalog": "src/Gsa.Missions/Campaign/Act1ClosureAndFullCampaignScripts.cs"
+  },
+  "scope": "read_only_campaign_cues",
+  "cues": [
+    {
+      "id": "npc_dona_clara_office_greeting",
+      "program_id": "npc_hub",
+      "speaker_id": "dona_clara",
+      "text": {
+        "en-US": "Fresh coffee is brewed and contracts are posted; verify your rack calibration before rollout.",
+        "pt-BR": "Café passado e fila de contratos aberta; confira as calibrações antes de sair."
+      }
+    },
+    {
+      "id": "npc_eng_arnaldo_workshop",
+      "program_id": "npc_workshop",
+      "speaker_id": "eng_arnaldo",
+      "text": {
+        "en-US": "A hard curb bump shifts your extrinsics silently; run a bench calibration in the workshop.",
+        "pt-BR": "Pancada forte no meio-fio muda o extrínseco sem avisar; rode a calibração na oficina."
+      }
+    },
+    {
+      "id": "npc_inspetora_bia_qc",
+      "program_id": "npc_qc",
+      "speaker_id": "inspetora_bia",
+      "text": {
+        "en-US": "Checkpoints are blind references — never feed them into trajectory optimization.",
+        "pt-BR": "Checkpoint é gabarito cego — nunca misture no ajustamento da trajetória."
+      }
+    }
+  ]
+}

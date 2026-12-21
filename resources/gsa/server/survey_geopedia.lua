@@ -161,6 +161,23 @@ local text = {
             "A descrição da cidade original não altera essa regra nem torna o PPK um estado ao vivo.",
         },
     },
+    -- Read-only original mount reference; no calibration or survey state.
+    ["lever-arm"] = {
+        en = {
+            "Lever arm",
+            "The sensor is offset from the vehicle origin. A 0.10 m error in the estimated lever arm produces a 0.10 m error without rotation.",
+            "Metres in the body frame; attitude rotates this vector before adding it to the trajectory position.",
+            "Physical and estimated mounts are separate. Knowing the slot does not reveal the correct mount to processing.",
+            "Teaching example: 0.10 m East initially becomes 0.10 m North after a +90 degree turn. The magnitude is unchanged. This does not calibrate the sensor.",
+        },
+        pt = {
+            "Braço de alavanca (lever arm)",
+            "A posição do sensor é deslocada em relação à origem do veículo. Um erro de 0,10 m no braço estimado produz 0,10 m de erro sem rotação.",
+            "Metros no referencial do veículo; a atitude gira esse vetor antes de somá-lo à posição da trajetória.",
+            "Montagem física e estimada são distintas. Conhecer o slot não revela a montagem correta ao processamento.",
+            "Exemplo: 0,10 m a Leste passa a 0,10 m ao Norte após um giro de +90 graus. O módulo permanece igual. Isso não calibra o sensor.",
+        },
+    },
     -- The original bench article is read-only, not a calibration service.
     ["camera-bench"] = {
         en = {
@@ -419,7 +436,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
         tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront')
-        tell(player, 'Original references: timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone|lidar-occlusion|camera-bench|lidar-returns|gnss-base [en|pt]')
+        tell(player, 'Original references: timing-note|mentors|radio-original|rack-history|dmi-zupt|drift|dispatch-phone|lidar-occlusion|camera-bench|lidar-returns|gnss-base|lever-arm [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -444,7 +461,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
             or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'dispatch-phone'
-            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' then
+            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

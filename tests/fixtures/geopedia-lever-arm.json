@@ -1,0 +1,59 @@
+{
+  "version": "0.1.0",
+  "id": "geopedia.lever_arm",
+  "scope": "original_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po",
+    "locale_lines": [
+      1334,
+      1344
+    ],
+    "catalog": "src/Gsa.Missions/Presentation/GeopediaAndMvpLocalizationCatalog.cs"
+  },
+  "article": {
+    "title": {
+      "en-US": "Lever arm",
+      "pt-BR": "Braço de alavanca (lever arm)"
+    },
+    "example": {
+      "en-US": "The sensor is offset from the vehicle origin. A 0.10 m error in the estimated lever arm produces a 0.10 m error without rotation.",
+      "pt-BR": "A posição do sensor é deslocada em relação à origem do veículo. Um erro de 0,10 m no braço estimado produz 0,10 m de erro sem rotação."
+    },
+    "unit_effect": {
+      "en-US": "Metres in the body frame; attitude rotates this vector before adding it to the trajectory position.",
+      "pt-BR": "Metros no referencial do veículo; a atitude gira esse vetor antes de somá-lo à posição da trajetória."
+    },
+    "model_limit": {
+      "en-US": "Physical and estimated mounts are separate. Knowing the slot does not reveal the correct mount to processing.",
+      "pt-BR": "Montagem física e estimada são distintas. Conhecer o slot não revela a montagem correta ao processamento."
+    }
+  },
+  "teaching_example": {
+    "scope": "synthetic_body_vector_not_calibration_target",
+    "estimated_minus_physical_body_m": [
+      0.1,
+      0,
+      0
+    ],
+    "cases": [
+      {
+        "map_yaw_degrees": 0,
+        "offset_enu_m": [
+          0.1,
+          0,
+          0
+        ]
+      },
+      {
+        "map_yaw_degrees": 90,
+        "offset_enu_m": [
+          0,
+          0.1,
+          0
+        ]
+      }
+    ]
+  }
+}

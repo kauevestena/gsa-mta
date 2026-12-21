@@ -1,0 +1,47 @@
+{
+  "version": "0.1.0",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "catalog": "src/Gsa.Missions/Campaign/Act1ClosureAndFullCampaignScripts.cs",
+    "first_line": 673,
+    "last_line": 675
+  },
+  "scope": "read_only_original_technical_broadcast",
+  "station": {
+    "en-US": "Geodesy FM",
+    "pt-BR": "Geodésia FM"
+  },
+  "host": {
+    "en-US": "Professor Helena",
+    "pt-BR": "Professora Helena"
+  },
+  "cues": [
+    {
+      "id": "radio_geo_01_rtk_multipath",
+      "program_id": "radio_geodesia_fm",
+      "speaker_id": "host_prof_helena",
+      "text": {
+        "en-US": "Geodesy FM: inside reflective urban canyons, watch out for multipath ambiguity jumps.",
+        "pt-BR": "Geodésia FM: entre prédios espelhados, desconfie de saltos de ambiguidade por multipercurso."
+      }
+    },
+    {
+      "id": "radio_geo_02_lever_arm",
+      "program_id": "radio_geodesia_fm",
+      "speaker_id": "host_prof_helena",
+      "text": {
+        "en-US": "Geodesy FM: every centimeter between antenna and camera turns into curve drift without lever-arm calibration.",
+        "pt-BR": "Geodésia FM: todo centímetro entre antena e câmera vira erro na curva sem braço calibrado."
+      }
+    },
+    {
+      "id": "radio_geo_03_imu_zupt",
+      "program_id": "radio_geodesia_fm",
+      "speaker_id": "host_prof_helena",
+      "text": {
+        "en-US": "Geodesy FM: pausing at red lights is not wasted time — it gives your filter clean zero-velocity updates.",
+        "pt-BR": "Geodésia FM: parar no semáforo não é tempo perdido — é observação de velocidade zero para o filtro."
+      }
+    }
+  ]
+}

@@ -126,7 +126,9 @@ Use `/gsageopedia timing-note en` or `pt` to read the [original bilingual Geopé
 
 Use `/gsageopedia mentors en` or `pt` to read the [three original campaign mentor lines](https://github.com/kauevestena/gsa-spec/blob/aae5800592fcef0e177ef2c4913d257b55d716ca/specs/gameplay.md#campaign-voices), from Dona Clara, Arnaldo and Inspector Bia. This archive does not accept a contract, run calibration or disclose checkpoints.
 
-For city lore, `/gsageopedia factions en` lists the five original fictional factions and distinguishes the neighborhood association. `/gsageopedia radio en` shows Professor Helena’s three Geodesy FM transcripts; it does not play audio. Use `pt` for Portuguese on any page. The notes do not reveal mission checkpoints, start a survey, or change progress. See the [shared São Datum reference](https://github.com/kauevestena/gsa-spec/blob/aa1e2a3e37b2c2d6abb8bbc633ce85da859bf2a0/specs/gameplay.md#campaign-voices).
+For city lore, `/gsageopedia factions en` lists the five original fictional factions and distinguishes the neighborhood association. `/gsageopedia radio en` shows Professor Helena’s three Geodesy FM explanations; it does not play audio. Use `pt` for Portuguese on any page. The notes do not reveal mission checkpoints, start a survey, or change progress. See the [shared São Datum reference](https://github.com/kauevestena/gsa-spec/blob/aa1e2a3e37b2c2d6abb8bbc633ce85da859bf2a0/specs/gameplay.md#campaign-voices).
+
+Use `/gsageopedia radio-original en` or `pt` for [Professor Helena’s original Geodesy FM dialogue](https://github.com/kauevestena/gsa-spec/blob/831a809340c84a49c95b30358409a8b34c492c62/specs/gameplay.md#geodesy-fm--geodésia-fm). The existing `radio` page still gives the plain-language explanations. The original dialogue does not start a broadcast or supply a navigation observation.
 
 Use `/gsageopedia news en` or `/gsageopedia news pt` for anchor Lucas’s three [São Datum News bulletins](https://github.com/kauevestena/gsa-spec/blob/d27e09708bda5f2af702ddaa523ad6a558cb6f38/specs/sao-datum-news.md). This is a transcript, not a live broadcast or a mission update.
 

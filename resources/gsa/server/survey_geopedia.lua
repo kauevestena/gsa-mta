@@ -130,6 +130,19 @@ local text = {
             'A antena e a câmera ficam em lugares diferentes. Ao virar com o veículo, considere essa separação calibrada.',
             'Uma parada confirmada pode fornecer ao filtro uma observação de velocidade zero. O semáforo sozinho não comprova a parada.'},
     },
+    -- Exact original recording text; keep the existing radio summary and its guardrails.
+    ["radio-original"] = {
+        en = {"Geodesy FM | Professor Helena",
+            "Geodesy FM: inside reflective urban canyons, watch out for multipath ambiguity jumps.",
+            "Geodesy FM: every centimeter between antenna and camera turns into curve drift without lever-arm calibration.",
+            "Geodesy FM: pausing at red lights is not wasted time — it gives your filter clean zero-velocity updates.",
+            "Archive only. A red light alone does not prove a stop; the lever-arm line is not an error formula."},
+        pt = {"Geodésia FM | Professora Helena",
+            "Geodésia FM: entre prédios espelhados, desconfie de saltos de ambiguidade por multipercurso.",
+            "Geodésia FM: todo centímetro entre antena e câmera vira erro na curva sem braço calibrado.",
+            "Geodésia FM: parar no semáforo não é tempo perdido — é observação de velocidade zero para o filtro.",
+            "Apenas arquivo. O sinal vermelho não comprova uma parada; a fala sobre braço de alavanca não é uma fórmula de erro."},
+    },
     -- Read-only transcript, shared gsa-spec d27e09708bda5f2af702ddaa523ad6a558cb6f38.
     -- Keep it separate from Professor Helena’s technical show.
     news = {
@@ -263,7 +276,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local key = topic and topic:lower()
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
-        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|timing-note|mentors> [en|pt]')
+        tell(player, '/gsageopedia <frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|timing-note|mentors|radio-original> [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -287,7 +300,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     elseif key == 'relative' then
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
-            or key == 'timing-note' or key == 'mentors' then
+            or key == 'timing-note' or key == 'mentors' or key == 'radio-original' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

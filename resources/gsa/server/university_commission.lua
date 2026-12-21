@@ -136,6 +136,47 @@ local failures = {format_invalid = 'The protected bundle failed format review.',
     relative_rmse = 'Independent checks failed. Capture both published controls, then offload again.',
     image_quality = 'The protected batch has fewer than 80% usable images.'}
 
+-- The board reads the same protected award and submission receipts as
+-- the wallet. It neither creates an assignment nor prepares a payout.
+local function show_career_status(player)
+    local account = getPlayerAccount(player)
+    if not account or isGuestAccount(account) then
+        tell(player, 'Log in to see your University commission status.')
+        return
+    end
+    local paid, active, submitted, amount = {}, {}, {}, 0
+    for _, offer in ipairs(offers) do
+        local raw = getAccountData(account, offer.key)
+        if raw then
+            local ok, state = pcall(restore, raw, offer.id)
+            if not ok then
+                tell(player, 'University records could not be verified; no paid total is shown.')
+                return
+            end
+            if state.award then
+                paid[#paid+1] = tonumber(offer.seed)
+                amount = amount + state.award.coords
+            elseif state.submission then
+                submitted[#submitted+1] = tonumber(offer.seed)
+            else
+                active[#active+1] = tonumber(offer.seed)
+            end
+        end
+    end
+    local function labels(rows)
+        table.sort(rows)
+        return table.concat(rows, ', ')
+    end
+    tell(player, string.format('Verified University payments: %d Coords. Paid seeds: %s.',
+        amount, #paid > 0 and labels(paid) or 'none'))
+    if #active > 0 then
+        tell(player, 'In progress: seed ' .. labels(active) .. '. Use /gsauniversity <seed> status.')
+    end
+    if #submitted > 0 then
+        tell(player, 'Submitted, not paid: seed ' .. labels(submitted) .. '. Claim at your original field desk.')
+    end
+end
+
 addCommandHandler('gsauniversity', function(player, _, action, option, extra)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
     local offer, command = offers[1], '/gsauniversity'
@@ -154,6 +195,7 @@ addCommandHandler('gsauniversity', function(player, _, action, option, extra)
         tell(player, 'More Loop B offers on foot: seed 1 (06/07/08), 5 (05/06/08), 17 (05/06/07).')
         tell(player, 'More Loop A offers on your bicycle: seed 14 (01/03/04), 32 (02/03/04), 62 (01/02/03).')
         tell(player, 'Commands: status, capture, redact, offload, review, submit, claim.')
+        show_career_status(player)
         return
     end
     local id, key = offer.id, offer.key

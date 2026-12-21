@@ -94,6 +94,7 @@ action(false,'accept')
 action({type='console'},'accept')
 action(guest,'accept','Log in')
 action(p,nil,'optional sidewalk commission')
+action(p,'offers','Verified University payments: 0 Coords. Paid seeds: none.')
 assert(writes == 0)
 action(p,'accept','Commission accepted')
 action(p,'status','0/3 segments')
@@ -106,6 +107,8 @@ action(p,'review','Offload first')
 action(p,'submit','Offload first')
 action(p,'claim','Submit an approved batch')
 action(another,'review','Accept this commission')
+assert(p.account[key] == first and writes==1)
+action(p,'offers','In progress: seed 3.')
 assert(p.account[key] == first and writes==1)
 p.dimension=1
 expose(5,1,'world where')
@@ -198,6 +201,9 @@ action(p,'submit','Submission accepted')
 local submitted=p.account[key]
 local stored=snap()
 assert(submitted~=after and writes==startWrites+1)
+action(p,'offers','Submitted, not paid: seed 3.')
+action(p,'offers','Verified University payments: 0 Coords. Paid seeds: none.')
+assert(p.account[key]==submitted and writes==startWrites+1)
 assert(stored.protected==J.decode(after).protected and stored.protected_sha==J.decode(after).protected_sha)
 assert(stored.submission.offer_id=='proc_calcadas_sidewalks_loop_b_3' and stored.submission.status=='accepted')
 assert(stored.submission.protected_sha==stored.protected_sha and stored.submission.review_policy=='mta-sidewalk-inventory-v1')
@@ -250,6 +256,8 @@ action(p,'status','Career award recorded: 295 Coords, 90 XP and 1 University rep
 action(p,'claim','already claimed')
 action(p,'cancel','read-only','confirm')
 assert(writes==startWrites+2 and p.account[key]==settled and Shop.inspect(p).balance==545)
+action(p,'offers','Verified University payments: 295 Coords. Paid seeds: 3.')
+assert(writes==startWrites+2 and p.account[key]==settled)
 assert(University.earned(another.account).coords==0 and Shop.inspect(another).balance==250)
 local forged=snap()
 forged.award.coords=296
@@ -258,6 +266,11 @@ local forged_raw=p.account[key]
 assert(not University.earned(p.account) and not Shop.inspect(p))
 action(p,'claim','Could not verify')
 assert(p.account[key]==forged_raw and writes==startWrites+2)
+local board_start=#chat
+action(p,'offers','University records could not be verified; no paid total is shown.')
+for i=board_start+1,#chat do assert(not chat[i][1]:find('Verified University payments:',1,true)) end
+assert(p.account[key]==forged_raw and writes==startWrites+2)
+print('GSA_MTA_UNIVERSITY_BOARD_RECEIPT_STATUS_PASS 5')
 p.account[key]=nil
 assert(J.encode(p.account)==initial)
 p.account[key]=submitted

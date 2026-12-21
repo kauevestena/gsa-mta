@@ -126,6 +126,8 @@ For city lore, `/gsageopedia factions en` lists the five original fictional fact
 
 Use `/gsageopedia news en` or `/gsageopedia news pt` for anchor Lucas’s three [São Datum News bulletins](https://github.com/kauevestena/gsa-spec/blob/d27e09708bda5f2af702ddaa523ad6a558cb6f38/specs/sao-datum-news.md). This is a transcript, not a live broadcast or a mission update.
 
+Use `/gsageopedia waterfront en` or `pt` for DJ Sol’s three [original Orla Trópica FM transcripts](https://github.com/kauevestena/gsa-spec/blob/d55e69a762606776a8aab8288791c716dc52a6f5/specs/orla-tropica-radio.md). This is a fictional archival program, not music playback or live weather.
+
 Use `/gsageopedia marks en` or `/gsageopedia marks pt` for the [original entry on the Zero Stone and the Commerce Clock Bench](https://github.com/kauevestena/gsa-spec/blob/108dfc07cf90380d946938ae8b6670bd6fa4e185/specs/geopedia-survey-reference.md#survey-marks-and-historical-geodesy--marcos-e-geodésia-histórica). Reading it neither registers an occupation nor certifies a mark as control.
 
 [Story Dispatch](https://github.com/kauevestena/gsa-spec/blob/108dfc07cf90380d946938ae8b6670bd6fa4e185/specs/progression.md#L43-L46) will not accept a new story contract while paid University or City Hall work is open. Review or finish the paid job at its desk first. Starting the story again does not overwrite an existing assignment. This check does not change campaign saves, settlement, or practice.

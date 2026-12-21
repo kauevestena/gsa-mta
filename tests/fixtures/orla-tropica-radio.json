@@ -1,0 +1,53 @@
+{
+  "version": "0.1.0",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "catalog": "src/Gsa.Missions/Campaign/Act1ClosureAndFullCampaignScripts.cs"
+  },
+  "scope": "read_only_transcripts",
+  "station_id": "radio_orla_tropica",
+  "speaker_id": "dj_sol",
+  "station": {
+    "en-US": "Tropica Waterfront FM",
+    "pt-BR": "Orla Trópica FM"
+  },
+  "archive_note": {
+    "en-US": "Original radio transcript. This is not live weather, audio, or a survey instruction.",
+    "pt-BR": "Transcrição original de rádio. Não é previsão ao vivo, áudio nem instrução de levantamento."
+  },
+  "programs": [
+    {
+      "id": "radio_orla_01_morning_breeze",
+      "heading": {
+        "en-US": "Morning breeze",
+        "pt-BR": "Brisa da manhã"
+      },
+      "transcript": {
+        "en-US": "Tropica Waterfront FM: clear skies and steady light along the bay — prime conditions for facade capture.",
+        "pt-BR": "Orla Trópica FM: céu aberto e brisa leve na Orla — luz difusa ideal para fotogrametria de fachadas."
+      }
+    },
+    {
+      "id": "radio_orla_02_rain_alert",
+      "heading": {
+        "en-US": "Afternoon shower forecast",
+        "pt-BR": "Previsão de chuva à tarde"
+      },
+      "transcript": {
+        "en-US": "Tropica Waterfront FM: coastal shower arrives at 4 PM; adjust shutter exposure before raindrops hit.",
+        "pt-BR": "Orla Trópica FM: frente úmida prevista às 16h; ajuste a exposição antes da chuva chegar."
+      }
+    },
+    {
+      "id": "radio_orla_03_sunset_session",
+      "heading": {
+        "en-US": "Sunset acoustic set",
+        "pt-BR": "Sessão acústica ao pôr do sol"
+      },
+      "transcript": {
+        "en-US": "Tropica Waterfront FM: acoustic sunset session as field crews wrap up twilight collections.",
+        "pt-BR": "Orla Trópica FM: som acústico enquanto as equipes recolhem os últimos dados do crepúsculo."
+      }
+    }
+  ]
+}

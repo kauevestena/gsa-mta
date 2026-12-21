@@ -24,6 +24,11 @@ assert(marks.entry_id == 'geopedia_historical_geodesy' and marks.scope == 'read_
 assert(marks.source.original_revision == news.original_revision)
 assert(marks.related_landmark_ids[1] == 'landmark_old_center_zero_stone'
     and marks.related_landmark_ids[2] == 'landmark_old_center_clock_tower')
+local waterfront_file = assert(io.open(resource .. '/../../tests/fixtures/orla-tropica-radio.json', 'rb'))
+local waterfront = GSA.codec.decode(waterfront_file:read('*a'))
+waterfront_file:close()
+assert(waterfront.station_id == 'radio_orla_tropica' and waterfront.speaker_id == 'dj_sol')
+assert(waterfront.scope == 'read_only_transcripts' and #waterfront.programs == 3)
 local evidence_file = assert(io.open(assert(arg[3]), 'rb'))
 local evidence = GSA.codec.decode(evidence_file:read('*a'))
 evidence_file:close()
@@ -168,6 +173,13 @@ for _, lang in ipairs({'en','pt-BR'}) do
         exact(2*i+1, bulletin.text[locale])
     end
     assert(camera_calls == known_camera)
+    command('WATERFRONT', lang, 5)
+    exact(1, waterfront.station[locale] .. ' | DJ Sol')
+    for i, program in ipairs(waterfront.programs) do
+        exact(i + 1, program.transcript[locale])
+    end
+    exact(5, waterfront.archive_note[locale])
+    assert(camera_calls == known_camera)
     command('MARKS', lang, 5)
     for i, field in ipairs({'title','example','unit_effect','model_limit'}) do
         exact(i, marks.article[field][locale])
@@ -196,7 +208,7 @@ for _, lang in ipairs({'en','pt-BR'}) do
 
 end
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
-command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks')
+command(nil,nil,1); contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront')
 command('frame','es',1); contains(1, '[en|pt]')
 command('unknown','en',1); contains(1, '[en|pt]')
 chat = {}
@@ -214,3 +226,4 @@ print('GSA_MTA_GEODESY_FM_TRANSCRIPTS_PASS 3')
 print('GSA_MTA_SAO_DATUM_NEWS_TRANSCRIPTS_PASS 3')
 print('GSA_MTA_GEOPEDIA_PARK_SPRINT_PASS 2')
 print('GSA_MTA_GEOPEDIA_HISTORICAL_MARKS_PASS 2')
+print('GSA_MTA_ORLA_TROPICA_TRANSCRIPTS_PASS 3')

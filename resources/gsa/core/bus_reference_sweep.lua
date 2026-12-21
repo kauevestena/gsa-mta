@@ -105,16 +105,24 @@ end
 -- Ideal, clear-scene geometry only. Reuse the shared solver's unrounded
 -- acute-angle and forward-intersection gates, not a new degree cutoff.
 function R.practice_pair_angle(a,b)
-    local best
+    local best,rejections=nil,{}
     for _,first in ipairs(a or {}) do
         for _,second in ipairs(b or {}) do
-            local result=Camera.triangulate(first,second)
-            if result and (not best or result.convergence_rad>best) then
-                best=result.convergence_rad
+            local result,reason=Camera.triangulate(first,second)
+            if result then
+                if not best or result.convergence_rad>best then best=result.convergence_rad end
+            elseif reason then
+                rejections[reason]=true
             end
         end
     end
-    return best and math.deg(best) or nil
+    if best then return math.deg(best) end
+    -- A pair with forward-geometry failure already passed the angle gate.
+    -- Keep the diagnostic stable regardless of panorama face iteration order.
+    for _,reason in ipairs({'behind_ray','insufficient_parallax','coincident_views'}) do
+        if rejections[reason] then return nil,reason end
+    end
+    return nil,'missing_usable_reference_rays'
 end
 
 local function vector3(v)

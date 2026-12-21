@@ -159,8 +159,14 @@ wagon.forward={.8,-.6,0,0}; wagon.right={-.6,-.8,0,0}
 ask(player,'preview','port-02 · left panorama face')
 last_framing('10:00','E +0.0 m / N +170.0 m','port-02 · right panorama face')
 local pivot_only=ask_command(player,'snapshot','compare','horizontal separation 0.0 m','both framings: port-02',
-    'same point is not a wider baseline','no image quality or credit')
+    'The wagon has not changed position','same point is not a wider baseline','no image quality or credit')
 assert(not pivot_only:find('forward rays pass',1,true))
+wagon.forward={-.8,.6,0,0}; wagon.right=nil
+wagon.point=at(0,170.05)
+ask_command(player,'snapshot','compare','both framings: port-02',
+    'The smaller angle is under 5°','Move farther along the open lane')
+wagon.forward={.8,-.6,0,0}; wagon.right={-.6,-.8,0,0}
+
 wagon.point=at(0,175)
 ask_command(player,'snapshot','compare','N +5.0 m','horizontal separation 5.0 m','both framings: port-02',
     '39.8° acute angle; forward rays pass the practice geometry check.')
@@ -175,6 +181,19 @@ assert(math.abs(assert(pair({first},{second(5.1,1)}))-5.1)<1e-6)
 assert(not pair({first},{second(30,-1)}))
 assert(not pair({first},{first}))
 print('GSA_MTA_BUS_PRACTICE_ACUTE_ANGLE_PASS 6')
+local function reject(expected,a,b)
+    local angle,reason=pair(a,b)
+    assert(not angle and reason==expected, tostring(reason))
+end
+reject('insufficient_parallax',{first},{second(4.9,1)})
+reject('behind_ray',{first},{second(30,-1)})
+reject('coincident_views',{first},{first})
+reject('missing_usable_reference_rays',{first},{})
+reject('behind_ray',{first},{second(4.9,1),second(30,-1)})
+reject('behind_ray',{first},{second(30,-1),second(4.9,1)})
+assert(math.abs(assert(pair({first},{second(4.9,1),second(30,-1),second(5.1,1)}))-5.1)<1e-6)
+print('GSA_MTA_BUS_PRACTICE_PAIR_DIAGNOSTICS_PASS 7')
+
 
 -- Review a saved geometry pair without reading a new position or clock.
 ask_command(player,'snapshot','pair','Remember two practice framings')

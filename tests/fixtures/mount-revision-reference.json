@@ -1,0 +1,23 @@
+{
+  "version": "0.1.0",
+  "scope": "prepared_reference_only",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "test": "tests/Gsa.Core.Tests/M4RackImuAndUrbanHazardsTests.cs",
+    "test_lines": [31, 51],
+    "history_lookup": "src/Gsa.Core/Sensors/Calibration/RackAndMountCalibration.cs",
+    "history_lines": [319, 326]
+  },
+  "sensor_id": "cam_main",
+  "component": "original_body_x_m",
+  "revisions": [
+    {"id": "mount_a", "slot_id": "slot_roof_cam_a", "effective_s": 10, "physical_m": 0.25, "estimated_m": 0.25, "needs_inspection": false},
+    {"id": "move_to_b", "slot_id": "slot_roof_cam_b", "effective_s": 25, "physical_m": -0.35, "estimated_m": 0.25, "needs_inspection": true}
+  ],
+  "cases": [
+    {"id": "archive_before_move", "slot_id": "slot_roof_cam_a", "sample_s": 12, "expected_revision": "mount_a", "expected_abs_error_m": 0},
+    {"id": "no_future_mount", "slot_id": "slot_roof_cam_b", "sample_s": 24.999, "expected_revision": null, "expected_abs_error_m": null},
+    {"id": "move_takes_effect_at_boundary", "slot_id": "slot_roof_cam_b", "sample_s": 25, "expected_revision": "move_to_b", "expected_abs_error_m": 0.60},
+    {"id": "new_batch_retains_stale_estimate", "slot_id": "slot_roof_cam_b", "sample_s": 26, "expected_revision": "move_to_b", "expected_abs_error_m": 0.60}
+  ]
+}

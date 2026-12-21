@@ -258,6 +258,9 @@ jobs:
           ${{ matrix.lua }} tests/gimbalina_recovery.lua resources/gsa
           shared-gimbalina-recovery/fixtures/gimbalina-recovery/0.1.0/cases.json
       - run: >-
+          ${{ matrix.lua }} tests/gimbalina_practice_command.lua resources/gsa
+          shared-gimbalina-recovery/fixtures/gimbalina-recovery/0.1.0/cases.json
+      - run: >-
           ${{ matrix.lua }} tests/projection_card_command.lua resources/gsa
           shared-lore/fixtures/projection-card-catalog/0.1.0/catalog.json
       - run: >-

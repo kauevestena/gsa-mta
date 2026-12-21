@@ -124,6 +124,8 @@ For city lore, `/gsageopedia factions en` lists the five original fictional fact
 
 Use `/gsalandmarkdrill edge`, `short`, or `repeatvisit` with optional `en` or `pt` to compare prepared occupation examples. The drill teaches the 4 m horizontal limit, 5 s hold, and original one-time reward. It does not place or occupy a landmark, unlock history, or change the player's save or balance. It uses the [shared prepared cases](https://github.com/kauevestena/gsa-spec/tree/3ec96dc625d52d1d200b89d0eb7a32114886d7b8/fixtures/survey-landmark-occupation/0.1.0).
 
+Use `/gsagimbalina corn`, `retreat`, or `office` to read a prepared example of the original companion rules. Add `pt` for Portuguese. The practice does not change the campaign, inventory, or camera.
+
 Use `/gsaeggpractice closure`, `reload`, or `nextday` (optional `en` or `pt`) to replay the original F18 golden-egg reward rules. Closures do not consume a slot, reloads do not repeat a reward, and the next campaign day has new IDs. These [shared prepared examples](https://github.com/kauevestena/gsa-spec/tree/f1d89063ac87d43783639799468c521594aba254/fixtures/golden-egg-ledger/0.1.0) do not place eggs, save progress, award Coords, or change the clock.
 
 ## Bus Corridor clock check (training only)

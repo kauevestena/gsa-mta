@@ -6,6 +6,13 @@ file:close()
 assert(shared.schema_version == '0.1.0' and shared.scope == 'original_prepared_landmark_occupation')
 assert(shared.original_revision == 'bb4b6fc15fde66c893e6b1059a47b3425388e0f4')
 assert(#shared.cases == 9)
+local archive_file = assert(io.open(assert(arg[3]), 'rb'))
+local archive = GSA.codec.decode(archive_file:read('*a'))
+archive_file:close()
+assert(archive.scope == 'original_read_only_articles_not_collectible_awards')
+local articles = {}
+for _, e in ipairs(archive.entries) do articles[e.related_collectible_id] = e.article end
+local previews = 0
 local aliases = {'short','first','edge','outside','blocked','locked','stepaway','repeatvisit','other'}
 local player, vehicle, messages, command = {}, {}, {}, nil
 function isElement(v) return v == player or v == vehicle end
@@ -45,6 +52,20 @@ for i, expected in ipairs(shared.cases) do
         else
             assert(not messages[3]:find('25 Coords',1,true))
         end
+        local previous_count = #messages
+        messages = {}
+        command(player, 'gsalandmarkdrill', alias:upper(), lang, 'history')
+        if result.eligible then
+            previews = previews + 1
+            assert(#messages == previous_count + 5, alias)
+            local localized = lang == 'EN' and 'en-US' or 'pt-BR'
+            assert(messages[previous_count + 1]:find(lang == 'EN' and 'no live unlock' or 'não desbloqueia',1,true))
+            for offset, field in ipairs({'title','example','unit_effect','model_limit'}) do
+                assert(messages[previous_count + 1 + offset] == '[GSA Reference] ' .. articles[result.landmark_id][field][localized], alias .. ':' .. field)
+            end
+        else
+            assert(#messages == previous_count, alias .. ' should not preview a rejected occupation')
+        end
     end
 end
 messages = {}
@@ -60,3 +81,5 @@ messages = {}
 command(player, 'gsalandmarkdrill', 'repeatvisit')
 assert(messages[3]:find('no second payout',1,true))
 print('GSA_MTA_ORIGINAL_LANDMARK_DRILL_PASS 9')
+assert(previews == 8)
+print('GSA_MTA_ORIGINAL_LANDMARK_HISTORY_PASS 8')

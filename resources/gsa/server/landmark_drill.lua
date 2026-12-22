@@ -10,6 +10,38 @@ local marks = {
     [port] = {en = 'Customs Wharf Pillar', pt = 'Pilar da Alfândega do Porto'},
 }
 
+-- Exact original articles for the two prepared Old Center landmarks.
+local history = {
+    [zero] = {
+        en = {
+            "Historic Mark: Zero Stone of São Datum",
+            "Origin pillar anchors local control traverses across Old Center sidewalks and facades.",
+            "Provides local datum continuity after 5-second static occupation.",
+            "Didactic monument coordinates inside the 500x500 m Old Center sector.",
+        },
+        pt = {
+            "Marco Histórico: Marco Zero de São Datum",
+            "Pilar de origem que amarra poligonais de controle pelas ruas e fachadas do Centro Velho.",
+            "Registra referência histórica após ocupação estática de 5 segundos.",
+            "Coordenadas monumentais didáticas no setor de 500x500 m do Centro Velho.",
+        },
+    },
+    [clock] = {
+        en = {
+            "Historic Mark: Old Commerce Clock Bench",
+            "Elevation brass plate used since founding rail surveys to tie street gradients.",
+            "References orthometric leveling checks in Commerce Street drainage.",
+            "Static local monument height reference.",
+        },
+        pt = {
+            "Marco Histórico: Referência do Relógio do Comércio",
+            "Chapa altimétrica utilizada desde levantamentos ferroviários para nivelar bueiros e vias.",
+            "Conecta referências verticais de drenagem da Rua do Comércio.",
+            "Referência monumental estática no núcleo histórico.",
+        },
+    },
+}
+
 -- Never derive an input from a player position or grant the quoted result.
 local prepared = {
     short = {'below-hold-at-center', zero, 0, 0, 0, 4.99},
@@ -51,7 +83,7 @@ GSA.landmarkDrill = {
 }
 
 local locales = {en = 'en', ['en-us'] = 'en', pt = 'pt', ['pt-br'] = 'pt'}
-local help = '/gsalandmarkdrill <short|first|edge|outside|blocked|locked|stepaway|repeatvisit|other> [en|pt]'
+local help = '/gsalandmarkdrill <short|first|edge|outside|blocked|locked|stepaway|repeatvisit|other> [en|pt [history]]'
 local replies = {
     en = {
         ['collectible.region_locked_until_expansion'] = 'Not available in the original MVP.',
@@ -63,6 +95,7 @@ local replies = {
         practice = 'Prepared practice only. No site occupied, progress saved or Coords awarded.',
         measure = '%s | horizontal distance %.4f m | hold %.2f s',
         height = 'Height is not part of this horizontal distance test.',
+        archive = 'Original article (prepared preview; no live unlock):',
     },
     pt = {
         ['collectible.region_locked_until_expansion'] = 'Indisponível no MVP original.',
@@ -74,6 +107,7 @@ local replies = {
         practice = 'Exercício simulado. Não ocupa marcos, salva progresso nem concede Coords.',
         measure = '%s | distância horizontal %.4f m | ocupação %.2f s',
         height = 'A altura não entra neste teste de distância horizontal.',
+        archive = 'Verbete original (prévia simulada; não desbloqueia no jogo):',
     },
 }
 
@@ -81,10 +115,12 @@ local function tell(player, message)
     outputChatBox('[GSA Reference] ' .. message, player)
 end
 
-addCommandHandler('gsalandmarkdrill', function(player, _, alias, locale, extra)
+addCommandHandler('gsalandmarkdrill', function(player, _, alias, locale, mode, extra)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
     local lang = locale and locales[locale:lower()] or nil
-    local result = not extra and (not locale or lang) and alias and GSA.landmarkDrill.read(alias:lower())
+    local wantsHistory = mode == 'history'
+    local result = not extra and (not mode or wantsHistory) and (not locale or lang)
+        and alias and GSA.landmarkDrill.read(alias:lower())
     if not result then tell(player, help); return end
 
     lang = lang or 'en'
@@ -93,4 +129,8 @@ addCommandHandler('gsalandmarkdrill', function(player, _, alias, locale, extra)
     tell(player, string.format(copy.measure, marks[result.landmark_id][lang], result.radius_m, result.occupation_s))
     tell(player, copy[result.reason or 'awarded'])
     if result.offset_enu_m[3] ~= 0 then tell(player, copy.height) end
+    if wantsHistory and result.eligible then
+        tell(player, copy.archive)
+        for _, line in ipairs(history[result.landmark_id][lang]) do tell(player, line) end
+    end
 end)

@@ -47,6 +47,27 @@ local text = {
             'A: Ng = %.3f m, H = %.3f m. B: Ng = %.3f m, H = %.3f m.',
             'H = h - Ng. B é %.3f m mais baixo em H, mesmo com os deslocamentos verticais locais iguais.'},
     },
+    -- Original Geopédia archive. Distinguish unavailable support from measured zero without evaluating a route.
+    ["overlap-note"] = {
+        en = {
+            "Consecutive Frame Overlap",
+            "Cruising fast on a scooter spaces consecutive footprints farther apart, dropping below 60% overlap.",
+            "Ratio (0-1) of consecutive footprint intersection on the target support plane.",
+            "Planar nominal-distance approximation; missing plane geometry fails explicitly rather than assuming 100% overlap.",
+            "Two prepared footprints of 24 m² and 16 m² share 12 m². The result is 50%, not 75%, because the larger footprint is the denominator.",
+            "Valid disjoint footprints give 0%. Missing a footprint means insufficient geometry, not a measured 0%.",
+            "This is a reading example, not a live survey or an acceptance rule for other missions.",
+        },
+        pt = {
+            "Sobreposição Entre Quadros Consecutivos",
+            "Velocidade elevada na motoneta afasta quadros consecutivos e reduz a sobreposição abaixo de 60%.",
+            "Razão (0-1) da interseção de footprints no plano de apoio alvo.",
+            "Aproximação planar na distância nominal; falta de geometria falha explicitamente sem assumir 100%.",
+            "Duas pegadas didáticas de 24 m² e 16 m² compartilham 12 m². O resultado é 50%, não 75%, pois o denominador é a maior pegada.",
+            "Pegadas válidas e separadas dão 0%. Se faltar uma pegada, falta geometria; não foi medido 0%.",
+            "É um exemplo de leitura, não um levantamento em curso nem um critério de aceitação para outras missões.",
+        },
+    },
     overlap = {
         en = {'Consecutive Frame Overlap',
             'Invented 10 m by 2 m footprints at 2 Hz. Shared area is divided by the larger footprint.',
@@ -559,7 +580,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     if extra or not text[key] or (locale and not selected) then
         tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note')
         tell(player, 'Original references: timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base [en|pt]')
-        tell(player, 'Mount and navigation references: rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure [en|pt]')
+        tell(player, 'Mount and navigation references: rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -584,7 +605,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
             or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'dispatch-phone'
-            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' or key == 'exposure' or key == 'frame-height-note' then
+            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' or key == 'exposure' or key == 'frame-height-note' or key == 'overlap-note' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

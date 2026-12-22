@@ -142,6 +142,8 @@ Use `/gsageopedia port-foreman en` or `pt` for [Mestre Bastos’s original dock 
 
 Try `/gsaparkingpractice funds pt` or `/gsaparkingpractice pay en` to rehearse the [original parking offer](https://github.com/kauevestena/gsa-spec/blob/282fe53428b9a6ecfb23c1401d53c7c38966f764/specs/original-parking-offers.md). Use `refuse`, `leave`, `calm`, or `eligibility` for the other prepared cases. This private practice never touches actual parking, balance, cosmetics or saves.
 
+Try `/gsadogpractice treat en` or `pt` for the [original bicycle dog encounter](https://github.com/kauevestena/gsa-spec/blob/735730822e41d09ba01ea62bd65c57298f713f23/specs/original-bicycle-dog.md), or `/gsadogpractice` to list the ten prepared cases. The private rehearsal does not spawn a dog or change Gimbalina, captured photos, balances, or saves.
+
 Use `/gsageopedia radio-original en` or `pt` for [Professor Helena’s original Geodesy FM dialogue](https://github.com/kauevestena/gsa-spec/blob/831a809340c84a49c95b30358409a8b34c492c62/specs/gameplay.md#geodesy-fm--geodésia-fm). The existing `radio` page still gives the plain-language explanations. The original dialogue does not start a broadcast or supply a navigation observation.
 
 For the [original localized subtitles](https://github.com/kauevestena/gsa-spec/blob/16b116ca6b30615ad1536eae2c1231ce263c809b/fixtures/original-radio-locales/0.1.0/catalog.json), use `/gsageopedia radio-geodesy-short en`, `/gsageopedia radio-multipath en`, or `/gsageopedia radio-carrier en`. Use `pt` for Portuguese. These are read-only archives, separate from Helena, without audio or changes to the shared RTK timer or eligibility.

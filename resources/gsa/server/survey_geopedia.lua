@@ -480,6 +480,55 @@ local text = {
             "Geodésia FM: parar no semáforo não é tempo perdido — é observação de velocidade zero para o filtro.",
             "Apenas arquivo. O sinal vermelho não comprova uma parada; a fala sobre braço de alavanca não é uma fórmula de erro."},
     },
+    -- Original localized station lines, not the authored campaign broadcasts.
+    ["radio-geodesy-short"] = {
+        en = {
+            "Geodesy FM",
+            "Geodesy FM: 'Keep your baseline wide and your chicken calm!'",
+            "Geodesy FM: 'Orthometric height H = h - N, never confuse your datum!'",
+            "Geodesy FM: 'Traffic flowing smoothly on Commerce Avenue!'",
+            "Localized subtitles only. This is not Professor Helena's campaign broadcast.",
+        },
+        pt = {
+            "Geodésia FM",
+            "Geodésia FM: 'Mantenha a base de paralaxe larga e a galinha calma!'",
+            "Geodésia FM: 'Altura ortométrica H = h - N, nunca confunda seu datum!'",
+            "Geodésia FM: 'Trânsito fluindo bem na Avenida do Comércio!'",
+            "Somente legendas localizadas. Não é a transmissão de campanha da Professora Helena.",
+        },
+    },
+    ["radio-multipath"] = {
+        en = {
+            "Multipath Radio",
+            "Caller on Multipath Radio: 'My GPS put me inside the bay—must be the flat Earth!'",
+            "Host: 'No sir, that's urban canyon multipath bouncing off glass towers.'",
+            "Multipath Radio: 'Keep your RTK base within 2 km and your lens spotless!'",
+            "Fictional exchange: the host corrects the caller. The 2 km line is not a different RTK rule.",
+        },
+        pt = {
+            "Rádio Multicaminho",
+            "Ouvinte na Rádio Multicaminho: 'Meu GPS me jogou no mar — só pode ser Terra Plana!'",
+            "Locutor: 'Calma, amigo, isso é multicaminho nos prédios de vidro da Orla.'",
+            "Rádio Multicaminho: 'Mantenha a base RTK a menos de 2 km e a lente limpa!'",
+            "Diálogo fictício: o locutor corrige o ouvinte. A fala dos 2 km não altera a regra RTK.",
+        },
+    },
+    ["radio-carrier"] = {
+        en = {
+            "Carrier Wave",
+            "Carrier Wave: 'Night shift crews, watch out for erratic drivers near the bars.'",
+            "Carrier Wave: 'Double-check your boresight calibration after hitting potholes.'",
+            "Carrier Wave: 'São Datum Municipal Master Plan needs clean point clouds!'",
+            "Original localized subtitles. Reading them does not recalibrate the camera or start a survey.",
+        },
+        pt = {
+            "Onda Portadora",
+            "Onda Portadora: 'Turno da noite, atenção aos motoristas erráticos perto dos bares.'",
+            "Onda Portadora: 'Confira a calibração de boresight após passar em buracos.'",
+            "Onda Portadora: 'O novo Plano Diretor de São Datum precisa de nuvens limpas!'",
+            "Legendas originais localizadas. Ler não recalibra a câmera nem inicia um levantamento.",
+        },
+    },
     -- Read-only transcript, shared gsa-spec d27e09708bda5f2af702ddaa523ad6a558cb6f38.
     -- Keep it separate from Professor Helena’s technical show.
     news = {
@@ -654,6 +703,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note|coverage-note|checks-note|territory-meter')
         tell(player, 'Original references: timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base|dgnss-sky [en|pt]')
         tell(player, 'Mount and navigation references: rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note [en|pt]')
+        tell(player, 'Original localized station subtitles: radio-geodesy-short|radio-multipath|radio-carrier [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -678,7 +728,8 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
             or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'dispatch-phone'
-            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' or key == 'exposure' or key == 'frame-height-note' or key == 'overlap-note' or key == 'coverage-note' or key == 'checks-note' or key == 'territory-meter' or key == 'dgnss-sky' then
+            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' or key == 'exposure' or key == 'frame-height-note' or key == 'overlap-note' or key == 'coverage-note' or key == 'checks-note' or key == 'territory-meter' or key == 'dgnss-sky'
+            or key == 'radio-geodesy-short' or key == 'radio-multipath' or key == 'radio-carrier' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

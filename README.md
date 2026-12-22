@@ -140,6 +140,8 @@ For city lore, `/gsageopedia factions en` lists the five original fictional fact
 
 Use `/gsageopedia radio-original en` or `pt` for [Professor Helena’s original Geodesy FM dialogue](https://github.com/kauevestena/gsa-spec/blob/831a809340c84a49c95b30358409a8b34c492c62/specs/gameplay.md#geodesy-fm--geodésia-fm). The existing `radio` page still gives the plain-language explanations. The original dialogue does not start a broadcast or supply a navigation observation.
 
+For the [original localized subtitles](https://github.com/kauevestena/gsa-spec/blob/16b116ca6b30615ad1536eae2c1231ce263c809b/fixtures/original-radio-locales/0.1.0/catalog.json), use `/gsageopedia radio-geodesy-short en`, `/gsageopedia radio-multipath en`, or `/gsageopedia radio-carrier en`. Use `pt` for Portuguese. These are read-only archives, separate from Helena, without audio or changes to the shared RTK timer or eligibility.
+
 Use `/gsageopedia news en` or `/gsageopedia news pt` for anchor Lucas’s three [São Datum News bulletins](https://github.com/kauevestena/gsa-spec/blob/d27e09708bda5f2af702ddaa523ad6a558cb6f38/specs/sao-datum-news.md). This is a transcript, not a live broadcast or a mission update.
 
 Use `/gsageopedia waterfront en` or `pt` for DJ Sol’s three [original Orla Trópica FM transcripts](https://github.com/kauevestena/gsa-spec/blob/d55e69a762606776a8aab8288791c716dc52a6f5/specs/orla-tropica-radio.md). This is a fictional archival program, not music playback or live weather.

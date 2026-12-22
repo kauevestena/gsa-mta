@@ -240,6 +240,25 @@ local text = {
             "A atualização não corrige a posição. O texto não registra uma parada no túnel, não libera equipamentos e não aprova o levantamento.",
         },
     },
+    -- Prepared example only: the command starts no navigation sensors.
+    ["navigation-start"] = {
+        en = {
+            "Navigation: starting the original city estimate",
+            "An available GNSS fix and observed heading must share an epoch. A prior measured fix must be at most 1.00 physical second old. The spawn pose is not evidence.",
+            "Prepared example: [100, 200, 5] m then [103, 201, 5] m, 1.00 s apart, gives [3, 1, 0] m/s in East/North/Up with heading at the latest fix.",
+            "One fix cannot give velocity; a 1.01 s-old fix is stale. With two fresh positions but no current heading, the estimate still waits for heading.",
+            "The stationary single-antenna car still needs heading. The dual-antenna van can observe heading while stopped, but still needs both positions.",
+            "Reading this does not start sensors, obtain an RTK fix, change the shared timer, or approve a survey.",
+        },
+        pt = {
+            "Navegação: início da estimativa original da cidade",
+            "Posição GNSS e rumo observado na mesma época, mais uma posição anterior com até 1,00 segundo físico. O ponto inicial do veículo não serve.",
+            "Exemplo preparado: [100, 200, 5] m e [103, 201, 5] m, com 1,00 s de intervalo, dão [3, 1, 0] m/s em Leste/Norte/vertical com rumo no último instante.",
+            "Uma posição só não dá velocidade; uma posição de 1,01 s atrás é antiga demais. Com duas posições recentes mas sem rumo atual, a estimativa ainda espera o rumo.",
+            "Parado, o carro de uma antena ainda precisa de rumo. A van de duas antenas observa rumo parada, mas ainda precisa das duas posições.",
+            "Esta leitura não inicia sensores, não obtém RTK fixo, não muda o temporizador compartilhado nem aprova um levantamento.",
+        },
+    },
     -- Original city map as a reading, not the MTA client overlay.
     ["navigation-map"] = {
         en = {
@@ -772,7 +791,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     if extra or not text[key] or (locale and not selected) then
         tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note|coverage-note|checks-note|territory-meter')
         tell(player, 'Original references: timing-note|mentors|radio-original|dmi-zupt|drift|navigation-map|dispatch-phone|lidar-occlusion|lidar-returns|lidar-preview|gnss-base|dgnss-sky [en|pt]')
-        tell(player, 'Mount and navigation references: rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note [en|pt]')
+        tell(player, 'Mount and navigation references: rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note|navigation-start [en|pt]')
         tell(player, 'Original localized station subtitles: radio-geodesy-short|radio-multipath|radio-carrier [en|pt]')
         return
     end
@@ -797,7 +816,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     elseif key == 'relative' then
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
-            or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'navigation-map' or key == 'dispatch-phone'
+            or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'navigation-map' or key == 'navigation-start' or key == 'dispatch-phone'
             or key == 'lidar-occlusion' or key == 'lidar-preview' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' or key == 'exposure' or key == 'frame-height-note' or key == 'overlap-note' or key == 'coverage-note' or key == 'checks-note' or key == 'territory-meter' or key == 'dgnss-sky'
             or key == 'radio-geodesy-short' or key == 'radio-multipath' or key == 'radio-carrier' or key == 'workshop-voices' or key == 'field-dispatch' then
         for index = 2, #lines do tell(player, lines[index]) end

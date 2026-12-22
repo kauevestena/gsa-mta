@@ -39,6 +39,12 @@ local voices = GSA.codec.decode(voices_file:read('*a'))
 voices_file:close()
 assert(voices.scope == 'read_only_campaign_cues' and #voices.cues == 3)
 assert(voices.source.original_revision == news.original_revision)
+local dock_file = assert(io.open(resource .. '/../../tests/fixtures/port-foreman-cue.json', 'rb'))
+local dock = GSA.codec.decode(dock_file:read('*a'))
+dock_file:close()
+assert(dock.scope == 'read_only_port_foreshadowing' and dock.cue.speaker_id == 'mestre_bastos')
+assert(dock.source.original_revision == news.original_revision)
+
 assert(voices.cues[1].speaker_id == 'dona_clara' and voices.cues[2].speaker_id == 'eng_arnaldo'
     and voices.cues[3].speaker_id == 'inspetora_bia')
 local helena_file = assert(io.open(resource .. '/../../tests/fixtures/geodesy-fm-original.json', 'rb'))
@@ -283,6 +289,11 @@ for _, lang in ipairs({'en','pt-BR'}) do
     end
     contains(4, '1974')
     contains(7, lang == 'en' and 'not a faction' or 'não é uma facção')
+
+    command('port-foreman', lang, 3)
+    contains(1, 'Mestre Bastos')
+    assert(chat[2] == '[GSA Geopédia] ' .. dock.cue.text[lang == 'en' and 'en-US' or 'pt-BR'])
+    contains(3, lang == 'en' and 'does not start an encounter or change your mode' or 'Não inicia um encontro nem muda o modo')
 
     command('radio', lang, 4)
     contains(1, lang == 'en' and 'Geodesy FM | Professor Helena' or 'Geodésia FM | Professora Helena')
@@ -756,3 +767,4 @@ print('GSA_MTA_GEOPEDIA_CHECKS_NOTE_PASS 2')
 print('GSA_MTA_GEOPEDIA_TERRITORY_METER_PASS 2')
 print('GSA_MTA_GEOPEDIA_SKY_DGNSS_PASS 2')
 print('GSA_MTA_ORIGINAL_RADIO_LOCALES_PASS 6')
+print('GSA_MTA_ORIGINAL_PORT_FOREMAN_PASS 2')

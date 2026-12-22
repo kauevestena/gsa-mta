@@ -1,0 +1,18 @@
+{
+  "version": "0.1.0",
+  "mission": "HIST-02",
+  "scope": "original_localized_briefing_only",
+  "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "locales": {
+    "en-US": {
+      "source": "game/localization/en_US.po",
+      "title": "Lost storm drains",
+      "summary": "Inventory 12 storm drains on the handcart before announced rain degrades image quality; unlocks the bicycle purchase."
+    },
+    "pt-BR": {
+      "source": "game/localization/pt_BR.po",
+      "title": "Bueiros Perdidos",
+      "summary": "Inventariar 12 bocas de lobo com o carrinho antes que a chuva anunciada degrade a qualidade das imagens; libera a compra da bicicleta."
+    }
+  }
+}

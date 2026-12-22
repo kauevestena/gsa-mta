@@ -48,6 +48,58 @@ GSA.drainage_commission={earned=function() return {coords=0} end}
 dofile(resource .. '/server/story_shop.lua')
 local Story, P = GSA.story, GSA.progression
 local drainage_key = 'gsa.story.hist02.v1'
+
+do
+    local saved_chat = chat
+    chat = {}
+    local file = assert(io.open(resource .. '/../../tests/fixtures/hist02-original-briefing.json', 'rb'))
+    local brief = assert(GSA.codec.decode(file:read('*a')))
+    file:close()
+    assert(brief.mission == 'HIST-02' and brief.scope == 'original_localized_briefing_only')
+    assert(brief.original_revision == 'bb4b6fc15fde66c893e6b1059a47b3425388e0f4')
+    local first = P.new('ordinary', 'HIST-01')
+    assert(P.start(first) == 'started' and P.deliver(first, 'contract_hist_01', true) == 'settled')
+    local predecessor = GSA.codec.encode(first)
+    local available = {account = {[key] = predecessor}}
+    local running = P.new('ordinary', 'HIST-02')
+    assert(P.start(running, first) == 'started')
+    running.drainage_calendar = {version = 2, accepted_game_seconds = 22 * 3600,
+        elapsed = {version = 1, real_online_ms = 0, minute_ms = 1000}}
+    local accepted = {account = {[key] = predecessor, [drainage_key] = GSA.codec.encode(running)}}
+    local unreadable = {account = {[key] = predecessor, [drainage_key] = 'invalid save'}}
+    local old_writes = writes
+    for _, person in ipairs({available, accepted}) do
+        local snapshot = GSA.codec.encode(person.account)
+        for _, row in ipairs({{'en-US'}, {'pt-BR', 'PT'}, {'en-US', 'en'}}) do
+            local start = #chat
+            commands.gsastory(person, 'gsastory', 'HIST-02', 'SuMmArY', row[2])
+            local original = brief.locales[row[1]]
+            assert(#chat == start + 3)
+            assert(chat[start + 1].message == '[GSA Story] HIST-02 · ' .. original.title)
+            assert(chat[start + 2].message == '[GSA Story] ' .. original.summary)
+            assert(chat[start + 3].message:find(row[2] == 'PT' and 'não inicia a chuva' or 'does not start rain', 1, true))
+            for i = start + 1, #chat do assert(chat[i].recipient == person and #chat[i].message < 200) end
+            assert(GSA.codec.encode(person.account) == snapshot and writes == old_writes)
+        end
+    end
+    for _, row in ipairs({
+        {{account = {}}, 'en', 'Deliver HIST-01'},
+        {guest, 'pt', 'Log in'},
+        {unreadable, 'en', 'Campaign save could not be loaded.'},
+        {available, 'es', 'Usage: /gsastory hist-02 summary [en|pt]'},
+    }) do
+        local start, snapshot = #chat, GSA.codec.encode(row[1].account)
+        commands.gsastory(row[1], 'gsastory', 'hist-02', 'summary', row[2])
+        assert(#chat == start + 1 and chat[#chat].recipient == row[1]
+            and chat[#chat].message:find(row[3], 1, true))
+        assert(GSA.codec.encode(row[1].account) == snapshot and writes == old_writes)
+    end
+    local start = #chat
+    commands.gsastory(false, 'gsastory', 'hist-02', 'summary', 'pt')
+    assert(#chat == start and writes == old_writes)
+    chat = saved_chat
+    print('GSA_MTA_ORIGINAL_DRAINAGE_BRIEFING_PASS 2')
+end
 local function no_clara_since(before)
     for i = before + 1, #chat do
         assert(not chat[i].message:find('Dona Clara', 1, true), 'Office proposal outside its gate')

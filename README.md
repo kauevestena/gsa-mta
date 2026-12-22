@@ -80,6 +80,8 @@ Run `/gsastoryredact` to mask the fictional sensitive patches in the current thu
 
 The internal bundle contains synthetic thumbnails, with no GTA screen or player data. Real San Andreas facades, world occlusion and interactive MTA client validation are pending. The Lua tests exercise the route and durable transitions with simulated MTA account calls.
 
+The first career offer explains the [original São Datum premise](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/specs/visao.md#objetivo): Elias uses surveys to challenge land grabbing and clandestine construction sustained by outdated maps. The introduction is informational; it does not accept a contract.
+
 Read the [original Commerce Street dialogue](https://github.com/kauevestena/gsa-spec/blob/27203b7909239229b739f7b14f62b4d6f57eaa9e/fixtures/hist-01-original-voices/0.1.0/catalog.json) with `/gsastory hist-01 brief en` or `pt`. Three lines cover the commission, cart setup and independent checks. The last line appears only after approved delivery is saved; actual rework feedback still names the specific problem. Reading the briefing does not start or settle the job, write saves or reveal checkpoint locations.
 
 Use `/gsastory hist-01 summary en` or `/gsastory hist-01 summary pt` for the [original Commerce Street title and summary](https://github.com/kauevestena/gsa-spec/blob/1ecbfd174659fb0dcddfa92ddd6108073e1217df/fixtures/hist-01-original-briefing/0.1.0/card.json). This reference does not start or deliver the survey. The existing `brief` command still shows dialogue with the original delivery gate.

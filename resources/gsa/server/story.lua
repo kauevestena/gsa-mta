@@ -345,7 +345,8 @@ local signs_messages = {
     invalid_variant = 'Usage: /gsastorystart hist-04 [ordinary|calm]'
 }
 
-local campaign_intro = 'In São Datum, Elias Anacleto inherits a handcart and a hen named Gimbalina from his grandmother. The cart starts his mobile-mapping career.'
+-- Campaign premise from original specs/visao.md, shared gameplay.md; not quoted dialogue.
+local campaign_intro = 'In São Datum, Elias Anacleto inherits a handcart and a hen named Gimbalina from his grandmother. His surveys challenge land grabbing and clandestine construction sustained by outdated maps.'
 -- Adapt the Office greeting/proposal; the control/check guidance remains an unattributed survey tip.
 local facade_brief = [[Dona Clara (Office): "Coffee's ready, Elias. City Hall's contract is posted: survey the Commerce Street facades."]] ..
     ' Survey tip: Use control points to fit the survey and separate checkpoints to verify it.'

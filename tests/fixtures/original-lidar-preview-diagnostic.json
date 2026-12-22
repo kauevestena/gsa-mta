@@ -1,0 +1,26 @@
+{
+  "version": "0.1.0",
+  "scope": "original_city_display_preview_not_scientific_acquisition",
+  "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "display_capacity_points": 18000,
+  "profiles": [
+    {"platform": "kombi", "profile": "lidar-bench", "grade": 4, "total_channels": 1,
+      "azimuths_per_scan": 100, "scan_hz": 10, "preview_channel_step": 1,
+      "nominal_primary_rays_s": 1000, "scheduled_preview_primary_rays_s": 1000,
+      "maximum_range_m": 50.0, "range_sigma_m": 0.020},
+    {"platform": "pickup", "profile": "lidar-l5", "grade": 5, "total_channels": 16,
+      "azimuths_per_scan": 100, "scan_hz": 5, "preview_channel_step": 2,
+      "nominal_primary_rays_s": 8000, "scheduled_preview_primary_rays_s": 4000,
+      "maximum_range_m": 80.0, "range_sigma_m": 0.010},
+    {"platform": "van", "profile": "lidar-l6", "grade": 6, "total_channels": 32,
+      "azimuths_per_scan": 100, "scan_hz": 5, "preview_channel_step": 4,
+      "nominal_primary_rays_s": 16000, "scheduled_preview_primary_rays_s": 4000,
+      "maximum_range_m": 120.0, "range_sigma_m": 0.005}
+  ],
+  "witnesses": [
+    {"id": "hide-active-preview", "before": {"acquisition_enabled": true, "cloud_visible": true, "buffered_display_points": 17},
+      "after": {"acquisition_enabled": true, "cloud_visible": false, "buffered_display_points": 17}},
+    {"id": "show-paused-preview", "before": {"acquisition_enabled": false, "cloud_visible": false, "buffered_display_points": 18000},
+      "after": {"acquisition_enabled": false, "cloud_visible": true, "buffered_display_points": 18000}}
+  ]
+}

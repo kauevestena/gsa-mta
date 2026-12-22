@@ -240,6 +240,23 @@ local text = {
             "A atualização não corrige a posição. O texto não registra uma parada no túnel, não libera equipamentos e não aprova o levantamento.",
         },
     },
+    -- Read-only explanation of the original city tablet; not an MTA scanner.
+    ["lidar-preview"] = {
+        en = {
+            "LiDAR: what the city preview counts",
+            "Nominal / scheduled primary rays/s: Kombi L4 1,000 / 1,000; Pickup L5 8,000 / 4,000; Van L6 16,000 / 4,000.",
+            "The L6 preview picks 8 of 32 channels per azimuth. At 100 azimuths and 5 scans/s, it schedules 4,000 primary rays/s.",
+            "The preview holds up to 18,000 display points. Hiding it stops adding points to the display buffer, not acquisition; existing display points are kept.",
+            "These counts are not accepted returns, sampled density, storage limits, FPS or evidence of survey acceptance. This command does not run a scanner.",
+        },
+        pt = {
+            "LiDAR: o que a prévia da cidade conta",
+            "Raios primários nominais / programados por segundo: Kombi L4 1.000 / 1.000; Pickup L5 8.000 / 4.000; Van L6 16.000 / 4.000.",
+            "A prévia L6 usa 8 de 32 canais por azimute. Com 100 azimutes e 5 varreduras/s, programa 4.000 raios primários/s.",
+            "A prévia guarda até 18.000 pontos para exibição. Ocultá-la para de alimentar esse buffer, não a aquisição; os pontos que já estavam nele são mantidos.",
+            "Essas contagens não são retornos aceitos, densidade, limite de armazenamento, FPS ou prova de aprovação. Este comando não aciona um scanner.",
+        },
+    },
     -- Original Geopédia lesson only; never invokes a scanner.
     ["lidar-returns"] = {
         en = {
@@ -737,7 +754,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
         tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note|coverage-note|checks-note|territory-meter')
-        tell(player, 'Original references: timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base|dgnss-sky [en|pt]')
+        tell(player, 'Original references: timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|lidar-preview|gnss-base|dgnss-sky [en|pt]')
         tell(player, 'Mount and navigation references: rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note [en|pt]')
         tell(player, 'Original localized station subtitles: radio-geodesy-short|radio-multipath|radio-carrier [en|pt]')
         return
@@ -764,7 +781,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
             or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'dispatch-phone'
-            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' or key == 'exposure' or key == 'frame-height-note' or key == 'overlap-note' or key == 'coverage-note' or key == 'checks-note' or key == 'territory-meter' or key == 'dgnss-sky'
+            or key == 'lidar-occlusion' or key == 'lidar-preview' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' or key == 'exposure' or key == 'frame-height-note' or key == 'overlap-note' or key == 'coverage-note' or key == 'checks-note' or key == 'territory-meter' or key == 'dgnss-sky'
             or key == 'radio-geodesy-short' or key == 'radio-multipath' or key == 'radio-carrier' or key == 'workshop-voices' or key == 'field-dispatch' then
         for index = 2, #lines do tell(player, lines[index]) end
     else

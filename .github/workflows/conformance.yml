@@ -292,6 +292,7 @@ jobs:
       - run: >-
           ${{ matrix.lua }} tests/projection_card_command.lua resources/gsa
           shared-lore/fixtures/projection-card-catalog/0.1.0/catalog.json
+          tests/fixtures/geopedia-collectible-reading.json
       - run: echo "b30236b9db5aa291d9591237c49c9f2b52ab644a47d776609aa776e74d8ba944  tests/fixtures/geopedia-lidar-returns.json" | sha256sum --check
       - run: echo "f04337ad6bda237923135b9eb737ae585ee26a8da8787de08d37632dd03bb2e0  tests/fixtures/geopedia-base-rtk-ppk.json" | sha256sum --check
       - run: echo "b3878372cfc22b75c7429c0260446a24c6d878443ab56ae4c2651d25ed9ba53d  tests/fixtures/geopedia-lever-arm.json" | sha256sum --check

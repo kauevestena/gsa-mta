@@ -641,16 +641,40 @@ local works_original_brief = {
     },
 }
 
+local sidewalk_original_brief = {
+    en = {
+        title = "Accessible sidewalk",
+        summary = "Measure 8 sidewalk width and curb segments by bicycle using supplied local control planes; unlocks the scooter.",
+        notice = "Original briefing only. Reading does not start the survey, unlock scooter purchase, or grant a scooter.",
+    },
+    pt = {
+        title = "Calçada Acessível",
+        summary = "Medir 8 segmentos de largura e degrau de calçada de bicicleta usando planos de controle locais fornecidos; libera a motoneta.",
+        notice = "Apenas briefing original. A leitura não inicia o levantamento, não libera a compra da motoneta nem concede o veículo.",
+    },
+}
+
 local read_only_briefings = {["HIST-05"] = bus_original_brief, ["HIST-10"] = works_original_brief, ["HIST-11"] = final_original_brief}
 
 addCommandHandler('gsastory', function(player, _, argument, action, language)
     local mission = argument and argument:upper()
-    local localized = read_only_briefings[mission]
-    if localized and action and action:lower() == 'brief' then
+    local sidewalk_summary = mission == 'HIST-03' and action and action:lower() == 'summary'
+    local localized = sidewalk_summary and sidewalk_original_brief or read_only_briefings[mission]
+    local read_action = sidewalk_summary and 'summary' or 'brief'
+    if localized and action and action:lower() == read_action then
         if not isElement(player) or getElementType(player) ~= 'player' then return end
+        if sidewalk_summary then
+            local campaign, _, reason = Story.load(player, mission)
+            if not campaign then
+                if reason ~= 'player_required' then
+                    tell(player, followups[mission].messages[reason] or messages[reason])
+                end
+                return
+            end
+        end
         local brief = localized[language and language:lower() or 'en']
         if not brief then
-            tell(player, 'Usage: /gsastory ' .. mission:lower() .. ' brief [en|pt]')
+            tell(player, 'Usage: /gsastory ' .. mission:lower() .. ' ' .. read_action .. ' [en|pt]')
             return
         end
         tell(player, mission .. ' · ' .. brief.title)

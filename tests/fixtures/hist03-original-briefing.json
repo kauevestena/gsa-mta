@@ -1,0 +1,18 @@
+{
+  "version": "0.1.0",
+  "mission": "HIST-03",
+  "scope": "original_localized_briefing_only",
+  "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "locales": {
+    "en-US": {
+      "source": "game/localization/en_US.po",
+      "title": "Accessible sidewalk",
+      "summary": "Measure 8 sidewalk width and curb segments by bicycle using supplied local control planes; unlocks the scooter."
+    },
+    "pt-BR": {
+      "source": "game/localization/pt_BR.po",
+      "title": "Calçada Acessível",
+      "summary": "Medir 8 segmentos de largura e degrau de calçada de bicicleta usando planos de controle locais fornecidos; libera a motoneta."
+    }
+  }
+}

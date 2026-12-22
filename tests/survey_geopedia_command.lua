@@ -49,6 +49,12 @@ local track = GSA.codec.decode(track_file:read('*a'))
 track_file:close()
 assert(track.scope == 'read_only_test_track_dialogue' and track.cue.speaker_id == 'eng_arnaldo')
 assert(track.source.original_revision == news.original_revision)
+local field_file = assert(io.open(resource .. '/../../tests/fixtures/original-field-dispatch.json', 'rb'))
+local field = GSA.codec.decode(field_file:read('*a'))
+field_file:close()
+assert(field.scope == 'read_only_field_dispatch' and #field.cues == 2)
+assert(field.cues[1].speaker_id == 'radio_dispatch' and field.cues[1].program_id == 'activity_time_trial')
+assert(field.cues[2].speaker_id == 'dona_clara' and field.cues[2].program_id == 'activity_landmark')
 local workshop_file = assert(io.open(resource .. '/../../tests/fixtures/original-workshop-cues.json', 'rb'))
 local workshop = GSA.codec.decode(workshop_file:read('*a'))
 workshop_file:close()
@@ -302,6 +308,14 @@ for _, lang in ipairs({'en','pt-BR'}) do
     end
     contains(4, '1974')
     contains(7, lang == 'en' and 'not a faction' or 'não é uma facção')
+
+    command('field-dispatch', lang, 4)
+    local field_locale = lang == 'en' and 'en-US' or 'pt-BR'
+    local speakers = lang == 'en' and {'Radio Dispatch', 'Dona Clara'} or {'Rádio Despacho', 'Dona Clara'}
+    for i, cue in ipairs(field.cues) do
+        assert(chat[i + 1] == '[GSA Geopédia] ' .. speakers[i] .. ': ' .. cue.text[field_locale])
+    end
+    contains(4, lang == 'en' and 'not the RTK fix timer' or 'não para a fixação RTK')
 
     command('workshop-voices', lang, 4)
     contains(1, 'Arnaldo')
@@ -796,3 +810,5 @@ print('GSA_MTA_ORIGINAL_RADIO_LOCALES_PASS 6')
 print('GSA_MTA_ORIGINAL_PORT_FOREMAN_PASS 2')
 print('GSA_MTA_ORIGINAL_TEST_TRACK_PASS 2')
 print('GSA_MTA_ORIGINAL_WORKSHOP_VOICES_PASS 4')
+
+print('GSA_MTA_ORIGINAL_FIELD_DISPATCH_PASS 4')

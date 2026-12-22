@@ -313,6 +313,7 @@ jobs:
       - run: echo "57f1d3d8a81a6ec6294f282b2de0441e293e1a0c08f4cee2e108d66eda7ce091  tests/fixtures/port-foreman-cue.json" | sha256sum --check
       - run: echo "20adc01d408dce1817bf0d6aa43dab73ba646b52784f0d7afa87c0e35eddb958  tests/fixtures/original-test-track-cue.json" | sha256sum --check
       - run: echo "a982d03c299fcffca12bb99114e6f94d12e01a508fbe45cc698fa42a65a3d3f9  tests/fixtures/original-workshop-cues.json" | sha256sum --check
+      - run: echo "0b487ea014f8fbc49dd04689fa8de584d928203ae183c478fb35459076d3b738  tests/fixtures/original-field-dispatch.json" | sha256sum --check
       - run: >-
           ${{ matrix.lua }} tests/survey_geopedia_command.lua resources/gsa
           shared-lore/specs/geopedia-survey-reference.md story-image-results.json shared-lore/specs/gameplay.md

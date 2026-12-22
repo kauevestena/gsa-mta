@@ -93,6 +93,11 @@ local gnss_base = GSA.codec.decode(base_file:read('*a'))
 base_file:close()
 assert(gnss_base.id == 'geopedia.base_rtk_ppk' and gnss_base.scope == 'original_reference_not_mission_gate')
 assert(gnss_base.source.original_revision == news.original_revision)
+local privacy_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-privacy.json', 'rb'))
+local privacy = GSA.codec.decode(privacy_file:read('*a'))
+privacy_file:close()
+assert(privacy.id == 'geopedia.privacy' and privacy.scope == 'original_reference_not_mission_gate')
+assert(privacy.source.original_revision == news.original_revision)
 local rmse_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-rmse.json', 'rb'))
 local rmse = GSA.codec.decode(rmse_file:read('*a'))
 rmse_file:close()
@@ -494,13 +499,36 @@ for _, lang in ipairs({'en', 'pt'}) do
 end
 command('rmse', nil, 6); contains(1, rmse.article.title['en-US'])
 
+-- Reading the lesson never touches any images, files or player/account records.
+for _, lang in ipairs({'en', 'pt'}) do
+    local locale = lang == 'en' and 'en-US' or 'pt-BR'
+    local old_open = io.open
+    io.open = function() error('Geopédia cannot open data during a command') end
+    command('PRIVACY', lang, 6)
+    io.open = old_open
+    for index, field in ipairs({'title', 'example', 'unit_effect', 'model_limit'}) do
+        assert(chat[index] == '[GSA Geopédia] ' .. privacy.article[field][locale])
+    end
+    local demo = privacy.teaching_example
+    contains(5, ('%d×%d'):format(demo.width_px, demo.height_px))
+    contains(5, 'RGB(' .. table.concat(demo.derived_fill_rgb, ',') .. ')')
+    for i, pair in ipairs(demo.authorized_zero_based_pixels) do
+        contains(5, ('(%d,%d)'):format(pair[1], pair[2]))
+        assert(pair[2] * demo.width_px + pair[1] == demo.expected_changed_indices[i])
+    end
+    assert(demo.raw_source_changes == 0)
+    contains(6, lang == 'en' and 'raw image stay unchanged' or 'imagem bruta não mudam')
+    contains(6, lang == 'en' and 'never edits an image' or 'não edita imagens')
+end
+command('privacy', nil, 6); contains(1, privacy.article.title['en-US'])
+
 
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
 for _, args in ipairs({{}, {'drift', 'es'}, {'unknown', 'en'}}) do
     command(args[1], args[2], 3)
     contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse')
     contains(2, 'timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base [en|pt]')
-    contains(3, 'rack-history|camera-bench|lever-arm|imu-ins|boresight [en|pt]')
+    contains(3, 'rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy [en|pt]')
 end
 chat = {}
 handler(false,'gsageopedia','frame')
@@ -535,3 +563,4 @@ print('GSA_MTA_GEOPEDIA_IMU_INS_PASS 2')
 print('GSA_MTA_GEOPEDIA_BORESIGHT_PASS 2')
 
 print('GSA_MTA_GEOPEDIA_RMSE_PASS 2')
+print('GSA_MTA_GEOPEDIA_PRIVACY_PASS 2')

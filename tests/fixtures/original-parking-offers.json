@@ -1,0 +1,50 @@
+{
+  "version": "0.1.0",
+  "scope": "original_city_parking_not_a_mission_gate",
+  "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "parameters": {
+    "maximum_horizontal_distance_m": 8,
+    "maximum_speed_exclusive_mps": 0.1,
+    "tip_coords": 10,
+    "refusal_warning_physical_s": 3,
+    "cosmetic_points": 5,
+    "site_cooldown_physical_s": 30
+  },
+  "cases": [
+    {
+      "id": "pay_once_with_reload", "balance": 100,
+      "steps": [["offer", 8, 0.099, "car"], ["pay"], ["reload"], ["pay"]],
+      "expect": [["offered", 100, 0], ["none", 90, 0], ["none", 90, 0], ["none", 90, 0]]
+    },
+    {
+      "id": "insufficient_is_not_refusal", "balance": 5,
+      "steps": [["offer", 0, 0, "car"], ["pay"], ["step", 4, 0, "car", false]],
+      "expect": [["offered", 5, 0], ["offered", 5, 0], ["offered", 5, 0]]
+    },
+    {
+      "id": "refusal_warning_survives_reload", "balance": 100,
+      "steps": [["offer", 0, 0, "car"], ["refuse"], ["step", 2, 8, "car", false], ["reload"],
+        ["step", 1, 8, "car", false], ["step", 5, 8, "car", false]],
+      "expect": [["offered", 100, 0], ["refused", 100, 0], ["refused", 100, 0],
+        ["refused", 100, 0], ["none", 100, 5], ["none", 100, 5]]
+    },
+    {
+      "id": "leave_at_warning_cutoff", "balance": 100,
+      "steps": [["offer", 0, 0, "car"], ["refuse"], ["step", 3, 8.001, "car", false]],
+      "expect": [["offered", 100, 0], ["refused", 100, 0], ["none", 100, 0]]
+    },
+    {
+      "id": "calm_at_warning_cutoff_preserves_existing_scratches", "balance": 100, "prior_cosmetic": 20,
+      "steps": [["offer", 0, 0, "car"], ["refuse"], ["step", 3, 0, "car", true],
+        ["step", 29, 0, "car", false], ["offer", 0, 0, "car"], ["step", 1, 0, "car", false], ["offer", 0, 0, "car"]],
+      "expect": [["offered", 100, 20], ["refused", 100, 20], ["none", 100, 20],
+        ["none", 100, 20], ["none", 100, 20], ["none", 100, 20], ["offered", 100, 20]]
+    },
+    {
+      "id": "offer_eligibility_is_not_any_parked_platform", "balance": 100,
+      "steps": [["offer", 0, 0, "bicycle"], ["offer", 0, 0.1, "car"],
+        ["offer", 8.001, 0, "car"], ["offer", 8, 0, "car"]],
+      "expect": [["none", 100, 0], ["none", 100, 0], ["none", 100, 0], ["offered", 100, 0]]
+    }
+  ]
+}

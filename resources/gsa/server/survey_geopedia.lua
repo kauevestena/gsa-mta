@@ -4,6 +4,31 @@ local A = {500000, 7400000, 112.5}
 local B = {500100, 7400200, 112.5}
 local language = {en = 'en', ['en-us'] = 'en', pt = 'pt', ['pt-br'] = 'pt'}
 local text = {
+    -- Original wording alongside the existing, separately runnable frame and height examples.
+    ["frame-height-note"] = {
+        en = {
+            "São Datum Local Frame & Map Projections",
+            "Keeping internal math in double ENU avoids float jitter around 7,400,000 m North.",
+            "Right-handed ENU metres (E0=500000, N0=7400000, h0=100) decoupled cleanly from Godot scene coordinates.",
+            "Fictitious local engineering frame without real EPSG linkage outside synthetic GeoJSON export.",
+            "Ellipsoidal (h) vs Orthometric (H) Heights",
+            "Subtracting didactic geoid undulation N cleanly distinguishes GNSS height h from orthometric elevation H.",
+            "H = h - Ng in metres with spatially varying synthetic undulation Ng.",
+            "Linear inclined geoid plane for teaching rather than global spherical harmonics.",
+            "The teaching points both have 12.5 m local up, but H is 102.500 m at A and 102.300 m at B. This reading changes no coordinates.",
+        },
+        pt = {
+            "Frame Local de São Datum e Projeções",
+            "Manter simulações internas em ENU double evita perda de precisão perto de 7.400.000 m Norte.",
+            "Metros ENU dextro (E0=500000, N0=7400000, h0=100) separados das coordenadas locais da Godot.",
+            "Datum didático fictício sem vinculação EPSG real fora de exportações GeoJSON sintéticas.",
+            "Altitudes Elipsoidal (h) e Ortométrica (H)",
+            "Subtrair a ondulação geoidal N diferencia altura geométrica GNSS h da altitude ortométrica H.",
+            "H = h - Ng em metros com ondulação sintética espacialmente variável Ng.",
+            "Superfície geoidal inclinada didática sem harmônicos esféricos globais.",
+            "Os pontos têm 12,5 m de altura local, mas H vale 102,500 m em A e 102,300 m em B. Esta consulta não altera coordenadas.",
+        },
+    },
     frame = {
         en = {'São Datum Local Frame & Map Projections',
             'The fictional ENU datum has no EPSG code. Subtract the origin before using scene coordinates.',
@@ -532,7 +557,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local key = topic and topic:lower()
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
-        tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse')
+        tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note')
         tell(player, 'Original references: timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base [en|pt]')
         tell(player, 'Mount and navigation references: rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure [en|pt]')
         return
@@ -559,7 +584,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
             or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'dispatch-phone'
-            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' or key == 'exposure' then
+            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' or key == 'exposure' or key == 'frame-height-note' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

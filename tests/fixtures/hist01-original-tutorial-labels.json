@@ -1,0 +1,41 @@
+{
+  "version": "0.1.0",
+  "mission": "HIST-01",
+  "scope": "original_tutorial_step_labels_only",
+  "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "source": {
+    "en-US": "game/localization/en_US.po",
+    "pt-BR": "game/localization/pt_BR.po",
+    "runner": "src/Gsa.Missions/Campaign/StoryCampaignAndTutorial.cs"
+  },
+  "steps": [
+    {
+      "key": "tutorial.step.collect",
+      "text": {
+        "en-US": "Step 1: Collect field photos around Commerce Street",
+        "pt-BR": "Passo 1: Coletar fotos em campo pela Rua do Comércio"
+      }
+    },
+    {
+      "key": "tutorial.step.unload_and_process",
+      "text": {
+        "en-US": "Step 2: Offload batch and run office recipe",
+        "pt-BR": "Passo 2: Descarregar lote e executar receita no escritório"
+      }
+    },
+    {
+      "key": "tutorial.step.correct_rework",
+      "text": {
+        "en-US": "Step 3: Recollect missed facades and apply privacy redaction",
+        "pt-BR": "Passo 3: Recoletar fachadas pendentes e aplicar máscara de privacidade"
+      }
+    },
+    {
+      "key": "tutorial.step.deliver_and_pay",
+      "text": {
+        "en-US": "Step 4: Deliver approved product and confirm ledger payout",
+        "pt-BR": "Passo 4: Entregar produto aprovado e confirmar pagamento no livro-caixa"
+      }
+    }
+  ]
+}

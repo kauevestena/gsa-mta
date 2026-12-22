@@ -517,6 +517,54 @@ do
     print('GSA_MTA_ORIGINAL_COMMERCE_BRIEFING_PASS 2')
 end
 
+do
+    local previous_chat = chat
+    chat = {}
+    local file = assert(io.open(resource .. '/../../tests/fixtures/hist01-original-tutorial-labels.json', 'rb'))
+    local card = assert(GSA.codec.decode(file:read('*a')))
+    file:close()
+    assert(card.mission == 'HIST-01' and card.scope == 'original_tutorial_step_labels_only' and #card.steps == 4)
+    local in_progress = P.new('calm', 'HIST-01')
+    assert(P.start(in_progress) == 'started')
+    local completed = P.new('ordinary', 'HIST-01')
+    assert(P.start(completed) == 'started' and P.deliver(completed, 'contract_hist_01', true) == 'settled')
+    local people = {another, {account = {[key] = GSA.codec.encode(in_progress), ['gsa.story.hist01.survey.v1'] = 'unmodified'}},
+        {account = {[key] = GSA.codec.encode(completed), ['gsa.fleet.v1'] = 'unmodified'}}}
+    local old_writes = writes
+    for _, person in ipairs(people) do
+        local saved = GSA.codec.encode(person.account)
+        for _, row in ipairs({{'en-US'}, {'pt-BR', 'PT'}, {'en-US', 'en'}}) do
+            local first = #chat
+            commands.gsastory(person, 'gsastory', 'HiSt-01', 'StEpS', row[2])
+            assert(#chat == first + 6)
+            assert(chat[first + 1].message == '[GSA Story] HIST-01 · '
+                .. (row[1] == 'pt-BR' and 'Fachadas da Rua do Comércio' or 'Commerce Street facades'))
+            for index, step in ipairs(card.steps) do
+                assert(chat[first + 1 + index].message == '[GSA Story] ' .. step.text[row[1]])
+            end
+            assert(chat[first + 6].message:find(row[1] == 'pt-BR' and 'não aciona retrabalho' or 'trigger rework', 1, true))
+            for i = first + 1, #chat do assert(chat[i].recipient == person and #chat[i].message < 200) end
+        end
+        assert(GSA.codec.encode(person.account) == saved and writes == old_writes)
+    end
+    for _, row in ipairs({
+        {another, 'es', 'Usage: /gsastory hist-01 steps [en|pt]'},
+        {guest, 'pt', 'Log in'},
+        {{account = {[key] = 'invalid saved state'}}, 'en', 'Campaign save could not be loaded.'},
+    }) do
+        local first, saved = #chat, GSA.codec.encode(row[1].account)
+        commands.gsastory(row[1], 'gsastory', 'hist-01', 'steps', row[2])
+        assert(#chat == first + 1 and chat[#chat].recipient == row[1])
+        assert(chat[#chat].message:find(row[3], 1, true))
+        assert(GSA.codec.encode(row[1].account) == saved and writes == old_writes)
+    end
+    local first = #chat
+    commands.gsastory(false, 'gsastory', 'hist-01', 'steps', 'pt')
+    assert(#chat == first and writes == old_writes)
+    chat = previous_chat
+    print('GSA_MTA_HIST01_ORIGINAL_TUTORIAL_LABELS_PASS 9')
+end
+
 assert(Story.deliver(player, 'contract_hist_01', report) == 'not_started')
 assert(writes == 0)
 

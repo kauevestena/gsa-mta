@@ -667,7 +667,21 @@ local facade_original_summary = {
     },
 }
 
-local read_only_summaries = {["HIST-01"] = facade_original_summary, ["HIST-03"] = sidewalk_original_brief}
+local drainage_original_summary = {
+    en = {
+        title = "Lost storm drains",
+        summary = "Inventory 12 storm drains on the handcart before announced rain degrades image quality; unlocks the bicycle purchase.",
+        notice = "Original briefing only. Reading does not start rain, accept the job, or grant a bicycle.",
+    },
+    pt = {
+        title = "Bueiros Perdidos",
+        summary = "Inventariar 12 bocas de lobo com o carrinho antes que a chuva anunciada degrade a qualidade das imagens; libera a compra da bicicleta.",
+        notice = "Apenas briefing original. A leitura não inicia a chuva, não aceita o trabalho nem concede a bicicleta.",
+    },
+}
+local read_only_summaries = {
+    ["HIST-01"] = facade_original_summary, ["HIST-02"] = drainage_original_summary, ["HIST-03"] = sidewalk_original_brief,
+}
 
 local read_only_briefings = {["HIST-05"] = bus_original_brief, ["HIST-10"] = works_original_brief, ["HIST-11"] = final_original_brief}
 

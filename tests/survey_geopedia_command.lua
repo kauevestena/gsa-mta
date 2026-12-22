@@ -323,18 +323,24 @@ for _, lang in ipairs({'en','pt-BR'}) do
     contains(5, lang == 'en' and 'does not establish the cause' or 'não identificam a causa')
 
     command('factions', lang, 7)
-    local labels = lang == 'en' and {
-        'Crooked Benchmark Syndicate', 'Cement Cartel', 'Old Map Mob', 'Flat Earth Society', 'EasyMap Inc.',
-    } or {
-        'Sindicato do Marco Torto', 'Cartel do Cimento', 'Máfia do Mapa Velho',
-        'Sociedade da Terra Plana', 'MapaFácil S/A',
-    }
-    for i, label in ipairs(labels) do
-        contains(i + 1, label .. ':')
+    local faction_locale = lang == 'en' and 'en-US' or 'pt-BR'
+    local factions = assert(io.open(resource .. '/../../tests/fixtures/sao-datum-faction-catalog.json', 'rb'))
+    local roster = assert(GSA.codec.decode(factions:read('*a')))
+    factions:close()
+    assert(roster.scope == 'fictional_faction_catalog_only' and #roster.factions == 5)
+    assert(roster.source.original_revision == news.original_revision)
+    assert(roster.neighborhood_permission.faction == false
+        and roster.neighborhood_permission.scope == 'applicable_contract_and_territory')
+    for i, row in ipairs(roster.factions) do
+        local label = row.name[faction_locale]
+        local prefix = '[GSA Geopédia] ' .. label .. ': '
+        assert(chat[i + 1]:sub(1, #prefix) == prefix and #chat[i + 1] > #prefix)
         assert(factions_source:find('| ' .. label .. ' |', 1, true))
+        assert(row.id ~= roster.neighborhood_permission.id)
     end
     contains(4, '1974')
     contains(7, lang == 'en' and 'not a faction' or 'não é uma facção')
+    contains(7, lang == 'en' and 'contract-specific' or 'do contrato')
 
     command('field-dispatch', lang, 4)
     local field_locale = lang == 'en' and 'en-US' or 'pt-BR'
@@ -870,6 +876,7 @@ print('GSA_MTA_GEOPEDIA_SIDEWALK_RELATIVE_PASS 2')
 print('GSA_MTA_GEOPEDIA_CAMERA_PARALLAX_PASS 3')
 print('GSA_MTA_GEOPEDIA_TIME_SYNC_PASS 2')
 print('GSA_MTA_GEOPEDIA_FACTIONS_PASS 5')
+print('GSA_MTA_SHARED_FACTION_CATALOG_PASS 10')
 print('GSA_MTA_GEODESY_FM_TRANSCRIPTS_PASS 3')
 print('GSA_MTA_SAO_DATUM_NEWS_TRANSCRIPTS_PASS 3')
 print('GSA_MTA_GEOPEDIA_PARK_SPRINT_PASS 2')

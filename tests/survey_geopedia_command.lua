@@ -44,6 +44,12 @@ local dock = GSA.codec.decode(dock_file:read('*a'))
 dock_file:close()
 assert(dock.scope == 'read_only_port_foreshadowing' and dock.cue.speaker_id == 'mestre_bastos')
 assert(dock.source.original_revision == news.original_revision)
+local track_file = assert(io.open(resource .. '/../../tests/fixtures/original-test-track-cue.json', 'rb'))
+local track = GSA.codec.decode(track_file:read('*a'))
+track_file:close()
+assert(track.scope == 'read_only_test_track_dialogue' and track.cue.speaker_id == 'eng_arnaldo')
+assert(track.source.original_revision == news.original_revision)
+
 
 assert(voices.cues[1].speaker_id == 'dona_clara' and voices.cues[2].speaker_id == 'eng_arnaldo'
     and voices.cues[3].speaker_id == 'inspetora_bia')
@@ -289,6 +295,11 @@ for _, lang in ipairs({'en','pt-BR'}) do
     end
     contains(4, '1974')
     contains(7, lang == 'en' and 'not a faction' or 'não é uma facção')
+
+    command('test-track', lang, 3)
+    contains(1, 'Arnaldo')
+    assert(chat[2] == '[GSA Geopédia] ' .. track.cue.text[lang == 'en' and 'en-US' or 'pt-BR'])
+    contains(3, lang == 'en' and 'does not prove the calibration is observable' or 'não prova a observabilidade')
 
     command('port-foreman', lang, 3)
     contains(1, 'Mestre Bastos')
@@ -768,3 +779,4 @@ print('GSA_MTA_GEOPEDIA_TERRITORY_METER_PASS 2')
 print('GSA_MTA_GEOPEDIA_SKY_DGNSS_PASS 2')
 print('GSA_MTA_ORIGINAL_RADIO_LOCALES_PASS 6')
 print('GSA_MTA_ORIGINAL_PORT_FOREMAN_PASS 2')
+print('GSA_MTA_ORIGINAL_TEST_TRACK_PASS 2')

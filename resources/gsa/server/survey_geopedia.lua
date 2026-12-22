@@ -419,6 +419,25 @@ local text = {
             'A prova rápida original registra recordes, mas não paga Coords. Este verbete não inicia uma prova nem um contrato.'},
     },
     -- Original privacy-reference text and a synthetic derivative. It never opens files or applies real masks.
+    -- Original technical reference; not a camera-control or mission command.
+    exposure = {
+        en = {
+            "Exposure, Motion Blur, Glare & Rolling Shutter",
+            "Dim dusk streets lengthen exposure, smearing signs when moving fast or facing low sunlight.",
+            "Pixel displacement and clipping flags driven by physical camera exposure, readout time, and speed.",
+            "Single-frame integrated smear and glare model rather than full photon-by-photon sensor raytracing.",
+            "At 12 m and 1/125 s, the shared facade example gives 3.20 px at 30 m/s and 0.32 px at 3 m/s. The fixture's blur limit is 2 px.",
+            "Exposure time measures integration; readout staggers rows. This example is translation only. Passing blur alone does not approve a survey.",
+        },
+        pt = {
+            "Exposição, Arrasto, Ofuscamento e Rolling Shutter",
+            "Ruas noturnas exigem maior tempo de exposição, ampliando arrasto em movimento rápido ou contra o sol.",
+            "Deslocamento em pixels e saturação calculados pela exposição, tempo de leitura e velocidade.",
+            "Modelo integrado por quadro sem traçado espectral fóton a fóton.",
+            "A 12 m e 1/125 s, o exemplo de fachada dá 3,20 px a 30 m/s e 0,32 px a 3 m/s. O limite de arrasto do exemplo é 2 px.",
+            "Exposição é tempo de integração; a leitura separa as linhas no tempo. Só translação no exemplo. Passar só no arrasto não aprova o levantamento.",
+        },
+    },
     privacy = {
         en = {
             "Mandatory Privacy Redaction",
@@ -515,7 +534,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     if extra or not text[key] or (locale and not selected) then
         tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse')
         tell(player, 'Original references: timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base [en|pt]')
-        tell(player, 'Mount and navigation references: rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy [en|pt]')
+        tell(player, 'Mount and navigation references: rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -540,7 +559,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
             or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'dispatch-phone'
-            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' then
+            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' or key == 'exposure' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

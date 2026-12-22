@@ -1,0 +1,121 @@
+{
+  "version": "0.1.0",
+  "id": "radio.localized_original_subtitles",
+  "scope": "read_only_localization_archive_not_campaign_broadcast",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "en-US": {
+      "path": "game/localization/en_US.po",
+      "blob": "6deab2d5adcb29b705f8577b883ada557a2c8568"
+    },
+    "pt-BR": {
+      "path": "game/localization/pt_BR.po",
+      "blob": "880ea2e4a113b84f2bb01117d4c9babfad519948"
+    }
+  },
+  "off_label": {
+    "key": "radio.station.off",
+    "text": {
+      "en-US": "Radio Off",
+      "pt-BR": "Rádio Desligado"
+    }
+  },
+  "stations": [
+    {
+      "label": {
+        "key": "radio.station.geodesia",
+        "text": {
+          "en-US": "Geodesy FM",
+          "pt-BR": "Geodésia FM"
+        }
+      },
+      "cues": [
+        {
+          "key": "radio.geodesia.line1",
+          "text": {
+            "en-US": "Geodesy FM: 'Keep your baseline wide and your chicken calm!'",
+            "pt-BR": "Geodésia FM: 'Mantenha a base de paralaxe larga e a galinha calma!'"
+          }
+        },
+        {
+          "key": "radio.geodesia.line2",
+          "text": {
+            "en-US": "Geodesy FM: 'Orthometric height H = h - N, never confuse your datum!'",
+            "pt-BR": "Geodésia FM: 'Altura ortométrica H = h - N, nunca confunda seu datum!'"
+          }
+        },
+        {
+          "key": "radio.geodesia.line3",
+          "text": {
+            "en-US": "Geodesy FM: 'Traffic flowing smoothly on Commerce Avenue!'",
+            "pt-BR": "Geodésia FM: 'Trânsito fluindo bem na Avenida do Comércio!'"
+          }
+        }
+      ]
+    },
+    {
+      "label": {
+        "key": "radio.station.multicaminho",
+        "text": {
+          "en-US": "Multipath Radio",
+          "pt-BR": "Rádio Multicaminho"
+        }
+      },
+      "cues": [
+        {
+          "key": "radio.multi.line1",
+          "text": {
+            "en-US": "Caller on Multipath Radio: 'My GPS put me inside the bay—must be the flat Earth!'",
+            "pt-BR": "Ouvinte na Rádio Multicaminho: 'Meu GPS me jogou no mar — só pode ser Terra Plana!'"
+          }
+        },
+        {
+          "key": "radio.multi.line2",
+          "text": {
+            "en-US": "Host: 'No sir, that's urban canyon multipath bouncing off glass towers.'",
+            "pt-BR": "Locutor: 'Calma, amigo, isso é multicaminho nos prédios de vidro da Orla.'"
+          }
+        },
+        {
+          "key": "radio.multi.line3",
+          "text": {
+            "en-US": "Multipath Radio: 'Keep your RTK base within 2 km and your lens spotless!'",
+            "pt-BR": "Rádio Multicaminho: 'Mantenha a base RTK a menos de 2 km e a lente limpa!'"
+          }
+        }
+      ]
+    },
+    {
+      "label": {
+        "key": "radio.station.onda",
+        "text": {
+          "en-US": "Carrier Wave",
+          "pt-BR": "Onda Portadora"
+        }
+      },
+      "cues": [
+        {
+          "key": "radio.onda.line1",
+          "text": {
+            "en-US": "Carrier Wave: 'Night shift crews, watch out for erratic drivers near the bars.'",
+            "pt-BR": "Onda Portadora: 'Turno da noite, atenção aos motoristas erráticos perto dos bares.'"
+          }
+        },
+        {
+          "key": "radio.onda.line2",
+          "text": {
+            "en-US": "Carrier Wave: 'Double-check your boresight calibration after hitting potholes.'",
+            "pt-BR": "Onda Portadora: 'Confira a calibração de boresight após passar em buracos.'"
+          }
+        },
+        {
+          "key": "radio.onda.line3",
+          "text": {
+            "en-US": "Carrier Wave: 'São Datum Municipal Master Plan needs clean point clouds!'",
+            "pt-BR": "Onda Portadora: 'O novo Plano Diretor de São Datum precisa de nuvens limpas!'"
+          }
+        }
+      ]
+    }
+  ]
+}

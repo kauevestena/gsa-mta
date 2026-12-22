@@ -690,12 +690,29 @@ for _, lang in ipairs({'en', 'pt'}) do
 end
 command('dgnss-sky', nil, 6); contains(1, dgnss_note.article.title['en-US'])
 
+local localized_radio_file = assert(io.open(resource .. '/../../tests/fixtures/original-radio-locales.json', 'rb'))
+local localized_radio = GSA.codec.decode(localized_radio_file:read('*a'))
+localized_radio_file:close()
+assert(localized_radio.scope == 'read_only_localization_archive_not_campaign_broadcast' and #localized_radio.stations == 3)
+for i, alias in ipairs({'radio-geodesy-short','radio-multipath','radio-carrier'}) do
+    local station = localized_radio.stations[i]
+    for _, locale in ipairs({{'en','en-US'},{'pt-br','pt-BR'}}) do
+        command(alias, locale[1], 5)
+        assert(chat[1] == '[GSA Geopédia] ' .. station.label.text[locale[2]])
+        for row, cue in ipairs(station.cues) do
+            assert(chat[row + 1] == '[GSA Geopédia] ' .. cue.text[locale[2]], alias .. ':' .. cue.key)
+        end
+        if alias == 'radio-multipath' then contains(5,'2 km') end
+    end
+end
+
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
 for _, args in ipairs({{}, {'drift', 'es'}, {'unknown', 'en'}}) do
-    command(args[1], args[2], 3)
+    command(args[1], args[2], 4)
     contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note|coverage-note|checks-note|territory-meter')
     contains(2, 'timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base|dgnss-sky [en|pt]')
     contains(3, 'rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note [en|pt]')
+    contains(4, 'radio-geodesy-short|radio-multipath|radio-carrier [en|pt]')
 end
 chat = {}
 handler(false,'gsageopedia','frame')
@@ -738,3 +755,4 @@ print('GSA_MTA_GEOPEDIA_COVERAGE_NOTE_PASS 2')
 print('GSA_MTA_GEOPEDIA_CHECKS_NOTE_PASS 2')
 print('GSA_MTA_GEOPEDIA_TERRITORY_METER_PASS 2')
 print('GSA_MTA_GEOPEDIA_SKY_DGNSS_PASS 2')
+print('GSA_MTA_ORIGINAL_RADIO_LOCALES_PASS 6')

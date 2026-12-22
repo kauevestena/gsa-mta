@@ -377,6 +377,16 @@ jobs:
       - run: >-
           ${{ matrix.lua }} tests/serra_protected_office.lua resources/gsa
           shared-serra-protected-office/fixtures/hist-09-protected-office/0.1.0
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 848ebd403ed6abc6d92a82b1d4cfeb1be44d9ee8
+          path: shared-bus-lane-window
+          sparse-checkout: fixtures/hist-05-lane-window
+          persist-credentials: false
+      - run: >-
+          ${{ matrix.lua }} tests/bus_original_lane_window.lua resources/gsa
+          shared-bus-lane-window/fixtures/hist-05-lane-window/0.1.0/cases.json
       - run: >-
           ${{ matrix.lua }} tests/bus_original_layout.lua resources/gsa
           shared-bus-original-layout/fixtures/hist-05-original-layout/0.1.0/layout.json

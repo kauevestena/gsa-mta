@@ -303,6 +303,7 @@ jobs:
       - run: echo "d4ce590ae0fed1b217229a6829437b2734b7910d8fd197647001d60e7681334a  tests/fixtures/geopedia-field-coverage.json" | sha256sum --check
       - run: echo "3c2666de2cc9d208d1d2ae5892c0463a44efe00e4a88f9f0e2c3ba29a92fd89b  tests/fixtures/geopedia-control-check.json" | sha256sum --check
       - run: echo "2d8a2c787d85db705ed1fe255dccd792196616b4fc02d5218bce951f8e88176a  tests/fixtures/geopedia-territory-meter.json" | sha256sum --check
+      - run: echo "e73a34ca0e59f59ebd72fff391a7a653ae51cdfce607e6326b7ad2d4f037cce9  tests/fixtures/geopedia-sky-dgnss.json" | sha256sum --check
       - run: >-
           ${{ matrix.lua }} tests/survey_geopedia_command.lua resources/gsa
           shared-lore/specs/geopedia-survey-reference.md story-image-results.json shared-lore/specs/gameplay.md

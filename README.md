@@ -562,3 +562,5 @@ Use `/gsageopedia coverage-note en` or `pt` for the [original field-coverage and
 Use `/gsageopedia checks-note en` or `pt` for the [original control and checks article](https://github.com/kauevestena/gsa-spec/blob/1cf0f3b75ef1f95f98286aed526d93a46ef224ed/fixtures/geopedia-control-check/0.1.0/catalog.json). The existing checks command and mission gates remain unchanged.
 
 Use `/gsageopedia territory-meter en` or `pt` for the [original territory meter article](https://github.com/kauevestena/gsa-spec/blob/f249be07f967e7cbe658d96ce0b163fd88c2bf1f/fixtures/geopedia-territory-meter/0.1.0/catalog.json). It explains the display and Calm City without starting an encounter or changing survey permission.
+
+Use `/gsageopedia dgnss-sky en` or `pt` for the [original GNSS sky and rental-base article](https://github.com/kauevestena/gsa-spec/blob/d0b925ee7b9678f069dd5a62b99b107360f0fdca/fixtures/geopedia-sky-dgnss/0.1.0/catalog.json). This read-only lesson does not rent a base, supply corrections, or change the shared RTK timer.

@@ -615,16 +615,32 @@ local function showOriginalVoices(player, language, campaign, mission)
     end
 end
 
+local final_original_brief = {
+    en = {
+        title = "The Great Survey",
+        summary = "Survey arterial corridors across all 4 regions of São Datum using the Engineering MMS Van.",
+        notice = "Original briefing only. Reading does not start the finale, grant a van, or complete the campaign.",
+    },
+    pt = {
+        title = "O Grande Levantamento",
+        summary = "Cubra os corredores viários nas 4 regiões de São Datum com a Van MMS de Engenharia.",
+        notice = "Apenas briefing original. A leitura não inicia a missão, não concede a van nem conclui a campanha.",
+    },
+}
+
+local read_only_briefings = {["HIST-05"] = bus_original_brief, ["HIST-11"] = final_original_brief}
+
 addCommandHandler('gsastory', function(player, _, argument, action, language)
     local mission = argument and argument:upper()
-    if mission == 'HIST-05' and action and action:lower() == 'brief' then
+    local localized = read_only_briefings[mission]
+    if localized and action and action:lower() == 'brief' then
         if not isElement(player) or getElementType(player) ~= 'player' then return end
-        local brief = bus_original_brief[language and language:lower() or 'en']
+        local brief = localized[language and language:lower() or 'en']
         if not brief then
-            tell(player, 'Usage: /gsastory hist-05 brief [en|pt]')
+            tell(player, 'Usage: /gsastory ' .. mission:lower() .. ' brief [en|pt]')
             return
         end
-        tell(player, 'HIST-05 · ' .. brief.title)
+        tell(player, mission .. ' · ' .. brief.title)
         tell(player, brief.summary)
         tell(player, brief.notice)
         return

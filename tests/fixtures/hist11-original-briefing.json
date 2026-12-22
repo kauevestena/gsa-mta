@@ -1,0 +1,18 @@
+{
+  "version": "0.1.0",
+  "mission": "HIST-11",
+  "scope": "original_localized_briefing_only",
+  "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "locales": {
+    "en-US": {
+      "source": "game/localization/en_US.po",
+      "title": "The Great Survey",
+      "summary": "Survey arterial corridors across all 4 regions of São Datum using the Engineering MMS Van."
+    },
+    "pt-BR": {
+      "source": "game/localization/pt_BR.po",
+      "title": "O Grande Levantamento",
+      "summary": "Cubra os corredores viários nas 4 regiões de São Datum com a Van MMS de Engenharia."
+    }
+  }
+}

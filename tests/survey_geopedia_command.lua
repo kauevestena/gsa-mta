@@ -108,6 +108,18 @@ local lidar = GSA.codec.decode(lidar_file:read('*a'))
 lidar_file:close()
 assert(lidar.id == 'geopedia.lidar_occlusion' and lidar.scope == 'original_reference_not_mission_gate')
 assert(lidar.source.original_revision == news.original_revision)
+local nav_file = assert(io.open(resource .. '/../../tests/fixtures/original-navigation-overlay.json', 'rb'))
+local navigation = GSA.codec.decode(nav_file:read('*a'))
+nav_file:close()
+assert(navigation.scope == 'original_city_transient_navigation_display_not_product_or_mission'
+    and navigation.original_revision == news.original_revision and navigation.limits.capacity == 600)
+local window, hidden, reload = navigation.cases[1], navigation.cases[2], navigation.cases[3]
+assert(window.id == 'chronological-window' and hidden.id == 'hide-trace-without-stopping-sensors'
+    and reload.id == 'reload-career-without-replaying-trace')
+assert(window.first_retained_ms == window.last_retained_ms - (window.retained_points - 1) * navigation.limits.trail_interval_ms)
+assert(window.first_retained_ms == 5100 and window.last_retained_ms == 65000)
+assert(not hidden.overlay_visible and hidden.new_imu_epochs == 10 and hidden.displayed_points == 0)
+assert(reload.retained_points_after == 0 and reload.saved_acquisition_changes == 0)
 local preview_file = assert(io.open(resource .. '/../../tests/fixtures/original-lidar-preview-diagnostic.json', 'rb'))
 local preview = GSA.codec.decode(preview_file:read('*a'))
 preview_file:close()
@@ -530,6 +542,20 @@ for _, lang in ipairs({'en', 'pt'}) do
     contains(4, english and 'not acquisition' or 'não a aquisição')
     contains(5, english and 'does not run a scanner' or 'não aciona um scanner')
 end
+for _, lang in ipairs({'en', 'pt'}) do
+    command('NAVIGATION-MAP', lang, 5)
+    local english = lang == 'en'
+    contains(2, english and 'triangle' or 'triângulo')
+    contains(2, '±1σ')
+    contains(2, english and 'not a confidence ellipse' or 'não uma elipse de confiança')
+    contains(3, tostring(navigation.limits.capacity))
+    contains(3, tostring(1000 / navigation.limits.trail_interval_ms):gsub('%.0$', '') .. ' Hz')
+    contains(3, english and '5.1 through 65.0 s' or '5,1 a 65,0 s')
+    contains(4, english and 'does not stop the sensors' or 'não desliga os sensores')
+    contains(4, english and 'keeps saved observations' or 'mantém as observações salvas')
+    contains(5, english and 'does not start a navigation rig' or 'não inicia o sistema de navegação')
+end
+command('navigation-map', nil, 5); contains(1, 'reading the original city map')
 command('lidar-preview', nil, 5); contains(1, 'what the city preview counts')
 command('lidar-returns', nil, 5); contains(1, returns.article.title['en-US'])
 for _, lang in ipairs({'en', 'pt'}) do
@@ -793,7 +819,7 @@ assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
 for _, args in ipairs({{}, {'drift', 'es'}, {'unknown', 'en'}}) do
     command(args[1], args[2], 4)
     contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note|coverage-note|checks-note|territory-meter')
-    contains(2, 'timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|lidar-preview|gnss-base|dgnss-sky [en|pt]')
+    contains(2, 'timing-note|mentors|radio-original|dmi-zupt|drift|navigation-map|dispatch-phone|lidar-occlusion|lidar-returns|lidar-preview|gnss-base|dgnss-sky [en|pt]')
     contains(3, 'rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note [en|pt]')
     contains(4, 'radio-geodesy-short|radio-multipath|radio-carrier [en|pt]')
 end
@@ -846,3 +872,5 @@ print('GSA_MTA_ORIGINAL_WORKSHOP_VOICES_PASS 4')
 print('GSA_MTA_ORIGINAL_FIELD_DISPATCH_PASS 4')
 
 print('GSA_MTA_GEOPEDIA_LIDAR_PREVIEW_PASS 2')
+
+print('GSA_MTA_ORIGINAL_NAVIGATION_OVERLAY_PASS 2')

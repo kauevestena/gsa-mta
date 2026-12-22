@@ -543,6 +543,8 @@ Use `/gsageopedia dmi-zupt en` or `pt` to read the [original DMI and zero-veloci
 
 Use `/gsageopedia drift en` or `pt` for the [original Geopédia article on trajectory drift](https://github.com/kauevestena/gsa-spec/blob/9f58ba76e0b5c0c4035b175f4d5d0b29f430a3a8/fixtures/geopedia-trajectory-drift/0.1.0/catalog.json). It distinguishes navigation uncertainty from measured error and does not open or approve a survey.
 
+Use `/gsageopedia navigation-map en` or `pt` for the [original navigation display reference](https://github.com/kauevestena/gsa-spec/blob/4e79cf1122fc8cfb3922fbbf661b3880f99adb97/specs/original-navigation-overlay.md). It explains the vehicle marker, estimated trail, uncertainty and hide/reload behavior without creating a live map or changing saved observations.
+
 Use `/gsageopedia dispatch-phone en` or `pt` to read [São Datum’s original dispatch payphone text](https://github.com/kauevestena/gsa-spec/blob/7ad8f9fcfbe35b7c8746f16bc4850d9aa19d7585/fixtures/dispatch-payphone/0.1.0/catalog.json). The archived keys and offers are not live MTA actions.
 
 Use `/gsageopedia lidar-occlusion en` or `pt` for the [original LiDAR field note](https://github.com/kauevestena/gsa-spec/blob/9441cd2fa255d2ccaa761ce809d17911b1c8e8b7/fixtures/geopedia-lidar-occlusion/0.1.0/catalog.json). A different line of sight can fill an observation gap; point density and a rendered preview cannot certify coverage. Reading it does not record a pass or approve a survey.

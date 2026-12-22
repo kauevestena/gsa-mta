@@ -240,6 +240,23 @@ local text = {
             "A atualização não corrige a posição. O texto não registra uma parada no túnel, não libera equipamentos e não aprova o levantamento.",
         },
     },
+    -- Original city map as a reading, not the MTA client overlay.
+    ["navigation-map"] = {
+        en = {
+            "Navigation: reading the original city map",
+            "The triangle is the in-game vehicle; the diamond is the estimate. Its East/North ±1σ axes are model uncertainty, not a confidence ellipse or measured error.",
+            "After initialization, the original diagnostic keeps up to 600 positions at 10 Hz. In the prepared 65 s example, it retains 5.1 through 65.0 s.",
+            "Hiding the trail does not stop the sensors. Reloading clears the diagnostic trail but keeps saved observations.",
+            "This reading does not start a navigation rig, create a live map or approve a survey.",
+        },
+        pt = {
+            "Navegação: leitura do mapa original da cidade",
+            "O triângulo é o veículo no jogo; o losango é a estimativa. Os eixos Leste/Norte de ±1σ são incertezas do modelo, não uma elipse de confiança nem erro medido.",
+            "Após a inicialização, o diagnóstico original mantém até 600 posições a 10 Hz. No exemplo de 65 s, conserva as posições de 5,1 a 65,0 s.",
+            "Ocultar o traçado não desliga os sensores. Recarregar limpa o traçado do diagnóstico, mas mantém as observações salvas.",
+            "Esta leitura não inicia o sistema de navegação, não cria um mapa ao vivo nem aprova um levantamento.",
+        },
+    },
     -- Read-only explanation of the original city tablet; not an MTA scanner.
     ["lidar-preview"] = {
         en = {
@@ -754,7 +771,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
         tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note|coverage-note|checks-note|territory-meter')
-        tell(player, 'Original references: timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|lidar-preview|gnss-base|dgnss-sky [en|pt]')
+        tell(player, 'Original references: timing-note|mentors|radio-original|dmi-zupt|drift|navigation-map|dispatch-phone|lidar-occlusion|lidar-returns|lidar-preview|gnss-base|dgnss-sky [en|pt]')
         tell(player, 'Mount and navigation references: rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note [en|pt]')
         tell(player, 'Original localized station subtitles: radio-geodesy-short|radio-multipath|radio-carrier [en|pt]')
         return
@@ -780,7 +797,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     elseif key == 'relative' then
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
-            or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'dispatch-phone'
+            or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'navigation-map' or key == 'dispatch-phone'
             or key == 'lidar-occlusion' or key == 'lidar-preview' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' or key == 'exposure' or key == 'frame-height-note' or key == 'overlap-note' or key == 'coverage-note' or key == 'checks-note' or key == 'territory-meter' or key == 'dgnss-sky'
             or key == 'radio-geodesy-short' or key == 'radio-multipath' or key == 'radio-carrier' or key == 'workshop-voices' or key == 'field-dispatch' then
         for index = 2, #lines do tell(player, lines[index]) end

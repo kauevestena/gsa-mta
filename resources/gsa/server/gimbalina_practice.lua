@@ -36,15 +36,19 @@ end
 GSA.gimbalinaPractice = {replay = replay}
 
 local lang_for = {en = 'en', ['en-us'] = 'en', pt = 'pt', ['pt-br'] = 'pt'}
-local help = '/gsagimbalina <corn|retreat|office> [en|pt]'
+local help = '/gsagimbalina <corn|retreat|office|subtitle> [en|pt]'
 local words = {
     en = {
+        subtitle = 'Original script subtitle after corn (read-only):',
+        cluck = 'Gimbalina: Steady cluck! Gimbalina stabilized the gimbal and settled optical jitter.',
         banner = 'Prepared practice only. No campaign, inventory or camera changes.',
         corn = 'Corn reduces stress from %d to %d. It is still blocked at %.2f s remaining; moving time counts. Two seconds at rest reduce %d to %d.',
         retreat = 'Rest resets the %.2f s hold to %.2f. Only a fresh %.0f consecutive seconds at maximum stress makes her leave safely.',
         office = 'Waiting or offering corn does not bring her back. The Office returns her unharmed at %d stress and preserves %d recorded retreat(s).',
     },
     pt = {
+        subtitle = 'Legenda do roteiro original após o milho (somente leitura):',
+        cluck = 'Gimbalina: Cocoricó estável! Gimbalina alinhou o cardã e zerou o tremor da câmera.',
         banner = 'Exercício simulado. Não altera campanha, inventário nem câmera.',
         corn = 'O milho baixa o estresse de %d para %d. Ainda faltam %.2f s para poder dar milho; o tempo em movimento conta. Dois segundos de repouso baixam de %d para %d.',
         retreat = 'O repouso zera a contagem de %.2f s (vai a %.2f). Ela só se afasta em segurança após %.0f segundos consecutivos de estresse máximo.',
@@ -60,11 +64,16 @@ addCommandHandler('gsagimbalina', function(player, _, chapter, locale, extra)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
     chapter = chapter and chapter:lower()
     local lang = locale and lang_for[locale:lower()] or (not locale and 'en')
-    if extra or not lang or (chapter ~= 'corn' and chapter ~= 'retreat' and chapter ~= 'office') then
+    if extra or not lang or (chapter ~= 'corn' and chapter ~= 'retreat' and chapter ~= 'office' and chapter ~= 'subtitle') then
         tell(player, help)
         return
     end
     local text = words[lang]
+    if chapter == 'subtitle' then
+        tell(player, text.subtitle)
+        tell(player, text.cluck)
+        return
+    end
     local r = replay(chapter == 'corn' and 'ordinary' or 'retreat')
     tell(player, text.banner)
     if chapter == 'corn' then

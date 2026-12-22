@@ -154,7 +154,7 @@ Use `/gsalandmarkdrill edge`, `short`, or `repeatvisit` with optional `en` or `p
 
 Use `/gsalandmarkdrill first en history` or `/gsalandmarkdrill other pt history` to preview the [original bilingual entries](https://github.com/kauevestena/gsa-spec/blob/53f8e616c30208894c537afd7cfc7133be42e649/fixtures/geopedia-collectible-reading/0.1.0/catalog.json) after an eligible rehearsal. This does not unlock history in live play.
 
-Use `/gsagimbalina corn`, `retreat`, or `office` to read a prepared example of the original companion rules. Add `pt` for Portuguese. The practice does not change the campaign, inventory, or camera.
+Use `/gsagimbalina corn`, `retreat`, or `office` to read a prepared example of the original companion rules. Add `pt` for Portuguese. The practice does not change the campaign, inventory, or camera. Use `/gsagimbalina subtitle en` or `/gsagimbalina subtitle pt` to read the [original corn reaction](https://github.com/kauevestena/gsa-spec/blob/9ef41b30436ba28278b02d07e44d73d0a7bff18a/fixtures/gimbalina-voice/0.1.0/cue.json) privately without running a practice replay.
 
 Use `/gsafleetlooks` or `/gsafleetlooks pt` to read the original fleet’s nine paints, stickers and horns. The Coords amounts are catalog references only. No item can be bought or equipped from this command.
 

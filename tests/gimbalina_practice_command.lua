@@ -1,4 +1,4 @@
-local resource, fixture = assert(arg[1]), assert(arg[2])
+local resource, fixture, voice_fixture = assert(arg[1]), assert(arg[2]), assert(arg[3])
 dofile(resource .. '/core/codec.lua')
 dofile(resource .. '/core/gimbalina_recovery.lua')
 local f = assert(io.open(fixture, 'rb'))
@@ -47,6 +47,23 @@ assert(#writes == 6 and writes[6][1]:find('unharmed at 0 stress', 1, true)
 command(player, 'gsagimbalina', 'unknown')
 command(other, 'gsagimbalina', 'corn', 'bad')
 command(player, 'gsagimbalina', 'office', 'en', 'extra')
-for i = 7, 9 do assert(writes[i][1]:find('/gsagimbalina <corn|retreat|office> [en|pt]', 1, true)) end
+for i = 7, 9 do assert(writes[i][1]:find('/gsagimbalina <corn|retreat|office|subtitle> [en|pt]', 1, true)) end
 assert(#writes == 9)
 print('GSA_MTA_GIMBALINA_PRACTICE_COMMAND_PASS 21')
+local v = assert(io.open(voice_fixture, 'rb'))
+local voice = GSA.codec.decode(v:read('*a'))
+v:close()
+assert(voice.scope == 'read_only_mascot_subtitle' and voice.cue.id == 'npc_gimbalina_calm_cluck')
+assert(voice.cue.speaker_id == 'gimbalina')
+local old_apply = GSA.gimbalinaRecovery.apply
+GSA.gimbalinaRecovery.apply = forbidden
+command(player, 'gsagimbalina', 'subtitle', 'en-us')
+command(other, 'gsagimbalina', 'subtitle', 'pt-br')
+GSA.gimbalinaRecovery.apply = old_apply
+assert(#writes == 13)
+assert(writes[10][2] == player and writes[11][2] == player)
+assert(writes[12][2] == other and writes[13][2] == other)
+assert(writes[10][1]:find('read-only', 1, true) and writes[12][1]:find('somente leitura', 1, true))
+assert(writes[11][1] == '[GSA Reference] Gimbalina: ' .. voice.cue.text['en-US'])
+assert(writes[13][1] == '[GSA Reference] Gimbalina: ' .. voice.cue.text['pt-BR'])
+print('GSA_MTA_GIMBALINA_ORIGINAL_SUBTITLE_PASS 2')

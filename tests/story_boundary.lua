@@ -445,6 +445,48 @@ assert(chat[#chat].message:find('400 Coords, 100 XP, 2 reputation. Unlocked HIST
 assert(writes == 2 and another.account[key] == nil and guest.account[key] == nil)
 assert(player.account['gsa.facade.training.v1'] == 'training' and player.account['gsa.fleet.v1'] == 'fleet')
 
+local drainage_voice_file = assert(io.open(resource .. '/../../tests/fixtures/hist02-original-voices.json', 'rb'))
+local drainage_voices = GSA.codec.decode(drainage_voice_file:read('*a'))
+drainage_voice_file:close()
+assert(drainage_voices.scope == 'original_dialogue_only' and drainage_voices.mission_id == 'HIST-02')
+assert(drainage_voices.source.original_revision == 'bb4b6fc15fde66c893e6b1059a47b3425388e0f4')
+assert(drainage_voices.delivery_gate == 'approved_delivery_committed'
+    and drainage_voices.correction_gate == 'office_review_found_rain_blurred_images'
+    and #drainage_voices.beats == 5)
+local drainage_speakers = {
+    eng_arnaldo = {en = 'Engineer Arnaldo', pt = 'Engenheiro Arnaldo'},
+    dona_clara = {en = 'Dona Clara', pt = 'Dona Clara'},
+    inspetora_bia = {en = 'Inspector Bia', pt = 'Inspetora Bia'},
+}
+local function drainageVoice(index, lang)
+    local row = drainage_voices.beats[index]
+    assert(row.previewable == (index <= 3))
+    return '[GSA Story] ' .. drainage_speakers[row.speaker_id][lang] .. ': ' .. row.text[lang == 'pt' and 'pt-BR' or 'en-US']
+end
+local function drainageOriginalBrief(person, language, stage)
+    local previous, before, saved = #chat, writes, GSA.codec.encode(person.account)
+    commands.gsastory(person, 'gsastory', 'hist-02', 'brief', language)
+    local lang = language or 'en'
+    if stage == 'preview' or stage == 'completed' then
+        assert(#chat == previous + (stage == 'completed' and 6 or 4))
+        for i = 1, 3 do assert(chat[previous+i+1].message == drainageVoice(i, lang)) end
+        if stage == 'completed' then
+            assert(chat[previous+5].message == drainageVoice(5, lang))
+            assert(chat[previous+6].message:find('/gsastoryshop', 1, true))
+        end
+    else
+        assert(#chat == previous+1 and chat[#chat].message:find(stage, 1, true))
+    end
+    for i = previous+1, #chat do
+        assert(chat[i].recipient == person and #chat[i].message < 200 and chat[i].message ~= drainageVoice(4, lang == 'pt' and 'pt' or 'en'))
+    end
+    assert(writes == before and GSA.codec.encode(person.account) == saved)
+end
+drainageOriginalBrief(another, 'pt', 'Deliver HIST-01')
+drainageOriginalBrief(guest, 'en', 'Log in')
+drainageOriginalBrief(reconnected, nil, 'preview')
+drainageOriginalBrief(reconnected, 'pt', 'preview')
+drainageOriginalBrief(reconnected, 'es', 'Usage: /gsastory hist-02 brief')
 local before_drainage_brief = #chat
 local before_drainage_writes = writes
 commands.gsastory(reconnected, 'gsastory', 'hist-02')
@@ -465,6 +507,8 @@ commands.gsastorystart(reconnected, 'gsastorystart', 'hist-02', 'calm')
 assert(chat[#chat].message:find('Accepted HIST-02', 1, true))
 local drainage = Story.load(player, 'HIST-02')
 assert(drainage.variant == 'calm' and drainage.state == 'active' and player.account[key] == hist01_save)
+drainageOriginalBrief(reconnected, 'en', 'preview')
+drainageOriginalBrief(reconnected, 'pt', 'preview')
 assert(Story.start(player, 'ordinary', 'HIST-02') == 'already_started')
 assert(P.deliver(drainage, 'contract_hist_01', true) == 'wrong_contract')
 assert(P.deliver(drainage, 'contract_hist_02', false) == 'qc_failed')
@@ -700,12 +744,37 @@ for index = 2, 11 do
 end
 commands.gsadrainredact(crew)
 local before_rain_rejection, saved_rain_log = writes, crew.account[drainage_survey_key]
-commands.gsadraindeliver(crew)
+local invalid_before = #chat
+commands.gsadraindeliver(crew, 'gsadraindeliver', 'es')
+assert(#chat == invalid_before + 1 and chat[#chat].message:find('Usage: /gsadraindeliver [en|pt]', 1, true))
+assert(writes == before_rain_rejection and crew.account[drainage_survey_key] == saved_rain_log)
+commands.gsadraindeliver(crew, 'gsadraindeliver', 'pt')
+assert(chat[#chat - 2].recipient == crew and chat[#chat - 2].message == drainageVoice(4, 'pt'))
 assert(chat[#chat - 1].recipient == crew and chat[#chat - 1].message:find('At least 80%% of views'))
 assert(chat[#chat].recipient == crew and chat[#chat].message:find(
     '22/28 usable views. Capture at least 2 more usable views', 1, true))
 assert(writes == before_rain_rejection and crew.account[drainage_survey_key] == saved_rain_log
     and P.restore(crew.account[drainage_key]).state == 'active')
+
+do
+    -- Same route and image rejection, with only dry motion blur.
+    local dry = GSA.codec.decode(saved_rain_log)
+    dry.variant, dry.weather_model = 'calm', nil
+    local calm_campaign = GSA.codec.decode(crew.account[drainage_key])
+    calm_campaign.variant, calm_campaign.drainage_calendar = 'calm', nil
+    for i, shot in ipairs(dry.exposures) do
+        shot.wet_at_capture = nil
+        if i >= 3 and i <= 8 then shot.velocity = {50, 0, 0} end
+    end
+    local copy = {x = 152, account = {
+        [key] = settled, [drainage_key] = GSA.codec.encode(calm_campaign),
+        [drainage_survey_key] = GSA.codec.encode(dry)
+    }}
+    local previous, before = #chat, writes
+    commands.gsadraindeliver(copy, 'gsadraindeliver', 'pt')
+    assert(#chat == previous + 2 and chat[#chat-1].message:find('At least 80%% of views'))
+    assert(writes == before and chat[#chat].recipient == copy)
+end
 
 do
     local capped = {x = 152, vx = 1, account = {
@@ -735,12 +804,17 @@ assert(chat[#chat].recipient == crew and chat[#chat].message:find(
 commands.gsadraincapture(crew)
 commands.gsadrainredact(crew)
 fail_write = true
-commands.gsadraindeliver(crew)
-assert(chat[#chat].message:find('Delivery save failed', 1, true))
+local before_failed_commit_reply = #chat
+commands.gsadraindeliver(crew, 'gsadraindeliver', 'pt')
+assert(#chat == before_failed_commit_reply + 1 and chat[#chat].message:find('Delivery save failed', 1, true))
 assert(P.restore(crew.account[drainage_key]).state == 'active')
 fail_write = false
-commands.gsadraindeliver(crew)
+commands.gsadraindeliver(crew, 'gsadraindeliver', 'pt')
+assert(chat[#chat - 1].recipient == crew and chat[#chat - 1].message == drainageVoice(5, 'pt'))
 assert(chat[#chat].message:find('HIST-03 unlocked', 1, true))
+drainageOriginalBrief(crew, 'en', 'completed')
+drainageOriginalBrief(crew, 'pt', 'completed')
+print('GSA_MTA_HIST02_ORIGINAL_VOICES_PASS 5 2')
 local drainage_save = crew.account[drainage_key]
 local drainage_reward = P.view(P.restore(drainage_save))
 assert(drainage_reward.story_coords == 400 and drainage_reward.unlocked[1] == 'HIST-03'

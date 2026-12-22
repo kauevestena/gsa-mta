@@ -1,0 +1,69 @@
+{
+  "version": "0.1.0",
+  "mission_id": "HIST-02",
+  "scope": "original_dialogue_only",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po",
+    "locale_lines": [
+      140,
+      153
+    ],
+    "script": "src/Gsa.Missions/Campaign/Act1ClosureAndFullCampaignScripts.cs"
+  },
+  "correction_gate": "office_review_found_rain_blurred_images",
+  "delivery_gate": "approved_delivery_committed",
+  "beats": [
+    {
+      "id": "proposal",
+      "dialogue_key": "mission.hist_02.beat.proposal",
+      "speaker_id": "eng_arnaldo",
+      "previewable": true,
+      "text": {
+        "en-US": "Locate and photograph 12 blocked storm drains before the afternoon shower rolls in.",
+        "pt-BR": "Localize e fotografe 12 bocas de lobo antes que a chuva da tarde piore a visibilidade."
+      }
+    },
+    {
+      "id": "preparation",
+      "dialogue_key": "mission.hist_02.beat.preparation",
+      "speaker_id": "dona_clara",
+      "previewable": true,
+      "text": {
+        "en-US": "Rain will challenge shutter speed and lens clarity, not trigger an instant mission failure.",
+        "pt-BR": "A chuva anunciada dificulta a exposição e a lente, sem causar falha instantânea fora do prazo."
+      }
+    },
+    {
+      "id": "technical_discovery",
+      "dialogue_key": "mission.hist_02.beat.technical_discovery",
+      "speaker_id": "eng_arnaldo",
+      "previewable": true,
+      "text": {
+        "en-US": "Heavy drops add motion blur and glare—slow down or shorten exposure to preserve usable images.",
+        "pt-BR": "Gotas e velocidade aumentam o arrasto — reduza o ritmo ou ajuste a captura para manter imagens válidas."
+      }
+    },
+    {
+      "id": "setback_or_correction",
+      "dialogue_key": "mission.hist_02.beat.setback_or_correction",
+      "speaker_id": "inspetora_bia",
+      "previewable": false,
+      "text": {
+        "en-US": "Replace rain-blurred shots inside the office recipe before submitting to CQ.",
+        "pt-BR": "Substitua as fotos borradas pela chuva na receita do escritório antes de enviar ao CQ."
+      }
+    },
+    {
+      "id": "delivery_and_consequence",
+      "dialogue_key": "mission.hist_02.beat.delivery_and_consequence",
+      "speaker_id": "eng_arnaldo",
+      "previewable": false,
+      "text": {
+        "en-US": "City Hall approved the drainage survey and unlocked bicycle purchases in the shop.",
+        "pt-BR": "A prefeitura aprovou o levantamento de drenagem e liberou a bicicleta na loja."
+      }
+    }
+  ]
+}

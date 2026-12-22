@@ -383,6 +383,51 @@ facadeOriginalBrief(another, nil, 'preview')
 facadeOriginalBrief(another, 'pt', 'preview')
 facadeOriginalBrief(guest, 'en', 'Log in to save campaign progress.')
 facadeOriginalBrief(another, 'es', 'Usage: /gsastory hist-01 brief [en|pt]')
+do
+    local original_chat = chat
+    chat = {}
+    local file = assert(io.open(resource .. '/../../tests/fixtures/hist01-original-briefing.json', 'rb'))
+    local card = assert(GSA.codec.decode(file:read('*a')))
+    file:close()
+    assert(card.mission == 'HIST-01' and card.scope == 'original_localized_briefing_only')
+    assert(card.original_revision == 'bb4b6fc15fde66c893e6b1059a47b3425388e0f4')
+    local active = P.new('calm', 'HIST-01')
+    assert(P.start(active) == 'started')
+    local active_player = {account = {[key] = GSA.codec.encode(active), ['gsa.fleet.v1'] = 'untouched'}}
+    local broken = {account = {[key] = 'invalid saved state'}}
+    local old_writes = writes
+    for _, person in ipairs({another, active_player}) do
+        local saved = GSA.codec.encode(person.account)
+        for _, row in ipairs({{'en-US'}, {'pt-BR', 'PT'}, {'en-US', 'en'}}) do
+            local first = #chat
+            commands.gsastory(person, 'gsastory', 'hist-01', 'SuMmArY', row[2])
+            local expected = card.locales[row[1]]
+            assert(#chat == first + 3)
+            assert(chat[first + 1].message == '[GSA Story] HIST-01 · ' .. expected.title)
+            assert(chat[first + 2].message == '[GSA Story] ' .. expected.summary)
+            assert(chat[first + 3].message:find(row[2] == 'PT' and 'não inicia' or 'does not start', 1, true))
+            for i = first + 1, #chat do assert(chat[i].recipient == person and #chat[i].message < 200) end
+        end
+        assert(GSA.codec.encode(person.account) == saved and writes == old_writes)
+    end
+    for _, row in ipairs({
+        {another, 'es', 'Usage: /gsastory hist-01 summary [en|pt]'},
+        {guest, 'pt', 'Log in'},
+        {broken, 'en', 'Campaign save could not be loaded.'},
+    }) do
+        local first, saved = #chat, GSA.codec.encode(row[1].account)
+        commands.gsastory(row[1], 'gsastory', 'hist-01', 'summary', row[2])
+        assert(#chat == first + 1 and chat[#chat].recipient == row[1])
+        assert(chat[#chat].message:find(row[3], 1, true))
+        assert(GSA.codec.encode(row[1].account) == saved and writes == old_writes)
+    end
+    local first = #chat
+    commands.gsastory(false, 'gsastory', 'hist-01', 'summary', 'pt')
+    assert(#chat == first and writes == old_writes)
+    chat = original_chat
+    print('GSA_MTA_ORIGINAL_COMMERCE_BRIEFING_PASS 2')
+end
+
 assert(Story.deliver(player, 'contract_hist_01', report) == 'not_started')
 assert(writes == 0)
 

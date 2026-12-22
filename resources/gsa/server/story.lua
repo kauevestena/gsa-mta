@@ -654,20 +654,36 @@ local sidewalk_original_brief = {
     },
 }
 
+local facade_original_summary = {
+    en = {
+        title = "Commerce Street facades",
+        summary = "Capture all 20 commerce street facades with the handcart, offload atomically, apply privacy masks, fix QC rework, and deliver.",
+        notice = "Original briefing only. Reading does not start or deliver the survey.",
+    },
+    pt = {
+        title = "Fachadas da Rua do Comércio",
+        summary = "Capturar todas as 20 fachadas da Rua do Comércio com o carrinho, descarregar em segurança, aplicar máscaras de privacidade, corrigir no CQ e entregar.",
+        notice = "Apenas briefing original. A leitura não inicia nem entrega o levantamento.",
+    },
+}
+
+local read_only_summaries = {["HIST-01"] = facade_original_summary, ["HIST-03"] = sidewalk_original_brief}
+
 local read_only_briefings = {["HIST-05"] = bus_original_brief, ["HIST-10"] = works_original_brief, ["HIST-11"] = final_original_brief}
 
 addCommandHandler('gsastory', function(player, _, argument, action, language)
     local mission = argument and argument:upper()
-    local sidewalk_summary = mission == 'HIST-03' and action and action:lower() == 'summary'
-    local localized = sidewalk_summary and sidewalk_original_brief or read_only_briefings[mission]
-    local read_action = sidewalk_summary and 'summary' or 'brief'
-    if localized and action and action:lower() == read_action then
+    local read_action = action and action:lower()
+    local localized = read_action == 'summary' and read_only_summaries[mission]
+        or read_action == 'brief' and read_only_briefings[mission]
+    if localized then
         if not isElement(player) or getElementType(player) ~= 'player' then return end
-        if sidewalk_summary then
+        if read_action == 'summary' then
             local campaign, _, reason = Story.load(player, mission)
             if not campaign then
                 if reason ~= 'player_required' then
-                    tell(player, followups[mission].messages[reason] or messages[reason])
+                    local followup = followups[mission]
+                    tell(player, (followup and followup.messages[reason]) or messages[reason])
                 end
                 return
             end

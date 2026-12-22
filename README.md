@@ -82,6 +82,8 @@ The internal bundle contains synthetic thumbnails, with no GTA screen or player 
 
 Read the [original Commerce Street dialogue](https://github.com/kauevestena/gsa-spec/blob/27203b7909239229b739f7b14f62b4d6f57eaa9e/fixtures/hist-01-original-voices/0.1.0/catalog.json) with `/gsastory hist-01 brief en` or `pt`. Three lines cover the commission, cart setup and independent checks. The last line appears only after approved delivery is saved; actual rework feedback still names the specific problem. Reading the briefing does not start or settle the job, write saves or reveal checkpoint locations.
 
+Use `/gsastory hist-01 summary en` or `/gsastory hist-01 summary pt` for the [original Commerce Street title and summary](https://github.com/kauevestena/gsa-spec/blob/1ecbfd174659fb0dcddfa92ddd6108073e1217df/fixtures/hist-01-original-briefing/0.1.0/card.json). This reference does not start or deliver the survey. The existing `brief` command still shows dialogue with the original delivery gate.
+
 ## HIST-02 Lost storm drains
 
 Use `/gsastory hist-02 brief en` or `pt` for the [original City Hall dialogue](https://github.com/kauevestena/gsa-spec/blob/ce6029dbe6cf89b38a48686592e7a643f8b880b0/fixtures/hist-02-original-voices/0.1.0/catalog.json). Previewing it does not accept the job. `/gsadraindeliver [en|pt]` adds Bia's original correction only if Office rejects image usability and the stored evidence includes rain blur. Arnaldo's outcome follows committed approval, not a preview or failed save. This changes no weather timing, quality rules, rewards, or vehicle ownership.

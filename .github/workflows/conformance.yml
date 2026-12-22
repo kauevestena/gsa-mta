@@ -268,6 +268,7 @@ jobs:
           echo "655be5c9d7ae690aa21037b83ede9f5cdbb43ce79566fd309f44dfdc5cf622af  tests/fixtures/hist11-original-briefing.json" | sha256sum --check
           echo "1243ecba2f143c9029490b746e6da7305fc6891f8f32c34ed4ed6048e81b6779  tests/fixtures/hist10-original-briefing.json" | sha256sum --check
           echo "7abb3446452de1215d78d14b587538fa8a0016bf53c0a03fd91f5249dafa2aa9  tests/fixtures/hist03-original-briefing.json" | sha256sum --check
+          echo "7b3ed25166b1feaebe29d46e1f8d614ceae89970eb034d0b6ef0de6d20b1c68c  tests/fixtures/hist01-original-briefing.json" | sha256sum --check
           python tools/conformance.py --spec shared-spec --lua ${{ matrix.lua }} \
           --landmark-catalog shared-lore/fixtures/survey-landmark-catalog/0.1.0/catalog.json \
           --output results.json

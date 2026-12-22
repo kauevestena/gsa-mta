@@ -93,6 +93,11 @@ local gnss_base = GSA.codec.decode(base_file:read('*a'))
 base_file:close()
 assert(gnss_base.id == 'geopedia.base_rtk_ppk' and gnss_base.scope == 'original_reference_not_mission_gate')
 assert(gnss_base.source.original_revision == news.original_revision)
+local overlap_note_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-overlap.json', 'rb'))
+local overlap_note = GSA.codec.decode(overlap_note_file:read('*a'))
+overlap_note_file:close()
+assert(overlap_note.id == 'geopedia.overlap' and overlap_note.scope == 'original_reference_not_mission_gate')
+assert(overlap_note.source.original_revision == news.original_revision)
 local frame_note_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-height-frame.json', 'rb'))
 local frame_note = GSA.codec.decode(frame_note_file:read('*a'))
 frame_note_file:close()
@@ -573,13 +578,31 @@ for _, lang in ipairs({'en', 'pt'}) do
 end
 command('frame-height-note', nil, 9); contains(1, frame_note.articles.datum_projection.title['en-US'])
 
+for _, lang in ipairs({'en', 'pt'}) do
+    local loc = lang == 'en' and 'en-US' or 'pt-BR'
+    command('OVERLAP-NOTE', lang, 7)
+    for i, field in ipairs({'title', 'example', 'unit_effect', 'model_limit'}) do
+        assert(chat[i] == '[GSA Geopédia] ' .. overlap_note.article[field][loc])
+    end
+    local outcomes = overlap_note.teaching_example.cases
+    assert(outcomes[1].has_sufficient_geometry and outcomes[1].intersection_m2/outcomes[1].larger_footprint_m2 == outcomes[1].reported_overlap)
+    contains(5, ('%d m²'):format(outcomes[1].intersection_m2))
+    contains(5, ('%d m²'):format(outcomes[1].larger_footprint_m2))
+    contains(5, ('%d%%'):format(outcomes[1].reported_overlap * 100))
+    assert(outcomes[2].has_sufficient_geometry and outcomes[2].reported_overlap == 0 and not outcomes[3].has_sufficient_geometry)
+    assert(outcomes[3].reported_overlap == GSA.codec.null)
+    contains(6, '0%')
+    contains(6, lang == 'en' and 'insufficient geometry' or 'falta geometria')
+end
+command('overlap-note', nil, 7); contains(1, overlap_note.article.title['en-US'])
+
 
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
 for _, args in ipairs({{}, {'drift', 'es'}, {'unknown', 'en'}}) do
     command(args[1], args[2], 3)
     contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note')
     contains(2, 'timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base [en|pt]')
-    contains(3, 'rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure [en|pt]')
+    contains(3, 'rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note [en|pt]')
 end
 chat = {}
 handler(false,'gsageopedia','frame')
@@ -617,3 +640,4 @@ print('GSA_MTA_GEOPEDIA_RMSE_PASS 2')
 print('GSA_MTA_GEOPEDIA_PRIVACY_PASS 2')
 print('GSA_MTA_GEOPEDIA_EXPOSURE_PASS 2')
 print('GSA_MTA_GEOPEDIA_HEIGHT_FRAME_PASS 2')
+print('GSA_MTA_GEOPEDIA_OVERLAP_NOTE_PASS 2')

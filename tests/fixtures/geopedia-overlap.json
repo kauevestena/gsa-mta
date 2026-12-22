@@ -1,0 +1,105 @@
+{
+  "version": "0.1.0",
+  "id": "geopedia.overlap",
+  "scope": "original_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po",
+    "locale_lines": [
+      398,
+      408
+    ],
+    "geometry": "src/Gsa.Core/Sensors/Camera/EnvironmentalCameraAndOverlap.cs",
+    "geometry_lines": [
+      168,
+      193
+    ]
+  },
+  "article": {
+    "title": {
+      "en-US": "Consecutive Frame Overlap",
+      "pt-BR": "Sobreposição Entre Quadros Consecutivos"
+    },
+    "example": {
+      "en-US": "Cruising fast on a scooter spaces consecutive footprints farther apart, dropping below 60% overlap.",
+      "pt-BR": "Velocidade elevada na motoneta afasta quadros consecutivos e reduz a sobreposição abaixo de 60%."
+    },
+    "unit_effect": {
+      "en-US": "Ratio (0-1) of consecutive footprint intersection on the target support plane.",
+      "pt-BR": "Razão (0-1) da interseção de footprints no plano de apoio alvo."
+    },
+    "model_limit": {
+      "en-US": "Planar nominal-distance approximation; missing plane geometry fails explicitly rather than assuming 100% overlap.",
+      "pt-BR": "Aproximação planar na distância nominal; falta de geometria falha explicitamente sem assumir 100%."
+    }
+  },
+  "teaching_example": {
+    "scope": "synthetic_support_rectangles_not_mission_gate",
+    "box_order": [
+      "min_e_m",
+      "min_n_m",
+      "max_e_m",
+      "max_n_m"
+    ],
+    "denominator": "larger_footprint_area",
+    "scooter_example_minimum": 0.6,
+    "cases": [
+      {
+        "id": "unequal_footprints",
+        "first_m": [
+          0,
+          0,
+          12,
+          2
+        ],
+        "second_m": [
+          6,
+          0,
+          14,
+          2
+        ],
+        "intersection_m2": 12,
+        "larger_footprint_m2": 24,
+        "has_sufficient_geometry": true,
+        "reported_overlap": 0.5,
+        "meets_example_minimum": false
+      },
+      {
+        "id": "disjoint_footprints",
+        "first_m": [
+          0,
+          0,
+          12,
+          2
+        ],
+        "second_m": [
+          13,
+          0,
+          21,
+          2
+        ],
+        "intersection_m2": 0,
+        "larger_footprint_m2": 24,
+        "has_sufficient_geometry": true,
+        "reported_overlap": 0.0,
+        "meets_example_minimum": false
+      },
+      {
+        "id": "missing_footprint",
+        "first_m": [
+          0,
+          0,
+          12,
+          2
+        ],
+        "second_m": null,
+        "intersection_m2": null,
+        "larger_footprint_m2": null,
+        "has_sufficient_geometry": false,
+        "reported_overlap": null,
+        "meets_example_minimum": false
+      }
+    ]
+  }
+}

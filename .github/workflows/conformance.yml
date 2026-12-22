@@ -286,9 +286,11 @@ jobs:
       - run: >-
           ${{ matrix.lua }} tests/fleet_cosmetic_reference.lua resources/gsa
           shared-fleet-cosmetics/fixtures/fleet-cosmetic-catalog/0.1.0/catalog.json
+      - run: echo "1a5d9046684305573ba7c77ae3e6fadec24fe87ebd1f4a1a4af646cbd395b964  tests/fixtures/gimbalina-voice.json" | sha256sum --check
       - run: >-
           ${{ matrix.lua }} tests/gimbalina_practice_command.lua resources/gsa
           shared-gimbalina-recovery/fixtures/gimbalina-recovery/0.1.0/cases.json
+          tests/fixtures/gimbalina-voice.json
       - run: >-
           ${{ matrix.lua }} tests/projection_card_command.lua resources/gsa
           shared-lore/fixtures/projection-card-catalog/0.1.0/catalog.json

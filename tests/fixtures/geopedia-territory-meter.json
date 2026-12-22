@@ -1,0 +1,99 @@
+{
+  "version": "0.1.0",
+  "id": "geopedia.territory_attention",
+  "scope": "original_read_only_meter_reference",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po",
+    "locale_lines": [
+      1490,
+      1500
+    ],
+    "tracker": "src/Gsa.Core/Traffic/FactionsAndTerritoryAttention.cs"
+  },
+  "article": {
+    "title": {
+      "en-US": "Territory attention",
+      "pt-BR": "Atenção territorial"
+    },
+    "example": {
+      "en-US": "Active capture attracts attention in a zone; disguise and Calm City change the response. The map shows values from each territory tracker.",
+      "pt-BR": "Captura ativa chama atenção na zona; disfarce e Cidade calma alteram a resposta. O mapa mostra valores do rastreador de cada território."
+    },
+    "unit_effect": {
+      "en-US": "Score from 0 to 100; levels change at 20, 40, 60, 80 and 100. Actions have a minimum 30 s cooldown and at least 3 s warning.",
+      "pt-BR": "Pontuação de 0 a 100; os níveis mudam em 20, 40, 60, 80 e 100. Ações têm intervalo mínimo de 30 s e aviso de pelo menos 3 s."
+    },
+    "model_limit": {
+      "en-US": "Score is not an action in progress. Calm City or a calm contract suppresses hostile actions even if recorded attention remains.",
+      "pt-BR": "Pontuação não é ameaça em execução. Cidade calma ou contrato tranquilo suprime ações hostis mesmo que reste atenção registrada."
+    }
+  },
+  "teaching_example": {
+    "scope": "original_display_vs_pending_activity_only",
+    "level_boundaries": [
+      20,
+      40,
+      60,
+      80,
+      100
+    ],
+    "meter_cases": [
+      {
+        "score": 19.99,
+        "level": 0
+      },
+      {
+        "score": 20,
+        "level": 1
+      },
+      {
+        "score": 39.99,
+        "level": 1
+      },
+      {
+        "score": 40,
+        "level": 2
+      },
+      {
+        "score": 59.99,
+        "level": 2
+      },
+      {
+        "score": 60,
+        "level": 3
+      },
+      {
+        "score": 79.99,
+        "level": 3
+      },
+      {
+        "score": 80,
+        "level": 4
+      },
+      {
+        "score": 99.99,
+        "level": 4
+      },
+      {
+        "score": 100,
+        "level": 5
+      }
+    ],
+    "calm_pair": [
+      {
+        "calm": false,
+        "recorded_score": 60,
+        "displayed_level": 3,
+        "interruption": "undetermined_from_the_meter"
+      },
+      {
+        "calm": true,
+        "recorded_score": 60,
+        "displayed_level": 3,
+        "interruption": "suppressed"
+      }
+    ]
+  }
+}

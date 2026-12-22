@@ -93,6 +93,11 @@ local gnss_base = GSA.codec.decode(base_file:read('*a'))
 base_file:close()
 assert(gnss_base.id == 'geopedia.base_rtk_ppk' and gnss_base.scope == 'original_reference_not_mission_gate')
 assert(gnss_base.source.original_revision == news.original_revision)
+local territory_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-territory-meter.json', 'rb'))
+local territory_note = GSA.codec.decode(territory_file:read('*a'))
+territory_file:close()
+assert(territory_note.id == 'geopedia.territory_attention' and territory_note.scope == 'original_read_only_meter_reference')
+assert(territory_note.source.original_revision == news.original_revision)
 local check_note_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-control-check.json', 'rb'))
 local check_note = GSA.codec.decode(check_note_file:read('*a'))
 check_note_file:close()
@@ -644,10 +649,28 @@ for _, lang in ipairs({'en', 'pt'}) do
 end
 command('checks-note', nil, 6); contains(1, check_note.article.title['en-US'])
 
+for _, lang in ipairs({'en', 'pt'}) do
+    local locale = lang == 'en' and 'en-US' or 'pt-BR'
+    command('TERRITORY-METER', lang, 6)
+    for i, field in ipairs({'title', 'example', 'unit_effect', 'model_limit'}) do
+        assert(chat[i] == '[GSA Geopédia] ' .. territory_note.article[field][locale])
+    end
+    local witness = territory_note.teaching_example
+    assert(witness.scope == 'original_display_vs_pending_activity_only')
+    assert(witness.meter_cases[5].score == 59.99 and witness.meter_cases[5].level == 2)
+    assert(witness.meter_cases[6].score == 60 and witness.meter_cases[6].level == 3)
+    local normal, calm = witness.calm_pair[1], witness.calm_pair[2]
+    assert(not normal.calm and calm.calm and normal.recorded_score == calm.recorded_score)
+    assert(normal.displayed_level == calm.displayed_level and calm.interruption == 'suppressed')
+    contains(5, lang == 'en' and '59.99 is level 2' or '59,99 fica no nível 2')
+    contains(6, lang == 'en' and 'Neither the meter nor this reading supplies survey permission' or 'não concedem permissão de levantamento')
+end
+command('territory-meter', nil, 6); contains(1, territory_note.article.title['en-US'])
+
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
 for _, args in ipairs({{}, {'drift', 'es'}, {'unknown', 'en'}}) do
     command(args[1], args[2], 3)
-    contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note|coverage-note|checks-note')
+    contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note|coverage-note|checks-note|territory-meter')
     contains(2, 'timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base [en|pt]')
     contains(3, 'rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note [en|pt]')
 end
@@ -690,3 +713,4 @@ print('GSA_MTA_GEOPEDIA_HEIGHT_FRAME_PASS 2')
 print('GSA_MTA_GEOPEDIA_OVERLAP_NOTE_PASS 2')
 print('GSA_MTA_GEOPEDIA_COVERAGE_NOTE_PASS 2')
 print('GSA_MTA_GEOPEDIA_CHECKS_NOTE_PASS 2')
+print('GSA_MTA_GEOPEDIA_TERRITORY_METER_PASS 2')

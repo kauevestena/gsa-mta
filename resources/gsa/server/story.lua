@@ -679,8 +679,23 @@ local drainage_original_summary = {
         notice = "Apenas briefing original. A leitura não inicia a chuva, não aceita o trabalho nem concede a bicicleta.",
     },
 }
+local serra_original_summary = {
+    en = {
+        title = "Grilleiros in the Rearview",
+        subtitle = "Serra Boundary Survey",
+        summary = "Detect displaced boundary monuments across Serra while handling rival territory attention.",
+        notice = "Original reference only. HIST-09 is not playable in MTA.",
+    },
+    pt = {
+        title = "Grileiros no Retrovisor",
+        subtitle = "Levantamento de limites na Serra",
+        summary = "Identifique marcos deslocados na Serra sob pressão das facções.",
+        notice = "Apenas referência original. O HIST-09 ainda não é jogável no MTA.",
+    },
+}
 local read_only_summaries = {
     ["HIST-01"] = facade_original_summary, ["HIST-02"] = drainage_original_summary, ["HIST-03"] = sidewalk_original_brief,
+    ["HIST-09"] = serra_original_summary,
 }
 
 local read_only_briefings = {["HIST-05"] = bus_original_brief, ["HIST-10"] = works_original_brief, ["HIST-11"] = final_original_brief}
@@ -692,7 +707,7 @@ addCommandHandler('gsastory', function(player, _, argument, action, language)
         or read_action == 'brief' and read_only_briefings[mission]
     if localized then
         if not isElement(player) or getElementType(player) ~= 'player' then return end
-        if read_action == 'summary' then
+        if read_action == 'summary' and keys[mission] then
             local campaign, _, reason = Story.load(player, mission)
             if not campaign then
                 if reason ~= 'player_required' then
@@ -707,7 +722,8 @@ addCommandHandler('gsastory', function(player, _, argument, action, language)
             tell(player, 'Usage: /gsastory ' .. mission:lower() .. ' ' .. read_action .. ' [en|pt]')
             return
         end
-        tell(player, mission .. ' · ' .. brief.title)
+        local label = brief.subtitle and (brief.title .. ' · ' .. brief.subtitle) or brief.title
+        tell(player, mission .. ' · ' .. label)
         tell(player, brief.summary)
         tell(player, brief.notice)
         return

@@ -52,6 +52,43 @@ local drainage_key = 'gsa.story.hist02.v1'
 do
     local saved_chat = chat
     chat = {}
+    local file = assert(io.open(resource .. '/../../tests/fixtures/hist09-original-briefing.json', 'rb'))
+    local card = assert(GSA.codec.decode(file:read('*a')))
+    file:close()
+    assert(card.mission == 'HIST-09' and card.scope == 'original_localized_briefing_only')
+    assert(card.original_revision == 'bb4b6fc15fde66c893e6b1059a47b3425388e0f4')
+    local old_writes = writes
+    for _, person in ipairs({player, guest}) do
+        local snapshot = GSA.codec.encode(person.account)
+        for _, item in ipairs({{'en-US'}, {'pt-BR', 'PT'}, {'en-US', 'en'}}) do
+            local first = #chat
+            commands.gsastory(person, 'gsastory', 'HIST-09', 'SuMmArY', item[2])
+            local authored = card.locales[item[1]]
+            assert(#chat == first + 3)
+            assert(chat[first + 1].message == '[GSA Story] HIST-09 · ' .. authored.title .. ' · ' .. authored.survey_subtitle)
+            assert(chat[first + 2].message == '[GSA Story] ' .. authored.summary)
+            assert(chat[first + 3].message:find(item[2] == 'PT' and 'não é jogável' or 'not playable', 1, true))
+            for i = first + 1, #chat do assert(chat[i].recipient == person and #chat[i].message < 200) end
+        end
+        local first = #chat
+        commands.gsastory(person, 'gsastory', 'hist-09', 'summary', 'es')
+        assert(#chat == first + 1 and chat[#chat].recipient == person
+            and chat[#chat].message == '[GSA Story] Usage: /gsastory hist-09 summary [en|pt]')
+        commands.gsastorystart(person, 'gsastorystart', 'hist-09', 'ordinary')
+        assert(#chat == first + 2 and chat[#chat].recipient == person
+            and chat[#chat].message == '[GSA Story] HIST-09: Grilleiros in the Rearview · Serra Boundary Survey is not playable in MTA yet.')
+        assert(GSA.codec.encode(person.account) == snapshot and writes == old_writes)
+    end
+    local first = #chat
+    commands.gsastory(false, 'gsastory', 'hist-09', 'summary', 'pt')
+    assert(#chat == first and writes == old_writes)
+    chat = saved_chat
+    print('GSA_MTA_ORIGINAL_SERRA_BRIEFING_PASS 2')
+end
+
+do
+    local saved_chat = chat
+    chat = {}
     local file = assert(io.open(resource .. '/../../tests/fixtures/hist02-original-briefing.json', 'rb'))
     local brief = assert(GSA.codec.decode(file:read('*a')))
     file:close()

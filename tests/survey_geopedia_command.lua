@@ -108,6 +108,21 @@ local lidar = GSA.codec.decode(lidar_file:read('*a'))
 lidar_file:close()
 assert(lidar.id == 'geopedia.lidar_occlusion' and lidar.scope == 'original_reference_not_mission_gate')
 assert(lidar.source.original_revision == news.original_revision)
+local preview_file = assert(io.open(resource .. '/../../tests/fixtures/original-lidar-preview-diagnostic.json', 'rb'))
+local preview = GSA.codec.decode(preview_file:read('*a'))
+preview_file:close()
+assert(preview.scope == 'original_city_display_preview_not_scientific_acquisition'
+    and preview.original_revision == news.original_revision and preview.display_capacity_points == 18000)
+for _, row in ipairs(preview.profiles) do
+    local per_channel = row.azimuths_per_scan * row.scan_hz
+    assert(row.total_channels * per_channel == row.nominal_primary_rays_s)
+    assert(math.ceil(row.total_channels / row.preview_channel_step) * per_channel == row.scheduled_preview_primary_rays_s)
+end
+for _, pair in ipairs(preview.witnesses) do
+    assert(pair.before.cloud_visible ~= pair.after.cloud_visible
+        and pair.before.acquisition_enabled == pair.after.acquisition_enabled
+        and pair.before.buffered_display_points == pair.after.buffered_display_points)
+end
 local returns_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-lidar-returns.json', 'rb'))
 local returns = GSA.codec.decode(returns_file:read('*a'))
 returns_file:close()
@@ -499,6 +514,23 @@ for _, lang in ipairs({'en', 'pt'}) do
     end
     contains(5, lang == 'en' and 'does not record a scan' or 'não registra uma varredura')
 end
+for _, lang in ipairs({'en', 'pt'}) do
+    command('LIDAR-PREVIEW', lang, 5)
+    local english = lang == 'en'
+    local function grouped(n)
+        local part = tostring(n)
+        return part:sub(1, -4) .. (english and ',' or '.') .. part:sub(-3)
+    end
+    for _, row in ipairs(preview.profiles) do
+        contains(2, 'L' .. row.grade .. ' ' .. grouped(row.nominal_primary_rays_s)
+            .. ' / ' .. grouped(row.scheduled_preview_primary_rays_s))
+    end
+    contains(3, english and '8 of 32 channels' or '8 de 32 canais')
+    contains(4, grouped(preview.display_capacity_points))
+    contains(4, english and 'not acquisition' or 'não a aquisição')
+    contains(5, english and 'does not run a scanner' or 'não aciona um scanner')
+end
+command('lidar-preview', nil, 5); contains(1, 'what the city preview counts')
 command('lidar-returns', nil, 5); contains(1, returns.article.title['en-US'])
 for _, lang in ipairs({'en', 'pt'}) do
     local locale = lang == 'en' and 'en-US' or 'pt-BR'
@@ -761,7 +793,7 @@ assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
 for _, args in ipairs({{}, {'drift', 'es'}, {'unknown', 'en'}}) do
     command(args[1], args[2], 4)
     contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note|coverage-note|checks-note|territory-meter')
-    contains(2, 'timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base|dgnss-sky [en|pt]')
+    contains(2, 'timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|lidar-preview|gnss-base|dgnss-sky [en|pt]')
     contains(3, 'rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note [en|pt]')
     contains(4, 'radio-geodesy-short|radio-multipath|radio-carrier [en|pt]')
 end
@@ -812,3 +844,5 @@ print('GSA_MTA_ORIGINAL_TEST_TRACK_PASS 2')
 print('GSA_MTA_ORIGINAL_WORKSHOP_VOICES_PASS 4')
 
 print('GSA_MTA_ORIGINAL_FIELD_DISPATCH_PASS 4')
+
+print('GSA_MTA_GEOPEDIA_LIDAR_PREVIEW_PASS 2')

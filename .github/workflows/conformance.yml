@@ -318,10 +318,11 @@ jobs:
       - run: ${{ matrix.lua }} tests/parking_practice_boundary.lua resources/gsa tests/fixtures/original-parking-offers.json
       - run: echo "28f2830842a1e2d0ea73b0b28840aa1c368b8640604b9017aa1284cdb0d9ab83  tests/fixtures/original-bicycle-dog.json" | sha256sum --check
       - run: ${{ matrix.lua }} tests/bicycle_dog_practice_boundary.lua resources/gsa tests/fixtures/original-bicycle-dog.json
-      - run: >-
-          ${{ matrix.lua }} tests/survey_geopedia_command.lua resources/gsa
-          shared-lore/specs/geopedia-survey-reference.md story-image-results.json shared-lore/specs/gameplay.md
-          shared-park-sprint/specs/gimbalina-park-sprint.md
+      - run: |
+          echo "163638dba6740f34e96c0a992d0add1b71e9f37adb82b8704dd83de7c490ee18  tests/fixtures/original-lidar-preview-diagnostic.json" | sha256sum --check
+          ${{ matrix.lua }} tests/survey_geopedia_command.lua resources/gsa \
+            shared-lore/specs/geopedia-survey-reference.md story-image-results.json shared-lore/specs/gameplay.md \
+            shared-park-sprint/specs/gimbalina-park-sprint.md
       - run: >-
           ${{ matrix.lua }} tests/park_sprint_replay.lua resources/gsa
           shared-park-sprint-replay/fixtures/park-sprint-replay/0.1.0/cases.json

@@ -551,6 +551,8 @@ Use `/gsageopedia camera-bench en` or `pt` for the [original bilingual camera-ca
 
 Use `/gsageopedia lidar-returns en` or `pt` for the [original bilingual LiDAR multiple-returns lesson](https://github.com/kauevestena/gsa-spec/blob/51cd9214548976a5b76fb6892a21ac54dd0700eb/fixtures/geopedia-lidar-returns/0.1.0/catalog.json). It illustrates how one pulse can record two vegetation surfaces and the ground, without running a scanner or certifying a point cloud.
 
+Use `/gsageopedia lidar-preview en` or `pt` for the [original city tablet diagnostic](https://github.com/kauevestena/gsa-spec/blob/cd0e28f260317f8e15251ac35e2f8927906320d6/specs/original-lidar-preview-diagnostic.md). It distinguishes scheduled primary rays from retained preview points. The command does not start acquisition, adjust calibration, calculate density, or change approval.
+
 Use `/gsageopedia gnss-base en` or `pt` for the [original Base, DGNSS, RTK and PPK reference](https://github.com/kauevestena/gsa-spec/blob/bd9740c57836a935c9788ad9cc6d739f41b11048/fixtures/geopedia-base-rtk-ppk/0.1.0/catalog.json). The shared timer is described separately; reading the lesson does not install a base or enable live GNSS.
 
 Use `/gsageopedia lever-arm en` or `pt` for the [original bilingual lever-arm lesson](https://github.com/kauevestena/gsa-spec/blob/c78bfb4c3541291ce0b959bcd88c0e09107ab202/fixtures/geopedia-lever-arm/0.1.0/catalog.json). In the worked example, a turn rotates the map direction of the error without changing its size. It does not adjust the physical or estimated mount.

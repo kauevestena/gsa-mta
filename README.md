@@ -172,6 +172,8 @@ Use `/gsaeggpractice closure`, `reload`, or `nextday` (optional `en` or `pt`) to
 
 ## Bus Corridor clock check (training only)
 
+Use `/gsastory hist-05 brief en` or `/gsastory hist-05 brief pt` for the original localized title and summary. The briefing does not start the mission, change the game clock, or unlock the Kombi.
+
 Both Lua test lanes replay the [12 shared original bus-lane cases](https://github.com/kauevestena/gsa-spec/blob/848ebd403ed6abc6d92a82b1d4cfeb1be44d9ee8/fixtures/hist-05-lane-window/0.1.0/cases.json). They cover the 10:00/16:00 boundaries, entry versus exit, sandbox's movement-only bypass and the next day's clock. This offline check covers only lane position and time, not live MTA play or mission credit.
 
 After Act 1, `/gsastory hist-05` gives the next practice step based on the verified car quote and your career balance: paid City Hall work, purchase review, or deployment of a wagon you already own. Reading the briefing spends nothing and cannot start the mission. The [original campaign voices](https://github.com/kauevestena/gsa-spec/blob/69fe75a6553b2f6274f54890605ebaaf3d65aa6d/specs/progression.md#hist-05--bus-corridor--adaptation-handoff-proposed) guide the briefing; Mestre Bastos speaks for the commission, while City Hall remains the client.

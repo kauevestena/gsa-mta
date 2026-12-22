@@ -1,0 +1,56 @@
+{
+  "version": "0.1.0",
+  "id": "geopedia.exposure_blur",
+  "scope": "original_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po",
+    "locale_lines": [
+      410,
+      420
+    ],
+    "camera": "src/Gsa.Core/Sensors/Camera/CameraExposureMetrics.cs"
+  },
+  "article": {
+    "title": {
+      "en-US": "Exposure, Motion Blur, Glare & Rolling Shutter",
+      "pt-BR": "Exposição, Arrasto, Ofuscamento e Rolling Shutter"
+    },
+    "example": {
+      "en-US": "Dim dusk streets lengthen exposure, smearing signs when moving fast or facing low sunlight.",
+      "pt-BR": "Ruas noturnas exigem maior tempo de exposição, ampliando arrasto em movimento rápido ou contra o sol."
+    },
+    "unit_effect": {
+      "en-US": "Pixel displacement and clipping flags driven by physical camera exposure, readout time, and speed.",
+      "pt-BR": "Deslocamento em pixels e saturação calculados pela exposição, tempo de leitura e velocidade."
+    },
+    "model_limit": {
+      "en-US": "Single-frame integrated smear and glare model rather than full photon-by-photon sensor raytracing.",
+      "pt-BR": "Modelo integrado por quadro sem traçado espectral fóton a fóton."
+    }
+  },
+  "teaching_example": {
+    "scope": "shared_facade_translational_blur_excerpt",
+    "fixture": "mms-facade/0.3.0",
+    "target": "facade-b",
+    "fx_px": 160,
+    "forward_range_m": 12,
+    "exposure_s": 0.008,
+    "blur_cap_px": 2,
+    "cases": [
+      {
+        "probe": "blurred-pass",
+        "eastward_mps": 30,
+        "expected_blur_px": 3.2,
+        "passes_blur_gate": false
+      },
+      {
+        "probe": "recollection",
+        "eastward_mps": 3,
+        "expected_blur_px": 0.32,
+        "passes_blur_gate": true
+      }
+    ]
+  }
+}

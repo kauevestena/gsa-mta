@@ -93,6 +93,11 @@ local gnss_base = GSA.codec.decode(base_file:read('*a'))
 base_file:close()
 assert(gnss_base.id == 'geopedia.base_rtk_ppk' and gnss_base.scope == 'original_reference_not_mission_gate')
 assert(gnss_base.source.original_revision == news.original_revision)
+local exposure_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-exposure.json', 'rb'))
+local exposure = GSA.codec.decode(exposure_file:read('*a'))
+exposure_file:close()
+assert(exposure.id == 'geopedia.exposure_blur' and exposure.scope == 'original_reference_not_mission_gate')
+assert(exposure.source.original_revision == news.original_revision)
 local privacy_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-privacy.json', 'rb'))
 local privacy = GSA.codec.decode(privacy_file:read('*a'))
 privacy_file:close()
@@ -522,13 +527,34 @@ for _, lang in ipairs({'en', 'pt'}) do
 end
 command('privacy', nil, 6); contains(1, privacy.article.title['en-US'])
 
+for _, lang in ipairs({'en', 'pt'}) do
+    local locale = lang == 'en' and 'en-US' or 'pt-BR'
+    command('EXPOSURE', lang, 6)
+    for index, field in ipairs({'title', 'example', 'unit_effect', 'model_limit'}) do
+        assert(chat[index] == '[GSA Geopédia] ' .. exposure.article[field][locale])
+    end
+    local demo = exposure.teaching_example
+    assert(demo.scope == 'shared_facade_translational_blur_excerpt' and demo.fixture == 'mms-facade/0.3.0')
+    for _, example in ipairs(demo.cases) do
+        local calc = demo.fx_px * math.abs(example.eastward_mps) * demo.exposure_s / demo.forward_range_m
+        assert(math.abs(calc - example.expected_blur_px) < 1e-10)
+        assert((calc <= demo.blur_cap_px) == example.passes_blur_gate)
+        local value = ('%.2f px'):format(calc)
+        contains(5, lang == 'en' and value or value:gsub('%.', ','))
+        contains(5, ('%d m/s'):format(example.eastward_mps))
+    end
+    contains(5, ('%d px'):format(demo.blur_cap_px))
+    contains(6, lang == 'en' and 'does not approve' or 'não aprova')
+end
+command('exposure', nil, 6); contains(1, exposure.article.title['en-US'])
+
 
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
 for _, args in ipairs({{}, {'drift', 'es'}, {'unknown', 'en'}}) do
     command(args[1], args[2], 3)
     contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse')
     contains(2, 'timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base [en|pt]')
-    contains(3, 'rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy [en|pt]')
+    contains(3, 'rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure [en|pt]')
 end
 chat = {}
 handler(false,'gsageopedia','frame')
@@ -564,3 +590,4 @@ print('GSA_MTA_GEOPEDIA_BORESIGHT_PASS 2')
 
 print('GSA_MTA_GEOPEDIA_RMSE_PASS 2')
 print('GSA_MTA_GEOPEDIA_PRIVACY_PASS 2')
+print('GSA_MTA_GEOPEDIA_EXPOSURE_PASS 2')

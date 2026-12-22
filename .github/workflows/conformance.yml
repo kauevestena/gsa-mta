@@ -297,6 +297,7 @@ jobs:
       - run: echo "225f8f60d5870197e4725250c6bf28d37378bd946a21392804d1da8af0a3c7dd  tests/fixtures/geopedia-boresight.json" | sha256sum --check
       - run: echo "6aa620ee8086709e68c7f9c114d9339833376e8101904963fac0ade25cbeee5d  tests/fixtures/geopedia-rmse.json" | sha256sum --check
       - run: echo "a23ba7bf658fa0b67179247adc4d3ffdb93889edf5bb1776139899fd9941e96f  tests/fixtures/geopedia-privacy.json" | sha256sum --check
+      - run: echo "b97bcf56db2a6bc5feb28ff341a0032261a006efabf7b989edf5a50142a1a101  tests/fixtures/geopedia-exposure.json" | sha256sum --check
       - run: >-
           ${{ matrix.lua }} tests/survey_geopedia_command.lua resources/gsa
           shared-lore/specs/geopedia-survey-reference.md story-image-results.json shared-lore/specs/gameplay.md

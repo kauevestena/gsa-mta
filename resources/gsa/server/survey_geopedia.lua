@@ -78,6 +78,24 @@ local text = {
             '6 m/s: %.0f%%. 8 m/s: %.0f%%. 10 m/s: %.0f%%. A motoneta original usa 60%% nas faixas exigidas.',
             'Sem uma das pegadas, falta geometria; isso não é sobreposição medida igual a zero nem um critério de toda missão.'},
     },
+    ["territory-meter"] = {
+        en = {
+            "Territory attention",
+            "Active capture attracts attention in a zone; disguise and Calm City change the response. The map shows values from each territory tracker.",
+            "Score from 0 to 100; levels change at 20, 40, 60, 80 and 100. Actions have a minimum 30 s cooldown and at least 3 s warning.",
+            "Score is not an action in progress. Calm City or a calm contract suppresses hostile actions even if recorded attention remains.",
+            "Display example: 59.99 is level 2; exactly 60 is level 3.",
+            "A recorded 60 can still show level 3 in Calm City while interruptions are suppressed. Neither the meter nor this reading supplies survey permission.",
+        },
+        pt = {
+            "Atenção territorial",
+            "Captura ativa chama atenção na zona; disfarce e Cidade calma alteram a resposta. O mapa mostra valores do rastreador de cada território.",
+            "Pontuação de 0 a 100; os níveis mudam em 20, 40, 60, 80 e 100. Ações têm intervalo mínimo de 30 s e aviso de pelo menos 3 s.",
+            "Pontuação não é ameaça em execução. Cidade calma ou contrato tranquilo suprime ações hostis mesmo que reste atenção registrada.",
+            "Exemplo no mapa: 59,99 fica no nível 2; exatamente 60 fica no nível 3.",
+            "Um valor registrado de 60 ainda pode indicar nível 3 na Cidade calma, mesmo com interrupções suprimidas. O indicador e a leitura não concedem permissão de levantamento.",
+        },
+    },
     ["checks-note"] = {
         en = {
             "Control Targets vs Independent Checkpoints",
@@ -615,7 +633,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local key = topic and topic:lower()
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
-        tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note|coverage-note|checks-note')
+        tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note|coverage-note|checks-note|territory-meter')
         tell(player, 'Original references: timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base [en|pt]')
         tell(player, 'Mount and navigation references: rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note [en|pt]')
         return
@@ -642,7 +660,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
             or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'dispatch-phone'
-            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' or key == 'exposure' or key == 'frame-height-note' or key == 'overlap-note' or key == 'coverage-note' or key == 'checks-note' then
+            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' or key == 'exposure' or key == 'frame-height-note' or key == 'overlap-note' or key == 'coverage-note' or key == 'checks-note' or key == 'territory-meter' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

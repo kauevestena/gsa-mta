@@ -560,3 +560,5 @@ Use `/gsageopedia overlap-note en` or `pt` for the [original consecutive-frame o
 Use `/gsageopedia coverage-note en` or `pt` for the [original field-coverage and Office QC article](https://github.com/kauevestena/gsa-spec/blob/362688ddf0b91793d7d647c21621bc6c10ff5ec2/fixtures/geopedia-field-coverage/0.1.0/catalog.json). The existing HIST-01 fixture passes its area requirement but is still missing a required facade; the lesson changes neither the field display nor Office acceptance.
 
 Use `/gsageopedia checks-note en` or `pt` for the [original control and checks article](https://github.com/kauevestena/gsa-spec/blob/1cf0f3b75ef1f95f98286aed526d93a46ef224ed/fixtures/geopedia-control-check/0.1.0/catalog.json). The existing checks command and mission gates remain unchanged.
+
+Use `/gsageopedia territory-meter en` or `pt` for the [original territory meter article](https://github.com/kauevestena/gsa-spec/blob/f249be07f967e7cbe658d96ce0b163fd88c2bf1f/fixtures/geopedia-territory-meter/0.1.0/catalog.json). It explains the display and Calm City without starting an encounter or changing survey permission.

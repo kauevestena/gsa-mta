@@ -264,6 +264,7 @@ jobs:
       - run: python -m pip install -r shared-spec/requirements.txt
       - run: |
           echo "0ba5d4a7d46dbea6583813977c88a475291cb3d72e20c8ada8bbfc9907ba5343  tests/fixtures/hist02-original-voices.json" | sha256sum --check
+          echo "e9ea315b7d87a818f7a6131e24c02c992dce5279140b19e6ec43ad4dd5e8f4cf  tests/fixtures/hist05-original-briefing.json" | sha256sum --check
           python tools/conformance.py --spec shared-spec --lua ${{ matrix.lua }} \
           --landmark-catalog shared-lore/fixtures/survey-landmark-catalog/0.1.0/catalog.json \
           --output results.json

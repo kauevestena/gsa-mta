@@ -361,8 +361,23 @@ local followups = {
         brief = 'Arnaldo: City Hall commissioned a scooter survey of 12 signs on Commerce Avenue (Avenida do Comércio). On the synthetic route, take two separated views per sign. If glare hides one view, retake it from an oblique angle on the same side.'}
 }
 
+-- The original localized title and summary are only a preview, not a
+-- supported-mission definition or a career transition.
+local bus_original_brief = {
+    en = {
+        title = 'Bus Corridor 360°',
+        summary = 'Map the Waterfront & Port transit corridor (360° off-peak window 10:00–16:00) to unlock the Kombi.',
+        notice = 'Original briefing only. Capture opens at 10:00 and closes at 16:00. Not playable in MTA yet; reading does not unlock anything.',
+    },
+    pt = {
+        title = 'Corredor de Ônibus 360°',
+        summary = 'Mapeie o corredor da Orla e Porto em 360° fora do pico (10h–16h) para liberar a Kombi.',
+        notice = 'Apenas briefing original. A captura abre às 10h e fecha às 16h. A missão ainda não é jogável no MTA; a leitura não libera nada.',
+    },
+}
+
 local unavailable_chapters = {
-    ['HIST-05'] = {title = 'Bus Corridor', brief = {
+    ['HIST-05'] = {title = bus_original_brief.en.title, brief = {
         'Mestre Bastos: Original City Hall assignment: survey six blue bus-stop signs along the marked lanes in the Port and Waterfront. Use a car with panoramic cameras.',
         'Dona Clara: Initialize navigation before collecting images. Survey between 10:00 and before 16:00; check the clock with /gsasurveywindow.',
         'Arnaldo: Collect six-face panoramas from separated positions, then offload the observations for Office review.',
@@ -602,6 +617,18 @@ end
 
 addCommandHandler('gsastory', function(player, _, argument, action, language)
     local mission = argument and argument:upper()
+    if mission == 'HIST-05' and action and action:lower() == 'brief' then
+        if not isElement(player) or getElementType(player) ~= 'player' then return end
+        local brief = bus_original_brief[language and language:lower() or 'en']
+        if not brief then
+            tell(player, 'Usage: /gsastory hist-05 brief [en|pt]')
+            return
+        end
+        tell(player, 'HIST-05 · ' .. brief.title)
+        tell(player, brief.summary)
+        tell(player, brief.notice)
+        return
+    end
     if answerUnavailableChapter(player, mission, true) then return end
     local followup = followups[mission]
     if followup then

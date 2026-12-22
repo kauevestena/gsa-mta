@@ -441,6 +441,16 @@ local text = {
             "A partir de 25 s, no suporte B a posição física é −0,35 m, mas a estimativa segue em +0,25 m. Inspecione a montagem.",
             "Aos 26 s, a diferença de 0,60 m na montagem não é o RMSE do levantamento. Este verbete não calibra sensores."},
     },
+    ['field-dispatch'] = {
+        en = {'Original field activity dispatch',
+            'Radio Dispatch: Clock running: keep a steady capture pace without sacrificing frame overlap.',
+            'Dona Clara: Hold position for five seconds over the brass cap to log the landmark in Geopedia.',
+            'The five seconds are for a landmark, not the RTK fix timer. Reading starts neither.'},
+        pt = {'Orientações originais das atividades de campo',
+            'Rádio Despacho: Cronômetro ativo: mantenha velocidade segura de captura sem perder sobreposição.',
+            'Dona Clara: Permaneça imóvel por cinco segundos sobre o pino para registrar o marco na Geopédia.',
+            'Os cinco segundos são para o marco, não para a fixação RTK. A leitura não inicia nenhuma das duas atividades.'},
+    },
     ['workshop-voices'] = {
         en = {'Engineer Arnaldo | Original workshop dialogue',
             'Arcade Mode: the exact same damped least-squares solver is tuning your batch.',
@@ -755,7 +765,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
             or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'dispatch-phone'
             or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' or key == 'exposure' or key == 'frame-height-note' or key == 'overlap-note' or key == 'coverage-note' or key == 'checks-note' or key == 'territory-meter' or key == 'dgnss-sky'
-            or key == 'radio-geodesy-short' or key == 'radio-multipath' or key == 'radio-carrier' or key == 'workshop-voices' then
+            or key == 'radio-geodesy-short' or key == 'radio-multipath' or key == 'radio-carrier' or key == 'workshop-voices' or key == 'field-dispatch' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

@@ -1,0 +1,29 @@
+{
+  "version": "0.1.0",
+  "scope": "read_only_field_dispatch",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "catalog": "src/Gsa.Missions/Campaign/Act1ClosureAndFullCampaignScripts.cs",
+    "lines": [667, 671]
+  },
+  "cues": [
+    {
+      "id": "act_timetrial_dispatch",
+      "program_id": "activity_time_trial",
+      "speaker_id": "radio_dispatch",
+      "text": {
+        "en-US": "Clock running: keep a steady capture pace without sacrificing frame overlap.",
+        "pt-BR": "Cronômetro ativo: mantenha velocidade segura de captura sem perder sobreposição."
+      }
+    },
+    {
+      "id": "act_landmark_occupy",
+      "program_id": "activity_landmark",
+      "speaker_id": "dona_clara",
+      "text": {
+        "en-US": "Hold position for five seconds over the brass cap to log the landmark in Geopedia.",
+        "pt-BR": "Permaneça imóvel por cinco segundos sobre o pino para registrar o marco na Geopédia."
+      }
+    }
+  ]
+}

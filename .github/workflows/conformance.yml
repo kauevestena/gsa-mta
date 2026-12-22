@@ -320,6 +320,7 @@ jobs:
       - run: ${{ matrix.lua }} tests/bicycle_dog_practice_boundary.lua resources/gsa tests/fixtures/original-bicycle-dog.json
       - run: |
           echo "163638dba6740f34e96c0a992d0add1b71e9f37adb82b8704dd83de7c490ee18  tests/fixtures/original-lidar-preview-diagnostic.json" | sha256sum --check
+          echo "a60b92af2b895eeed6787951bf9df8c34621a80a51720810c8cf83c2475af311  tests/fixtures/original-navigation-overlay.json" | sha256sum --check
           ${{ matrix.lua }} tests/survey_geopedia_command.lua resources/gsa \
             shared-lore/specs/geopedia-survey-reference.md story-image-results.json shared-lore/specs/gameplay.md \
             shared-park-sprint/specs/gimbalina-park-sprint.md

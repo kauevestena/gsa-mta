@@ -1,0 +1,17 @@
+{
+  "version": "0.1.0",
+  "scope": "original_city_transient_navigation_display_not_product_or_mission",
+  "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "initial_state": "estimator_already_initialized_from_observations",
+  "limits": {"capacity": 600, "trail_interval_ms": 100, "imu_interval_ms": 10},
+  "cases": [
+    {"id": "chronological-window", "physical_duration_ms": 65000,
+      "retained_points": 600, "first_retained_ms": 5100, "last_retained_ms": 65000},
+    {"id": "hide-trace-without-stopping-sensors", "physical_duration_ms": 100,
+      "overlay_visible": false, "displayed_points": 0, "new_imu_epochs": 10,
+      "new_trail_samples": 1, "retained_points_before": 600, "retained_points_after": 600},
+    {"id": "reload-career-without-replaying-trace",
+      "retained_points_before": 600, "retained_points_after": 0,
+      "saved_acquisition_changes": 0, "estimator_reinitialization_required": true}
+  ]
+}

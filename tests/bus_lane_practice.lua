@@ -121,6 +121,10 @@ assert(L.delivery_clock_plan(35999).first_s==36000 and L.delivery_clock_plan(360
 assert(L.delivery_clock_plan(57599).first_s==57599 and L.delivery_clock_plan(57600).first_s==122400)
 ask_command(visitor,'deadline','16:15','day 2 at 22:15 (30 h)','day 3 at 04:15 (36 h)',
     'day 2 at 10:00','day 3 at 10:00 (after expiry)','No mission started')
+ask_command(visitor,'deadline','22:00','day 3 at 04:00 (30 h)','day 3 at 10:00 (36 h)',
+    'Next opening: day 3 at 10:00 (last eligible instant; the contract is late)', 'No mission started')
+ask_command(visitor,'deadline','21:59','Next opening: day 3 at 10:00 (after expiry)')
+ask_command(visitor,'deadline','22:01','Next opening: day 3 at 10:00 (late)')
 ask_command(visitor,'deadline','25:00','Use /gsabuslane deadline HH:MM')
 ask_command(visitor,'deadline','10:60','24-hour clock')
 ask(visitor,'deadline','accepted day 1 at 10:00','day 2 at 16:00','day 2 at 22:00')

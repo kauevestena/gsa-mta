@@ -64,9 +64,16 @@ local function deadline_preview(player,label)
     local plan=GSA.bus_lane.delivery_clock_plan(accept_s)
     tell(player,string.format('Practice only. If accepted %s: recommended by %s (30 h); expires after %s (36 h).',
         day_and_time(accept_s),day_and_time(plan.due_s),day_and_time(plan.expires_s)))
+    local next_note=''
+    if plan.following_s==plan.expires_s then
+        next_note=' (last eligible instant; the contract is late)'
+    elseif plan.following_status=='expired' then
+        next_note=' (after expiry)'
+    elseif plan.following_status=='late' then
+        next_note=' (late)'
+    end
     tell(player,string.format('First available lane time: %s. Next opening: %s%s. No mission started.',
-        day_and_time(plan.first_s),day_and_time(plan.following_s),
-        plan.following_status=='expired' and ' (after expiry)' or plan.following_status=='late' and ' (late)' or ''))
+        day_and_time(plan.first_s),day_and_time(plan.following_s),next_note))
 end
 local function clear_marker(plan)
     if plan and isElement(plan.marker) then destroyElement(plan.marker) end

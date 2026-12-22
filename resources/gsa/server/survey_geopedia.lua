@@ -441,6 +441,14 @@ local text = {
             "A partir de 25 s, no suporte B a posição física é −0,35 m, mas a estimativa segue em +0,25 m. Inspecione a montagem.",
             "Aos 26 s, a diferença de 0,60 m na montagem não é o RMSE do levantamento. Este verbete não calibra sensores."},
     },
+    ['test-track'] = {
+        en = {'Engineer Arnaldo | Original test-track dialogue',
+            'Test track: perform a reversed return pass to resolve the lever-arm offset.',
+            'Read-only archive. A return pass alone does not prove the calibration is observable or start a route.'},
+        pt = {'Engenheiro Arnaldo | Diálogo original na pista de testes',
+            'Pista de testes: faça a passada de retorno invertida para fechar o vetor de braço.',
+            'Arquivo de leitura. Uma passada de retorno não prova a observabilidade da calibração nem inicia uma rota.'},
+    },
     ['port-foreman'] = {
         en = {'Mestre Bastos | Original dock dialogue',
             'If the Cement Cartel blocks the yard, switch to Calm City or return once heat cools off.',

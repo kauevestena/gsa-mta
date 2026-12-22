@@ -1397,6 +1397,33 @@ do
     print('GSA_MTA_ORIGINAL_BUS_BRIEFING_PASS 2')
 end
 
+do
+    local test_dir = arg[0]:match('^(.*[/])[^/]+$') or './'
+    local file = assert(io.open(test_dir .. 'fixtures/hist11-original-briefing.json', 'rb'))
+    local card = assert(GSA.codec.decode(file:read('*a')))
+    file:close()
+    assert(card.mission == 'HIST-11' and card.scope == 'original_localized_briefing_only')
+    local old_writes = writes
+    local saved = GSA.codec.encode(avenue.account)
+    for _, row in ipairs({{'en-US'}, {'pt-BR','PT'}, {'en-US','en'}}) do
+        local first = #chat
+        commands.gsastory(avenue, 'gsastory', 'hist-11', 'brief', row[2])
+        local expected = card.locales[row[1]]
+        assert(#chat == first + 3)
+        assert(chat[first + 1].message == '[GSA Story] HIST-11 · ' .. expected.title)
+        assert(chat[first + 2].message == '[GSA Story] ' .. expected.summary)
+        assert(chat[first + 3].message:find(row[2] == 'PT' and 'não concede a van' or 'does not start the finale', 1, true))
+        for i = first + 1, #chat do assert(chat[i].recipient == avenue and #chat[i].message < 200) end
+    end
+    local first = #chat
+    commands.gsastory(avenue, 'gsastory', 'hist-11', 'brief', 'es')
+    assert(#chat == first + 1 and chat[#chat].recipient == avenue)
+    assert(chat[#chat].message == '[GSA Story] Usage: /gsastory hist-11 brief [en|pt]')
+    commands.gsastory(false, 'gsastory', 'hist-11', 'brief', 'pt')
+    assert(#chat == first + 1 and GSA.codec.encode(avenue.account) == saved and writes == old_writes)
+    print('GSA_MTA_ORIGINAL_FINALE_BRIEFING_PASS 2')
+end
+
 local function bus_practice_handoff(p, ...)
     local before = #chat
     local account_before, writes_before = GSA.codec.encode(p.account), writes

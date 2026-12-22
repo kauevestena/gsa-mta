@@ -78,6 +78,25 @@ local text = {
             '6 m/s: %.0f%%. 8 m/s: %.0f%%. 10 m/s: %.0f%%. A motoneta original usa 60%% nas faixas exigidas.',
             'Sem uma das pegadas, falta geometria; isso não é sobreposição medida igual a zero nem um critério de toda missão.'},
     },
+    -- Preserve the original archive without changing the existing coverage lesson or Office rules.
+    ["coverage-note"] = {
+        en = {
+            "Coverage & Field vs Official QC",
+            "Green sectors on your tablet show tentative shots while clipped office cells grade contract approval.",
+            "Dimensionless fraction (0-100%) on clipped useful surface; partial edges cannot fake 100% completion.",
+            "Field heatmaps ignore lens blur, unmasked privacy faces, and unconfirmed triangles until office processing.",
+            "Prepared HIST-01 evidence: 76/80 valid cells, or 304/320 m² (95%). The 90% area gate passes.",
+            "Only 19/20 required facades have valid evidence. Area passes, facade inventory fails. This reading neither assesses photos nor approves a delivery.",
+        },
+        pt = {
+            "Cobertura de Campo vs CQ Oficial",
+            "Setores verdes no mapa indicam cobertura provisória; células recortadas no escritório definem o CQ.",
+            "Fração adimensional (0-100%) sobre superfície útil; bordas vazias não inflam cobertura.",
+            "O mapa de campo não substitui verificação de arrasto, privacidade e triangulação confirmada.",
+            "Exemplo de HIST-01: 76/80 células válidas, ou 304/320 m² (95%). O critério de área de 90% passa.",
+            "Só 19/20 fachadas exigidas têm evidência válida. A área passa, o inventário falha. A leitura não avalia fotos nem aprova entregas.",
+        },
+    },
     coverage = {
         en = {'Coverage & Field vs Official QC',
             'Green on the field map is provisional. The Office counts distinct, valid cells on useful support.',
@@ -578,7 +597,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local key = topic and topic:lower()
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
-        tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note')
+        tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note|coverage-note')
         tell(player, 'Original references: timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base [en|pt]')
         tell(player, 'Mount and navigation references: rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note [en|pt]')
         return
@@ -605,7 +624,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
             or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'dispatch-phone'
-            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' or key == 'exposure' or key == 'frame-height-note' or key == 'overlap-note' then
+            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' or key == 'exposure' or key == 'frame-height-note' or key == 'overlap-note' or key == 'coverage-note' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

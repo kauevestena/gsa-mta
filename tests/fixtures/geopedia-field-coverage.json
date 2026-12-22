@@ -1,0 +1,50 @@
+{
+  "version": "0.1.0",
+  "id": "geopedia.coverage",
+  "scope": "original_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po",
+    "locale_lines": [
+      374,
+      384
+    ]
+  },
+  "article": {
+    "title": {
+      "en-US": "Coverage & Field vs Official QC",
+      "pt-BR": "Cobertura de Campo vs CQ Oficial"
+    },
+    "example": {
+      "en-US": "Green sectors on your tablet show tentative shots while clipped office cells grade contract approval.",
+      "pt-BR": "Setores verdes no mapa indicam cobertura provisória; células recortadas no escritório definem o CQ."
+    },
+    "unit_effect": {
+      "en-US": "Dimensionless fraction (0-100%) on clipped useful surface; partial edges cannot fake 100% completion.",
+      "pt-BR": "Fração adimensional (0-100%) sobre superfície útil; bordas vazias não inflam cobertura."
+    },
+    "model_limit": {
+      "en-US": "Field heatmaps ignore lens blur, unmasked privacy faces, and unconfirmed triangles until office processing.",
+      "pt-BR": "O mapa de campo não substitui verificação de arrasto, privacidade e triangulação confirmada."
+    }
+  },
+  "teaching_example": {
+    "scope": "existing_HIST01_accepted_image_evidence_only",
+    "fixture": "hist-01-image-coverage/0.1.0",
+    "probe": "area-passes-id-missing",
+    "covered_cells": 76,
+    "required_support_cells": 80,
+    "covered_m2": 304.0,
+    "required_support_m2": 320.0,
+    "coverage_fraction": 0.95,
+    "area_gate": 0.9,
+    "area_check_passes": true,
+    "observed_facades": 19,
+    "required_facades": 20,
+    "facade_inventory_passes": false,
+    "missing_ids": [
+      "facade_20"
+    ]
+  }
+}

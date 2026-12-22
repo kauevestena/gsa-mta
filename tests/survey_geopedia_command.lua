@@ -93,6 +93,11 @@ local gnss_base = GSA.codec.decode(base_file:read('*a'))
 base_file:close()
 assert(gnss_base.id == 'geopedia.base_rtk_ppk' and gnss_base.scope == 'original_reference_not_mission_gate')
 assert(gnss_base.source.original_revision == news.original_revision)
+local coverage_note_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-field-coverage.json', 'rb'))
+local coverage_note = GSA.codec.decode(coverage_note_file:read('*a'))
+coverage_note_file:close()
+assert(coverage_note.id == 'geopedia.coverage' and coverage_note.scope == 'original_reference_not_mission_gate')
+assert(coverage_note.source.original_revision == news.original_revision)
 local overlap_note_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-overlap.json', 'rb'))
 local overlap_note = GSA.codec.decode(overlap_note_file:read('*a'))
 overlap_note_file:close()
@@ -596,11 +601,29 @@ for _, lang in ipairs({'en', 'pt'}) do
 end
 command('overlap-note', nil, 7); contains(1, overlap_note.article.title['en-US'])
 
+for _, lang in ipairs({'en', 'pt'}) do
+    local loc = lang == 'en' and 'en-US' or 'pt-BR'
+    command('COVERAGE-NOTE', lang, 6)
+    for i, field in ipairs({'title', 'example', 'unit_effect', 'model_limit'}) do
+        assert(chat[i] == '[GSA Geopédia] ' .. coverage_note.article[field][loc])
+    end
+    local demo = coverage_note.teaching_example
+    assert(demo.scope == 'existing_HIST01_accepted_image_evidence_only')
+    assert(demo.area_check_passes and not demo.facade_inventory_passes)
+    assert(demo.covered_m2 == witness.covered_area_m2 and demo.observed_facades == witness.observed_facade_count)
+    contains(5, ('%d/%d'):format(demo.covered_cells, demo.required_support_cells))
+    contains(5, ('%d/%d m²'):format(demo.covered_m2, demo.required_support_m2))
+    contains(5, ('%d%%'):format(demo.coverage_fraction * 100))
+    contains(6, ('%d/%d'):format(demo.observed_facades, demo.required_facades))
+    contains(6, lang == 'en' and 'neither assesses photos' or 'não avalia fotos')
+end
+command('coverage-note', nil, 6); contains(1, coverage_note.article.title['en-US'])
+
 
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
 for _, args in ipairs({{}, {'drift', 'es'}, {'unknown', 'en'}}) do
     command(args[1], args[2], 3)
-    contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note')
+    contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note|coverage-note')
     contains(2, 'timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base [en|pt]')
     contains(3, 'rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note [en|pt]')
 end
@@ -641,3 +664,4 @@ print('GSA_MTA_GEOPEDIA_PRIVACY_PASS 2')
 print('GSA_MTA_GEOPEDIA_EXPOSURE_PASS 2')
 print('GSA_MTA_GEOPEDIA_HEIGHT_FRAME_PASS 2')
 print('GSA_MTA_GEOPEDIA_OVERLAP_NOTE_PASS 2')
+print('GSA_MTA_GEOPEDIA_COVERAGE_NOTE_PASS 2')

@@ -1,0 +1,200 @@
+{
+  "version": "0.1.0",
+  "id": "geopedia.collectible_reading",
+  "scope": "original_read_only_articles_not_collectible_awards",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "original_catalog": "src/Gsa.Missions/Presentation/GeopediaAndMvpLocalizationCatalog.cs",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po",
+    "catalog_blob": "2da5d91d90f096396ee80c0c801aa424f1df39df",
+    "english_blob": "6deab2d5adcb29b705f8577b883ada557a2c8568",
+    "portuguese_blob": "880ea2e4a113b84f2bb01117d4c9babfad519948"
+  },
+  "entries": [
+    {
+      "concept": "landmark_zero_stone",
+      "original_entry_id": "geopedia_landmark_zero_stone",
+      "related_collectible_id": "landmark_old_center_zero_stone",
+      "article": {
+        "title": {
+          "en-US": "Historic Mark: Zero Stone of São Datum",
+          "pt-BR": "Marco Histórico: Marco Zero de São Datum"
+        },
+        "example": {
+          "en-US": "Origin pillar anchors local control traverses across Old Center sidewalks and facades.",
+          "pt-BR": "Pilar de origem que amarra poligonais de controle pelas ruas e fachadas do Centro Velho."
+        },
+        "unit_effect": {
+          "en-US": "Provides local datum continuity after 5-second static occupation.",
+          "pt-BR": "Registra referência histórica após ocupação estática de 5 segundos."
+        },
+        "model_limit": {
+          "en-US": "Didactic monument coordinates inside the 500x500 m Old Center sector.",
+          "pt-BR": "Coordenadas monumentais didáticas no setor de 500x500 m do Centro Velho."
+        }
+      }
+    },
+    {
+      "concept": "landmark_clock_tower",
+      "original_entry_id": "geopedia_landmark_clock_tower",
+      "related_collectible_id": "landmark_old_center_clock_tower",
+      "article": {
+        "title": {
+          "en-US": "Historic Mark: Old Commerce Clock Bench",
+          "pt-BR": "Marco Histórico: Referência do Relógio do Comércio"
+        },
+        "example": {
+          "en-US": "Elevation brass plate used since founding rail surveys to tie street gradients.",
+          "pt-BR": "Chapa altimétrica utilizada desde levantamentos ferroviários para nivelar bueiros e vias."
+        },
+        "unit_effect": {
+          "en-US": "References orthometric leveling checks in Commerce Street drainage.",
+          "pt-BR": "Conecta referências verticais de drenagem da Rua do Comércio."
+        },
+        "model_limit": {
+          "en-US": "Static local monument height reference.",
+          "pt-BR": "Referência monumental estática no núcleo histórico."
+        }
+      }
+    },
+    {
+      "concept": "card_mercator",
+      "original_entry_id": "geopedia_card_mercator",
+      "related_collectible_id": "card_mercator",
+      "article": {
+        "title": {
+          "en-US": "Map Card: Mercator Conformal",
+          "pt-BR": "Carta de Projeção: Mercator Conforme"
+        },
+        "example": {
+          "en-US": "Preserves bearing lines on navigation plots while blowing up polar areas.",
+          "pt-BR": "Mantém rumos verdadeiros em rotas náuticas, ampliando áreas próximas aos polos."
+        },
+        "unit_effect": {
+          "en-US": "Local angle preservation (conformal); scale sec(phi) grows rapidly with latitude.",
+          "pt-BR": "Preservação angular local (conforme); fator de escala cresce com sec(phi)."
+        },
+        "model_limit": {
+          "en-US": "Conceptual cartographic card; city physics runs on local metric ENU.",
+          "pt-BR": "Carta conceitual pedagógica; a física urbana roda em ENU métrico local."
+        }
+      }
+    },
+    {
+      "concept": "card_robinson",
+      "original_entry_id": "geopedia_card_robinson",
+      "related_collectible_id": "card_robinson",
+      "article": {
+        "title": {
+          "en-US": "Map Card: Robinson Compromise",
+          "pt-BR": "Carta de Projeção: Compromisso de Robinson"
+        },
+        "example": {
+          "en-US": "Used in textbook wall maps for pleasing global proportions.",
+          "pt-BR": "Popular em mapas-múndi didáticos por equilibrar proporções globais."
+        },
+        "unit_effect": {
+          "en-US": "Balanced shape and area tradeoffs across populated latitudes.",
+          "pt-BR": "Compromisso visual entre deformação angular e de área em médias latitudes."
+        },
+        "model_limit": {
+          "en-US": "Not intended for local survey distance measurements.",
+          "pt-BR": "Inadequada para medições topográficas métricas de rua."
+        }
+      }
+    },
+    {
+      "concept": "card_gall_peters",
+      "original_entry_id": "geopedia_card_gall_peters",
+      "related_collectible_id": "card_gall_peters",
+      "article": {
+        "title": {
+          "en-US": "Map Card: Gall-Peters Equal-Area",
+          "pt-BR": "Carta de Projeção: Gall-Peters Equivalente"
+        },
+        "example": {
+          "en-US": "Compare fair surface sizes across regions without area bias.",
+          "pt-BR": "Permite comparar áreas reais entre regiões sem viés polar."
+        },
+        "unit_effect": {
+          "en-US": "Exact area preservation across every polygon on Earth.",
+          "pt-BR": "Preservação exata de áreas para qualquer polígono terrestre."
+        },
+        "model_limit": {
+          "en-US": "Severe angular shear makes it unsuitable for street navigation.",
+          "pt-BR": "Forte distorção angular impede uso direto em navegação."
+        }
+      }
+    },
+    {
+      "concept": "card_utm",
+      "original_entry_id": "geopedia_card_utm",
+      "related_collectible_id": "card_utm",
+      "article": {
+        "title": {
+          "en-US": "Map Card: UTM Engineering Zones",
+          "pt-BR": "Carta de Projeção: Fusos UTM de Engenharia"
+        },
+        "example": {
+          "en-US": "Standard 6-degree municipal survey strips minimize scale distortion.",
+          "pt-BR": "Faixas de 6 graus reduzem deformações lineares em cadastros municipais."
+        },
+        "unit_effect": {
+          "en-US": "Central scale factor 0.9996 keeping distortion within parts per thousand.",
+          "pt-BR": "Fator de escala k0 = 0,9996 mantendo erro linear sob partes por mil."
+        },
+        "model_limit": {
+          "en-US": "São Datum uses a purely local engineering origin instead of an official EPSG UTM zone.",
+          "pt-BR": "São Datum utiliza origem local própria em vez de zona UTM oficial."
+        }
+      }
+    },
+    {
+      "concept": "card_lambert",
+      "original_entry_id": "geopedia_card_lambert",
+      "related_collectible_id": "card_lambert",
+      "article": {
+        "title": {
+          "en-US": "Map Card: Lambert Conformal Conic",
+          "pt-BR": "Carta de Projeção: Cônica Conforme de Lambert"
+        },
+        "example": {
+          "en-US": "Fits east-west transit corridors and continental aviation sheets cleanly.",
+          "pt-BR": "Ajusta corredores leste-oeste e cartas aeronáuticas de médias latitudes."
+        },
+        "unit_effect": {
+          "en-US": "True scale along two chosen standard parallels.",
+          "pt-BR": "Escala verdadeira ao longo de dois paralelos padrão escolhidos."
+        },
+        "model_limit": {
+          "en-US": "Conceptual cartographic reference card.",
+          "pt-BR": "Carta conceitual didática do álbum cartográfico."
+        }
+      }
+    },
+    {
+      "concept": "card_stereographic",
+      "original_entry_id": "geopedia_card_stereographic",
+      "related_collectible_id": "card_stereographic",
+      "article": {
+        "title": {
+          "en-US": "Map Card: Conformal Stereographic",
+          "pt-BR": "Carta de Projeção: Estereográfica Conforme"
+        },
+        "example": {
+          "en-US": "Projects hemispherical sky-visibility domes used in your GNSS obstruction plot.",
+          "pt-BR": "Projeta domos celestes hemisféricos usados no radar de visibilidade GNSS."
+        },
+        "unit_effect": {
+          "en-US": "Maps sky azimuth and elevation cleanly to a circular polar diagram.",
+          "pt-BR": "Mapeia azimute e elevação do céu em disco polar sem quebrar ângulos."
+        },
+        "model_limit": {
+          "en-US": "Edge radial scale stretches near the horizon.",
+          "pt-BR": "Escala radial alonga próximo à borda do horizonte."
+        }
+      }
+    }
+  ]
+}

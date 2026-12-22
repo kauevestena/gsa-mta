@@ -266,9 +266,11 @@ jobs:
           python tools/conformance.py --spec shared-spec --lua ${{ matrix.lua }}
           --landmark-catalog shared-lore/fixtures/survey-landmark-catalog/0.1.0/catalog.json
           --output results.json
+      - run: echo "804dc310b16db753c56f20796d1ff12548dcffcbbe091d2970ff15e5a8c9f403  tests/fixtures/geopedia-collectible-reading.json" | sha256sum --check
       - run: >-
           ${{ matrix.lua }} tests/landmark_drill_command.lua resources/gsa
           shared-landmark-occupation/fixtures/survey-landmark-occupation/0.1.0/cases.json
+          tests/fixtures/geopedia-collectible-reading.json
       - run: >-
           ${{ matrix.lua }} tests/golden_egg_practice_command.lua resources/gsa
           shared-golden-egg-ledger/fixtures/golden-egg-ledger/0.1.0/cases.json

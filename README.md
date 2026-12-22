@@ -148,6 +148,8 @@ Use `/gsageopedia marks en` or `/gsageopedia marks pt` for the [original entry o
 
 Use `/gsalandmarkdrill edge`, `short`, or `repeatvisit` with optional `en` or `pt` to compare prepared occupation examples. The drill teaches the 4 m horizontal limit, 5 s hold, and original one-time reward. It does not place or occupy a landmark, unlock history, or change the player's save or balance. It uses the [shared prepared cases](https://github.com/kauevestena/gsa-spec/tree/3ec96dc625d52d1d200b89d0eb7a32114886d7b8/fixtures/survey-landmark-occupation/0.1.0).
 
+Use `/gsalandmarkdrill first en history` or `/gsalandmarkdrill other pt history` to preview the [original bilingual entries](https://github.com/kauevestena/gsa-spec/blob/53f8e616c30208894c537afd7cfc7133be42e649/fixtures/geopedia-collectible-reading/0.1.0/catalog.json) after an eligible rehearsal. This does not unlock history in live play.
+
 Use `/gsagimbalina corn`, `retreat`, or `office` to read a prepared example of the original companion rules. Add `pt` for Portuguese. The practice does not change the campaign, inventory, or camera.
 
 Use `/gsafleetlooks` or `/gsafleetlooks pt` to read the original fleet’s nine paints, stickers and horns. The Coords amounts are catalog references only. No item can be bought or equipped from this command.

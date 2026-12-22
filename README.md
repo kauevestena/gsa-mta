@@ -285,6 +285,10 @@ adjacent panels. Shared numerical cases exercise both sample populations; a
 measured single-strip replay cannot certify all panels. This is not a playable
 mission or connected to live Office acceptance.
 
+### HIST-10 · Ghost Construction reference
+
+Use `/gsastory hist-10 brief en` or `/gsastory hist-10 brief pt` to read the [original localized title and summary](https://github.com/kauevestena/gsa-spec/blob/c7fc19c2e775f79f38b8b6d2b4f3fdfcd32ce7db/fixtures/hist-10-original-briefing/0.1.0/card.json). Reading does not start the job, unlock the van, or grant ownership.
+
 ### HIST-11 · The Great Survey reference
 
 Use `/gsastory hist-11 brief en` or `/gsastory hist-11 brief pt` for the [original localized title and summary](https://github.com/kauevestena/gsa-spec/blob/c58f4057e4431675cf60493db046200618d7de5a/fixtures/hist-11-original-briefing/0.1.0/card.json). This does not start the finale, grant the Engineering MMS Van or complete the campaign.

@@ -1,0 +1,18 @@
+{
+  "version": "0.1.0",
+  "mission": "HIST-10",
+  "scope": "original_localized_briefing_only",
+  "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "locales": {
+    "en-US": {
+      "source": "game/localization/en_US.po",
+      "title": "Ghost Construction",
+      "summary": "Map the clandestine perimeter under faction pressure to unlock the Engineering MMS Van."
+    },
+    "pt-BR": {
+      "source": "game/localization/pt_BR.po",
+      "title": "Obra Fantasma",
+      "summary": "Mapeie o perímetro clandestino para desbloquear a Van MMS de Engenharia."
+    }
+  }
+}

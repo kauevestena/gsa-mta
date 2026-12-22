@@ -628,7 +628,20 @@ local final_original_brief = {
     },
 }
 
-local read_only_briefings = {["HIST-05"] = bus_original_brief, ["HIST-11"] = final_original_brief}
+local works_original_brief = {
+    en = {
+        title = "Ghost Construction",
+        summary = "Map the clandestine perimeter under faction pressure to unlock the Engineering MMS Van.",
+        notice = "Original briefing only. Reading does not start the job, unlock the van, or grant ownership.",
+    },
+    pt = {
+        title = "Obra Fantasma",
+        summary = "Mapeie o perímetro clandestino para desbloquear a Van MMS de Engenharia.",
+        notice = "Apenas briefing original. A leitura não inicia a missão, não desbloqueia a van nem concede o veículo.",
+    },
+}
+
+local read_only_briefings = {["HIST-05"] = bus_original_brief, ["HIST-10"] = works_original_brief, ["HIST-11"] = final_original_brief}
 
 addCommandHandler('gsastory', function(player, _, argument, action, language)
     local mission = argument and argument:upper()

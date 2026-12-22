@@ -206,16 +206,30 @@ local function showImageRecovery(player, report)
     end
 end
 
-addCommandHandler('gsadraindeliver', function(player)
+addCommandHandler('gsadraindeliver', function(player, _, language, extra)
     local survey = activeSurvey(player)
     if not survey then return end
-    local report = D.report(survey, D.build(survey))
+    local lang = language and language:lower() or 'en'
+    if extra or (lang ~= 'en' and lang ~= 'pt') then
+        tell(player, 'Usage: /gsadraindeliver [en|pt]')
+        return
+    end
+    local report, office_frames = D.report(survey, D.build(survey), true)
     local outcome, qc = Story.deliver(player, D.contract_id, report)
     if outcome == 'settled' then
+        Story.tellDrainageOfficeVoice(player, true, lang)
         tell(player, 'Delivered HIST-02. Bicycle purchase eligibility and HIST-03 unlocked.')
     elseif outcome == 'save_failed' then
         tell(player, 'Delivery save failed. The survey is kept. Retry delivery.')
     elseif qc then
+        if qc.reason == 'image_quality' then
+            for _, frame in ipairs(office_frames) do
+                if frame.reason == 'rain_blur' then
+                    Story.tellDrainageOfficeVoice(player, false, lang)
+                    break
+                end
+            end
+        end
         tell(player, delivery_messages[qc.reason] or 'Drainage bundle failed quality checks.')
         if qc.reason == 'image_quality' then
             showImageRecovery(player, report)

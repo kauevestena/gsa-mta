@@ -534,7 +534,35 @@ local facade_voices = {
         pt = "Dona Clara: Entregue o pacote aprovado uma vez para receber o pagamento e desbloquear a missão HIST-02."},
 }
 
+local drainage_voices = {
+    {en = "Engineer Arnaldo: Locate and photograph 12 blocked storm drains before the afternoon shower rolls in.",
+        pt = "Engenheiro Arnaldo: Localize e fotografe 12 bocas de lobo antes que a chuva da tarde piore a visibilidade."},
+    {en = "Dona Clara: Rain will challenge shutter speed and lens clarity, not trigger an instant mission failure.",
+        pt = "Dona Clara: A chuva anunciada dificulta a exposição e a lente, sem causar falha instantânea fora do prazo."},
+    {en = "Engineer Arnaldo: Heavy drops add motion blur and glare—slow down or shorten exposure to preserve usable images.",
+        pt = "Engenheiro Arnaldo: Gotas e velocidade aumentam o arrasto — reduza o ritmo ou ajuste a captura para manter imagens válidas."},
+    {en = "Inspector Bia: Replace rain-blurred shots inside the office recipe before submitting to CQ.",
+        pt = "Inspetora Bia: Substitua as fotos borradas pela chuva na receita do escritório antes de enviar ao CQ."},
+    {en = "Engineer Arnaldo: City Hall approved the drainage survey and unlocked bicycle purchases in the shop.",
+        pt = "Engenheiro Arnaldo: A prefeitura aprovou o levantamento de drenagem e liberou a bicicleta na loja."},
+}
+
+-- The caller presents only an observed Office rain-quality rejection or
+-- a saved, approved delivery. Preview always uses the separate first 3 lines.
+function Story.tellDrainageOfficeVoice(player, approved, lang)
+    local line = drainage_voices[approved and 5 or 4]
+    tell(player, line[lang == "pt" and "pt" or "en"])
+end
+
 local voice_catalogs = {
+    ['HIST-02'] = {
+        lines = drainage_voices,
+        preview_count = 3,
+        title = {en = 'Lost storm drains: original dialogue from the City Hall contract.',
+            pt = 'Bueiros Perdidos: falas originais do contrato da Prefeitura.'},
+        unlock = {en = 'Delivery unlocks bicycle purchase eligibility, not ownership. /gsastoryshop',
+            pt = 'A entrega permite comprar a bicicleta; não concede a posse. /gsastoryshop'}
+    },
     ['HIST-01'] = {
         lines = facade_voices,
         preview_count = 3,

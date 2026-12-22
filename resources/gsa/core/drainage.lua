@@ -253,7 +253,7 @@ local function same_inventory(submitted, expected)
     return true
 end
 
-function D.report(survey, bundle)
+function D.report(survey, bundle, with_office_frames)
     local frames, inventory, report = process(survey)
     add_checks(report, inventory, offer_scope(survey.offer_id))
     if survey.offer_id then
@@ -267,6 +267,8 @@ function D.report(survey, bundle)
         and same_inventory(bundle.inventory, inventory) then
         report.format_valid, report.privacy_redacted = B.review_images(frames, bundle.images)
     end
+    -- Dialogue can read the already replayed rejection reasons. The report and bundle stay unchanged.
+    if with_office_frames then return report, frames end
     return report
 end
 

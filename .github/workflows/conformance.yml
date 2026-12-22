@@ -301,6 +301,7 @@ jobs:
       - run: echo "3b1014c68f55fad333caed36b6e4e5eeaa3685c243cd0ba0eff67ea08d98670f  tests/fixtures/geopedia-height-frame.json" | sha256sum --check
       - run: echo "6ac0f99b2723b05fab72f544d8c42363d838b872f5689c38e24a866a0a40c3be  tests/fixtures/geopedia-overlap.json" | sha256sum --check
       - run: echo "d4ce590ae0fed1b217229a6829437b2734b7910d8fd197647001d60e7681334a  tests/fixtures/geopedia-field-coverage.json" | sha256sum --check
+      - run: echo "3c2666de2cc9d208d1d2ae5892c0463a44efe00e4a88f9f0e2c3ba29a92fd89b  tests/fixtures/geopedia-control-check.json" | sha256sum --check
       - run: >-
           ${{ matrix.lua }} tests/survey_geopedia_command.lua resources/gsa
           shared-lore/specs/geopedia-survey-reference.md story-image-results.json shared-lore/specs/gameplay.md

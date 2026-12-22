@@ -1,0 +1,68 @@
+{
+  "version": "0.1.0",
+  "id": "geopedia.control_vs_check",
+  "scope": "original_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po",
+    "locale_lines": [
+      422,
+      432
+    ]
+  },
+  "article": {
+    "title": {
+      "en-US": "Control Targets vs Independent Checkpoints",
+      "pt-BR": "Pontos de Controle vs Checkpoints Independentes"
+    },
+    "example": {
+      "en-US": "Sidewalk surveys let your estimator use control targets while hidden QC checkpoints score true accuracy.",
+      "pt-BR": "Nas calçadas, alvos de controle apoiam o ajuste enquanto checkpoints ocultos auditam o erro real."
+    },
+    "unit_effect": {
+      "en-US": "RMSE (m) over independent checkpoints strictly excluded from adjustment.",
+      "pt-BR": "RMSE (m) medido em checkpoints estritamente excluídos da estimação."
+    },
+    "model_limit": {
+      "en-US": "Fixed survey control uncertainty; zero oracle truth is exposed to estimators outside didactic replay.",
+      "pt-BR": "Verdade isolada do estimador; visível apenas no overlay didático de replay."
+    }
+  },
+  "teaching_example": {
+    "scope": "synthetic_east_only_control_checkpoint_provenance",
+    "control": {
+      "id": "fit_01",
+      "reference_e_m": 0.0,
+      "observed_e_m": 0.2
+    },
+    "checkpoints": [
+      {
+        "id": "check_01",
+        "reference_e_m": 10.0,
+        "observed_e_m": 10.2
+      },
+      {
+        "id": "check_02",
+        "reference_e_m": 20.0,
+        "observed_e_m": 20.5
+      },
+      {
+        "id": "check_03",
+        "reference_e_m": 30.0,
+        "observed_e_m": 29.9
+      }
+    ],
+    "fitted_translation_e_m": -0.2,
+    "independent_residuals_e_m": [
+      0.0,
+      0.3,
+      -0.3
+    ],
+    "independent_rmse_m": 0.2449489742783178,
+    "misused_checkpoint_id": "check_02",
+    "misleading_in_sample_rmse_m": 0.17320508075688773,
+    "remaining_independent_count": 2,
+    "independent_rmse_after_reuse_m": null
+  }
+}

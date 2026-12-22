@@ -93,6 +93,11 @@ local gnss_base = GSA.codec.decode(base_file:read('*a'))
 base_file:close()
 assert(gnss_base.id == 'geopedia.base_rtk_ppk' and gnss_base.scope == 'original_reference_not_mission_gate')
 assert(gnss_base.source.original_revision == news.original_revision)
+local check_note_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-control-check.json', 'rb'))
+local check_note = GSA.codec.decode(check_note_file:read('*a'))
+check_note_file:close()
+assert(check_note.id == 'geopedia.control_vs_check' and check_note.scope == 'original_reference_not_mission_gate')
+assert(check_note.source.original_revision == news.original_revision)
 local coverage_note_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-field-coverage.json', 'rb'))
 local coverage_note = GSA.codec.decode(coverage_note_file:read('*a'))
 coverage_note_file:close()
@@ -620,10 +625,29 @@ end
 command('coverage-note', nil, 6); contains(1, coverage_note.article.title['en-US'])
 
 
+for _, lang in ipairs({'en', 'pt'}) do
+    local locale = lang == 'en' and 'en-US' or 'pt-BR'
+    command('CHECKS-NOTE', lang, 6)
+    for i, field in ipairs({'title', 'example', 'unit_effect', 'model_limit'}) do
+        assert(chat[i] == '[GSA Geopédia] ' .. check_note.article[field][locale])
+    end
+    local witness = check_note.teaching_example
+    assert(witness.scope == 'synthetic_east_only_control_checkpoint_provenance')
+    assert(#witness.checkpoints == 3 and witness.remaining_independent_count == 2)
+    assert(witness.control.id ~= witness.misused_checkpoint_id)
+    local expected = ('%.3f'):format(witness.independent_rmse_m)
+    local biased = ('%.3f'):format(witness.misleading_in_sample_rmse_m)
+    if lang == 'pt' then expected = expected:gsub('%.', ','); biased = biased:gsub('%.', ',') end
+    contains(5, expected .. ' m')
+    contains(6, biased .. ' m')
+    contains(6, lang == 'en' and 'Only two checks are still independent' or 'Restam apenas dois independentes')
+end
+command('checks-note', nil, 6); contains(1, check_note.article.title['en-US'])
+
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
 for _, args in ipairs({{}, {'drift', 'es'}, {'unknown', 'en'}}) do
     command(args[1], args[2], 3)
-    contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note|coverage-note')
+    contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note|coverage-note|checks-note')
     contains(2, 'timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base [en|pt]')
     contains(3, 'rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note [en|pt]')
 end
@@ -665,3 +689,4 @@ print('GSA_MTA_GEOPEDIA_EXPOSURE_PASS 2')
 print('GSA_MTA_GEOPEDIA_HEIGHT_FRAME_PASS 2')
 print('GSA_MTA_GEOPEDIA_OVERLAP_NOTE_PASS 2')
 print('GSA_MTA_GEOPEDIA_COVERAGE_NOTE_PASS 2')
+print('GSA_MTA_GEOPEDIA_CHECKS_NOTE_PASS 2')

@@ -316,6 +316,8 @@ jobs:
       - run: echo "0b487ea014f8fbc49dd04689fa8de584d928203ae183c478fb35459076d3b738  tests/fixtures/original-field-dispatch.json" | sha256sum --check
       - run: echo "1d97449419255dcdb1b193cd5c67d9ae393a947dc04021ce74d64f6a98c0f8e7  tests/fixtures/original-parking-offers.json" | sha256sum --check
       - run: ${{ matrix.lua }} tests/parking_practice_boundary.lua resources/gsa tests/fixtures/original-parking-offers.json
+      - run: echo "28f2830842a1e2d0ea73b0b28840aa1c368b8640604b9017aa1284cdb0d9ab83  tests/fixtures/original-bicycle-dog.json" | sha256sum --check
+      - run: ${{ matrix.lua }} tests/bicycle_dog_practice_boundary.lua resources/gsa tests/fixtures/original-bicycle-dog.json
       - run: >-
           ${{ matrix.lua }} tests/survey_geopedia_command.lua resources/gsa
           shared-lore/specs/geopedia-survey-reference.md story-image-results.json shared-lore/specs/gameplay.md

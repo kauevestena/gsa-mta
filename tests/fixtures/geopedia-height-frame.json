@@ -1,0 +1,96 @@
+{
+  "version": "0.1.0",
+  "id": "geopedia.height_frame",
+  "scope": "original_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po",
+    "locale_lines": [
+      446,
+      468
+    ]
+  },
+  "articles": {
+    "datum_projection": {
+      "title": {
+        "en-US": "São Datum Local Frame & Map Projections",
+        "pt-BR": "Frame Local de São Datum e Projeções"
+      },
+      "example": {
+        "en-US": "Keeping internal math in double ENU avoids float jitter around 7,400,000 m North.",
+        "pt-BR": "Manter simulações internas em ENU double evita perda de precisão perto de 7.400.000 m Norte."
+      },
+      "unit_effect": {
+        "en-US": "Right-handed ENU metres (E0=500000, N0=7400000, h0=100) decoupled cleanly from Godot scene coordinates.",
+        "pt-BR": "Metros ENU dextro (E0=500000, N0=7400000, h0=100) separados das coordenadas locais da Godot."
+      },
+      "model_limit": {
+        "en-US": "Fictitious local engineering frame without real EPSG linkage outside synthetic GeoJSON export.",
+        "pt-BR": "Datum didático fictício sem vinculação EPSG real fora de exportações GeoJSON sintéticas."
+      }
+    },
+    "heights": {
+      "title": {
+        "en-US": "Ellipsoidal (h) vs Orthometric (H) Heights",
+        "pt-BR": "Altitudes Elipsoidal (h) e Ortométrica (H)"
+      },
+      "example": {
+        "en-US": "Subtracting didactic geoid undulation N cleanly distinguishes GNSS height h from orthometric elevation H.",
+        "pt-BR": "Subtrair a ondulação geoidal N diferencia altura geométrica GNSS h da altitude ortométrica H."
+      },
+      "unit_effect": {
+        "en-US": "H = h - Ng in metres with spatially varying synthetic undulation Ng.",
+        "pt-BR": "H = h - Ng em metros com ondulação sintética espacialmente variável Ng."
+      },
+      "model_limit": {
+        "en-US": "Linear inclined geoid plane for teaching rather than global spherical harmonics.",
+        "pt-BR": "Superfície geoidal inclinada didática sem harmônicos esféricos globais."
+      }
+    }
+  },
+  "teaching_example": {
+    "scope": "existing_read_only_two_point_geoid_example",
+    "frame_id": "SAO_DATUM_LOCAL_V1",
+    "origin_enu_m": [
+      500000,
+      7400000,
+      100
+    ],
+    "geoid_at_origin_m": 10.0,
+    "geoid_east_slope": 0.001,
+    "geoid_north_slope": 0.0005,
+    "cases": [
+      {
+        "id": "A",
+        "absolute_enu_m": [
+          500000,
+          7400000,
+          112.5
+        ],
+        "expected_local_enu_m": [
+          0,
+          0,
+          12.5
+        ],
+        "geoid_undulation_m": 10.0,
+        "expected_orthometric_m": 102.5
+      },
+      {
+        "id": "B",
+        "absolute_enu_m": [
+          500100,
+          7400200,
+          112.5
+        ],
+        "expected_local_enu_m": [
+          100,
+          200,
+          12.5
+        ],
+        "geoid_undulation_m": 10.2,
+        "expected_orthometric_m": 102.3
+      }
+    ]
+  }
+}

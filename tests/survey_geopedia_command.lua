@@ -93,6 +93,11 @@ local gnss_base = GSA.codec.decode(base_file:read('*a'))
 base_file:close()
 assert(gnss_base.id == 'geopedia.base_rtk_ppk' and gnss_base.scope == 'original_reference_not_mission_gate')
 assert(gnss_base.source.original_revision == news.original_revision)
+local frame_note_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-height-frame.json', 'rb'))
+local frame_note = GSA.codec.decode(frame_note_file:read('*a'))
+frame_note_file:close()
+assert(frame_note.id == 'geopedia.height_frame' and frame_note.scope == 'original_reference_not_mission_gate')
+assert(frame_note.source.original_revision == news.original_revision)
 local exposure_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-exposure.json', 'rb'))
 local exposure = GSA.codec.decode(exposure_file:read('*a'))
 exposure_file:close()
@@ -548,11 +553,31 @@ for _, lang in ipairs({'en', 'pt'}) do
 end
 command('exposure', nil, 6); contains(1, exposure.article.title['en-US'])
 
+for _, lang in ipairs({'en', 'pt'}) do
+    local loc = lang == 'en' and 'en-US' or 'pt-BR'
+    command('FRAME-HEIGHT-NOTE', lang, 9)
+    local index = 0
+    for _, section in ipairs({'datum_projection', 'heights'}) do
+        for _, field in ipairs({'title', 'example', 'unit_effect', 'model_limit'}) do
+            index = index + 1
+            assert(chat[index] == '[GSA Geopédia] ' .. frame_note.articles[section][field][loc])
+        end
+    end
+    for _, sample in ipairs(frame_note.teaching_example.cases) do
+        local h = ('%.3f m'):format(sample.expected_orthometric_m)
+        local u = ('%.1f m'):format(sample.expected_local_enu_m[3])
+        contains(9, lang == 'en' and h or h:gsub('%.', ','))
+        contains(9, lang == 'en' and u or u:gsub('%.', ','))
+        assert(math.abs(sample.absolute_enu_m[3] - sample.geoid_undulation_m - sample.expected_orthometric_m) < 1e-10)
+    end
+end
+command('frame-height-note', nil, 9); contains(1, frame_note.articles.datum_projection.title['en-US'])
+
 
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
 for _, args in ipairs({{}, {'drift', 'es'}, {'unknown', 'en'}}) do
     command(args[1], args[2], 3)
-    contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse')
+    contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note')
     contains(2, 'timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base [en|pt]')
     contains(3, 'rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure [en|pt]')
 end
@@ -591,3 +616,4 @@ print('GSA_MTA_GEOPEDIA_BORESIGHT_PASS 2')
 print('GSA_MTA_GEOPEDIA_RMSE_PASS 2')
 print('GSA_MTA_GEOPEDIA_PRIVACY_PASS 2')
 print('GSA_MTA_GEOPEDIA_EXPOSURE_PASS 2')
+print('GSA_MTA_GEOPEDIA_HEIGHT_FRAME_PASS 2')

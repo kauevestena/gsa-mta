@@ -138,6 +138,8 @@ Use `/gsageopedia rack-history en` or `pt` for the [original rack move example](
 
 For city lore, `/gsageopedia factions en` lists the five original fictional factions and distinguishes the neighborhood association. `/gsageopedia radio en` shows Professor Helena’s three Geodesy FM explanations; it does not play audio. Use `pt` for Portuguese on any page. The notes do not reveal mission checkpoints, start a survey, or change progress. See the [shared São Datum reference](https://github.com/kauevestena/gsa-spec/blob/aa1e2a3e37b2c2d6abb8bbc633ce85da859bf2a0/specs/gameplay.md#campaign-voices).
 
+Use `/gsageopedia port-foreman en` or `pt` for [Mestre Bastos’s original dock warning](https://github.com/kauevestena/gsa-spec/blob/82e0404fc7d5fa8e25a992865cdc18e3f0a00d16/fixtures/port-foreman-cue/0.1.0/cue.json). This is optional dialogue; it does not start an encounter or switch game modes.
+
 Use `/gsageopedia radio-original en` or `pt` for [Professor Helena’s original Geodesy FM dialogue](https://github.com/kauevestena/gsa-spec/blob/831a809340c84a49c95b30358409a8b34c492c62/specs/gameplay.md#geodesy-fm--geodésia-fm). The existing `radio` page still gives the plain-language explanations. The original dialogue does not start a broadcast or supply a navigation observation.
 
 For the [original localized subtitles](https://github.com/kauevestena/gsa-spec/blob/16b116ca6b30615ad1536eae2c1231ce263c809b/fixtures/original-radio-locales/0.1.0/catalog.json), use `/gsageopedia radio-geodesy-short en`, `/gsageopedia radio-multipath en`, or `/gsageopedia radio-carrier en`. Use `pt` for Portuguese. These are read-only archives, separate from Helena, without audio or changes to the shared RTK timer or eligibility.

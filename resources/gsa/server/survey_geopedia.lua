@@ -441,6 +441,14 @@ local text = {
             "A partir de 25 s, no suporte B a posição física é −0,35 m, mas a estimativa segue em +0,25 m. Inspecione a montagem.",
             "Aos 26 s, a diferença de 0,60 m na montagem não é o RMSE do levantamento. Este verbete não calibra sensores."},
     },
+    ['port-foreman'] = {
+        en = {'Mestre Bastos | Original dock dialogue',
+            'If the Cement Cartel blocks the yard, switch to Calm City or return once heat cools off.',
+            'Read-only archive. This does not start an encounter or change your mode.'},
+        pt = {'Mestre Bastos | Diálogo original no cais',
+            'Se o pessoal do Cimento fechar o pátio, acione a rota calma ou volte depois do alerta.',
+            'Arquivo de leitura. Não inicia um encontro nem muda o modo.'},
+    },
     factions = {
         en = {'Fictional factions of São Datum',
             'Crooked Benchmark Syndicate: moves survey marks to dispute parcel boundaries.',

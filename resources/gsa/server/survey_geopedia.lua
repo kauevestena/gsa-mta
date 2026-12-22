@@ -78,6 +78,24 @@ local text = {
             '6 m/s: %.0f%%. 8 m/s: %.0f%%. 10 m/s: %.0f%%. A motoneta original usa 60%% nas faixas exigidas.',
             'Sem uma das pegadas, falta geometria; isso não é sobreposição medida igual a zero nem um critério de toda missão.'},
     },
+    ["dgnss-sky"] = {
+        en = {
+            "GNSS Sky Visibility & DGNSS Corrections",
+            "Deep urban alleys raise DOP, while renting a local base removes correlated drift during narrow canyon runs.",
+            "Metres RMSE with +0.02 m/km baseline decorrelation and strict base operating time windows.",
+            "Synthetic sky-occlusion grid (10 m cells) and single-frequency DGNSS model without full atmospheric tomography.",
+            "At 3 km horizontal separation, the original residual has 0.06 m standard deviation per component; it is not a fixed RMSE addition.",
+            "A base can cancel shared drift while +0.30 m of local multipath remains. The 100–160 s window includes both ends, but does not ensure a correction.",
+        },
+        pt = {
+            "Visibilidade de Céu GNSS e Correção DGNSS",
+            "Corredores urbanos estreitos elevam o DOP, enquanto alugar estação-base remove deriva correlacionada.",
+            "RMSE em metros com descorrelação de 0,02 m/km e janela contratada de operação da base.",
+            "Grade sintética de oclusão de céu (células de 10 m) e DGNSS simplificado sem tomografia atmosférica.",
+            "A 3 km de separação horizontal, o resíduo original tem desvio padrão de 0,06 m por componente; não é soma fixa ao RMSE.",
+            "A base cancela a deriva comum, mas resta +0,30 m de multicaminhamento local. A janela de 100–160 s inclui os extremos, sem garantir correção.",
+        },
+    },
     ["territory-meter"] = {
         en = {
             "Territory attention",
@@ -634,7 +652,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
         tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note|coverage-note|checks-note|territory-meter')
-        tell(player, 'Original references: timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base [en|pt]')
+        tell(player, 'Original references: timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base|dgnss-sky [en|pt]')
         tell(player, 'Mount and navigation references: rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note [en|pt]')
         return
     end
@@ -660,7 +678,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
             or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'dispatch-phone'
-            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' or key == 'exposure' or key == 'frame-height-note' or key == 'overlap-note' or key == 'coverage-note' or key == 'checks-note' or key == 'territory-meter' then
+            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' or key == 'exposure' or key == 'frame-height-note' or key == 'overlap-note' or key == 'coverage-note' or key == 'checks-note' or key == 'territory-meter' or key == 'dgnss-sky' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

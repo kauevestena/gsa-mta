@@ -93,6 +93,11 @@ local gnss_base = GSA.codec.decode(base_file:read('*a'))
 base_file:close()
 assert(gnss_base.id == 'geopedia.base_rtk_ppk' and gnss_base.scope == 'original_reference_not_mission_gate')
 assert(gnss_base.source.original_revision == news.original_revision)
+local dgnss_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-sky-dgnss.json', 'rb'))
+local dgnss_note = GSA.codec.decode(dgnss_file:read('*a'))
+dgnss_file:close()
+assert(dgnss_note.id == 'geopedia.gnss_dgnss' and dgnss_note.scope == 'original_reference_not_mission_gate')
+assert(dgnss_note.source.original_revision == news.original_revision)
 local territory_file = assert(io.open(resource .. '/../../tests/fixtures/geopedia-territory-meter.json', 'rb'))
 local territory_note = GSA.codec.decode(territory_file:read('*a'))
 territory_file:close()
@@ -667,11 +672,29 @@ for _, lang in ipairs({'en', 'pt'}) do
 end
 command('territory-meter', nil, 6); contains(1, territory_note.article.title['en-US'])
 
+for _, lang in ipairs({'en', 'pt'}) do
+    local locale = lang == 'en' and 'en-US' or 'pt-BR'
+    command('DGNSS-SKY', lang, 6)
+    for i, field in ipairs({'title', 'example', 'unit_effect', 'model_limit'}) do
+        assert(chat[i] == '[GSA Geopédia] ' .. dgnss_note.article[field][locale])
+    end
+    local example = dgnss_note.teaching_example
+    assert(example.scope == 'original_DGNSS_component_sigma_and_window_only')
+    assert(example.horizontal_baseline_m == 3000 and example.per_component_decorrelation_sigma_m == 0.06)
+    assert(example.corrected_e_error_with_zero_residual_draw_m == 0.3)
+    assert(example.window_cases[2].in_window and example.window_cases[3].in_window)
+    assert(not example.window_cases[1].in_window and not example.window_cases[4].in_window)
+    contains(5, lang == 'en' and '0.06 m standard deviation' or 'desvio padrão de 0,06 m')
+    contains(6, lang == 'en' and '+0.30 m of local multipath' or '+0,30 m de multicaminhamento local')
+    contains(6, ('%d–%d s'):format(example.window_s[1], example.window_s[2]))
+end
+command('dgnss-sky', nil, 6); contains(1, dgnss_note.article.title['en-US'])
+
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
 for _, args in ipairs({{}, {'drift', 'es'}, {'unknown', 'en'}}) do
     command(args[1], args[2], 3)
     contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note|coverage-note|checks-note|territory-meter')
-    contains(2, 'timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base [en|pt]')
+    contains(2, 'timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base|dgnss-sky [en|pt]')
     contains(3, 'rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note [en|pt]')
 end
 chat = {}
@@ -714,3 +737,4 @@ print('GSA_MTA_GEOPEDIA_OVERLAP_NOTE_PASS 2')
 print('GSA_MTA_GEOPEDIA_COVERAGE_NOTE_PASS 2')
 print('GSA_MTA_GEOPEDIA_CHECKS_NOTE_PASS 2')
 print('GSA_MTA_GEOPEDIA_TERRITORY_METER_PASS 2')
+print('GSA_MTA_GEOPEDIA_SKY_DGNSS_PASS 2')

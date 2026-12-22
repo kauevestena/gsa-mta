@@ -1,0 +1,68 @@
+{
+  "version": "0.1.0",
+  "id": "geopedia.gnss_dgnss",
+  "scope": "original_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po",
+    "locale_lines": [
+      386,
+      396
+    ],
+    "correction": "src/Gsa.Core/Sensors/Gnss/DgnssBaseStationAndCorrection.cs"
+  },
+  "article": {
+    "title": {
+      "en-US": "GNSS Sky Visibility & DGNSS Corrections",
+      "pt-BR": "Visibilidade de Céu GNSS e Correção DGNSS"
+    },
+    "example": {
+      "en-US": "Deep urban alleys raise DOP, while renting a local base removes correlated drift during narrow canyon runs.",
+      "pt-BR": "Corredores urbanos estreitos elevam o DOP, enquanto alugar estação-base remove deriva correlacionada."
+    },
+    "unit_effect": {
+      "en-US": "Metres RMSE with +0.02 m/km baseline decorrelation and strict base operating time windows.",
+      "pt-BR": "RMSE em metros com descorrelação de 0,02 m/km e janela contratada de operação da base."
+    },
+    "model_limit": {
+      "en-US": "Synthetic sky-occlusion grid (10 m cells) and single-frequency DGNSS model without full atmospheric tomography.",
+      "pt-BR": "Grade sintética de oclusão de céu (células de 10 m) e DGNSS simplificado sem tomografia atmosférica."
+    }
+  },
+  "teaching_example": {
+    "scope": "original_DGNSS_component_sigma_and_window_only",
+    "base_east_m": 0.0,
+    "rover_east_m": 3000.0,
+    "north_separation_m": 0.0,
+    "up_separation_m": 40.0,
+    "horizontal_baseline_m": 3000.0,
+    "decorrelation_sigma_m_per_km": 0.02,
+    "per_component_decorrelation_sigma_m": 0.06,
+    "common_error_e_m": 0.4,
+    "local_rover_multipath_e_m": 0.3,
+    "corrected_e_error_with_zero_residual_draw_m": 0.3,
+    "window_s": [
+      100.0,
+      160.0
+    ],
+    "window_cases": [
+      {
+        "epoch_s": 99.99,
+        "in_window": false
+      },
+      {
+        "epoch_s": 100.0,
+        "in_window": true
+      },
+      {
+        "epoch_s": 160.0,
+        "in_window": true
+      },
+      {
+        "epoch_s": 160.01,
+        "in_window": false
+      }
+    ]
+  }
+}

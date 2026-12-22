@@ -667,6 +667,29 @@ local facade_original_summary = {
     },
 }
 
+local facade_original_steps = {
+    en = {
+        title = facade_original_summary.en.title,
+        steps = {
+            "Step 1: Collect field photos around Commerce Street",
+            "Step 2: Offload batch and run office recipe",
+            "Step 3: Recollect missed facades and apply privacy redaction",
+            "Step 4: Deliver approved product and confirm ledger payout",
+        },
+        notice = "Original tutorial guidance only. Reading does not start a survey, trigger rework, or pay a reward.",
+    },
+    pt = {
+        title = facade_original_summary.pt.title,
+        steps = {
+            "Passo 1: Coletar fotos em campo pela Rua do Comércio",
+            "Passo 2: Descarregar lote e executar receita no escritório",
+            "Passo 3: Recoletar fachadas pendentes e aplicar máscara de privacidade",
+            "Passo 4: Entregar produto aprovado e confirmar pagamento no livro-caixa",
+        },
+        notice = "Apenas orientação do tutorial original. A leitura não inicia o levantamento, não aciona retrabalho nem paga recompensa.",
+    },
+}
+
 local drainage_original_summary = {
     en = {
         title = "Lost storm drains",
@@ -705,9 +728,10 @@ addCommandHandler('gsastory', function(player, _, argument, action, language)
     local read_action = action and action:lower()
     local localized = read_action == 'summary' and read_only_summaries[mission]
         or read_action == 'brief' and read_only_briefings[mission]
+        or read_action == 'steps' and mission == 'HIST-01' and facade_original_steps
     if localized then
         if not isElement(player) or getElementType(player) ~= 'player' then return end
-        if read_action == 'summary' and keys[mission] then
+        if read_action == 'steps' or (read_action == 'summary' and keys[mission]) then
             local campaign, _, reason = Story.load(player, mission)
             if not campaign then
                 if reason ~= 'player_required' then
@@ -724,7 +748,11 @@ addCommandHandler('gsastory', function(player, _, argument, action, language)
         end
         local label = brief.subtitle and (brief.title .. ' · ' .. brief.subtitle) or brief.title
         tell(player, mission .. ' · ' .. label)
-        tell(player, brief.summary)
+        if brief.steps then
+            for _, step in ipairs(brief.steps) do tell(player, step) end
+        else
+            tell(player, brief.summary)
+        end
         tell(player, brief.notice)
         return
     end

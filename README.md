@@ -84,6 +84,8 @@ Read the [original Commerce Street dialogue](https://github.com/kauevestena/gsa-
 
 Use `/gsastory hist-01 summary en` or `/gsastory hist-01 summary pt` for the [original Commerce Street title and summary](https://github.com/kauevestena/gsa-spec/blob/1ecbfd174659fb0dcddfa92ddd6108073e1217df/fixtures/hist-01-original-briefing/0.1.0/card.json). This reference does not start or deliver the survey. The existing `brief` command still shows dialogue with the original delivery gate.
 
+Use `/gsastory hist-01 steps [en|pt]` for the [four original Commerce Street tutorial instructions](https://github.com/kauevestena/gsa-spec/blob/8b59399b71592bf644f859052533a265806a4441/fixtures/hist-01-original-tutorial-labels/0.1.0/steps.json). This is a read-only reference for field photos, office processing, conditional rework and approved delivery. Reading it does not start the survey, declare a QC issue, or grant payment.
+
 ## HIST-02 Lost storm drains
 
 Use `/gsastory hist-02 brief en` or `pt` for the [original City Hall dialogue](https://github.com/kauevestena/gsa-spec/blob/ce6029dbe6cf89b38a48686592e7a643f8b880b0/fixtures/hist-02-original-voices/0.1.0/catalog.json). Previewing it does not accept the job. `/gsadraindeliver [en|pt]` adds Bia's original correction only if Office rejects image usability and the stored evidence includes rain blur. Arnaldo's outcome follows committed approval, not a preview or failed save. This changes no weather timing, quality rules, rewards, or vehicle ownership.

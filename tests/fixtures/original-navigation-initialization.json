@@ -1,0 +1,39 @@
+{
+  "scope": "original_city_navigation_initialization_not_shared_rtk_or_mission",
+  "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "earlier_fix_age_limit_ms": 1000,
+  "cases": [
+    {
+      "id": "one-fix-is-not-velocity",
+      "earlier_fix": null,
+      "current_fix": {"time_ms": 1200, "enu_m": [103, 201, 5]},
+      "heading_time_ms": 1200,
+      "status": "waiting_velocity",
+      "velocity_enu_mps": null
+    },
+    {
+      "id": "fresh-fixes-without-current-heading",
+      "earlier_fix": {"time_ms": 200, "enu_m": [100, 200, 5]},
+      "current_fix": {"time_ms": 1200, "enu_m": [103, 201, 5]},
+      "heading_time_ms": null,
+      "status": "waiting_heading",
+      "velocity_enu_mps": null
+    },
+    {
+      "id": "one-second-earlier-fix-is-eligible",
+      "earlier_fix": {"time_ms": 200, "enu_m": [100, 200, 5]},
+      "current_fix": {"time_ms": 1200, "enu_m": [103, 201, 5]},
+      "heading_time_ms": 1200,
+      "status": "running",
+      "velocity_enu_mps": [3, 1, 0]
+    },
+    {
+      "id": "older-than-one-second-is-not-eligible",
+      "earlier_fix": {"time_ms": 190, "enu_m": [100, 200, 5]},
+      "current_fix": {"time_ms": 1200, "enu_m": [103, 201, 5]},
+      "heading_time_ms": 1200,
+      "status": "waiting_velocity",
+      "velocity_enu_mps": null
+    }
+  ]
+}

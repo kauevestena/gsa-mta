@@ -556,6 +556,42 @@ for _, lang in ipairs({'en', 'pt'}) do
     contains(5, english and 'does not start a navigation rig' or 'não inicia o sistema de navegação')
 end
 command('navigation-map', nil, 5); contains(1, 'reading the original city map')
+local init_file = assert(io.open(resource .. '/../../tests/fixtures/original-navigation-initialization.json', 'rb'))
+local init = GSA.codec.decode(init_file:read('*a'))
+init_file:close()
+assert(init.scope == 'original_city_navigation_initialization_not_shared_rtk_or_mission'
+    and init.original_revision == news.original_revision and init.earlier_fix_age_limit_ms == 1000)
+assert(#init.cases == 4)
+for i, expected in ipairs({'waiting_velocity', 'waiting_heading', 'running', 'waiting_velocity'}) do
+    local row = init.cases[i]
+    local earlier, current = row.earlier_fix, row.current_fix
+    local dt = earlier ~= GSA.codec.null and current.time_ms - earlier.time_ms or 0
+    local status = row.heading_time_ms ~= current.time_ms and 'waiting_heading'
+        or ((dt > 0 and dt <= init.earlier_fix_age_limit_ms) and 'running' or 'waiting_velocity')
+    assert(status == expected and row.status == expected)
+    if status == 'running' then
+        for axis = 1, 3 do
+            assert(1000 * (current.enu_m[axis] - earlier.enu_m[axis]) / dt == row.velocity_enu_mps[axis])
+        end
+    else
+        assert(row.velocity_enu_mps == GSA.codec.null)
+    end
+end
+for _, lang in ipairs({'en', 'pt'}) do
+    command('NAVIGATION-START', lang, 6)
+    local english = lang == 'en'
+    contains(2, english and 'share an epoch' or 'mesma época')
+    contains(2, english and '1.00 physical second' or '1,00 segundo físico')
+    contains(3, '[' .. table.concat(init.cases[3].velocity_enu_mps, ', ') .. '] m/s')
+    contains(4, english and '1.01 s-old fix is stale' or '1,01 s atrás é antiga demais')
+    contains(4, english and 'waits for heading' or 'espera o rumo')
+    contains(5, english and 'dual-antenna van' or 'van de duas antenas')
+    contains(6, english and 'does not start sensors' or 'não inicia sensores')
+    contains(6, english and 'obtain an RTK fix' or 'não obtém RTK fixo')
+    contains(6, english and 'change the shared timer' or 'não muda o temporizador compartilhado')
+end
+command('navigation-start', nil, 6); contains(1, 'starting the original city estimate')
+
 command('lidar-preview', nil, 5); contains(1, 'what the city preview counts')
 command('lidar-returns', nil, 5); contains(1, returns.article.title['en-US'])
 for _, lang in ipairs({'en', 'pt'}) do
@@ -820,7 +856,7 @@ for _, args in ipairs({{}, {'drift', 'es'}, {'unknown', 'en'}}) do
     command(args[1], args[2], 4)
     contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note|coverage-note|checks-note|territory-meter')
     contains(2, 'timing-note|mentors|radio-original|dmi-zupt|drift|navigation-map|dispatch-phone|lidar-occlusion|lidar-returns|lidar-preview|gnss-base|dgnss-sky [en|pt]')
-    contains(3, 'rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note [en|pt]')
+    contains(3, 'rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note|navigation-start [en|pt]')
     contains(4, 'radio-geodesy-short|radio-multipath|radio-carrier [en|pt]')
 end
 chat = {}
@@ -874,3 +910,5 @@ print('GSA_MTA_ORIGINAL_FIELD_DISPATCH_PASS 4')
 print('GSA_MTA_GEOPEDIA_LIDAR_PREVIEW_PASS 2')
 
 print('GSA_MTA_ORIGINAL_NAVIGATION_OVERLAY_PASS 2')
+
+print('GSA_MTA_ORIGINAL_NAVIGATION_INITIALIZATION_PASS 4 2')

@@ -49,6 +49,13 @@ local track = GSA.codec.decode(track_file:read('*a'))
 track_file:close()
 assert(track.scope == 'read_only_test_track_dialogue' and track.cue.speaker_id == 'eng_arnaldo')
 assert(track.source.original_revision == news.original_revision)
+local workshop_file = assert(io.open(resource .. '/../../tests/fixtures/original-workshop-cues.json', 'rb'))
+local workshop = GSA.codec.decode(workshop_file:read('*a'))
+workshop_file:close()
+assert(workshop.scope == 'read_only_workshop_dialogue' and workshop.source.original_revision == news.original_revision)
+assert(#workshop.cues == 2 and workshop.cues[1].speaker_id == 'eng_arnaldo'
+    and workshop.cues[2].speaker_id == 'eng_arnaldo')
+
 
 
 assert(voices.cues[1].speaker_id == 'dona_clara' and voices.cues[2].speaker_id == 'eng_arnaldo'
@@ -295,6 +302,14 @@ for _, lang in ipairs({'en','pt-BR'}) do
     end
     contains(4, '1974')
     contains(7, lang == 'en' and 'not a faction' or 'não é uma facção')
+
+    command('workshop-voices', lang, 4)
+    contains(1, 'Arnaldo')
+    local workshop_locale = lang == 'en' and 'en-US' or 'pt-BR'
+    for i, cue in ipairs(workshop.cues) do
+        assert(chat[i + 1] == '[GSA Geopédia] ' .. cue.text[workshop_locale])
+    end
+    contains(4, lang == 'en' and 'No fit, calibration or payment' or 'Não ajusta, calibra nem cobra')
 
     command('test-track', lang, 3)
     contains(1, 'Arnaldo')
@@ -780,3 +795,4 @@ print('GSA_MTA_GEOPEDIA_SKY_DGNSS_PASS 2')
 print('GSA_MTA_ORIGINAL_RADIO_LOCALES_PASS 6')
 print('GSA_MTA_ORIGINAL_PORT_FOREMAN_PASS 2')
 print('GSA_MTA_ORIGINAL_TEST_TRACK_PASS 2')
+print('GSA_MTA_ORIGINAL_WORKSHOP_VOICES_PASS 4')

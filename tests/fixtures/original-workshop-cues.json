@@ -1,0 +1,29 @@
+{
+  "version": "0.1.0",
+  "scope": "read_only_workshop_dialogue",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "catalog": "src/Gsa.Missions/Campaign/Act1ClosureAndFullCampaignScripts.cs",
+    "lines": [668, 669]
+  },
+  "cues": [
+    {
+      "id": "act_workshop_arcade_assist",
+      "program_id": "activity_calibration_arcade",
+      "speaker_id": "eng_arnaldo",
+      "text": {
+        "en-US": "Arcade Mode: the exact same damped least-squares solver is tuning your batch.",
+        "pt-BR": "Modo Arcade: o mesmo solver de mínimos quadrados está ajustando o lote por você."
+      }
+    },
+    {
+      "id": "act_workshop_technical_tune",
+      "program_id": "activity_calibration_tech",
+      "speaker_id": "eng_arnaldo",
+      "text": {
+        "en-US": "Technical Mode: inspect three-axis residuals and apply the recommended solver step.",
+        "pt-BR": "Modo Técnico: observe os resíduos nos três eixos e aplique o passo sugerido."
+      }
+    }
+  ]
+}

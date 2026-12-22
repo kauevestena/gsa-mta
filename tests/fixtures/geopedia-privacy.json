@@ -1,0 +1,63 @@
+{
+  "version": "0.1.0",
+  "id": "geopedia.privacy",
+  "scope": "original_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po",
+    "locale_lines": [
+      434,
+      444
+    ],
+    "custody": "src/Gsa.Missions/Office/PrivacyMaskingService.cs"
+  },
+  "article": {
+    "title": {
+      "en-US": "Mandatory Privacy Redaction",
+      "pt-BR": "Mascaramento Obrigatório de Privacidade"
+    },
+    "example": {
+      "en-US": "Pedestrian faces and storefront tags block delivery approval until explicitly masked in office processing.",
+      "pt-BR": "Rostos de pedestres e vitrines bloqueiam a entrega até aplicação explícita das máscaras no escritório."
+    },
+    "unit_effect": {
+      "en-US": "Binary delivery predicate (privacy_redacted); applies RGB(32,32,32) pixel redaction to derived artifacts only.",
+      "pt-BR": "Predicado binário obrigatório (privacy_redacted); aplica bloqueio RGB(32,32,32) em artefatos derivados."
+    },
+    "model_limit": {
+      "en-US": "Derived thumbnails/products are masked without mutating raw SHA-256 survey archives.",
+      "pt-BR": "Derivados mascarados preservam integralmente os arquivos brutos e seu SHA-256."
+    }
+  },
+  "teaching_example": {
+    "scope": "synthetic_authorized_derivative_only",
+    "width_px": 3,
+    "height_px": 2,
+    "source_rgb": [
+      120,
+      143,
+      171
+    ],
+    "authorized_zero_based_pixels": [
+      [
+        1,
+        0
+      ],
+      [
+        1,
+        1
+      ]
+    ],
+    "derived_fill_rgb": [
+      32,
+      32,
+      32
+    ],
+    "expected_changed_indices": [
+      1,
+      4
+    ],
+    "raw_source_changes": 0
+  }
+}

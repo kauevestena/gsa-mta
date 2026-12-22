@@ -418,6 +418,25 @@ local text = {
             'Na bicicleta original, o ouro vale até 20 s e a prata até 24 s. Uma prova válida e estável acima desse tempo rende bronze.',
             'A prova rápida original registra recordes, mas não paga Coords. Este verbete não inicia uma prova nem um contrato.'},
     },
+    -- Original privacy-reference text and a synthetic derivative. It never opens files or applies real masks.
+    privacy = {
+        en = {
+            "Mandatory Privacy Redaction",
+            "Pedestrian faces and storefront tags block delivery approval until explicitly masked in office processing.",
+            "Binary delivery predicate (privacy_redacted); applies RGB(32,32,32) pixel redaction to derived artifacts only.",
+            "Derived thumbnails/products are masked without mutating raw SHA-256 survey archives.",
+            "Synthetic 3×2 thumbnail: the two authorized pixels (1,0) and (1,1), counted from zero, become RGB(32,32,32).",
+            "The other four pixels and the raw image stay unchanged. This lesson never edits an image or approves a delivery.",
+        },
+        pt = {
+            "Mascaramento Obrigatório de Privacidade",
+            "Rostos de pedestres e vitrines bloqueiam a entrega até aplicação explícita das máscaras no escritório.",
+            "Predicado binário obrigatório (privacy_redacted); aplica bloqueio RGB(32,32,32) em artefatos derivados.",
+            "Derivados mascarados preservam integralmente os arquivos brutos e seu SHA-256.",
+            "Miniatura fictícia 3×2: os dois pixels autorizados (1,0) e (1,1), contados a partir de zero, viram RGB(32,32,32).",
+            "Os outros quatro pixels e a imagem bruta não mudam. Este verbete não edita imagens nem aprova entregas.",
+        },
+    },
     checks = {
         en = {'Control Targets vs Independent Checkpoints',
             'Control observations fit the solution. Independent checks test it after fitting.',
@@ -496,7 +515,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     if extra or not text[key] or (locale and not selected) then
         tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse')
         tell(player, 'Original references: timing-note|mentors|radio-original|dmi-zupt|drift|dispatch-phone|lidar-occlusion|lidar-returns|gnss-base [en|pt]')
-        tell(player, 'Mount and navigation references: rack-history|camera-bench|lever-arm|imu-ins|boresight [en|pt]')
+        tell(player, 'Mount and navigation references: rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -521,7 +540,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_relative(player, lines, selected == 'pt')
     elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'marks' or key == 'waterfront'
             or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'dispatch-phone'
-            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' then
+            or key == 'lidar-occlusion' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' then
         for index = 2, #lines do tell(player, lines[index]) end
     else
         tell(player, lines[2])

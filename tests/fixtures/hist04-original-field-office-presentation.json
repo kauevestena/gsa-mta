@@ -1,0 +1,240 @@
+{
+  "schema": "hist-04-original-field-office-presentation/0.1.0",
+  "mission_id": "HIST-04",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "scope": "prepared_display_arguments_and_original_cues_not_spacing_fit_review_or_settlement",
+  "cues": [
+    {
+      "id": "city.story.signs_brief",
+      "source_line": 1952,
+      "text": {
+        "en-US": "Use the scooter to survey 12 signs along the avenue. Capture each from two separated positions and upload both views. The office checks the spacing between signs. Delivery opens the Port, Waterfront and car shop.",
+        "pt-BR": "Use a motoneta para levantar 12 placas ao longo da avenida. Fotografe cada placa de duas posições separadas e descarregue as fotos. O escritório confere as distâncias entre placas. A entrega libera o Porto, a Orla e a compra do carro."
+      }
+    },
+    {
+      "id": "city.story.capture_status",
+      "source_line": 1946,
+      "text": {
+        "en-US": "Targets photographed {0}/{1} · Photos on device {2}",
+        "pt-BR": "Alvos fotografados {0}/{1} · Fotos no dispositivo {2}"
+      }
+    },
+    {
+      "id": "city.office.collect_inventory",
+      "source_line": 1976,
+      "text": {
+        "en-US": "Photograph each target from two separated positions, then upload your photos.",
+        "pt-BR": "Fotografe cada alvo de duas posições separadas e descarregue as fotos."
+      }
+    },
+    {
+      "id": "city.office.survey_review",
+      "source_line": 1913,
+      "text": {
+        "en-US": "Office review · {0}/{1} required targets · {2}/{3} valid photos",
+        "pt-BR": "Revisão do escritório · {0}/{1} alvos obrigatórios · {2}/{3} fotos válidas"
+      }
+    },
+    {
+      "id": "city.office.need_parallax",
+      "source_line": 1925,
+      "text": {
+        "en-US": "Some targets could not be measured. Photograph each from two different positions, then upload again.",
+        "pt-BR": "Alguns alvos ainda não foram medidos. Fotografe cada um de duas posições diferentes e descarregue novamente."
+      }
+    },
+    {
+      "id": "city.office.measurement_rework",
+      "source_line": 1928,
+      "text": {
+        "en-US": "Measurements missed the quality limit. Try wider separation between camera positions and upload again.",
+        "pt-BR": "As medições ficaram fora da tolerância. Aumente a distância entre as posições das fotos e descarregue novamente."
+      }
+    },
+    {
+      "id": "city.office.invalid_photos",
+      "source_line": 1886,
+      "text": {
+        "en-US": "Too few uploaded photos pass image quality checks. Retake blurred or obstructed shots and upload them.",
+        "pt-BR": "Poucas fotos enviadas passaram no controle de qualidade. Refaça e envie as imagens borradas ou obstruídas."
+      }
+    },
+    {
+      "id": "city.office.upload_first",
+      "source_line": 1874,
+      "text": {
+        "en-US": "Upload your photos at an upload point before processing.",
+        "pt-BR": "Descarregue suas fotos em um ponto de envio antes de processar."
+      }
+    },
+    {
+      "id": "city.office.review_privacy",
+      "source_line": 1880,
+      "text": {
+        "en-US": "Confirm the privacy masks in the Office tab, then process again.",
+        "pt-BR": "Confirme as máscaras de privacidade na aba Escritório e processe novamente."
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "field_single_views",
+      "field": {
+        "found": 12,
+        "pending": 12,
+        "protected": 0
+      },
+      "office": null,
+      "expected": {
+        "field_args": [
+          12,
+          12,
+          12
+        ],
+        "office_args": null,
+        "feedback": null
+      }
+    },
+    {
+      "id": "first_protected_single_views",
+      "field": {
+        "found": 12,
+        "pending": 0,
+        "protected": 12
+      },
+      "office": {
+        "matched": 0,
+        "valid": 12,
+        "reviewed": 12,
+        "primary": "cq.failure.all_required_features"
+      },
+      "expected": {
+        "field_args": [
+          12,
+          12,
+          0
+        ],
+        "office_args": [
+          0,
+          12,
+          12,
+          12
+        ],
+        "feedback": "city.office.need_parallax"
+      }
+    },
+    {
+      "id": "pending_opposite_not_in_office",
+      "field": {
+        "found": 12,
+        "pending": 12,
+        "protected": 12
+      },
+      "office": {
+        "matched": 0,
+        "valid": 12,
+        "reviewed": 12,
+        "primary": "cq.failure.all_required_features"
+      },
+      "expected": {
+        "field_args": [
+          12,
+          12,
+          12
+        ],
+        "office_args": [
+          0,
+          12,
+          12,
+          12
+        ],
+        "feedback": "city.office.need_parallax"
+      }
+    },
+    {
+      "id": "all_targets_low_image_quality",
+      "field": {
+        "found": 12,
+        "pending": 0,
+        "protected": 24
+      },
+      "office": {
+        "matched": 12,
+        "valid": 20,
+        "reviewed": 24,
+        "primary": "cq.failure.valid_image_fraction"
+      },
+      "expected": {
+        "field_args": [
+          12,
+          12,
+          0
+        ],
+        "office_args": [
+          12,
+          12,
+          20,
+          24
+        ],
+        "feedback": "city.office.invalid_photos"
+      }
+    },
+    {
+      "id": "measurement_rework",
+      "field": {
+        "found": 12,
+        "pending": 0,
+        "protected": 24
+      },
+      "office": {
+        "matched": 12,
+        "valid": 24,
+        "reviewed": 24,
+        "primary": "cq.failure.relative_rmse"
+      },
+      "expected": {
+        "field_args": [
+          12,
+          12,
+          0
+        ],
+        "office_args": [
+          12,
+          12,
+          24,
+          24
+        ],
+        "feedback": "city.office.measurement_rework"
+      }
+    },
+    {
+      "id": "privacy_rework",
+      "field": {
+        "found": 12,
+        "pending": 0,
+        "protected": 24
+      },
+      "office": {
+        "matched": 12,
+        "valid": 24,
+        "reviewed": 24,
+        "primary": "cq.failure.privacy_redacted"
+      },
+      "expected": {
+        "field_args": [
+          12,
+          12,
+          0
+        ],
+        "office_args": [
+          12,
+          12,
+          24,
+          24
+        ],
+        "feedback": "city.office.review_privacy"
+      }
+    }
+  ]
+}

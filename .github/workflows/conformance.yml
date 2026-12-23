@@ -358,6 +358,7 @@ jobs:
         run: |
           echo "2f7d4a09badee12019bf831e75b5118f663abf5f3c97505bf54014cb68be40c7  tests/fixtures/proc-placas-relative-pairs.json" | sha256sum --check
           ${{ matrix.lua }} tests/sign_pair_practice.lua resources/gsa tests/fixtures/proc-placas-relative-pairs.json
+          ${{ matrix.lua }} tests/sign_review_practice.lua
       - name: Check the original optional facade worksheet
         run: |
           echo "79bac86a34349b3ff818d906ed63d7a129265e871f282d384dd212f28ef16ac4  tests/fixtures/proc-fachadas-offers.json" | sha256sum --check

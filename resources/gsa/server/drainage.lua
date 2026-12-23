@@ -340,6 +340,9 @@ addCommandHandler('gsadraindeliver', function(player, _, language, recipe, extra
             if field_report.feature_count >= math.ceil(D.target_count * 0.90) and protected.pending_count > 0 then
                 showUploadPoint(player, survey)
             else
+                if outcome == 'qc_failed' and protected.pending_count == 0 and field_report.next_position then
+                    Story.tellOriginalResponse(player, 'HIST-02', 'rework', lang)
+                end
                 showNextView(player, survey, field_report)
             end
         end

@@ -110,3 +110,71 @@ function Offers.generate(seed)
 end
 
 GSA.serra_utility_offers=Offers
+
+-- Original PROC-OBRAS generator witness and the separate city handoff.
+-- Reuse exact unsigned-seed hashing, not the historical Port works contract.
+function Offers.generate_earthworks(seed)
+    local words_=parse_seed(seed)
+    if not words_ then return nil end
+    local mod44=0
+    for i=1,#seed do mod44=(10*mod44+seed:byte(i)-48)%44 end
+    local count=3+math.floor(mod44/11)
+    local retaining=words_[1]%2==1
+    local ids={
+        'serra_slope_cut_01','serra_slope_cut_02','serra_slope_cut_03','serra_slope_cut_04',
+        'serra_ground_plane_01','serra_ground_plane_02'
+    }
+    local keys={}
+    for i=1,#ids do keys[i]={index=i,key=order_key(words_,i-1)} end
+    table.sort(keys,key_less)
+    local selected={}
+    for i=1,count do selected[i]=ids[keys[i].index] end
+    table.sort(selected)
+    local variant=retaining and 'obras_retaining_wall' or 'obras_slope_earthworks'
+    return {seed=seed,id='proc_obras_'..variant..'_'..seed,variant=variant,
+        title={['en-US']='Serra earthworks point cloud',['pt-BR']='Nuvem de terraplenagem na Serra'},
+        client_id='construction_corp',product='point_cloud',
+        generator_area=retaining and 'serra_retaining_corridor' or 'serra_earthworks_cut',
+        generator_feature_ids=selected,city_area='serra_earthworks_cut',city_feature_ids={},
+        minimum_platform_level=5,storage_units=retaining and 150 or 120,
+        route_estimate_seconds=retaining and 2100 or 1800,
+        base_coords=7000+120*count,base_xp=175+15*count,client_reputation=2,
+        required_capabilities={'lidar','imu','dmi'}}
+end
+
+local function finite(n)
+    return type(n)=='number' and n==n and math.abs(n)<math.huge
+end
+
+-- Prepared boundary examples only; no real pad, transfer or Office action.
+function Offers.earthworks_upload(distance,speed,correct_sector,platform_level)
+    return finite(distance) and distance>=0 and distance<=5 and finite(speed)
+        and math.abs(speed)<=.5 and correct_sector==true and finite(platform_level)
+        and platform_level%1==0 and platform_level>=5 and platform_level<=6
+end
+
+function Offers.earthworks_office(pending,slices,points,cloud_pass)
+    return pending==0 and finite(slices) and slices%1==0 and slices>0
+        and finite(points) and points%1==0 and points>0 and cloud_pass==true
+end
+
+function Offers.earthworks_upload_examples()
+    return {
+        {id='inclusive_limits',distance=5,speed=.5,sector=true,level=5},
+        {id='outside_pad',distance=5.01,speed=.5,sector=true,level=5},
+        {id='moving_in_reverse',distance=5,speed=-.51,sector=true,level=5},
+        {id='other_sector',distance=5,speed=.5,sector=false,level=5},
+        {id='kombi',distance=5,speed=.5,sector=true,level=4},
+        {id='van',distance=5,speed=.5,sector=true,level=6}
+    }
+end
+
+function Offers.earthworks_office_examples()
+    return {
+        {id='qualified_prepared_cloud',pending=0,slices=1,points=12,cloud=true},
+        {id='still_pending',pending=1,slices=1,points=12,cloud=true},
+        {id='wrong_sector_or_unqualified_slices',pending=0,slices=0,points=0,cloud=true},
+        {id='all_points_rejected',pending=0,slices=1,points=0,cloud=true},
+        {id='prepared_cloud_fails',pending=0,slices=1,points=12,cloud=false}
+    }
+end

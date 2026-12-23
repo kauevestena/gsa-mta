@@ -1,0 +1,272 @@
+{
+  "schema": "proc-obras-handoff/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "title": {
+    "en-US": "Serra earthworks point cloud",
+    "pt-BR": "Nuvem de terraplenagem na Serra"
+  },
+  "client_id": "construction_corp",
+  "product": "point_cloud",
+  "required_capabilities": [
+    "lidar",
+    "imu",
+    "dmi"
+  ],
+  "offers": [
+    {
+      "seed": 0,
+      "id": "proc_obras_obras_slope_earthworks_0",
+      "variant": "obras_slope_earthworks",
+      "generator_area": "serra_earthworks_cut",
+      "generator_feature_ids": [
+        "serra_ground_plane_01",
+        "serra_slope_cut_02",
+        "serra_slope_cut_04"
+      ],
+      "city_area": "serra_earthworks_cut",
+      "city_feature_ids": [],
+      "minimum_platform_level": 5,
+      "storage_units": 120,
+      "route_estimate_seconds": 1800,
+      "base_coords": 7360,
+      "base_xp": 220,
+      "client_reputation": 2
+    },
+    {
+      "seed": 1,
+      "id": "proc_obras_obras_retaining_wall_1",
+      "variant": "obras_retaining_wall",
+      "generator_area": "serra_retaining_corridor",
+      "generator_feature_ids": [
+        "serra_ground_plane_02",
+        "serra_slope_cut_02",
+        "serra_slope_cut_04"
+      ],
+      "city_area": "serra_earthworks_cut",
+      "city_feature_ids": [],
+      "minimum_platform_level": 5,
+      "storage_units": 150,
+      "route_estimate_seconds": 2100,
+      "base_coords": 7360,
+      "base_xp": 220,
+      "client_reputation": 2
+    },
+    {
+      "seed": 11,
+      "id": "proc_obras_obras_retaining_wall_11",
+      "variant": "obras_retaining_wall",
+      "generator_area": "serra_retaining_corridor",
+      "generator_feature_ids": [
+        "serra_ground_plane_02",
+        "serra_slope_cut_01",
+        "serra_slope_cut_02",
+        "serra_slope_cut_04"
+      ],
+      "city_area": "serra_earthworks_cut",
+      "city_feature_ids": [],
+      "minimum_platform_level": 5,
+      "storage_units": 150,
+      "route_estimate_seconds": 2100,
+      "base_coords": 7480,
+      "base_xp": 235,
+      "client_reputation": 2
+    },
+    {
+      "seed": 12,
+      "id": "proc_obras_obras_slope_earthworks_12",
+      "variant": "obras_slope_earthworks",
+      "generator_area": "serra_earthworks_cut",
+      "generator_feature_ids": [
+        "serra_ground_plane_01",
+        "serra_slope_cut_02",
+        "serra_slope_cut_03",
+        "serra_slope_cut_04"
+      ],
+      "city_area": "serra_earthworks_cut",
+      "city_feature_ids": [],
+      "minimum_platform_level": 5,
+      "storage_units": 120,
+      "route_estimate_seconds": 1800,
+      "base_coords": 7480,
+      "base_xp": 235,
+      "client_reputation": 2
+    },
+    {
+      "seed": 32,
+      "id": "proc_obras_obras_slope_earthworks_32",
+      "variant": "obras_slope_earthworks",
+      "generator_area": "serra_earthworks_cut",
+      "generator_feature_ids": [
+        "serra_ground_plane_01",
+        "serra_slope_cut_01",
+        "serra_slope_cut_02",
+        "serra_slope_cut_03",
+        "serra_slope_cut_04"
+      ],
+      "city_area": "serra_earthworks_cut",
+      "city_feature_ids": [],
+      "minimum_platform_level": 5,
+      "storage_units": 120,
+      "route_estimate_seconds": 1800,
+      "base_coords": 7600,
+      "base_xp": 250,
+      "client_reputation": 2
+    },
+    {
+      "seed": 33,
+      "id": "proc_obras_obras_retaining_wall_33",
+      "variant": "obras_retaining_wall",
+      "generator_area": "serra_retaining_corridor",
+      "generator_feature_ids": [
+        "serra_ground_plane_01",
+        "serra_ground_plane_02",
+        "serra_slope_cut_01",
+        "serra_slope_cut_02",
+        "serra_slope_cut_03",
+        "serra_slope_cut_04"
+      ],
+      "city_area": "serra_earthworks_cut",
+      "city_feature_ids": [],
+      "minimum_platform_level": 5,
+      "storage_units": 150,
+      "route_estimate_seconds": 2100,
+      "base_coords": 7720,
+      "base_xp": 265,
+      "client_reputation": 2
+    },
+    {
+      "seed": 34,
+      "id": "proc_obras_obras_slope_earthworks_34",
+      "variant": "obras_slope_earthworks",
+      "generator_area": "serra_earthworks_cut",
+      "generator_feature_ids": [
+        "serra_ground_plane_01",
+        "serra_ground_plane_02",
+        "serra_slope_cut_01",
+        "serra_slope_cut_02",
+        "serra_slope_cut_03",
+        "serra_slope_cut_04"
+      ],
+      "city_area": "serra_earthworks_cut",
+      "city_feature_ids": [],
+      "minimum_platform_level": 5,
+      "storage_units": 120,
+      "route_estimate_seconds": 1800,
+      "base_coords": 7720,
+      "base_xp": 265,
+      "client_reputation": 2
+    },
+    {
+      "seed": 2001,
+      "id": "proc_obras_obras_retaining_wall_2001",
+      "variant": "obras_retaining_wall",
+      "generator_area": "serra_retaining_corridor",
+      "generator_feature_ids": [
+        "serra_ground_plane_01",
+        "serra_slope_cut_01",
+        "serra_slope_cut_02",
+        "serra_slope_cut_04"
+      ],
+      "city_area": "serra_earthworks_cut",
+      "city_feature_ids": [],
+      "minimum_platform_level": 5,
+      "storage_units": 150,
+      "route_estimate_seconds": 2100,
+      "base_coords": 7480,
+      "base_xp": 235,
+      "client_reputation": 2
+    }
+  ],
+  "upload_cases": [
+    {
+      "id": "inclusive_limits",
+      "distance_to_pad_m": 5,
+      "speed_mps": 0.5,
+      "correct_sector": true,
+      "platform_level": 5,
+      "allowed": true
+    },
+    {
+      "distance_to_pad_m": 5.01,
+      "speed_mps": 0.5,
+      "correct_sector": true,
+      "platform_level": 5,
+      "allowed": false,
+      "id": "outside_pad"
+    },
+    {
+      "distance_to_pad_m": 5,
+      "speed_mps": -0.51,
+      "correct_sector": true,
+      "platform_level": 5,
+      "allowed": false,
+      "id": "moving_in_reverse"
+    },
+    {
+      "distance_to_pad_m": 5,
+      "speed_mps": 0.5,
+      "correct_sector": false,
+      "platform_level": 5,
+      "allowed": false,
+      "id": "other_sector"
+    },
+    {
+      "distance_to_pad_m": 5,
+      "speed_mps": 0.5,
+      "correct_sector": true,
+      "platform_level": 4,
+      "allowed": false,
+      "id": "kombi"
+    },
+    {
+      "distance_to_pad_m": 5,
+      "speed_mps": 0.5,
+      "correct_sector": true,
+      "platform_level": 6,
+      "allowed": true,
+      "id": "van"
+    }
+  ],
+  "office_cases": [
+    {
+      "id": "qualified_prepared_cloud",
+      "pending_returns": 0,
+      "selected_calibrated_slices": 1,
+      "accepted_points": 12,
+      "prepared_cloud_pass": true,
+      "approved": true
+    },
+    {
+      "pending_returns": 1,
+      "selected_calibrated_slices": 1,
+      "accepted_points": 12,
+      "prepared_cloud_pass": true,
+      "approved": false,
+      "id": "still_pending"
+    },
+    {
+      "pending_returns": 0,
+      "selected_calibrated_slices": 0,
+      "accepted_points": 0,
+      "prepared_cloud_pass": true,
+      "approved": false,
+      "id": "wrong_sector_or_unqualified_slices"
+    },
+    {
+      "pending_returns": 0,
+      "selected_calibrated_slices": 1,
+      "accepted_points": 0,
+      "prepared_cloud_pass": true,
+      "approved": false,
+      "id": "all_points_rejected"
+    },
+    {
+      "pending_returns": 0,
+      "selected_calibrated_slices": 1,
+      "accepted_points": 12,
+      "prepared_cloud_pass": false,
+      "approved": false,
+      "id": "prepared_cloud_fails"
+    }
+  ]
+}

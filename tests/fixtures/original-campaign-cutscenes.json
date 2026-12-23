@@ -1,0 +1,165 @@
+{
+  "version": "0.1.0",
+  "scope": "original_cutscene_recording_metadata_not_live_completion",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "catalog": "src/Gsa.Missions/Campaign/Act1ClosureAndFullCampaignScripts.cs",
+    "catalog_lines": [
+      245,
+      269
+    ],
+    "cutscene_lines": [
+      301,
+      310
+    ],
+    "cue_lines": [
+      632,
+      642
+    ]
+  },
+  "missions": [
+    {
+      "mission_id": "HIST-01",
+      "act": 1,
+      "id": "cut_hist_01",
+      "program_id": "HIST-01",
+      "speaker_id": "narrator",
+      "skippable": true,
+      "fallback_seconds": 30,
+      "text": {
+        "en-US": "Chapter HIST-01 cutscene: technical transition unlocking approved equipment and districts.",
+        "pt-BR": "Cena do capítulo HIST-01: transição técnica e liberação de equipamentos e setores."
+      }
+    },
+    {
+      "mission_id": "HIST-02",
+      "act": 1,
+      "id": "cut_hist_02",
+      "program_id": "HIST-02",
+      "speaker_id": "narrator",
+      "skippable": true,
+      "fallback_seconds": 35,
+      "text": {
+        "en-US": "Chapter HIST-02 cutscene: technical transition unlocking approved equipment and districts.",
+        "pt-BR": "Cena do capítulo HIST-02: transição técnica e liberação de equipamentos e setores."
+      }
+    },
+    {
+      "mission_id": "HIST-03",
+      "act": 1,
+      "id": "cut_hist_03",
+      "program_id": "HIST-03",
+      "speaker_id": "narrator",
+      "skippable": true,
+      "fallback_seconds": 35,
+      "text": {
+        "en-US": "Chapter HIST-03 cutscene: technical transition unlocking approved equipment and districts.",
+        "pt-BR": "Cena do capítulo HIST-03: transição técnica e liberação de equipamentos e setores."
+      }
+    },
+    {
+      "mission_id": "HIST-04",
+      "act": 1,
+      "id": "cut_hist_04",
+      "program_id": "HIST-04",
+      "speaker_id": "narrator",
+      "skippable": true,
+      "fallback_seconds": 45,
+      "text": {
+        "en-US": "Chapter HIST-04 cutscene: technical transition unlocking approved equipment and districts.",
+        "pt-BR": "Cena do capítulo HIST-04: transição técnica e liberação de equipamentos e setores."
+      }
+    },
+    {
+      "mission_id": "HIST-05",
+      "act": 2,
+      "id": "cut_hist_05",
+      "program_id": "HIST-05",
+      "speaker_id": "narrator",
+      "skippable": true,
+      "fallback_seconds": 50,
+      "text": {
+        "en-US": "Chapter HIST-05 cutscene: technical transition unlocking approved equipment and districts.",
+        "pt-BR": "Cena do capítulo HIST-05: transição técnica e liberação de equipamentos e setores."
+      }
+    },
+    {
+      "mission_id": "HIST-06",
+      "act": 2,
+      "id": "cut_hist_06",
+      "program_id": "HIST-06",
+      "speaker_id": "narrator",
+      "skippable": true,
+      "fallback_seconds": 50,
+      "text": {
+        "en-US": "Chapter HIST-06 cutscene: technical transition unlocking approved equipment and districts.",
+        "pt-BR": "Cena do capítulo HIST-06: transição técnica e liberação de equipamentos e setores."
+      }
+    },
+    {
+      "mission_id": "HIST-07",
+      "act": 2,
+      "id": "cut_hist_07",
+      "program_id": "HIST-07",
+      "speaker_id": "narrator",
+      "skippable": true,
+      "fallback_seconds": 55,
+      "text": {
+        "en-US": "Chapter HIST-07 cutscene: technical transition unlocking approved equipment and districts.",
+        "pt-BR": "Cena do capítulo HIST-07: transição técnica e liberação de equipamentos e setores."
+      }
+    },
+    {
+      "mission_id": "HIST-08",
+      "act": 2,
+      "id": "cut_hist_08",
+      "program_id": "HIST-08",
+      "speaker_id": "narrator",
+      "skippable": true,
+      "fallback_seconds": 60,
+      "text": {
+        "en-US": "Chapter HIST-08 cutscene: technical transition unlocking approved equipment and districts.",
+        "pt-BR": "Cena do capítulo HIST-08: transição técnica e liberação de equipamentos e setores."
+      }
+    },
+    {
+      "mission_id": "HIST-09",
+      "act": 2,
+      "id": "cut_hist_09",
+      "program_id": "HIST-09",
+      "speaker_id": "narrator",
+      "skippable": true,
+      "fallback_seconds": 65,
+      "text": {
+        "en-US": "Chapter HIST-09 cutscene: technical transition unlocking approved equipment and districts.",
+        "pt-BR": "Cena do capítulo HIST-09: transição técnica e liberação de equipamentos e setores."
+      }
+    },
+    {
+      "mission_id": "HIST-10",
+      "act": 3,
+      "id": "cut_hist_10",
+      "program_id": "HIST-10",
+      "speaker_id": "narrator",
+      "skippable": true,
+      "fallback_seconds": 70,
+      "text": {
+        "en-US": "Chapter HIST-10 cutscene: technical transition unlocking approved equipment and districts.",
+        "pt-BR": "Cena do capítulo HIST-10: transição técnica e liberação de equipamentos e setores."
+      }
+    },
+    {
+      "mission_id": "HIST-11",
+      "act": 3,
+      "id": "cut_hist_11",
+      "program_id": "HIST-11",
+      "speaker_id": "narrator",
+      "skippable": true,
+      "fallback_seconds": 90,
+      "text": {
+        "en-US": "Chapter HIST-11 cutscene: technical transition unlocking approved equipment and districts.",
+        "pt-BR": "Cena do capítulo HIST-11: transição técnica e liberação de equipamentos e setores."
+      }
+    }
+  ]
+}

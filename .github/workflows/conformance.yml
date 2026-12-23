@@ -447,6 +447,10 @@ jobs:
         run: |
           echo "81687c6552cca1bc0a654cc7741e4ecd1d444509bb7fd7814df73812c0305cf6  tests/fixtures/hist-05-original-sweep-outcomes.json" | sha256sum --check
           ${{ matrix.lua }} tests/bus_sweep_outcomes.lua
+      - name: Original bus photo-only offload
+        run: |
+          echo "882b6810750e48a5b0dfdc713533cd42f076c30cafad7eb49364ab2d71a88507  tests/fixtures/hist-05-original-photo-offload.json" | sha256sum --check
+          ${{ matrix.lua }} tests/bus_photo_offload.lua
       - run: >-
           ${{ matrix.lua }} tests/bus_original_layout.lua resources/gsa
           shared-bus-original-layout/fixtures/hist-05-original-layout/0.1.0/layout.json

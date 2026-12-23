@@ -1,0 +1,655 @@
+{
+  "schema": "hist-05-original-photo-offload/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "scope": "original ordinary photo-only city offload, prepared locations and outcomes; not live custody",
+  "horizontal_radius_m": 10,
+  "allowed_classes": [
+    "office_entry",
+    "unload_point",
+    "wifi_hotspot"
+  ],
+  "allowed_ids": [
+    "office_entry",
+    "unload_point",
+    "unload_point_north"
+  ],
+  "cases": [
+    {
+      "id": "inclusive_horizontal_radius",
+      "active_contract": true,
+      "position_enu": [
+        500010,
+        7400000,
+        190
+      ],
+      "anchors": [
+        {
+          "object_id": "fixture_anchor",
+          "object_class": "unload_point",
+          "position_enu": [
+            500000,
+            7400000,
+            100
+          ]
+        }
+      ],
+      "state_after_clock": "Coletando",
+      "custody_result": "Executed",
+      "pending_sample_ids": [
+        "face-front-1",
+        "face-left-1",
+        "face-down-1",
+        "face-up-1"
+      ],
+      "protected_sample_ids": [
+        "old-protected"
+      ],
+      "storage_units_used": 4,
+      "remaining_autonomy_s": 12,
+      "gimbalina_fled": false,
+      "gimbalina_has_fled_to_safety": false,
+      "expected": {
+        "result": "uploaded",
+        "pending_sample_ids": [],
+        "protected_sample_ids": [
+          "old-protected",
+          "face-front-1",
+          "face-left-1",
+          "face-down-1",
+          "face-up-1"
+        ],
+        "storage_units_used": 0,
+        "remaining_autonomy_s": 12,
+        "gimbalina_fled": false,
+        "pending_transfer_completed": true
+      }
+    },
+    {
+      "id": "outside_radius",
+      "active_contract": true,
+      "position_enu": [
+        500010.001,
+        7400000,
+        100
+      ],
+      "anchors": [
+        {
+          "object_id": "fixture_anchor",
+          "object_class": "unload_point",
+          "position_enu": [
+            500000,
+            7400000,
+            100
+          ]
+        }
+      ],
+      "state_after_clock": "Coletando",
+      "custody_result": "Executed",
+      "pending_sample_ids": [
+        "face-front-1",
+        "face-left-1",
+        "face-down-1",
+        "face-up-1"
+      ],
+      "protected_sample_ids": [
+        "old-protected"
+      ],
+      "storage_units_used": 4,
+      "remaining_autonomy_s": 12,
+      "gimbalina_fled": false,
+      "gimbalina_has_fled_to_safety": false,
+      "expected": {
+        "result": "upload_location",
+        "pending_sample_ids": [
+          "face-front-1",
+          "face-left-1",
+          "face-down-1",
+          "face-up-1"
+        ],
+        "protected_sample_ids": [
+          "old-protected"
+        ],
+        "storage_units_used": 4,
+        "remaining_autonomy_s": 12,
+        "gimbalina_fled": false,
+        "pending_transfer_completed": false
+      }
+    },
+    {
+      "id": "no_contract_precedes_empty",
+      "active_contract": false,
+      "position_enu": [
+        500010,
+        7400000,
+        190
+      ],
+      "anchors": [
+        {
+          "object_id": "fixture_anchor",
+          "object_class": "unload_point",
+          "position_enu": [
+            500000,
+            7400000,
+            100
+          ]
+        }
+      ],
+      "state_after_clock": "Coletando",
+      "custody_result": "Executed",
+      "pending_sample_ids": [],
+      "protected_sample_ids": [
+        "old-protected"
+      ],
+      "storage_units_used": 4,
+      "remaining_autonomy_s": 12,
+      "gimbalina_fled": false,
+      "gimbalina_has_fled_to_safety": false,
+      "expected": {
+        "result": "upload_location",
+        "pending_sample_ids": [],
+        "protected_sample_ids": [
+          "old-protected"
+        ],
+        "storage_units_used": 4,
+        "remaining_autonomy_s": 12,
+        "gimbalina_fled": false,
+        "pending_transfer_completed": false
+      }
+    },
+    {
+      "id": "unrecognized_anchor",
+      "active_contract": true,
+      "position_enu": [
+        500010,
+        7400000,
+        190
+      ],
+      "anchors": [
+        {
+          "object_id": "fixture_anchor",
+          "object_class": "bench",
+          "position_enu": [
+            500000,
+            7400000,
+            100
+          ]
+        }
+      ],
+      "state_after_clock": "Coletando",
+      "custody_result": "Executed",
+      "pending_sample_ids": [
+        "face-front-1",
+        "face-left-1",
+        "face-down-1",
+        "face-up-1"
+      ],
+      "protected_sample_ids": [
+        "old-protected"
+      ],
+      "storage_units_used": 4,
+      "remaining_autonomy_s": 12,
+      "gimbalina_fled": false,
+      "gimbalina_has_fled_to_safety": false,
+      "expected": {
+        "result": "upload_location",
+        "pending_sample_ids": [
+          "face-front-1",
+          "face-left-1",
+          "face-down-1",
+          "face-up-1"
+        ],
+        "protected_sample_ids": [
+          "old-protected"
+        ],
+        "storage_units_used": 4,
+        "remaining_autonomy_s": 12,
+        "gimbalina_fled": false,
+        "pending_transfer_completed": false
+      }
+    },
+    {
+      "id": "recognized_explicit_id",
+      "active_contract": true,
+      "position_enu": [
+        500010,
+        7400000,
+        190
+      ],
+      "anchors": [
+        {
+          "object_id": "unload_point_north",
+          "object_class": "other",
+          "position_enu": [
+            500000,
+            7400000,
+            100
+          ]
+        }
+      ],
+      "state_after_clock": "Coletando",
+      "custody_result": "Executed",
+      "pending_sample_ids": [
+        "face-front-1",
+        "face-left-1",
+        "face-down-1",
+        "face-up-1"
+      ],
+      "protected_sample_ids": [
+        "old-protected"
+      ],
+      "storage_units_used": 4,
+      "remaining_autonomy_s": 12,
+      "gimbalina_fled": false,
+      "gimbalina_has_fled_to_safety": false,
+      "expected": {
+        "result": "uploaded",
+        "pending_sample_ids": [],
+        "protected_sample_ids": [
+          "old-protected",
+          "face-front-1",
+          "face-left-1",
+          "face-down-1",
+          "face-up-1"
+        ],
+        "storage_units_used": 0,
+        "remaining_autonomy_s": 12,
+        "gimbalina_fled": false,
+        "pending_transfer_completed": true
+      }
+    },
+    {
+      "id": "empty_precedes_expiry",
+      "active_contract": true,
+      "position_enu": [
+        500010,
+        7400000,
+        190
+      ],
+      "anchors": [
+        {
+          "object_id": "fixture_anchor",
+          "object_class": "unload_point",
+          "position_enu": [
+            500000,
+            7400000,
+            100
+          ]
+        }
+      ],
+      "state_after_clock": "Expirado",
+      "custody_result": "Executed",
+      "pending_sample_ids": [],
+      "protected_sample_ids": [
+        "old-protected"
+      ],
+      "storage_units_used": 0,
+      "remaining_autonomy_s": 12,
+      "gimbalina_fled": false,
+      "gimbalina_has_fled_to_safety": false,
+      "expected": {
+        "result": "nothing_to_upload",
+        "pending_sample_ids": [],
+        "protected_sample_ids": [
+          "old-protected"
+        ],
+        "storage_units_used": 0,
+        "remaining_autonomy_s": 12,
+        "gimbalina_fled": false,
+        "pending_transfer_completed": false
+      }
+    },
+    {
+      "id": "expired_contract",
+      "active_contract": true,
+      "position_enu": [
+        500010,
+        7400000,
+        190
+      ],
+      "anchors": [
+        {
+          "object_id": "fixture_anchor",
+          "object_class": "unload_point",
+          "position_enu": [
+            500000,
+            7400000,
+            100
+          ]
+        }
+      ],
+      "state_after_clock": "Expirado",
+      "custody_result": "Executed",
+      "pending_sample_ids": [
+        "face-front-1",
+        "face-left-1",
+        "face-down-1",
+        "face-up-1"
+      ],
+      "protected_sample_ids": [
+        "old-protected"
+      ],
+      "storage_units_used": 4,
+      "remaining_autonomy_s": 12,
+      "gimbalina_fled": false,
+      "gimbalina_has_fled_to_safety": false,
+      "expected": {
+        "result": "expired",
+        "pending_sample_ids": [
+          "face-front-1",
+          "face-left-1",
+          "face-down-1",
+          "face-up-1"
+        ],
+        "protected_sample_ids": [
+          "old-protected"
+        ],
+        "storage_units_used": 4,
+        "remaining_autonomy_s": 12,
+        "gimbalina_fled": false,
+        "pending_transfer_completed": false
+      }
+    },
+    {
+      "id": "not_collecting",
+      "active_contract": true,
+      "position_enu": [
+        500010,
+        7400000,
+        190
+      ],
+      "anchors": [
+        {
+          "object_id": "fixture_anchor",
+          "object_class": "unload_point",
+          "position_enu": [
+            500000,
+            7400000,
+            100
+          ]
+        }
+      ],
+      "state_after_clock": "Entregue",
+      "custody_result": "Executed",
+      "pending_sample_ids": [
+        "face-front-1",
+        "face-left-1",
+        "face-down-1",
+        "face-up-1"
+      ],
+      "protected_sample_ids": [
+        "old-protected"
+      ],
+      "storage_units_used": 4,
+      "remaining_autonomy_s": 12,
+      "gimbalina_fled": false,
+      "gimbalina_has_fled_to_safety": false,
+      "expected": {
+        "result": "processing_failed",
+        "pending_sample_ids": [
+          "face-front-1",
+          "face-left-1",
+          "face-down-1",
+          "face-up-1"
+        ],
+        "protected_sample_ids": [
+          "old-protected"
+        ],
+        "storage_units_used": 4,
+        "remaining_autonomy_s": 12,
+        "gimbalina_fled": false,
+        "pending_transfer_completed": false
+      }
+    },
+    {
+      "id": "atomic_custody_refused",
+      "active_contract": true,
+      "position_enu": [
+        500010,
+        7400000,
+        190
+      ],
+      "anchors": [
+        {
+          "object_id": "fixture_anchor",
+          "object_class": "unload_point",
+          "position_enu": [
+            500000,
+            7400000,
+            100
+          ]
+        }
+      ],
+      "state_after_clock": "Coletando",
+      "custody_result": "ChecksumMismatch",
+      "pending_sample_ids": [
+        "face-front-1",
+        "face-left-1",
+        "face-down-1",
+        "face-up-1"
+      ],
+      "protected_sample_ids": [
+        "old-protected"
+      ],
+      "storage_units_used": 4,
+      "remaining_autonomy_s": 12,
+      "gimbalina_fled": false,
+      "gimbalina_has_fled_to_safety": false,
+      "expected": {
+        "result": "upload_failed",
+        "pending_sample_ids": [
+          "face-front-1",
+          "face-left-1",
+          "face-down-1",
+          "face-up-1"
+        ],
+        "protected_sample_ids": [
+          "old-protected"
+        ],
+        "storage_units_used": 4,
+        "remaining_autonomy_s": 12,
+        "gimbalina_fled": false,
+        "pending_transfer_completed": false
+      }
+    },
+    {
+      "id": "accepted_state",
+      "active_contract": true,
+      "position_enu": [
+        500010,
+        7400000,
+        190
+      ],
+      "anchors": [
+        {
+          "object_id": "fixture_anchor",
+          "object_class": "unload_point",
+          "position_enu": [
+            500000,
+            7400000,
+            100
+          ]
+        }
+      ],
+      "state_after_clock": "Aceito",
+      "custody_result": "Executed",
+      "pending_sample_ids": [
+        "face-front-1",
+        "face-left-1",
+        "face-down-1",
+        "face-up-1"
+      ],
+      "protected_sample_ids": [
+        "old-protected"
+      ],
+      "storage_units_used": 4,
+      "remaining_autonomy_s": 12,
+      "gimbalina_fled": false,
+      "gimbalina_has_fled_to_safety": false,
+      "expected": {
+        "result": "uploaded",
+        "pending_sample_ids": [],
+        "protected_sample_ids": [
+          "old-protected",
+          "face-front-1",
+          "face-left-1",
+          "face-down-1",
+          "face-up-1"
+        ],
+        "storage_units_used": 0,
+        "remaining_autonomy_s": 12,
+        "gimbalina_fled": false,
+        "pending_transfer_completed": true
+      }
+    },
+    {
+      "id": "rework_state_and_no_op",
+      "active_contract": true,
+      "position_enu": [
+        500010,
+        7400000,
+        190
+      ],
+      "anchors": [
+        {
+          "object_id": "fixture_anchor",
+          "object_class": "unload_point",
+          "position_enu": [
+            500000,
+            7400000,
+            100
+          ]
+        }
+      ],
+      "state_after_clock": "Retrabalho",
+      "custody_result": "IdempotentNoOp",
+      "pending_sample_ids": [
+        "face-front-1",
+        "face-left-1",
+        "face-down-1",
+        "face-up-1"
+      ],
+      "protected_sample_ids": [
+        "old-protected"
+      ],
+      "storage_units_used": 4,
+      "remaining_autonomy_s": 12,
+      "gimbalina_fled": false,
+      "gimbalina_has_fled_to_safety": false,
+      "expected": {
+        "result": "uploaded",
+        "pending_sample_ids": [],
+        "protected_sample_ids": [
+          "old-protected",
+          "face-front-1",
+          "face-left-1",
+          "face-down-1",
+          "face-up-1"
+        ],
+        "storage_units_used": 0,
+        "remaining_autonomy_s": 12,
+        "gimbalina_fled": false,
+        "pending_transfer_completed": true
+      }
+    },
+    {
+      "id": "exhausted_and_fled_still_can_upload",
+      "active_contract": true,
+      "position_enu": [
+        500010,
+        7400000,
+        190
+      ],
+      "anchors": [
+        {
+          "object_id": "fixture_anchor",
+          "object_class": "unload_point",
+          "position_enu": [
+            500000,
+            7400000,
+            100
+          ]
+        }
+      ],
+      "state_after_clock": "Coletando",
+      "custody_result": "Executed",
+      "pending_sample_ids": [
+        "face-front-1",
+        "face-left-1",
+        "face-down-1",
+        "face-up-1"
+      ],
+      "protected_sample_ids": [
+        "old-protected"
+      ],
+      "storage_units_used": 4,
+      "remaining_autonomy_s": 0,
+      "gimbalina_fled": true,
+      "gimbalina_has_fled_to_safety": true,
+      "expected": {
+        "result": "uploaded",
+        "pending_sample_ids": [],
+        "protected_sample_ids": [
+          "old-protected",
+          "face-front-1",
+          "face-left-1",
+          "face-down-1",
+          "face-up-1"
+        ],
+        "storage_units_used": 0,
+        "remaining_autonomy_s": 0,
+        "gimbalina_fled": true,
+        "pending_transfer_completed": true
+      }
+    },
+    {
+      "id": "fled_flag_resynchronized",
+      "active_contract": true,
+      "position_enu": [
+        500010,
+        7400000,
+        190
+      ],
+      "anchors": [
+        {
+          "object_id": "fixture_anchor",
+          "object_class": "unload_point",
+          "position_enu": [
+            500000,
+            7400000,
+            100
+          ]
+        }
+      ],
+      "state_after_clock": "Coletando",
+      "custody_result": "Executed",
+      "pending_sample_ids": [
+        "face-front-1",
+        "face-left-1",
+        "face-down-1",
+        "face-up-1"
+      ],
+      "protected_sample_ids": [
+        "old-protected"
+      ],
+      "storage_units_used": 4,
+      "remaining_autonomy_s": 12,
+      "gimbalina_fled": true,
+      "gimbalina_has_fled_to_safety": false,
+      "expected": {
+        "result": "uploaded",
+        "pending_sample_ids": [],
+        "protected_sample_ids": [
+          "old-protected",
+          "face-front-1",
+          "face-left-1",
+          "face-down-1",
+          "face-up-1"
+        ],
+        "storage_units_used": 0,
+        "remaining_autonomy_s": 12,
+        "gimbalina_fled": false,
+        "pending_transfer_completed": true
+      }
+    }
+  ]
+}

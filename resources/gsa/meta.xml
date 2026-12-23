@@ -141,6 +141,7 @@
     <script src="server/inventory_offer_clock_reference.lua" type="server" />
     <script src="server/sign_inventory_worksheet.lua" type="server" />
     <script src="server/optional_facade_worksheet.lua" type="server" />
+    <script src="core/serra_utility_offers.lua" type="server" />
     <script src="server/serra_utility_worksheet.lua" type="server" />
     <script src="server/sidewalk.lua" type="server" />
     <script src="server/optional_sidewalk.lua" type="server" />

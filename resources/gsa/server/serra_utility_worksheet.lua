@@ -1,14 +1,5 @@
 -- Original PROC-ENERGIA examples; reported data, never a live job.
-local offers = {
-    ['0'] = {level=4, coords=4360, xp=220, ids={'02', '05', '08'}, storage=45, ridge=false},
-    ['1'] = {level=5, coords=7360, xp=220, ids={'04', '06', '07'}, storage=60, ridge=true},
-    ['11'] = {level=5, coords=7480, xp=235, ids={'04', '06', '07', '08'}, storage=60, ridge=true},
-    ['12'] = {level=4, coords=4480, xp=235, ids={'03', '04', '05', '07'}, storage=45, ridge=false},
-    ['54'] = {level=4, coords=4840, xp=280, ids={'01', '02', '04', '05', '06', '07', '08'}, storage=45, ridge=false},
-    ['55'] = {level=5, coords=7960, xp=295, ids={'01', '02', '03', '04', '05', '06', '07', '08'}, storage=60, ridge=true},
-    ['56'] = {level=4, coords=4960, xp=295, ids={'01', '02', '03', '04', '05', '06', '07', '08'}, storage=45, ridge=false},
-    ['2000'] = {level=4, coords=4480, xp=235, ids={'02', '04', '05', '07'}, storage=45, ridge=false},
-}
+local generate_offer = GSA.serra_utility_offers.generate
 
 local copy = {
     en = {
@@ -17,7 +8,7 @@ local copy = {
         help='Try /gsaenergyworksheet 0 or /gsaenergyworksheet 0 4 80 yes yes yes 02,05,08.',
         fields='Inputs: seed, absolute position RMSE (m), usable photos (%), protected input, redaction, format, pole IDs.',
         offer='Assigned poles: %s. Required platform level: %d. Original base quote: %d Coords / %d XP.',
-        bad='Use seed 0, 1, 11, 12, 54, 55, 56 or 2000 and valid review inputs.',
+        bad='Use seed as an unsigned 64-bit decimal integer and valid review inputs.',
         ok='Prepared review passed. Reported values only.',
         failed='Prepared review did not pass. Reported values only.',
         missing='Missing assigned poles: %s.',
@@ -35,7 +26,7 @@ local copy = {
         help='Use /gsaenergyworksheet pt 0 ou /gsaenergyworksheet pt 0 4 80 sim sim sim 02,05,08.',
         fields='Entradas: semente, RMSE absoluto de posição (m), fotos válidas (%), entrada protegida, máscara, formato, postes.',
         offer='Postes designados: %s. Nível mínimo da plataforma: %d. Valor-base original: %d Coords / %d XP.',
-        bad='Use semente 0, 1, 11, 12, 54, 55, 56 ou 2000 e entradas válidas.',
+        bad='Use uma semente decimal de 64 bits sem sinal e entradas válidas.',
         ok='Exemplo aprovado. Somente valores informados.',
         failed='Exemplo reprovado. Somente valores informados.',
         missing='Postes designados que faltam: %s.',
@@ -85,7 +76,7 @@ addCommandHandler('gsaenergyworksheet', function(player, _, ...)
     if #args == 0 then
         tell(player, t.help); tell(player, t.fields); return
     end
-    local offer = type(args[1]) == 'string' and offers[args[1]]
+    local offer = type(args[1]) == 'string' and generate_offer(args[1])
     if not offer or (#args ~= 1 and #args ~= 7) then tell(player, t.bad); return end
     if #args == 1 then
         tell(player, t.intro:format(t.title))

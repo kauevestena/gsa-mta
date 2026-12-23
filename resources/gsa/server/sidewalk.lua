@@ -207,19 +207,48 @@ addCommandHandler('gsasidewalkdeliver', function(player)
 end)
 
 -- Standalone reference lesson: never read a player survey, account or campaign.
-addCommandHandler('gsasidewalkrelative', function(player)
+addCommandHandler('gsasidewalkrelative', function(player, _, locale, selected)
     if not isElement(player) or getElementType(player)~='player' then return end
-    tell(player, 'Practice only: fictional ENU checks, not a survey or campaign delivery.')
-    local labels={common_shift='Shared position shift',
-        at_threshold='At the inclusive 0.20 m limit',
-        curb_height_reversed='Curb height reversed (signed)',
-        one_missing_endpoint='One missing endpoint', no_complete_pair='No complete pair'}
-    for _, example in ipairs(W.reference_relative_examples()) do
-        local r=example.result
-        local result=r.relative_rmse_m and string.format('RMSE %.3f m (%s)',r.relative_rmse_m,r.state)
-            or 'insufficient data (no RMSE)'
-        tell(player, string.format('%s: %d pair(s); %s.',labels[example.id],r.evaluated_pairs,result))
+    local examples = W.reference_relative_examples()
+    local index = tonumber(selected)
+    if (locale and locale~='en' and locale~='pt') or (selected and
+        (not index or index~=math.floor(index) or index<1 or index>#examples)) then
+        return tell(player, 'Use /gsasidewalkrelative [en|pt] [1-5].')
     end
-    tell(player, 'Width is horizontal distance; curb height is signed Up difference. Keep independent checks out of adjustment.')
-    tell(player, 'Passing one metric does not waive the eight-segment inventory or other delivery checks.')
+    local pt = locale=='pt'
+    local function number(value, decimals)
+        if value==nil then return pt and 'ausente' or 'missing' end
+        local text=string.format('%.'..decimals..'f',value)
+        return pt and (text:gsub('%.',',')) or text
+    end
+    tell(player, pt and 'Somente exercício: checagens ENU fictícias, sem entrega de campanha.'
+        or 'Practice only: fictional ENU checks, not a survey or campaign delivery.')
+    local labels = pt and {common_shift='Translação comum', at_threshold='No limite inclusivo de 0,20 m',
+        curb_height_reversed='Altura do meio-fio invertida (com sinal)', one_missing_endpoint='Um ponto ausente',
+        no_complete_pair='Nenhum par completo'} or {common_shift='Shared position shift',
+        at_threshold='At the inclusive 0.20 m limit', curb_height_reversed='Curb height reversed (signed)',
+        one_missing_endpoint='One missing endpoint', no_complete_pair='No complete pair'}
+    for i, example in ipairs(examples) do
+        if not index or i==index then
+            local r=example.result
+            local state = pt and ({passed='passa',failed='não passa'})[r.state] or r.state
+            local result=r.relative_rmse_m and string.format('RMSE %s m (%s)',number(r.relative_rmse_m,3),state)
+                or (pt and 'dados insuficientes (sem RMSE)' or 'insufficient data (no RMSE)')
+            tell(player, string.format(pt and '%s: %d par(es); %s.' or '%s: %d pair(s); %s.',
+                labels[example.id],r.evaluated_pairs,result))
+            if index then
+                local parts=W.reference_relative_components(example.measured_enu_m)
+                for _, part in ipairs({{'width_m','Width','Largura'},{'height_m','Signed curb height','Altura do meio-fio com sinal'}}) do
+                    local row=parts[part[1]]
+                    local measured=number(row.measured_m,2)..(row.measured_m~=nil and ' m' or '')
+                    tell(player,string.format(pt and '%s: referência %s m; medida %s.' or '%s: reference %s m; measured %s.',
+                        pt and part[3] or part[2],number(row.reference_m,2),measured))
+                end
+            end
+        end
+    end
+    tell(player, pt and 'Largura é distância horizontal; altura é diferença Up com sinal. Mantenha checagens independentes fora do ajuste.'
+        or 'Width is horizontal distance; curb height is signed Up difference. Keep independent checks out of adjustment.')
+    tell(player, pt and 'Passar uma métrica não dispensa os oito segmentos ou as demais exigências.'
+        or 'Passing one metric does not waive the eight-segment inventory or other delivery checks.')
 end)

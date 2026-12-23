@@ -189,6 +189,24 @@ function W.reference_relative_metric(estimated)
     return {state=rmse<=.20+1e-12 and 'passed' or 'failed',evaluated_pairs=count,relative_rmse_m=rmse}
 end
 
+-- Practice-only components, with missing pairs left absent. The campaign
+-- acceptance path is deliberately independent of this teaching readout.
+function W.reference_relative_components(estimated)
+    local result = {}
+    for _, pair in ipairs(relative_pairs) do
+        local key = pair.measure == 'horizontal_distance' and 'width_m' or 'height_m'
+        local rw, rh = measure(relative_reference[pair.from], relative_reference[pair.to])
+        local row = {reference_m = key == 'width_m' and rw or rh}
+        local a, b = estimated[pair.from], estimated[pair.to]
+        if vector(a) and vector(b) then
+            local width, height = measure(a,b)
+            row.measured_m = key == 'width_m' and width or height
+        end
+        result[key] = row
+    end
+    return result
+end
+
 function W.reference_relative_examples()
     local examples={
         {id='common_shift',measured_enu_m={curb={.5,-.4,.45},back={2,1.6,.55},foot={.5,-.4,.3}}},

@@ -1,0 +1,69 @@
+{
+  "suite": "park-sprint-records/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "cases": [
+    {
+      "id": "quick-start-record-does-not-pay",
+      "before": {},
+      "entry": "quick_start",
+      "platform": "bicycle",
+      "outcome": "finished",
+      "seconds": 17.70738509730585,
+      "expected": {"best": {"bicycle": 17.70738509730585}, "new_best": true, "reward_coords": 0}
+    },
+    {
+      "id": "another-platform-is-independent",
+      "before": {"bicycle": 17.70738509730585},
+      "entry": "city",
+      "platform": "handcart",
+      "outcome": "finished",
+      "seconds": 62.125,
+      "expected": {"best": {"bicycle": 17.70738509730585, "handcart": 62.125}, "new_best": true, "reward_coords": 100}
+    },
+    {
+      "id": "a-tie-is-not-a-new-record",
+      "before": {"bicycle": 18.25, "handcart": 62.125},
+      "entry": "quick_start",
+      "platform": "bicycle",
+      "outcome": "finished",
+      "seconds": 18.25,
+      "expected": {"best": {"bicycle": 18.25, "handcart": 62.125}, "new_best": false, "reward_coords": 0}
+    },
+    {
+      "id": "unfinished-faster-time-does-not-count",
+      "before": {"bicycle": 18.25},
+      "entry": "quick_start",
+      "platform": "bicycle",
+      "outcome": "unsteady",
+      "seconds": 16.125,
+      "expected": {"best": {"bicycle": 18.25}, "new_best": false, "reward_coords": 0}
+    },
+    {
+      "id": "in-world-success-can-pay-without-a-record",
+      "before": {"bicycle": 17.70738509730585},
+      "entry": "city",
+      "platform": "bicycle",
+      "outcome": "finished",
+      "seconds": 21,
+      "expected": {"best": {"bicycle": 17.70738509730585}, "new_best": false, "reward_coords": 100}
+    },
+    {
+      "id": "in-world-success-can-improve-the-shared-record",
+      "before": {"bicycle": 17.70738509730585, "handcart": 62.125},
+      "entry": "city",
+      "platform": "handcart",
+      "outcome": "finished",
+      "seconds": 60.5,
+      "expected": {"best": {"bicycle": 17.70738509730585, "handcart": 60.5}, "new_best": true, "reward_coords": 100}
+    },
+    {
+      "id": "in-world-gate-miss-does-not-pay",
+      "before": {"bicycle": 18.25},
+      "entry": "city",
+      "platform": "bicycle",
+      "outcome": "missed_gate",
+      "seconds": 3.8442982456140267,
+      "expected": {"best": {"bicycle": 18.25}, "new_best": false, "reward_coords": 0}
+    }
+  ]
+}

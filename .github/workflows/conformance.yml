@@ -356,6 +356,10 @@ jobs:
           ${{ matrix.lua }} tests/park_client_preview.lua resources/gsa
           shared-park-sprint-controls/fixtures/park-sprint-controls/0.1.0/cases.json
       - run: ${{ matrix.lua }} tests/park_practice_records.lua
+      - name: Replay original quick-start record witnesses without city rewards
+        run: |
+          echo "69e57d9ab8b0a510922b31529d8967aef56f3536c0c73cd36ba15e495d7d486c  tests/fixtures/park-sprint-records.json" | sha256sum --check
+          ${{ matrix.lua }} tests/park_practice_original_records.lua
       - run: >-
           ${{ matrix.lua }} tests/park_preview_clock.lua resources/gsa
           shared-park-sprint-controls/fixtures/park-sprint-controls/0.1.0/cases.json

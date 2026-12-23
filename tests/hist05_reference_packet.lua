@@ -1,7 +1,8 @@
-GSA={}
+local harness=dofile("tests/bus_photo_store_callbacks.lua")
 for _,name in ipairs({'codec','science','navigation','camera','panoramic_visibility','panoramic_quality','bus_lane',
     'bus_reference_thumbnail','bus_reference_sweep','bus_capture_readiness','bus_sweep_outcomes',
-    'bus_observed_nav','bus_observation_clock','bus_photo_offload','bus_photo_batch','bus_reference_packet'}) do
+    'bus_observed_nav','bus_observation_clock','bus_photo_offload','bus_photo_batch','bus_reference_packet',
+    'bus_photo_buffer','bus_photo_recovery','bus_photo_office_selection','bus_photo_office_product','bus_inventory','bus_photo_office_scope'}) do
     dofile('resources/gsa/core/'..name..'.lua')
 end
 local J,M,Clock=GSA.codec,GSA.bus_reference_packet,GSA.bus_observation_clock
@@ -48,7 +49,7 @@ for i,row in ipairs(packets) do
     assert(row.camera_packet.estimated_pose.time_s==122400)
     assert(J.encode(row.camera_packet.estimated_pose.position_enu_m)==J.encode(attempt.estimated_body_pose.position_enu_m))
     assert(row.camera_packet.estimated_pose.position_enu_m[1]~=physical.position_enu_m[1])
-    assert(#row.camera_packet.privacy_masks==0 and row.camera_packet.thumbnail.full_texture_persisted==false)
+    assert(#row.privacy_masks==0 and type(row.observed_features)=='table' and row.camera_packet.privacy_masks==nil and row.camera_packet.observed_features==nil and row.camera_packet.thumbnail.full_texture_persisted==false)
     assert(row.camera_packet.quality.passed==row.quality_pass)
     assert(#row.camera_packet.thumbnail_rgb_base64==147456 and row.camera_packet.thumbnail_rgb_base64:match('^[A-Za-z0-9+/]+$'))
     assert(row.privacy_approved==nil and row.confirmed==nil and row.protected==nil)
@@ -70,6 +71,64 @@ local state={position_enu={0,0,0},anchors={{object_class='wifi_hotspot',object_i
 local batch=assert(GSA.bus_photo_batch.prepare(state,{batch_id='reference-only',contract_id='HIST-05',
     calendar_receipt_s=122500,pending_photos=packets}))
 assert(J.encode(J.decode(batch.bytes).photos)==J.encode(packets))
+-- Connect these actual modeled packets to the existing reference buffer,
+-- callback store and Office selection. The harness is a disposable API
+-- double (including its checksum), never a campaign or native receipt.
+local store=assert(harness.bind('qa_reference_packet_pipeline'))
+harness.set_fault(nil)
+local function checksum(bytes)return hash('sha256',bytes) end
+local function call(method,...)
+    local args={...};local ok,result,calls=nil,nil,0
+    args[#args+1]=function(good,value)calls=calls+1;ok,result=good,value end
+    local unpack_values=table.unpack or unpack
+    method(unpack_values(args));harness.flush()
+    assert(calls==1 and ok);return result
+end
+local buffer=GSA.bus_photo_buffer.new()
+for i,row in ipairs(packets) do assert(buffer:append(row,5-i)==1) end
+assert(buffer.count()==4)
+local lease=assert(buffer:lease_pending('reference-first'))
+local leased_state,source=lease.inputs(state,122500)
+assert(J.encode(source.pending_photos)==J.encode(packets))
+local prepared=assert(GSA.bus_photo_batch.prepare(leased_state,source))
+local sha=checksum(prepared.bytes)
+call(store.stage,{id=prepared.id,contract='HIST-05',stage='offloading',bytes=prepared.bytes,sha256=sha,saved_at_s=122500})
+call(store.commit,prepared.id,prepared.bytes,sha,122501,function()return true end)
+local function read(id)return {row=call(store.read,id),manifest=call(store.read_manifest,id)} end
+local row_first=read(prepared.id)
+assert(buffer.count()==4 and lease.current()) -- no campaign acknowledgement, no release
+assert(J.encode(assert(GSA.bus_photo_recovery.reopen_prepared(row_first.row,row_first.manifest,checksum)).photos)==J.encode(packets))
+local scope=GSA.bus_photo_office_scope
+local first=assert(scope.from_prepared({row_first},{prepared.id},false,'Technical',false,checksum))
+assert(#first.full_selected_sweep_ids==4 and #first.fraction_face_ids==1
+    and first.valid_face_count==1 and first.valid_image_fraction_passed)
+-- A second synthetic reference sweep has the same pose but explicitly
+-- poor conditions. All four admitted faces still produce packets.
+local bad_environment=J.decode(J.encode(environment))
+bad_environment['camera-360-left'].sun_angle_rad=0
+local retake=assert(Clock.reference_attempt(session,'car',physical,36000.5,30,resources,states,function()return false end,bad_environment))
+local next_sequences={front=8,left=20,up=1000001,down=11}
+local second=assert(M.prepare(retake,122400.5,next_sequences))
+local second_state=J.decode(J.encode(state));second_state.pending_sample_ids={}
+for i,row in ipairs(second) do second_state.pending_sample_ids[i]=row.sample_id end
+local prep2=assert(GSA.bus_photo_batch.prepare(second_state,{batch_id='reference-second',contract_id='HIST-05',
+    calendar_receipt_s=122600,pending_photos=second}))
+local sha2=checksum(prep2.bytes)
+call(store.stage,{id=prep2.id,contract='HIST-05',stage='offloading',bytes=prep2.bytes,sha256=sha2,saved_at_s=122600})
+call(store.commit,prep2.id,prep2.bytes,sha2,122601,function()return true end)
+local row_second=read(prep2.id)
+local rows={row_second,row_first}
+assert(select(2,scope.from_prepared(rows,{},false,'Technical',false,checksum))=='upload_first')
+local mixed=assert(scope.from_prepared(rows,{prepared.id,prep2.id},false,'Technical',false,checksum))
+assert(#mixed.full_selected_sweep_ids==8 and #mixed.fraction_face_ids==2 and mixed.valid_face_count==1
+    and mixed.valid_image_fraction==.5 and not mixed.valid_image_fraction_passed)
+local pruned=assert(scope.from_prepared(rows,{prepared.id,prep2.id},true,'Technical',false,checksum))
+assert(#pruned.full_selected_sweep_ids==1 and #pruned.fraction_face_ids==1 and pruned.valid_image_fraction==1)
+assert(mixed.privacy_redacted==nil and mixed.format_valid==nil and mixed.intermediate_inventory_passed==nil and buffer.count()==4)
+row_second.manifest.sha256=string.rep('f',64)
+assert(select(2,scope.from_prepared(rows,{prepared.id,prep2.id},false,'Technical',false,checksum))=='invalid_protected_artifact')
+print('GSA_MTA_BUS_REFERENCE_PACKET_OFFICE_CHAIN_PASS 4')
+
 assert(J.encode({resources=resources,states=states,sequences=sequences,session=session})==original)
 assert(J.encode(attempt)==observation_before)
 packets[1].camera_packet.estimated_pose.position_enu_m[1]=0

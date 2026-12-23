@@ -1,0 +1,839 @@
+{
+  "schema_version": "0.1.0",
+  "reference": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "scope": "original city recipe mask-confirmation IDs and processing source order, not rendered redaction or QC",
+  "cases": [
+    {
+      "case": "technical_explicit_masks_and_distinct_processing_order",
+      "input": {
+        "contract_id": "HIST-05",
+        "mode": "Technical",
+        "privacy_masks_applied": true,
+        "prune_rejected": true,
+        "artifacts": [
+          {
+            "batch_id": "B",
+            "registered_at_s": 120,
+            "start_time_s": 10,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "same",
+                "quality_pass": true,
+                "observed_features": [
+                  {
+                    "target_id": "face-b",
+                    "requires_privacy_review": true
+                  }
+                ],
+                "privacy_masks": [
+                  {
+                    "target_id": "plate-b"
+                  }
+                ]
+              },
+              {
+                "sample_id": "pass-b",
+                "quality_pass": true,
+                "observed_features": [
+                  {
+                    "target_id": "plate-b",
+                    "requires_privacy_review": true
+                  },
+                  {
+                    "target_id": "other",
+                    "requires_privacy_review": false
+                  }
+                ],
+                "privacy_masks": []
+              }
+            ]
+          },
+          {
+            "batch_id": "pending",
+            "registered_at_s": 1,
+            "start_time_s": 1,
+            "stage": "Offloading",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "pending",
+                "quality_pass": true,
+                "observed_features": [
+                  {
+                    "target_id": "private-pending",
+                    "requires_privacy_review": true
+                  }
+                ],
+                "privacy_masks": []
+              }
+            ]
+          },
+          {
+            "batch_id": "excluded",
+            "registered_at_s": 2,
+            "start_time_s": 2,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": false,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "excluded",
+                "quality_pass": true,
+                "observed_features": [
+                  {
+                    "target_id": "private-excluded",
+                    "requires_privacy_review": true
+                  }
+                ],
+                "privacy_masks": []
+              }
+            ]
+          },
+          {
+            "batch_id": "wrong-machine",
+            "registered_at_s": 3,
+            "start_time_s": 3,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": false,
+            "samples": [
+              {
+                "sample_id": "wrong-machine",
+                "quality_pass": true,
+                "observed_features": [],
+                "privacy_masks": []
+              }
+            ]
+          },
+          {
+            "batch_id": "wrong-contract",
+            "registered_at_s": 3,
+            "start_time_s": 3,
+            "stage": "Protected",
+            "contract_id": "HIST-04",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "wrong-contract",
+                "quality_pass": true,
+                "observed_features": [],
+                "privacy_masks": []
+              }
+            ]
+          },
+          {
+            "batch_id": "A",
+            "registered_at_s": 100,
+            "start_time_s": 30,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "same",
+                "quality_pass": false,
+                "observed_features": [
+                  {
+                    "target_id": "face-a",
+                    "requires_privacy_review": true
+                  },
+                  {
+                    "target_id": "stop",
+                    "requires_privacy_review": false
+                  },
+                  {
+                    "target_id": "face-a",
+                    "requires_privacy_review": true
+                  }
+                ],
+                "privacy_masks": [
+                  {
+                    "target_id": "face-a"
+                  },
+                  {
+                    "target_id": "plate-a"
+                  }
+                ]
+              },
+              {
+                "sample_id": "fail-only",
+                "quality_pass": false,
+                "observed_features": [
+                  {
+                    "target_id": "face-fail",
+                    "requires_privacy_review": true
+                  }
+                ],
+                "privacy_masks": []
+              },
+              {
+                "sample_id": "pass-a",
+                "quality_pass": true,
+                "observed_features": [],
+                "privacy_masks": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "ready_for_recipe",
+        "batch_ids": [
+          "A",
+          "B"
+        ],
+        "selected_sample_ids": [
+          "pass-a",
+          "same",
+          "pass-b"
+        ],
+        "confirmed_masks_by_sample_id": {
+          "same": [
+            "face-a",
+            "plate-a"
+          ],
+          "fail-only": [
+            "face-fail"
+          ],
+          "pass-a": [],
+          "pass-b": [
+            "plate-b"
+          ]
+        },
+        "product_samples": [
+          {
+            "batch_id": "B",
+            "sample_id": "same"
+          },
+          {
+            "batch_id": "B",
+            "sample_id": "pass-b"
+          },
+          {
+            "batch_id": "A",
+            "sample_id": "pass-a"
+          }
+        ]
+      }
+    },
+    {
+      "case": "technical_no_confirmation",
+      "input": {
+        "contract_id": "HIST-05",
+        "mode": "Technical",
+        "privacy_masks_applied": false,
+        "prune_rejected": false,
+        "artifacts": [
+          {
+            "batch_id": "B",
+            "registered_at_s": 120,
+            "start_time_s": 10,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "same",
+                "quality_pass": true,
+                "observed_features": [
+                  {
+                    "target_id": "face-b",
+                    "requires_privacy_review": true
+                  }
+                ],
+                "privacy_masks": [
+                  {
+                    "target_id": "plate-b"
+                  }
+                ]
+              },
+              {
+                "sample_id": "pass-b",
+                "quality_pass": true,
+                "observed_features": [
+                  {
+                    "target_id": "plate-b",
+                    "requires_privacy_review": true
+                  },
+                  {
+                    "target_id": "other",
+                    "requires_privacy_review": false
+                  }
+                ],
+                "privacy_masks": []
+              }
+            ]
+          },
+          {
+            "batch_id": "pending",
+            "registered_at_s": 1,
+            "start_time_s": 1,
+            "stage": "Offloading",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "pending",
+                "quality_pass": true,
+                "observed_features": [
+                  {
+                    "target_id": "private-pending",
+                    "requires_privacy_review": true
+                  }
+                ],
+                "privacy_masks": []
+              }
+            ]
+          },
+          {
+            "batch_id": "excluded",
+            "registered_at_s": 2,
+            "start_time_s": 2,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": false,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "excluded",
+                "quality_pass": true,
+                "observed_features": [
+                  {
+                    "target_id": "private-excluded",
+                    "requires_privacy_review": true
+                  }
+                ],
+                "privacy_masks": []
+              }
+            ]
+          },
+          {
+            "batch_id": "wrong-machine",
+            "registered_at_s": 3,
+            "start_time_s": 3,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": false,
+            "samples": [
+              {
+                "sample_id": "wrong-machine",
+                "quality_pass": true,
+                "observed_features": [],
+                "privacy_masks": []
+              }
+            ]
+          },
+          {
+            "batch_id": "wrong-contract",
+            "registered_at_s": 3,
+            "start_time_s": 3,
+            "stage": "Protected",
+            "contract_id": "HIST-04",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "wrong-contract",
+                "quality_pass": true,
+                "observed_features": [],
+                "privacy_masks": []
+              }
+            ]
+          },
+          {
+            "batch_id": "A",
+            "registered_at_s": 100,
+            "start_time_s": 30,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "same",
+                "quality_pass": false,
+                "observed_features": [
+                  {
+                    "target_id": "face-a",
+                    "requires_privacy_review": true
+                  },
+                  {
+                    "target_id": "stop",
+                    "requires_privacy_review": false
+                  },
+                  {
+                    "target_id": "face-a",
+                    "requires_privacy_review": true
+                  }
+                ],
+                "privacy_masks": [
+                  {
+                    "target_id": "face-a"
+                  },
+                  {
+                    "target_id": "plate-a"
+                  }
+                ]
+              },
+              {
+                "sample_id": "fail-only",
+                "quality_pass": false,
+                "observed_features": [
+                  {
+                    "target_id": "face-fail",
+                    "requires_privacy_review": true
+                  }
+                ],
+                "privacy_masks": []
+              },
+              {
+                "sample_id": "pass-a",
+                "quality_pass": true,
+                "observed_features": [],
+                "privacy_masks": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "ready_for_recipe",
+        "batch_ids": [
+          "A",
+          "B"
+        ],
+        "selected_sample_ids": [
+          "same",
+          "fail-only",
+          "pass-a",
+          "pass-b"
+        ],
+        "confirmed_masks_by_sample_id": {},
+        "product_samples": [
+          {
+            "batch_id": "B",
+            "sample_id": "same"
+          },
+          {
+            "batch_id": "B",
+            "sample_id": "pass-b"
+          },
+          {
+            "batch_id": "A",
+            "sample_id": "fail-only"
+          },
+          {
+            "batch_id": "A",
+            "sample_id": "pass-a"
+          }
+        ]
+      }
+    },
+    {
+      "case": "arcade_flag_does_not_populate_confirmed_map",
+      "input": {
+        "contract_id": "HIST-05",
+        "mode": "Arcade",
+        "privacy_masks_applied": true,
+        "prune_rejected": true,
+        "artifacts": [
+          {
+            "batch_id": "B",
+            "registered_at_s": 120,
+            "start_time_s": 10,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "same",
+                "quality_pass": true,
+                "observed_features": [
+                  {
+                    "target_id": "face-b",
+                    "requires_privacy_review": true
+                  }
+                ],
+                "privacy_masks": [
+                  {
+                    "target_id": "plate-b"
+                  }
+                ]
+              },
+              {
+                "sample_id": "pass-b",
+                "quality_pass": true,
+                "observed_features": [
+                  {
+                    "target_id": "plate-b",
+                    "requires_privacy_review": true
+                  },
+                  {
+                    "target_id": "other",
+                    "requires_privacy_review": false
+                  }
+                ],
+                "privacy_masks": []
+              }
+            ]
+          },
+          {
+            "batch_id": "pending",
+            "registered_at_s": 1,
+            "start_time_s": 1,
+            "stage": "Offloading",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "pending",
+                "quality_pass": true,
+                "observed_features": [
+                  {
+                    "target_id": "private-pending",
+                    "requires_privacy_review": true
+                  }
+                ],
+                "privacy_masks": []
+              }
+            ]
+          },
+          {
+            "batch_id": "excluded",
+            "registered_at_s": 2,
+            "start_time_s": 2,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": false,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "excluded",
+                "quality_pass": true,
+                "observed_features": [
+                  {
+                    "target_id": "private-excluded",
+                    "requires_privacy_review": true
+                  }
+                ],
+                "privacy_masks": []
+              }
+            ]
+          },
+          {
+            "batch_id": "wrong-machine",
+            "registered_at_s": 3,
+            "start_time_s": 3,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": false,
+            "samples": [
+              {
+                "sample_id": "wrong-machine",
+                "quality_pass": true,
+                "observed_features": [],
+                "privacy_masks": []
+              }
+            ]
+          },
+          {
+            "batch_id": "wrong-contract",
+            "registered_at_s": 3,
+            "start_time_s": 3,
+            "stage": "Protected",
+            "contract_id": "HIST-04",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "wrong-contract",
+                "quality_pass": true,
+                "observed_features": [],
+                "privacy_masks": []
+              }
+            ]
+          },
+          {
+            "batch_id": "A",
+            "registered_at_s": 100,
+            "start_time_s": 30,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "same",
+                "quality_pass": false,
+                "observed_features": [
+                  {
+                    "target_id": "face-a",
+                    "requires_privacy_review": true
+                  },
+                  {
+                    "target_id": "stop",
+                    "requires_privacy_review": false
+                  },
+                  {
+                    "target_id": "face-a",
+                    "requires_privacy_review": true
+                  }
+                ],
+                "privacy_masks": [
+                  {
+                    "target_id": "face-a"
+                  },
+                  {
+                    "target_id": "plate-a"
+                  }
+                ]
+              },
+              {
+                "sample_id": "fail-only",
+                "quality_pass": false,
+                "observed_features": [
+                  {
+                    "target_id": "face-fail",
+                    "requires_privacy_review": true
+                  }
+                ],
+                "privacy_masks": []
+              },
+              {
+                "sample_id": "pass-a",
+                "quality_pass": true,
+                "observed_features": [],
+                "privacy_masks": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "ready_for_recipe",
+        "batch_ids": [
+          "A",
+          "B"
+        ],
+        "selected_sample_ids": [
+          "pass-a",
+          "same",
+          "pass-b"
+        ],
+        "confirmed_masks_by_sample_id": {},
+        "product_samples": [
+          {
+            "batch_id": "B",
+            "sample_id": "same"
+          },
+          {
+            "batch_id": "B",
+            "sample_id": "pass-b"
+          },
+          {
+            "batch_id": "A",
+            "sample_id": "pass-a"
+          }
+        ]
+      }
+    },
+    {
+      "case": "all_failed_prune_retains_and_start_tie",
+      "input": {
+        "contract_id": "HIST-05",
+        "mode": "Technical",
+        "privacy_masks_applied": true,
+        "prune_rejected": true,
+        "artifacts": [
+          {
+            "batch_id": "Z",
+            "registered_at_s": 1,
+            "start_time_s": 10,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "z",
+                "quality_pass": false,
+                "observed_features": [
+                  {
+                    "target_id": "z-private",
+                    "requires_privacy_review": true
+                  }
+                ],
+                "privacy_masks": []
+              }
+            ]
+          },
+          {
+            "batch_id": "C",
+            "registered_at_s": 2,
+            "start_time_s": 10,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "c",
+                "quality_pass": false,
+                "observed_features": [],
+                "privacy_masks": [
+                  {
+                    "target_id": "c-mask"
+                  },
+                  {
+                    "target_id": "c-mask"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "ready_for_recipe",
+        "batch_ids": [
+          "Z",
+          "C"
+        ],
+        "selected_sample_ids": [
+          "z",
+          "c"
+        ],
+        "confirmed_masks_by_sample_id": {
+          "z": [
+            "z-private"
+          ],
+          "c": [
+            "c-mask"
+          ]
+        },
+        "product_samples": [
+          {
+            "batch_id": "C",
+            "sample_id": "c"
+          },
+          {
+            "batch_id": "Z",
+            "sample_id": "z"
+          }
+        ]
+      }
+    },
+    {
+      "case": "no_protected_samples",
+      "input": {
+        "contract_id": "HIST-05",
+        "mode": "Technical",
+        "privacy_masks_applied": true,
+        "prune_rejected": true,
+        "artifacts": [
+          {
+            "batch_id": "pending",
+            "registered_at_s": 1,
+            "start_time_s": 1,
+            "stage": "Offloading",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "pending",
+                "quality_pass": true,
+                "observed_features": [
+                  {
+                    "target_id": "private-pending",
+                    "requires_privacy_review": true
+                  }
+                ],
+                "privacy_masks": []
+              }
+            ]
+          },
+          {
+            "batch_id": "excluded",
+            "registered_at_s": 2,
+            "start_time_s": 2,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": false,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "excluded",
+                "quality_pass": true,
+                "observed_features": [
+                  {
+                    "target_id": "private-excluded",
+                    "requires_privacy_review": true
+                  }
+                ],
+                "privacy_masks": []
+              }
+            ]
+          },
+          {
+            "batch_id": "wrong-machine",
+            "registered_at_s": 3,
+            "start_time_s": 3,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": false,
+            "samples": [
+              {
+                "sample_id": "wrong-machine",
+                "quality_pass": true,
+                "observed_features": [],
+                "privacy_masks": []
+              }
+            ]
+          },
+          {
+            "batch_id": "wrong-contract",
+            "registered_at_s": 3,
+            "start_time_s": 3,
+            "stage": "Protected",
+            "contract_id": "HIST-04",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "wrong-contract",
+                "quality_pass": true,
+                "observed_features": [],
+                "privacy_masks": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "upload_first",
+        "batch_ids": [],
+        "selected_sample_ids": [],
+        "confirmed_masks_by_sample_id": {},
+        "product_samples": []
+      }
+    }
+  ]
+}

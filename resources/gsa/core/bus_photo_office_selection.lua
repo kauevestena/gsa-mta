@@ -59,8 +59,8 @@ end
 -- from the port's own native store. Caller must supply authoritative,
 -- server-side machine protection IDs and independent readback rows/manifests.
 -- No client receipt, QC, mask, or settlement is fabricated.
-function M.from_prepared(rows,machine_ids,prune,hash)
-    if not array(rows) or not array(machine_ids) or type(prune)~='boolean' or type(hash)~='function' then
+function M.inspect_prepared(rows,machine_ids,hash)
+    if not array(rows) or not array(machine_ids) or type(hash)~='function' then
         return nil,'invalid_office_snapshot' end
     local machine={}
     for _,key in ipairs(machine_ids) do
@@ -75,11 +75,20 @@ function M.from_prepared(rows,machine_ids,prune,hash)
         if machine[item.row.id] and item.row.stage=='protected' and item.row.contract=='HIST-05' then
             local replay,why=GSA.bus_photo_recovery.reopen_prepared(item.row,item.manifest,hash)
             if not replay or replay.stage~='Protected' then return nil,why or 'invalid_protected_artifact' end
-            summaries[#summaries+1]={batch_id=replay.id,registered_at_s=item.row.registered_at_s,
+            local start=math.huge
+            for _,photo in ipairs(replay.photos) do start=math.min(start,photo.timestamp_s) end
+            summaries[#summaries+1]={batch_id=replay.id,registered_at_s=item.row.registered_at_s,start_time_s=start,
                 stage='Protected',contract_id=replay.contract,manifest_member=true,machine_protected=true,
                 samples=replay.photos}
         end
     end
+    return summaries
+end
+
+function M.from_prepared(rows,machine_ids,prune,hash)
+    if type(prune)~='boolean' then return nil,'invalid_office_snapshot' end
+    local summaries,why=M.inspect_prepared(rows,machine_ids,hash)
+    if not summaries then return nil,why end
     return M.recipe({contract_id='HIST-05',prune_rejected=prune,artifacts=summaries})
 end
 return M

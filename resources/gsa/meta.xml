@@ -23,6 +23,7 @@
     <script src="core/bus_photo_offload.lua" type="server" />
     <script src="core/bus_photo_batch.lua" type="server" />
     <script src="core/bus_photo_async.lua" type="server" />
+    <script src="core/bus_photo_buffer.lua" type="server" />
     <script src="core/bus_lane_adapter.lua" type="server" />
     <script src="core/bus_wagon_motion.lua" type="server" />
     <script src="core/bus_reference_sweep.lua" type="server" />

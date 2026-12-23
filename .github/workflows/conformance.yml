@@ -463,6 +463,10 @@ jobs:
         run: |
           ${{ matrix.lua }} tests/bus_photo_async.lua
           ${{ matrix.lua }} tests/bus_photo_async_store.lua
+      - name: Reference server-owned photo buffer and same-ID lease
+        run: |
+          ${{ matrix.lua }} tests/bus_photo_buffer.lua
+          ${{ matrix.lua }} tests/bus_photo_buffer_async.lua
       - run: >-
           ${{ matrix.lua }} tests/bus_original_layout.lua resources/gsa
           shared-bus-original-layout/fixtures/hist-05-original-layout/0.1.0/layout.json

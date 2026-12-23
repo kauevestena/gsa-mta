@@ -545,6 +545,10 @@ jobs:
         run: |
           echo "d6a4615d6523997fe817ae8a08567b19c51527c0b29378130858321f73e91eeb  tests/fixtures/hist03-original-field-office-presentation.json" | sha256sum --check
           ${{ matrix.lua }} tests/original_sidewalk_presentation.lua resources/gsa tests/fixtures/hist03-original-field-office-presentation.json
+      - name: Original tunnel field and Office display preview
+        run: |
+          echo "373684ade981e1f1c7075f49ddb069a951d53949d5075abbafcba7d955bb3218  tests/fixtures/hist06-original-field-office-presentation.json" | sha256sum --check
+          ${{ matrix.lua }} tests/original_tunnel_presentation.lua resources/gsa tests/fixtures/hist06-original-field-office-presentation.json
       - name: Original drainage two-pass reference and port replay
         run: |
           echo "34103cb1ffc57447b39b399ed7e4c9369b38fa8ccd98125831a0a1c423946a68  tests/fixtures/hist-02-two-pass.json" | sha256sum --check

@@ -533,6 +533,10 @@ jobs:
         run: |
           echo "e1024b4f4313f523e7b68645beafb77ef24e6d0a8a636596bd602af3accd744d  tests/fixtures/original-street-handoff-prompts.json" | sha256sum --check
           ${{ matrix.lua }} tests/original_street_handoff_preview.lua resources/gsa tests/fixtures/original-street-handoff-prompts.json
+      - name: Original Commerce Street field and Office display preview
+        run: |
+          echo "af6ec4502f105570ec0f7537844aeb6e9078e3af1e356a9ccdbcb5ec29bc6a30  tests/fixtures/hist01-original-field-office-presentation.json" | sha256sum --check
+          ${{ matrix.lua }} tests/original_facade_presentation.lua resources/gsa tests/fixtures/hist01-original-field-office-presentation.json
       - name: Original drainage two-pass reference and port replay
         run: |
           echo "34103cb1ffc57447b39b399ed7e4c9369b38fa8ccd98125831a0a1c423946a68  tests/fixtures/hist-02-two-pass.json" | sha256sum --check

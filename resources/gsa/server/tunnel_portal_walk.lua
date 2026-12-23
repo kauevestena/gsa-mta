@@ -2,7 +2,7 @@
 -- authored tunnel, a native LiDAR scan, a ZUPT, or an upload/campaign receipt.
 local Pose = GSA.tunnel_pose
 local sessions = {}
-local usage = 'Use /gsatunnelwalk <start|align|guide|status|park|stop>. Start outdoors on clear ground.'
+local usage = 'Use /gsatunnelwalk <start|align|guide|status|park|stop|recollect [west-gap|east-gap|repeat-west|clear]>. Start outdoors on clear ground.'
 local function say(player,message)
     outputChatBox('[GSA Tunnel Walk] '..message,player,180,230,255)
 end
@@ -10,11 +10,18 @@ local function stop_park(session)
     if session.park_timer and isTimer(session.park_timer) then killTimer(session.park_timer) end
     session.park_timer=nil
 end
+local function clear_recollection(session)
+    for _,blip in ipairs(session.recollection_blips or {}) do
+        if isElement(blip) then destroyElement(blip) end
+    end
+    session.recollection_blips={}
+end
 local function clear(player)
     local session=sessions[player]
     if not session then return end
     sessions[player]=nil
     stop_park(session)
+    clear_recollection(session)
     for _,blip in ipairs(session.blips) do
         if isElement(blip) then destroyElement(blip) end
     end
@@ -146,10 +153,43 @@ local function rehearse_park(player,session)
     return say(player,'Hold still for 2 seconds. This checks practice movement only, not survey evidence.')
 end
 
+local function recollect(player,session,mode)
+    if mode=='clear' then clear_recollection(session);return say(player,'Recollection practice marks cleared; portal layout kept.') end
+    local Practice=GSA.tunnel_recollection_practice
+    local report=Practice and Practice.example(mode)
+    local offsets=report and Practice.marker_offsets(report,Pose.portal_walk_layout())
+    if not offsets then return say(player,'Use recollect west-gap, east-gap, repeat-west, or clear.') end
+    local fresh={}
+    for _,section in ipairs(offsets) do
+        local d=section.portal_center_m
+        local blip=createBlip(session.x+session.east_x*d,session.y+session.east_y*d,session.z,0,2,
+            190,120,230,255,0,290,player)
+        if blip then fresh[#fresh+1]=blip end
+        if not blip or not setElementDimension(blip,session.dimension) then
+            for _,b in ipairs(fresh) do if isElement(b) then destroyElement(b) end end
+            return say(player,'Recollection markers unavailable; previous practice marks kept.')
+        end
+    end
+    clear_recollection(session)
+    session.recollection_blips=fresh
+    if #fresh==0 then
+        return say(player,'Prepared example: no road gaps. West stop repeated; visit the existing east portal mark. No survey evidence.')
+    end
+    local spans={}
+    for _,section in ipairs(offsets) do
+        spans[#spans+1]=string.format('%d–%d m',section.road_start_m,section.road_end_m)
+    end
+    say(player,'Prepared road sections: '..table.concat(spans,', ')..' from west road edge; portal approach adds 24 m.')
+    return say(player,'Private purple dots mark section centers only. Existing portals and offload kept; no live survey evidence.')
+end
+
 addCommandHandler('gsatunnelwalk',function(player,_,...)
     if not isElement(player) or getElementType(player)~='player' then return end
-    local mode=...
-    if select('#',...)~=1 or mode~='start' and mode~='align' and mode~='guide' and mode~='status' and mode~='stop' and mode~='park' then
+    local mode,submode=...
+    local argc=select('#',...)
+    if mode=='recollect' then
+        if argc~=2 then return say(player,usage) end
+    elseif argc~=1 or mode~='start' and mode~='align' and mode~='guide' and mode~='status' and mode~='stop' and mode~='park' then
         return say(player,usage)
     end
     if mode=='stop' then
@@ -188,6 +228,7 @@ addCommandHandler('gsatunnelwalk',function(player,_,...)
         clear(player)
         return say(player,'No walk-through here. Use /gsatunnelwalk start.')
     end
+    if mode=='recollect' then return recollect(player,session,submode) end
     if mode=='park' then return rehearse_park(player,session) end
     if mode=='guide' then return drive_guide(player,session) end
     local result=position_in_course(session,x,y,z)

@@ -496,6 +496,9 @@ jobs:
           echo "a71d20d20bc800512ba1b645e2e790f0d12b982928dc07caa918933b5d0f176c  tests/fixtures/hist-05-intermediate-face-inputs.json" | sha256sum --check
           echo "ac81305d07c6ee4f109134c146f6e0baecce8ac77c9131ab3499e2f61f6e80b6  tests/fixtures/hist-05-intermediate-face-expected.json" | sha256sum --check
           ${{ matrix.lua }} tests/hist05_intermediate_face_scope.lua resources/gsa tests/fixtures/hist-05-intermediate-face-inputs.json tests/fixtures/hist-05-intermediate-face-expected.json
+      - name: Original tunnel road-edge recollection marker rehearsal
+        run: |
+          ${{ matrix.lua }} tests/tunnel_recollection_markers.lua resources/gsa
       - name: Original optional tunnel board reference
         run: |
           echo "51a11bb099a7c3c674fc28d5ec68466cab131e5072554d09b182ad25c9b66197  tests/fixtures/proc-tunel-handoff.json" | sha256sum --check

@@ -19,6 +19,7 @@ function addCommandHandler(n,f) assert(n=='gsatunnelreview' and not call); call=
 function getPlayerAccount() error('read account') end
 function setAccountData() error('changed account') end
 function triggerClientEvent() error('broadcast') end
+dofile(root..'/core/tunnel_recollection_practice.lua')
 dofile(root..'/server/tunnel_review_practice.lua')
 local function run(p,count,...)
     target,msg=p,{}
@@ -30,7 +31,7 @@ run(false,0,'west-gap'); run(car,0,'east-gap')
 run(player,1); run(other,1,'east-gap','extra'); run(player,1,'missing')
 assert(checked==0)
 run(player,4,'west-gap'); local west=msg[1]
-has(1,'80% (fail); mean density 5.01 returns/m² (pass)'); has(2,'Both distinct'); has(3,'0–20 m, 20–40 m')
+has(1,'80% (fail); mean density 5.01 returns/m² (pass)'); has(2,'Both distinct'); has(3,'0–20 m, 20–40 m');has(3,'west road edge (24 m beyond the west portal)')
 has(4,'Practice only')
 run(other,4,'east-gap'); assert(msg[1]==west)
 has(2,'Both distinct'); has(3,'160–180 m, 180–200 m')

@@ -46,4 +46,46 @@ local terms={'Practice only','0.000 m (passed)','0.200 m (passed)','0.212 m (fai
 for i, term in ipairs(terms) do assert(chat[i].message:find(term,1,true) and chat[i].target==guest,chat[i].message) end
 cmd(other);assert(#chat==16)
 for i=1,8 do assert(chat[i].message==chat[i+8].message and chat[i+8].target==other) end
+local measured={{2.50,.15},{2.70,.35},{2.50,-.15},{2.50,nil},{nil,nil}}
+for i,row in ipairs(rows) do
+    local p=W.reference_relative_components(row.measured_enu_m)
+    assert(p.width_m.reference_m==2.5 and p.height_m.reference_m==.15)
+    for j,k in ipairs({'width_m','height_m'}) do
+        local want=measured[i][j]
+        assert(want==nil and p[k].measured_m==nil or want~=nil and math.abs(p[k].measured_m-want)<1e-12)
+    end
+end
+cmd(guest,nil,'en','3')
+assert(#chat==22 and chat[18].message:find('0.212 m (failed)',1,true))
+assert(chat[19].message:find('reference 2.50 m; measured 2.50 m',1,true))
+assert(chat[20].message:find('reference 0.15 m; measured -0.15 m',1,true))
+cmd(other,nil,'pt','4')
+assert(#chat==28 and chat[24].message:find('1 par(es); RMSE 0,000 m (passa)',1,true))
+assert(chat[25].message:find('referência 2,50 m; medida 2,50 m',1,true))
+assert(chat[26].message:find('referência 0,15 m; medida ausente',1,true))
+cmd(other,nil,'pt','5')
+assert(#chat==34 and chat[30].message:find('0 par(es); dados insuficientes',1,true))
+assert(chat[31].message:find('medida ausente',1,true) and chat[32].message:find('medida ausente',1,true))
+cmd(guest,nil,'pt')
+assert(#chat==42 and chat[37].message:find('0,200 m (passa)',1,true))
+for _, i in ipairs({0,6,1.5,'bad'}) do
+    cmd(guest,nil,'en',tostring(i))
+    assert(chat[#chat].message:find('Use /gsasidewalkrelative [en|pt] [1-5]',1,true))
+end
+cmd(other,nil,'es')
+assert(#chat==47 and chat[47].target==other)
+local measurement_text={en={{'2.50 m','0.15 m'},{'2.70 m','0.35 m'},{'2.50 m','-0.15 m'},{'2.50 m','missing'},{'missing','missing'}},
+    pt={{'2,50 m','0,15 m'},{'2,70 m','0,35 m'},{'2,50 m','-0,15 m'},{'2,50 m','ausente'},{'ausente','ausente'}}}
+for _,lang in ipairs({'en','pt'}) do
+    for i=1,5 do
+        local before=#chat
+        cmd(other,nil,lang,tostring(i))
+        assert(#chat==before+6)
+        local prefix=lang=='pt' and 'medida ' or 'measured '
+        assert(chat[before+3].message:find(prefix..measurement_text[lang][i][1],1,true))
+        assert(chat[before+4].message:find(prefix..measurement_text[lang][i][2],1,true))
+        for j=1,6 do assert(chat[before+j].target==other) end
+    end
+end
 print('GSA_MTA_SIDEWALK_RELATIVE_REFERENCE_PASS 5')
+print('GSA_MTA_SIDEWALK_RELATIVE_DETAIL_PASS 5 2')

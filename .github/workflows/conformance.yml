@@ -347,6 +347,10 @@ jobs:
         run: |
           echo "1948e887ae3b3656bde889562be292cbd426b848f22635451241e81eabf7107f  tests/fixtures/proc-inventory-clocks.json" | sha256sum --check
           ${{ matrix.lua }} tests/inventory_offer_clock_reference.lua
+      - name: Check the original optional traffic-sign worksheet
+        run: |
+          echo "58728dbbd73b585877c86bfb393eb2953017bf60d7bcd51b014d86bd14fab5a4  tests/fixtures/proc-placas-offers.json" | sha256sum --check
+          ${{ matrix.lua }} tests/sign_inventory_worksheet.lua
       - run: >-
           ${{ matrix.lua }} tests/park_sprint_replay.lua resources/gsa
           shared-park-sprint-replay/fixtures/park-sprint-replay/0.1.0/cases.json

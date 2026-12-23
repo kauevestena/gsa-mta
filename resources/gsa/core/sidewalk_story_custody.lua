@@ -1,0 +1,53 @@
+-- Story HIST-03 custody: immutable active-contract snapshot; the adapter's
+-- separate control observations only affect review after explicit offload.
+local W,J=GSA.sidewalk,GSA.codec
+local C={}
+GSA.sidewalk_story_custody=C
+local KIND='hist03_protected_photos_v1'
+local MAX_BYTES=32768
+local function hex(x)
+    return type(x)=='string' and #x==64 and x:match('^[a-f0-9]+$')~=nil
+end
+local function valid(field)
+    return type(field)=='table' and field.offer_id==nil and pcall(W.restore,field)
+end
+local function raw_copy(field)
+    return {schema_version=field.schema_version,anchor=field.anchor,dimension=field.dimension,
+        interior=field.interior,exposures=field.exposures}
+end
+function C.seal(field,sha256)
+    if not valid(field) or type(sha256)~='function' then return nil,'invalid_field' end
+    if #field.exposures==0 then return nil,'no_field_evidence' end
+    local bytes=J.encode({kind=KIND,contract_id=W.contract_id,field=raw_copy(field)})
+    if #bytes>MAX_BYTES then return nil,'invalid_protection' end
+    local digest=sha256(bytes)
+    if not hex(digest) then return nil,'invalid_protection' end
+    return {bytes=bytes,digest=digest}
+end
+function C.open(field,protection,sha256)
+    if protection==nil then return nil,'offload_first' end
+    if not valid(field) or type(protection)~='table' or type(sha256)~='function'
+        or type(protection.bytes)~='string' or #protection.bytes>MAX_BYTES or not hex(protection.digest)
+        or sha256(protection.bytes)~=protection.digest then return nil,'invalid_protection' end
+    local ok,packet=pcall(J.decode,protection.bytes)
+    if not ok or type(packet)~='table' or packet.kind~=KIND or packet.contract_id~=W.contract_id
+        or not valid(packet.field) then return nil,'invalid_protection' end
+    local protected=packet.field
+    if protected.redacted_through~=nil or protected.protection~=nil
+        or protected.dimension~=field.dimension or protected.interior~=field.interior
+        or J.encode(protected.anchor)~=J.encode(field.anchor)
+        or #protected.exposures==0 or #protected.exposures>#field.exposures then
+        return nil,'invalid_protection'
+    end
+    for i,shot in ipairs(protected.exposures) do
+        if J.encode(shot)~=J.encode(field.exposures[i]) then return nil,'invalid_protection' end
+    end
+    protected.redacted_through=math.min(field.redacted_through or 0,#protected.exposures)
+    return protected
+end
+function C.review(field,protection,sha256)
+    local protected,reason=C.open(field,protection,sha256)
+    if not protected then return nil,reason end
+    return {report=W.report(protected,W.build(protected)),protected_count=#protected.exposures,
+        pending_count=#field.exposures-#protected.exposures},nil
+end

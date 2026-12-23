@@ -2,7 +2,7 @@
 local resource = assert(arg[1])
 dofile(resource .. '/core/codec.lua')
 for _, module in ipairs({'science', 'camera', 'platform', 'quality', 'facades',
-    'progression', 'story_images', 'story_survey', 'story_bundle', 'drainage', 'drainage_story_custody', 'sidewalk', 'signs'}) do
+    'progression', 'story_images', 'story_survey', 'story_bundle', 'drainage', 'drainage_story_custody', 'sidewalk', 'sidewalk_story_custody', 'signs'}) do
     dofile(resource .. '/core/' .. module .. '.lua')
 end
 local commands, chat = {}, {}
@@ -1192,6 +1192,15 @@ assert(vehicles[4].destroyed and rider.account[shop_key] == receipt)
 print('PASS campaign bicycle deployment: owner and dimension, failed spawn, recall, logout and restart')
 
 local hist03_key, sidewalk_key = 'gsa.story.hist03.v1', 'gsa.story.hist03.survey.v1'
+local function offloadSidewalk(player,bike)
+    local anchor=GSA.codec.decode(player.account[sidewalk_key]).anchor
+    local target=bike or player
+    local x,y,z=target.x,target.y,target.z
+    target.x,target.y,target.z=anchor[1],anchor[2],anchor[3]
+    commands.gsasidewalkoffload(player)
+    target.x,target.y,target.z=x,y,z
+end
+
 
 local voice_file = assert(io.open(resource .. '/../../tests/fixtures/hist03-original-voices.json', 'rb'))
 local hist03_voices = GSA.codec.decode(voice_file:read('*a'))
@@ -1319,7 +1328,21 @@ for pass = 1, 2 do
             assert(chat[#chat].message:find('Motion blurred', 1, true))
             survey_bike.x, survey_bike.y, survey_bike.vx = 13, 1, 0
             commands.gsasidewalkredact(rider)
-            local before, saved, before_chat = writes, rider.account[sidewalk_key], #chat
+            local before,saved=writes,rider.account[sidewalk_key]
+            commands.gsasidewalkdeliver(rider)
+            assert(chat[#chat].message:find('Upload your photos at the site anchor',1,true) and writes==before)
+            commands.gsasidewalkoffload(rider)
+            assert(chat[#chat].message:find('Upload point (site anchor)',1,true) and writes==before)
+            fail_write=true
+            offloadSidewalk(rider,survey_bike)
+            assert(chat[#chat].message:find('Offload save not verified',1,true) and rider.account[sidewalk_key]==saved)
+            fail_write=false
+            offloadSidewalk(rider,survey_bike)
+            assert(chat[#chat].message:find('Protected ',1,true))
+            before,saved=writes,rider.account[sidewalk_key]
+            offloadSidewalk(rider,survey_bike)
+            assert(chat[#chat].message:find('already protected',1,true) and writes==before)
+            local before_chat=#chat
             commands.gsasidewalkdeliver(rider)
             assert(#chat == before_chat + 2 and chat[#chat - 1].recipient == rider
                 and chat[#chat - 1].message:find('Capture both passes', 1, true)
@@ -1328,7 +1351,7 @@ for pass = 1, 2 do
             survey_bike.dimension = 1
             before_chat = #chat
             commands.gsasidewalkdeliver(rider)
-            assert(#chat == before_chat + 2 and chat[#chat].recipient == rider
+            assert(#chat == before_chat + 1 and chat[#chat].recipient == rider
                 and chat[#chat].message:find('Return to the dimension and interior', 1, true))
             assert(writes == before and rider.account[sidewalk_key] == saved and Shop.inspect(rider).balance == 652)
             survey_bike.dimension, survey_bike.y = 0, 0
@@ -1338,6 +1361,7 @@ end
 preview('1', 'provisional, 0/2 controls')
 preview('1', 'clear width 2.38 m; curb height 0.21 m. Not a QC result.')
 commands.gsasidewalkredact(rider)
+offloadSidewalk(rider,survey_bike)
 local diagnostic_writes = writes
 local prior_sidewalk = rider.account[sidewalk_key]
 commands.gsasidewalkdeliver(rider)
@@ -1356,9 +1380,17 @@ survey_bike.y = 2
 commands.gsasidewalkcapture(rider)
 preview('1', 'adjusted, 2/2 controls')
 preview('1', 'clear width 1.90 m; curb height 0.11 m. Not a QC result.')
+local pending_before=writes
+local protected_raw=GSA.codec.decode(rider.account[sidewalk_key]).protection.bytes
+commands.gsasidewalkdeliver(rider)
+assert(chat[#chat-1].message:find('2 photos still on the device',1,true))
+assert(writes==pending_before and GSA.codec.decode(rider.account[sidewalk_key]).protection.bytes==protected_raw)
+offloadSidewalk(rider,survey_bike)
 commands.gsasidewalkdeliver(rider)
 assert(chat[#chat].message:find('Review the current images', 1, true))
 commands.gsasidewalkredact(rider)
+print('GSA_MTA_HIST03_STORY_OFFLOAD_PASS')
+
 
 source = rider
 handlers[root].onPlayerQuit()

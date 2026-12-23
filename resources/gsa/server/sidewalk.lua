@@ -1,5 +1,7 @@
 local Story, W, Vehicles, J = GSA.story, GSA.sidewalk, GSA.story_vehicles, GSA.codec
 local key = 'gsa.story.hist03.survey.v1'
+local Custody=GSA.sidewalk_story_custody
+local function digest(bytes) return hash('sha256',bytes):lower() end
 
 local function tell(player, message)
     outputChatBox('[GSA Sidewalk] ' .. message, player, 180, 230, 255)
@@ -48,6 +50,19 @@ local function sameWorld(player, survey)
     return getElementDimension(player) == survey.dimension and getElementInterior(player) == survey.interior
 end
 
+local function uploadPosition(player,survey)
+    local bike=Vehicles.riddenBy(player,'bicycle')
+    if isPedDead(player) or not sameWorld(player,survey) or (bike and not sameWorld(bike,survey)) then return nil end
+    local x,y,z=getElementPosition(bike or player)
+    return x,y,z
+end
+local function showUploadPoint(player,survey)
+    local x,y,z=uploadPosition(player,survey)
+    if not x then tell(player,'Return to the dimension and interior where you set the route.');return end
+    tell(player,string.format('Upload point (site anchor): east %.1f m, north %.1f m, up %.1f m. /gsasidewalkoffload',
+        survey.anchor[1]-x,survey.anchor[2]-y,survey.anchor[3]-z))
+end
+
 local function stationGuide(player, survey)
     local bike = Vehicles.riddenBy(player, 'bicycle')
     if not sameWorld(player, survey) or (bike and not sameWorld(bike, survey)) then
@@ -89,10 +104,17 @@ function Story.showSidewalk(player, _, account)
     end
     local guide = stationGuide(player, survey)
     if not guide then return end
+    local protected=Custody.review(survey,survey.protection,digest)
+    if protected then
+        tell(player,string.format('Photos on device: %d. Protected: %d. Protected controls: %d/2.',
+            protected.pending_count,protected.protected_count,protected.report.control_count))
+    else
+        tell(player,string.format('Photos on device: %d. No verified protected copy.',#survey.exposures))
+    end
     guide(report.next_control, report.next_control_pass, 'Published control')
     guide(report.next_position, report.next_pass, segmentLabel(report))
     if report.feature_count == W.target_count then
-        tell(player, 'Review the images with /gsasidewalkredact and submit with /gsasidewalkdeliver.')
+        tell(player, 'Offload at the site anchor with /gsasidewalkoffload, review the images with /gsasidewalkredact and submit with /gsasidewalkdeliver.')
     end
 end
 
@@ -166,7 +188,7 @@ addCommandHandler('gsasidewalkreset', function(player, _, confirmation)
     if not survey then return end
     if confirmation ~= 'confirm' then tell(player, 'Use /gsasidewalkreset confirm to clear exposures.'); return end
     if #survey.exposures == 0 then tell(player, 'No exposures to clear.'); return end
-    survey.exposures, survey.redacted_through = {}, nil
+    survey.exposures, survey.redacted_through, survey.protection = {}, nil, nil
     tell(player, save(account, survey) and 'Exposures cleared. Site kept.' or 'Save failed. Exposures kept.')
 end)
 
@@ -180,10 +202,44 @@ addCommandHandler('gsasidewalkredact', function(player)
     tell(player, save(account, survey) and 'Privacy mask applied to the current synthetic images.' or 'Review save failed. Retry.')
 end)
 
+addCommandHandler('gsasidewalkoffload', function(player)
+    local survey,account=activeSurvey(player)
+    if not survey then return end
+    local x,y,z=uploadPosition(player,survey)
+    if not x or (x-survey.anchor[1])^2+(y-survey.anchor[2])^2>2.5^2 or math.abs(z-survey.anchor[3])>1.5 then
+        showUploadPoint(player,survey);return
+    end
+    local protection,reason=Custody.seal(survey,digest)
+    if not protection then
+        tell(player,reason=='no_field_evidence' and 'Capture images before offloading.' or 'Offload could not be verified. Your field photos are kept.')
+        return
+    end
+    if survey.protection and survey.protection.bytes==protection.bytes and survey.protection.digest==protection.digest then
+        tell(player,'Current field photos already protected.');return
+    end
+    local expected=getAccountData(account,key)
+    survey.protection=protection
+    local bytes=J.encode(survey)
+    if getAccountData(account,key)~=expected or not setAccountData(account,key,bytes) or getAccountData(account,key)~=bytes then
+        tell(player,'Offload save not verified. Check status before retrying.');return
+    end
+    tell(player,string.format('Protected %d photos. Offload does not approve delivery.',#survey.exposures))
+end)
+
 addCommandHandler('gsasidewalkdeliver', function(player)
     local survey = activeSurvey(player)
     if not survey then return end
-    local report = W.report(survey, W.build(survey))
+    local bike=Vehicles.riddenBy(player,'bicycle')
+    if not sameWorld(player,survey) or (bike and not sameWorld(bike,survey)) then
+        tell(player,'Return to the dimension and interior where you set the route.');return
+    end
+    local protected,reason=Custody.review(survey,survey.protection,digest)
+    if not protected then
+        tell(player,reason=='offload_first' and 'Upload your photos at the site anchor before processing. /gsasidewalkoffload'
+            or 'Protected photos could not be verified. Offload again; field photos are kept.')
+        return
+    end
+    local report=protected.report
     local outcome, qc = Story.deliver(player, W.contract_id, report)
     if outcome == 'settled' then
         tell(player, 'Delivered HIST-03. Scooter purchase eligibility and HIST-04 unlocked.')
@@ -191,6 +247,14 @@ addCommandHandler('gsasidewalkdeliver', function(player)
         tell(player, 'Delivery save failed. The survey is kept. Retry delivery.')
     elseif qc then
         tell(player, messages[qc.reason])
+        if protected.pending_count>0 and (qc.reason=='missing_features' or qc.reason=='relative_rmse' or qc.reason=='image_quality') then
+            local field_report=W.inspect(survey)
+            if field_report.feature_count>report.feature_count or field_report.control_count>report.control_count or field_report.usable_images>report.usable_images then
+                tell(player,string.format('%d photos still on the device. Offload before reviewing them.',protected.pending_count))
+                showUploadPoint(player,survey)
+                return
+            end
+        end
         if qc.reason == 'missing_features' and report.next_position then
             local guide = stationGuide(player, survey)
             if guide then guide(report.next_position, report.next_pass, segmentLabel(report)) end

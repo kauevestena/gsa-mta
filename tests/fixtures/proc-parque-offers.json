@@ -1,0 +1,32 @@
+{
+  "version": "0.1.0",
+  "scope": "original_optional_park_photo_commission",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "template_id": "PROC-PARQUE",
+  "client_id": "insurance_co",
+  "title": {"en-US": "Central park calm photo survey", "pt-BR": "Levantamento tranquilo no parque central"},
+  "region_id": "old_center",
+  "area_id": "central_park_calm",
+  "coverage_surface_id": "central_park_planes",
+  "product": "images",
+  "calm_by_default": true,
+  "required_capabilities": ["camera", "gnss_basic"],
+  "story_prerequisites": [],
+  "city_board_due_seconds": 28800,
+  "city_board_expiry_seconds": 43200,
+  "offers": [
+    {"seed": 0, "id": "proc_parque_park_calm_inner_0", "variant": "park_calm_inner", "minimum_platform_level": 0, "storage_units": 10, "target_ids": ["park_bench_01", "park_bench_02", "park_bench_04"], "base_coords": 295, "base_xp": 90, "client_reputation": 1},
+    {"seed": 1, "id": "proc_parque_park_calm_perimeter_1", "variant": "park_calm_perimeter", "minimum_platform_level": 0, "storage_units": 12, "target_ids": ["park_bench_06", "park_bench_07", "park_bench_08"], "base_coords": 295, "base_xp": 90, "client_reputation": 1},
+    {"seed": 7, "id": "proc_parque_park_calm_perimeter_7", "variant": "park_calm_perimeter", "minimum_platform_level": 0, "storage_units": 12, "target_ids": ["park_bench_05", "park_bench_06", "park_bench_07", "park_bench_08"], "base_coords": 320, "base_xp": 95, "client_reputation": 1},
+    {"seed": 8, "id": "proc_parque_park_calm_inner_8", "variant": "park_calm_inner", "minimum_platform_level": 0, "storage_units": 10, "target_ids": ["park_bench_01", "park_bench_02", "park_bench_03", "park_bench_04"], "base_coords": 320, "base_xp": 95, "client_reputation": 1}
+  ],
+  "review_offer_seed": 0,
+  "city_review": [
+    {"case": "inclusive_boundaries", "covered_ids": ["park_bench_01", "park_bench_02", "park_bench_04"], "area_fraction": 0.85, "valid_fraction": 0.80, "redacted": true, "valid_format": true, "approved": true},
+    {"case": "unselected_bench_does_not_replace_target", "covered_ids": ["park_bench_01", "park_bench_02", "park_bench_03"], "area_fraction": 0.99, "valid_fraction": 1.0, "redacted": true, "valid_format": true, "approved": false},
+    {"case": "all_targets_not_enough_without_area", "covered_ids": ["park_bench_01", "park_bench_02", "park_bench_04"], "area_fraction": 0.849, "valid_fraction": 0.80, "redacted": true, "valid_format": true, "approved": false},
+    {"case": "image_fraction_fails", "covered_ids": ["park_bench_01", "park_bench_02", "park_bench_04"], "area_fraction": 0.85, "valid_fraction": 0.799, "redacted": true, "valid_format": true, "approved": false},
+    {"case": "redaction_fails", "covered_ids": ["park_bench_01", "park_bench_02", "park_bench_04"], "area_fraction": 0.85, "valid_fraction": 0.80, "redacted": false, "valid_format": true, "approved": false},
+    {"case": "bundle_format_fails", "covered_ids": ["park_bench_01", "park_bench_02", "park_bench_04"], "area_fraction": 0.85, "valid_fraction": 0.80, "redacted": true, "valid_format": false, "approved": false}
+  ]
+}

@@ -1036,10 +1036,34 @@ do
     assert(chat[#chat].message:find('already protected',1,true) and writes==before)
     local before_protected=#chat
     commands.gsadraindeliver(crew)
-    assert(#chat==before_protected+3 and chat[before_protected+1].recipient==crew
+    assert(#chat==before_protected+4 and chat[before_protected+1].recipient==crew
         and chat[before_protected+1].message=="[GSA Story] Inspector Bia: QC audit rejected the HIST-02 batch; check RMSE, coverage, or privacy redaction before resubmitting.")
-    assert(chat[#chat - 1].message:find('at least 11 of the 12 drains', 1, true))
+    assert(chat[#chat - 2].message:find('at least 11 of the 12 drains', 1, true))
+    assert(chat[#chat - 1].recipient==crew and chat[#chat - 1].message=="[GSA Story] Engineer Arnaldo: Rework HIST-02: keep prior custody intact and recapture only the gapped segments.")
     assert(chat[#chat].recipient == crew and chat[#chat].message:find('Next east view for manhole_01', 1, true))
+    local first=#chat
+    commands.gsadraindeliver(crew,'gsadraindeliver','pt')
+    assert(#chat==first+4 and chat[#chat-1].recipient==crew
+        and chat[#chat-1].message=="[GSA Story] Engenheiro Arnaldo: Retrabalho HIST-02: preserve o lote anterior e capture somente os trechos com lacuna."
+        and chat[#chat].message:find('Next east view for manhole_01', 1, true))
+    assert(writes==before and crew.account[drainage_survey_key]==saved)
+    do
+        local review=GSA.drainage_story_custody.review
+        GSA.drainage_story_custody.review=function(...)
+            local protected,reason=review(...)
+            assert(protected and protected.pending_count==0)
+            protected.pending_count=1
+            return protected,reason
+        end
+        first=#chat
+        commands.gsadraindeliver(crew,'gsadraindeliver','pt')
+        GSA.drainage_story_custody.review=review
+        assert(#chat>first)
+        for i=first+1,#chat do
+            assert(chat[i].recipient==crew and not chat[i].message:find('Retrabalho HIST-02',1,true))
+        end
+        assert(writes==before and crew.account[drainage_survey_key]==saved)
+    end
     crew.dimension = 7
     commands.gsadraindeliver(crew)
     assert(chat[#chat].message:find('Return to the dimension and interior', 1, true))
@@ -1190,6 +1214,7 @@ drainageOriginalBrief(crew, 'en', 'completed')
 drainageOriginalBrief(crew, 'pt', 'completed')
 print('GSA_MTA_HIST02_ORIGINAL_VOICES_PASS 5 2')
 print('GSA_MTA_DRAINAGE_LIVE_FAILURE_VOICE_PASS 2')
+print('GSA_MTA_DRAINAGE_LIVE_REWORK_VOICE_PASS 2')
 local drainage_save = crew.account[drainage_key]
 local drainage_reward = P.view(P.restore(drainage_save))
 assert(drainage_reward.story_coords == 400 and drainage_reward.unlocked[1] == 'HIST-03'

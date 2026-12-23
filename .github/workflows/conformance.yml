@@ -280,6 +280,7 @@ jobs:
           ${{ matrix.lua }} tests/landmark_drill_command.lua resources/gsa
           shared-landmark-occupation/fixtures/survey-landmark-occupation/0.1.0/cases.json
           tests/fixtures/geopedia-collectible-reading.json
+      - run: ${{ matrix.lua }} tests/landmark_walk.lua resources/gsa
       - run: >-
           ${{ matrix.lua }} tests/golden_egg_practice_command.lua resources/gsa
           shared-golden-egg-ledger/fixtures/golden-egg-ledger/0.1.0/cases.json

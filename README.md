@@ -200,6 +200,8 @@ Use `/gsalandmarkdrill edge`, `short`, or `repeatvisit` with optional `en` or `p
 
 Use `/gsalandmarkdrill first en history` or `/gsalandmarkdrill other pt history` to preview the [original bilingual entries](https://github.com/kauevestena/gsa-spec/blob/53f8e616c30208894c537afd7cfc7133be42e649/fixtures/geopedia-collectible-reading/0.1.0/catalog.json) after an eligible rehearsal. This does not unlock history in live play.
 
+`/gsalandmarkwalk start zero en` or `/gsalandmarkwalk start clock pt` puts a private, disposable practice blip on the outdoor spot you choose. Stay on foot within 4 m horizontally for a 5 s sampled hold; step outside, enter a vehicle, or interrupt samples and the rehearsal resets. `status` shows the distance and timer and `stop` removes the blip. It expires after 2 minutes. This is not original map placement or a campaign occupation, and never unlocks history or awards Coords.
+
 Use `/gsagimbalina corn`, `retreat`, or `office` to read a prepared example of the original companion rules. Add `pt` for Portuguese. The practice does not change the campaign, inventory, or camera. Use `/gsagimbalina subtitle en` or `/gsagimbalina subtitle pt` to read the [original corn reaction](https://github.com/kauevestena/gsa-spec/blob/9ef41b30436ba28278b02d07e44d73d0a7bff18a/fixtures/gimbalina-voice/0.1.0/cue.json) privately without running a practice replay.
 
 Use `/gsafleetlooks` or `/gsafleetlooks pt` to read the original fleet’s nine paints, stickers and horns. The Coords amounts are catalog references only. No item can be bought or equipped from this command.

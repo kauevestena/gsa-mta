@@ -1,0 +1,432 @@
+{
+  "schema_version": "0.1.0",
+  "reference": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "scope": "original city Office recipe selection before Bus Corridor QC",
+  "cases": [
+    {
+      "case": "full_selection",
+      "input": {
+        "contract_id": "HIST-05",
+        "prune_rejected": false,
+        "artifacts": [
+          {
+            "batch_id": "b2",
+            "registered_at_s": 5,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "s4",
+                "quality_pass": false
+              },
+              {
+                "sample_id": "s3",
+                "quality_pass": true
+              }
+            ]
+          },
+          {
+            "batch_id": "b1",
+            "registered_at_s": 5,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "s1",
+                "quality_pass": true
+              },
+              {
+                "sample_id": "s2",
+                "quality_pass": false
+              },
+              {
+                "sample_id": "s1",
+                "quality_pass": true
+              }
+            ]
+          },
+          {
+            "batch_id": "p",
+            "registered_at_s": 1,
+            "stage": "Offloading",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "p1",
+                "quality_pass": true
+              }
+            ]
+          },
+          {
+            "batch_id": "other",
+            "registered_at_s": 0,
+            "stage": "Protected",
+            "contract_id": "HIST-04",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "o1",
+                "quality_pass": true
+              }
+            ]
+          },
+          {
+            "batch_id": "not-manifest",
+            "registered_at_s": 1,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": false,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "m1",
+                "quality_pass": true
+              }
+            ]
+          },
+          {
+            "batch_id": "not-machine",
+            "registered_at_s": 1,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": false,
+            "samples": [
+              {
+                "sample_id": "c1",
+                "quality_pass": true
+              }
+            ]
+          },
+          {
+            "batch_id": "earliest",
+            "registered_at_s": 3,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "s0",
+                "quality_pass": false
+              }
+            ]
+          },
+          {
+            "batch_id": "empty",
+            "registered_at_s": 7,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": []
+          }
+        ]
+      },
+      "expected": {
+        "status": "ready_for_recipe",
+        "batch_ids": [
+          "earliest",
+          "b1",
+          "b2",
+          "empty"
+        ],
+        "selected_sample_ids": [
+          "s0",
+          "s1",
+          "s2",
+          "s4",
+          "s3"
+        ]
+      }
+    },
+    {
+      "case": "prune_passed_only",
+      "input": {
+        "contract_id": "HIST-05",
+        "prune_rejected": true,
+        "artifacts": [
+          {
+            "batch_id": "b2",
+            "registered_at_s": 5,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "s4",
+                "quality_pass": false
+              },
+              {
+                "sample_id": "s3",
+                "quality_pass": true
+              }
+            ]
+          },
+          {
+            "batch_id": "b1",
+            "registered_at_s": 5,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "s1",
+                "quality_pass": true
+              },
+              {
+                "sample_id": "s2",
+                "quality_pass": false
+              },
+              {
+                "sample_id": "s1",
+                "quality_pass": true
+              }
+            ]
+          },
+          {
+            "batch_id": "p",
+            "registered_at_s": 1,
+            "stage": "Offloading",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "p1",
+                "quality_pass": true
+              }
+            ]
+          },
+          {
+            "batch_id": "other",
+            "registered_at_s": 0,
+            "stage": "Protected",
+            "contract_id": "HIST-04",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "o1",
+                "quality_pass": true
+              }
+            ]
+          },
+          {
+            "batch_id": "not-manifest",
+            "registered_at_s": 1,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": false,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "m1",
+                "quality_pass": true
+              }
+            ]
+          },
+          {
+            "batch_id": "not-machine",
+            "registered_at_s": 1,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": false,
+            "samples": [
+              {
+                "sample_id": "c1",
+                "quality_pass": true
+              }
+            ]
+          },
+          {
+            "batch_id": "earliest",
+            "registered_at_s": 3,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "s0",
+                "quality_pass": false
+              }
+            ]
+          },
+          {
+            "batch_id": "empty",
+            "registered_at_s": 7,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": []
+          }
+        ]
+      },
+      "expected": {
+        "status": "ready_for_recipe",
+        "batch_ids": [
+          "earliest",
+          "b1",
+          "b2",
+          "empty"
+        ],
+        "selected_sample_ids": [
+          "s1",
+          "s3"
+        ]
+      }
+    },
+    {
+      "case": "all_fail_prune_retains",
+      "input": {
+        "contract_id": "HIST-05",
+        "prune_rejected": true,
+        "artifacts": [
+          {
+            "batch_id": "bad",
+            "registered_at_s": 4,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "x",
+                "quality_pass": false
+              },
+              {
+                "sample_id": "y",
+                "quality_pass": false
+              },
+              {
+                "sample_id": "x",
+                "quality_pass": false
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "ready_for_recipe",
+        "batch_ids": [
+          "bad"
+        ],
+        "selected_sample_ids": [
+          "x",
+          "y"
+        ]
+      }
+    },
+    {
+      "case": "pending_quality_does_not_enable_prune",
+      "input": {
+        "contract_id": "HIST-05",
+        "prune_rejected": true,
+        "artifacts": [
+          {
+            "batch_id": "actual",
+            "registered_at_s": 2,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "a",
+                "quality_pass": false
+              }
+            ]
+          },
+          {
+            "batch_id": "pending",
+            "registered_at_s": 1,
+            "stage": "Buffered",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": [
+              {
+                "sample_id": "p",
+                "quality_pass": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "ready_for_recipe",
+        "batch_ids": [
+          "actual"
+        ],
+        "selected_sample_ids": [
+          "a"
+        ]
+      }
+    },
+    {
+      "case": "no_eligible_batches",
+      "input": {
+        "contract_id": "HIST-05",
+        "prune_rejected": false,
+        "artifacts": [
+          {
+            "batch_id": "unlisted",
+            "registered_at_s": 1,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": false,
+            "samples": [
+              {
+                "sample_id": "x",
+                "quality_pass": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "upload_first",
+        "batch_ids": [],
+        "selected_sample_ids": []
+      }
+    },
+    {
+      "case": "eligible_empty_batch_no_recipe",
+      "input": {
+        "contract_id": "HIST-05",
+        "prune_rejected": false,
+        "artifacts": [
+          {
+            "batch_id": "empty",
+            "registered_at_s": 3,
+            "stage": "Protected",
+            "contract_id": "HIST-05",
+            "manifest_member": true,
+            "machine_protected": true,
+            "samples": []
+          }
+        ]
+      },
+      "expected": {
+        "status": "upload_first",
+        "batch_ids": [
+          "empty"
+        ],
+        "selected_sample_ids": []
+      }
+    }
+  ]
+}

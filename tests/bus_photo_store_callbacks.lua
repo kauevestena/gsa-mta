@@ -49,7 +49,7 @@ local function result(sql,p)
     elseif sql:match('JOIN photo_manifest') then
         local id=k(p[1],p[2]);local r,m=payloads[id],manifests[id]
         if not r or not m or r.digest~=m.digest or r.contract~=m.contract then return {},0 end
-        return {{payload_text="p:"..r.payload,digest_text="h:"..r.digest,octets=r.octets,saved_at=m.saved_at}},0
+        return {{payload_text="p:"..r.payload,digest_text="h:"..r.digest,octets=r.octets,staged_at=r.staged_at,saved_at=m.saved_at}},0
     end
     error("unexpected SQL "..sql)
 end
@@ -112,7 +112,7 @@ assert(not call(a.commit,'batch',bytes,digest,4,function()return true end))
 fault=nil
 assert(select(2,call(a.read_protected,'batch')).protected_at_s==4)
 local yes,receipt=call(a.commit,'batch',bytes,digest,8,function()return true end)
-assert(yes and receipt.stage=='protected' and receipt.saved_at_s==4)
+assert(yes and receipt.stage=='protected' and receipt.saved_at_s==4 and receipt.registered_at_s==1)
 assert(select(2,call(a.read_manifest,'batch')).committed_at_s==4)
 assert(select(2,call(b.read_protected,'batch'))==nil)
 payloads['career-a/batch'].payload=bytes..' '

@@ -136,9 +136,13 @@ function C.map_ray(k,pixel,pose,sensor_time)
 end
 -- Closest approach of two measured rays. Return midpoint and ray separation.
 -- Origins may be large absolute ENU; solve using their relative baseline.
-function C.triangulate(a,b)
+function C.triangulate(a,b,max_ray_distance_m)
     if type(a)~='table' or type(b)~='table' or not vector(a.origin,3) or not vector(b.origin,3)
         or not vector(a.direction,3) or not vector(b.direction,3) then return nil,'invalid_input' end
+    if max_ray_distance_m~=nil and (type(max_ray_distance_m)~='number' or max_ray_distance_m<=0
+        or max_ray_distance_m~=max_ray_distance_m or max_ray_distance_m==math.huge) then
+        return nil,'invalid_ray_range'
+    end
     local u,v=unit(a.direction),unit(b.direction)
     if not u or not v then return nil,'invalid_direction' end
     local w=GSA.science.sub(b.origin,a.origin)
@@ -149,6 +153,11 @@ function C.triangulate(a,b)
     local d,e=dot(u,w),dot(v,w);local den=1-c*c
     local s,t=(d-c*e)/den,(c*d-e)/den
     if s<=0 or t<=0 then return nil,'behind_ray' end
+    -- Optional domain bound on the two closest-point ray parameters;
+    -- the shared generic kernel remains unbounded by default.
+    if max_ray_distance_m and (s>max_ray_distance_m or t>max_ray_distance_m) then
+        return nil,'reference_ray_range_exceeded'
+    end
     local pa,pb=GSA.science.scale(u,s),GSA.science.add(w,GSA.science.scale(v,t))
     local gap=norm(GSA.science.sub(pa,pb))
     return {enu_m=GSA.science.add(a.origin,GSA.science.scale(GSA.science.add(pa,pb),0.5)),

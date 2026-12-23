@@ -1,0 +1,15 @@
+{
+  "version": "0.1.0",
+  "scope": "HIST-05 selected reference stop pair, not a generic camera limit",
+  "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "max_ray_distance_m": 250,
+  "minimum_acute_angle_deg": 5,
+  "cases": [
+    {"id":"below", "rays":[{"origin":[0,0,0],"direction":[2,0,0]},{"origin":[249.9,-249.9,0],"direction":[0,3,0]}], "expected":{"enu_m":[249.9,0,0],"ray_separation_m":0}},
+    {"id":"inclusive", "rays":[{"origin":[0,0,0],"direction":[1,0,0]},{"origin":[250,-250,0],"direction":[0,1,0]}], "expected":{"enu_m":[250,0,0],"ray_separation_m":0}},
+    {"id":"first_beyond", "rays":[{"origin":[0,0,0],"direction":[1,0,0]},{"origin":[250.1,-249,0],"direction":[0,1,0]}], "expected":{"reason":"reference_ray_range_exceeded"}},
+    {"id":"second_beyond", "rays":[{"origin":[0,0,0],"direction":[1,0,0]},{"origin":[249,-250.1,0],"direction":[0,1,0]}], "expected":{"reason":"reference_ray_range_exceeded"}},
+    {"id":"skew_inclusive", "rays":[{"origin":[0,0,0],"direction":[1,0,0]},{"origin":[250,-250,2],"direction":[0,1,0]}], "expected":{"enu_m":[250,0,1],"ray_separation_m":2}},
+    {"id":"behind", "rays":[{"origin":[0,0,0],"direction":[1,0,0]},{"origin":[250,1,0],"direction":[0,1,0]}], "expected":{"reason":"behind_ray"}}
+  ]
+}

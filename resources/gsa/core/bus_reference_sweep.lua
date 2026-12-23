@@ -178,3 +178,19 @@ function R.estimated_ray(observation,sensor_id,target_id)
     end
     return nil,'unknown_reference_face'
 end
+
+-- A separate read-only representation of one modeled observed face. Keep
+-- failed quality faces and empty faces representable; no receipt is issued.
+function R.render_reference_thumbnail(observation,sensor_id)
+    if type(observation)~='table' or observation.source~='original_reference_simulation'
+        or not finite(observation.second_of_day) or not Lane.is_open(observation.second_of_day)
+        or type(observation.faces)~='table' or type(sensor_id)~='string' then
+        return nil,'invalid_reference_observation'
+    end
+    for _,face in ipairs(observation.faces) do
+        if type(face)=='table' and face.sensor_id==sensor_id then
+            return GSA.bus_reference_thumbnail.rasterize(face.intrinsics,face.features)
+        end
+    end
+    return nil,'unknown_reference_face'
+end

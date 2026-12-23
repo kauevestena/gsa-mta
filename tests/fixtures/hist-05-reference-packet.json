@@ -1,0 +1,39 @@
+{
+  "version":"0.1.0",
+  "scope":"prepared normal-path reference packet identity and clock projection",
+  "source_revision":"bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "cases":[
+    {
+      "id":"second-day-mixed",
+      "physical_navigation_time_s":12.5,
+      "calendar_time_s":122400,
+      "second_of_day":36000,
+      "captured":[{"face":"front","sequence":7,"quality_pass":false},{"face":"right","sequence":19,"quality_pass":true},{"face":"left","sequence":1000000,"quality_pass":true}],
+      "expected":[{"sample_id":"camera-360-front_000007","sensor_id":"camera-360-front","sequence":7,"timestamp_s":122400,"estimated_pose_calendar_s":122400,"navigation_source_time_s":12.5,"quality_pass":false},{"sample_id":"camera-360-right_000019","sensor_id":"camera-360-right","sequence":19,"timestamp_s":122400,"estimated_pose_calendar_s":122400,"navigation_source_time_s":12.5,"quality_pass":true},{"sample_id":"camera-360-left_1000000","sensor_id":"camera-360-left","sequence":1000000,"timestamp_s":122400,"estimated_pose_calendar_s":122400,"navigation_source_time_s":12.5,"quality_pass":true}]
+    },
+    {
+      "id":"no-admission",
+      "physical_navigation_time_s":null,
+      "calendar_time_s":122400.5,
+      "second_of_day":36000.5,
+      "captured":[],
+      "expected":[]
+    },
+    {
+      "id":"calendar-mismatch",
+      "physical_navigation_time_s":12.5,
+      "calendar_time_s":122400,
+      "second_of_day":36001,
+      "captured":[{"face":"right","sequence":19,"quality_pass":true}],
+      "expected":{"reason":"reference_calendar_mismatch"}
+    },
+    {
+      "id":"closed-window",
+      "physical_navigation_time_s":12.5,
+      "calendar_time_s":144000,
+      "second_of_day":57600,
+      "captured":[{"face":"right","sequence":19,"quality_pass":true}],
+      "expected":{"reason":"reference_calendar_closed"}
+    }
+  ]
+}

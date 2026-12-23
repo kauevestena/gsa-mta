@@ -307,6 +307,8 @@ Use `/gsaserrapractice inventory pending` to see why five protected pairs and on
 
 Use `/gsaserrafield [en|pt] [briefing|field|recovery|review]` for the [fourteen original bilingual HIST-09 city cues](https://github.com/kauevestena/gsa-spec/blob/52d9760a05cf771dfd267a200bc162b609333fc3/specs/hist-09-original-field-cues.md). This read-only archive preserves the agreed title and survey subtitle, original controls as reference, and conditional capture, pursuit, loss and evaluated Office templates. It does not read or report current mission state.
 
+Use `/gsaworksfield [en|pt] [briefing|transfer|recovery|review]` to read the [fifteen original Ghost Construction city cues](https://github.com/kauevestena/gsa-spec/blob/42f44ee8131e3548a9df081bda79439c7beb9e97/specs/hist-10-original-field-cues.md), including original field controls, four-second transfer and interruption notices, per-side and cloud report templates, and ordered direction labels. Conditional cues are archived templates, never current transfers, hazards or settlements.
+
 ## Optional University sidewalk commissions
 
 The optional University sidewalk commissions are separate from HIST-03. The survey core now binds captures and reviews to the exact published segments of each of the [four shared offers](https://github.com/kauevestena/gsa-spec/blob/3cd0d2c66d35892843be0c3cb24701ab06fde64e/specs/proc-calcadas-offers.md). Use `/gsasidejob` for the starter field exercise. With a logged-in account, set up on clear, level ground with `/gsasidejob start`, follow station guidance on foot, then use `redact` and `qc`. The on-foot camera stands in for the handcart. Only the loop B seed 3 exercise is exposed here; the full board, career payout and vehicle unlocks are not wired to it yet.

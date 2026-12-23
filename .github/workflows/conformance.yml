@@ -521,6 +521,10 @@ jobs:
         run: |
           echo "513e515315ce666aebe5c06f500bc385b3e91bfc67e796b1b3c2b1ab6ed9c25a  tests/fixtures/hist09-original-field-cues.json" | sha256sum --check
           ${{ matrix.lua }} tests/serra_field_cue_archive.lua resources/gsa tests/fixtures/hist09-original-field-cues.json
+      - name: Original bilingual Port works field and Office cue archive
+        run: |
+          echo "63b6299bb218bd22ec4ab184ee16f4eef93d3a252d8108c2ef33164340830ee0  tests/fixtures/hist10-original-field-cues.json" | sha256sum --check
+          ${{ matrix.lua }} tests/works_field_cue_archive.lua resources/gsa tests/fixtures/hist10-original-field-cues.json
       - name: Original drainage two-pass reference and port replay
         run: |
           echo "34103cb1ffc57447b39b399ed7e4c9369b38fa8ccd98125831a0a1c423946a68  tests/fixtures/hist-02-two-pass.json" | sha256sum --check

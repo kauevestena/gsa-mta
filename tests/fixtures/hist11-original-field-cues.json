@@ -1,0 +1,148 @@
+{
+  "schema": "hist-11-original-field-cues/0.1.0",
+  "mission_id": "HIST-11",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "scope": "original_city_cue_archive_not_event_activation",
+  "cues": [
+    {
+      "id": "city.finale.field_brief",
+      "source_line": 2195,
+      "kind": "briefing",
+      "context": "original story acceptance; original S/U markings, L key and tablet; calendar window",
+      "text": {
+        "en-US": "Survey the marked road strip in each district with the Van. Start at S, center the Van between the yellow lines, and turn on LiDAR (L). The downward camera records automatically. Stop on that district’s blue U pad and upload from the tablet before moving on. Submit at the office within 24 in-game hours to avoid a penalty. The contract expires after 30 hours.",
+        "pt-BR": "Levante a faixa viária marcada em cada região com a van. Comece em S, centralize a van entre as linhas amarelas e ligue o LiDAR (L). A câmera voltada para baixo registra automaticamente. Pare na base azul U da própria região e descarregue pelo tablet antes de seguir. Entregue no escritório em até 24 horas do jogo para evitar multa. O contrato expira após 30 horas."
+      }
+    },
+    {
+      "id": "city.finale.office_help",
+      "source_line": 2198,
+      "kind": "instruction",
+      "context": "active finale; each sector must pass its engineering checks",
+      "text": {
+        "en-US": "Upload each strip on its own pad before running the office review. Every district must pass its engineering checks.",
+        "pt-BR": "Descarregue cada faixa na própria base antes de processar no escritório. Todas as regiões precisam passar nos controles de engenharia."
+      }
+    },
+    {
+      "id": "city.finale.collection",
+      "source_line": 2201,
+      "kind": "status",
+      "context": "uploaded sector count and pending buffer; not approved delivery",
+      "text": {
+        "en-US": "Districts uploaded {0}/{1} · Buffer: {2}",
+        "pt-BR": "Regiões descarregadas {0}/{1} · Memória: {2}"
+      }
+    },
+    {
+      "id": "city.finale.empty_buffer",
+      "source_line": 2204,
+      "kind": "status_label",
+      "context": "no pending sector resolved in buffer",
+      "text": {
+        "en-US": "empty",
+        "pt-BR": "vazia"
+      }
+    },
+    {
+      "id": "city.finale.sector_report",
+      "source_line": 2207,
+      "kind": "status",
+      "context": "evaluated sector cloud and pavement reports; displayed values, not a QC algorithm",
+      "text": {
+        "en-US": "{0} · {1}. LiDAR coverage {2}% · density {3} pts/m² · checkpoint RMSE {4} m. Profile coverage {5}% · elevation RMSE {6} m · crossfall RMSE {7}% · rut RMSE {8} mm · roughness RMSE {9} m/km.",
+        "pt-BR": "{0} · {1}. Cobertura LiDAR {2}% · densidade {3} pts/m² · RMSE nos pontos de checagem {4} m. Cobertura do perfil {5}% · RMSE altimétrico {6} m · RMSE da declividade transversal {7}% · RMSE da trilha de roda {8} mm · RMSE da irregularidade {9} m/km."
+      }
+    },
+    {
+      "id": "city.finale.passed",
+      "source_line": 2210,
+      "kind": "review_label",
+      "context": "the sector has approved upload, cloud and pavement reports",
+      "text": {
+        "en-US": "Passed",
+        "pt-BR": "Aprovado"
+      }
+    },
+    {
+      "id": "city.finale.rework",
+      "source_line": 2213,
+      "kind": "review_label",
+      "context": "sector uploaded but one or more quality checks failed",
+      "text": {
+        "en-US": "Resurvey this strip",
+        "pt-BR": "Recoletar esta faixa"
+      }
+    },
+    {
+      "id": "city.finale.waiting_upload",
+      "source_line": 2216,
+      "kind": "review_label",
+      "context": "protected upload missing for sector",
+      "text": {
+        "en-US": "Awaiting upload",
+        "pt-BR": "Aguardando descarga"
+      }
+    },
+    {
+      "id": "city.finale.upload_first",
+      "source_line": 2219,
+      "kind": "instruction",
+      "context": "pending returns or invalid field upload conditions; use its own district pad",
+      "text": {
+        "en-US": "Stop the Van at the blue upload pad for the district in the buffer and upload there.",
+        "pt-BR": "Pare a van na base azul da região indicada na memória e descarregue os dados ali."
+      }
+    },
+    {
+      "id": "city.finale.upload_required",
+      "source_line": 2222,
+      "kind": "instruction",
+      "context": "finale requires all four protected district uploads; optional single-sector commission remains distinct",
+      "text": {
+        "en-US": "An upload is required from each of the four districts.",
+        "pt-BR": "É preciso descarregar os dados de cada uma das quatro regiões."
+      }
+    },
+    {
+      "id": "city.finale.review_required",
+      "source_line": 2225,
+      "kind": "instruction",
+      "context": "review four sector reports and resurvey failed strips",
+      "text": {
+        "en-US": "Review the four district reports at the office and resurvey any strips that failed.",
+        "pt-BR": "Consulte os quatro laudos no escritório e refaça o levantamento das faixas reprovadas."
+      }
+    },
+    {
+      "id": "city.finale.point_view",
+      "source_line": 2228,
+      "kind": "display_label",
+      "context": "postgame visual filter label only; no unlock or actual point cloud",
+      "text": {
+        "en-US": "City point cloud (visual filter)",
+        "pt-BR": "Cidade em nuvem de pontos (filtro visual)"
+      }
+    },
+    {
+      "id": "city.finale.due",
+      "source_line": 2231,
+      "kind": "status",
+      "context": "calendar time remaining at or before due time, not a new clock",
+      "text": {
+        "en-US": "Due in {0} h",
+        "pt-BR": "Prazo em {0} h"
+      }
+    },
+    {
+      "id": "city.finale.expiry",
+      "source_line": 2234,
+      "kind": "status",
+      "context": "calendar time remaining after due time, not a new clock",
+      "text": {
+        "en-US": "Expires in {0} h",
+        "pt-BR": "Expira em {0} h"
+      }
+    }
+  ]
+}

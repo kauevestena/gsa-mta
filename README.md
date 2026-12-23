@@ -151,6 +151,8 @@ Use `/gsageopedia frame`, `/gsageopedia heights pt`, `/gsageopedia checks`, `/gs
 Use `/gsageopedia parallax en` to compare single, repeated, and separated camera views; `/gsageopedia relative en` for horizontal sidewalk width and signed curb height; or `/gsageopedia timing en` to compare a late camera pose with a bad mounting offset at two speeds. See the [shared survey reference](https://github.com/kauevestena/gsa-spec/blob/aa1e2a3e37b2c2d6abb8bbc633ce85da859bf2a0/specs/geopedia-survey-reference.md).
 
 Use `/gsageopedia timing-note en` or `pt` to read the [original bilingual Geopédia article](https://github.com/kauevestena/gsa-spec/blob/a44aa26e330d5090b0a3e291a6d861ad05a7655a/specs/geopedia-survey-reference.md#time-synchronization--sincronização-temporal). It is separate from the existing two-speed exercise and does not calibrate equipment or change progress.
+Use `/gsacalibrationlab constant en`, `parallel pt`, or `diverse en` for the [original workshop reference](https://github.com/kauevestena/gsa-spec/blob/8256a9d6def120a0960ca63f84696745c12d55a2/specs/original-workshop-reference.md). The synthetic lab runs the existing MTA solver with separate training and held-out observations, without creating a live rig, charging a fee, or granting campaign progress. The residual and convergence flags are reported separately, not as certification.
+
 
 Use `/gsageopedia mentors en` or `pt` to read the [three original campaign mentor lines](https://github.com/kauevestena/gsa-spec/blob/aae5800592fcef0e177ef2c4913d257b55d716ca/specs/gameplay.md#campaign-voices), from Dona Clara, Arnaldo and Inspector Bia. This archive does not accept a contract, run calibration or disclose checkpoints.
 

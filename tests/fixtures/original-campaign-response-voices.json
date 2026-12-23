@@ -1,0 +1,436 @@
+{
+  "version": "0.1.0",
+  "scope": "original_recording_cues_not_live_failure_or_variant_state",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "catalog": "src/Gsa.Missions/Campaign/Act1ClosureAndFullCampaignScripts.cs",
+    "catalog_lines": [
+      245,
+      269
+    ],
+    "cue_lines": [
+      611,
+      655
+    ]
+  },
+  "missions": [
+    {
+      "mission_id": "HIST-01",
+      "cues": [
+        {
+          "id": "on_fail_hist_01",
+          "speaker_id": "inspetora_bia",
+          "program_id": "HIST-01",
+          "kind": "failure",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "QC audit rejected the HIST-01 batch; check RMSE, coverage, or privacy redaction before resubmitting.",
+            "pt-BR": "Auditoria do CQ reprovou o lote de HIST-01; verifique RMSE, cobertura ou privacidade antes do reenvio."
+          }
+        },
+        {
+          "id": "on_rework_hist_01",
+          "speaker_id": "eng_arnaldo",
+          "program_id": "HIST-01",
+          "kind": "rework",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "Rework HIST-01: keep prior custody intact and recapture only the gapped segments.",
+            "pt-BR": "Retrabalho HIST-01: preserve o lote anterior e capture somente os trechos com lacuna."
+          }
+        },
+        {
+          "id": "hist_01_calm_calm_intro",
+          "speaker_id": "dona_clara",
+          "program_id": "HIST-01-CALM",
+          "kind": "calm_intro",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "Calm Route for HIST-01: municipality-protected corridor with identical payout and QC goals.",
+            "pt-BR": "Rota Calma de HIST-01: corredor protegido pela prefeitura com o mesmo pagamento e metas de CQ."
+          }
+        }
+      ]
+    },
+    {
+      "mission_id": "HIST-02",
+      "cues": [
+        {
+          "id": "on_fail_hist_02",
+          "speaker_id": "inspetora_bia",
+          "program_id": "HIST-02",
+          "kind": "failure",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "QC audit rejected the HIST-02 batch; check RMSE, coverage, or privacy redaction before resubmitting.",
+            "pt-BR": "Auditoria do CQ reprovou o lote de HIST-02; verifique RMSE, cobertura ou privacidade antes do reenvio."
+          }
+        },
+        {
+          "id": "on_rework_hist_02",
+          "speaker_id": "eng_arnaldo",
+          "program_id": "HIST-02",
+          "kind": "rework",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "Rework HIST-02: keep prior custody intact and recapture only the gapped segments.",
+            "pt-BR": "Retrabalho HIST-02: preserve o lote anterior e capture somente os trechos com lacuna."
+          }
+        },
+        {
+          "id": "hist_02_calm_calm_intro",
+          "speaker_id": "dona_clara",
+          "program_id": "HIST-02-CALM",
+          "kind": "calm_intro",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "Calm Route for HIST-02: municipality-protected corridor with identical payout and QC goals.",
+            "pt-BR": "Rota Calma de HIST-02: corredor protegido pela prefeitura com o mesmo pagamento e metas de CQ."
+          }
+        }
+      ]
+    },
+    {
+      "mission_id": "HIST-03",
+      "cues": [
+        {
+          "id": "on_fail_hist_03",
+          "speaker_id": "inspetora_bia",
+          "program_id": "HIST-03",
+          "kind": "failure",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "QC audit rejected the HIST-03 batch; check RMSE, coverage, or privacy redaction before resubmitting.",
+            "pt-BR": "Auditoria do CQ reprovou o lote de HIST-03; verifique RMSE, cobertura ou privacidade antes do reenvio."
+          }
+        },
+        {
+          "id": "on_rework_hist_03",
+          "speaker_id": "eng_arnaldo",
+          "program_id": "HIST-03",
+          "kind": "rework",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "Rework HIST-03: keep prior custody intact and recapture only the gapped segments.",
+            "pt-BR": "Retrabalho HIST-03: preserve o lote anterior e capture somente os trechos com lacuna."
+          }
+        },
+        {
+          "id": "hist_03_calm_calm_intro",
+          "speaker_id": "dona_clara",
+          "program_id": "HIST-03-CALM",
+          "kind": "calm_intro",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "Calm Route for HIST-03: municipality-protected corridor with identical payout and QC goals.",
+            "pt-BR": "Rota Calma de HIST-03: corredor protegido pela prefeitura com o mesmo pagamento e metas de CQ."
+          }
+        }
+      ]
+    },
+    {
+      "mission_id": "HIST-04",
+      "cues": [
+        {
+          "id": "on_fail_hist_04",
+          "speaker_id": "inspetora_bia",
+          "program_id": "HIST-04",
+          "kind": "failure",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "QC audit rejected the HIST-04 batch; check RMSE, coverage, or privacy redaction before resubmitting.",
+            "pt-BR": "Auditoria do CQ reprovou o lote de HIST-04; verifique RMSE, cobertura ou privacidade antes do reenvio."
+          }
+        },
+        {
+          "id": "on_rework_hist_04",
+          "speaker_id": "eng_arnaldo",
+          "program_id": "HIST-04",
+          "kind": "rework",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "Rework HIST-04: keep prior custody intact and recapture only the gapped segments.",
+            "pt-BR": "Retrabalho HIST-04: preserve o lote anterior e capture somente os trechos com lacuna."
+          }
+        },
+        {
+          "id": "hist_04_calm_calm_intro",
+          "speaker_id": "dona_clara",
+          "program_id": "HIST-04-CALM",
+          "kind": "calm_intro",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "Calm Route for HIST-04: municipality-protected corridor with identical payout and QC goals.",
+            "pt-BR": "Rota Calma de HIST-04: corredor protegido pela prefeitura com o mesmo pagamento e metas de CQ."
+          }
+        }
+      ]
+    },
+    {
+      "mission_id": "HIST-05",
+      "cues": [
+        {
+          "id": "on_fail_hist_05",
+          "speaker_id": "inspetora_bia",
+          "program_id": "HIST-05",
+          "kind": "failure",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "QC audit rejected the HIST-05 batch; check RMSE, coverage, or privacy redaction before resubmitting.",
+            "pt-BR": "Auditoria do CQ reprovou o lote de HIST-05; verifique RMSE, cobertura ou privacidade antes do reenvio."
+          }
+        },
+        {
+          "id": "on_rework_hist_05",
+          "speaker_id": "eng_arnaldo",
+          "program_id": "HIST-05",
+          "kind": "rework",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "Rework HIST-05: keep prior custody intact and recapture only the gapped segments.",
+            "pt-BR": "Retrabalho HIST-05: preserve o lote anterior e capture somente os trechos com lacuna."
+          }
+        },
+        {
+          "id": "hist_05_calm_calm_intro",
+          "speaker_id": "dona_clara",
+          "program_id": "HIST-05-CALM",
+          "kind": "calm_intro",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "Calm Route for HIST-05: municipality-protected corridor with identical payout and QC goals.",
+            "pt-BR": "Rota Calma de HIST-05: corredor protegido pela prefeitura com o mesmo pagamento e metas de CQ."
+          }
+        }
+      ]
+    },
+    {
+      "mission_id": "HIST-06",
+      "cues": [
+        {
+          "id": "on_fail_hist_06",
+          "speaker_id": "inspetora_bia",
+          "program_id": "HIST-06",
+          "kind": "failure",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "QC audit rejected the HIST-06 batch; check RMSE, coverage, or privacy redaction before resubmitting.",
+            "pt-BR": "Auditoria do CQ reprovou o lote de HIST-06; verifique RMSE, cobertura ou privacidade antes do reenvio."
+          }
+        },
+        {
+          "id": "on_rework_hist_06",
+          "speaker_id": "eng_arnaldo",
+          "program_id": "HIST-06",
+          "kind": "rework",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "Rework HIST-06: keep prior custody intact and recapture only the gapped segments.",
+            "pt-BR": "Retrabalho HIST-06: preserve o lote anterior e capture somente os trechos com lacuna."
+          }
+        },
+        {
+          "id": "hist_06_calm_calm_intro",
+          "speaker_id": "dona_clara",
+          "program_id": "HIST-06-CALM",
+          "kind": "calm_intro",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "Calm Route for HIST-06: municipality-protected corridor with identical payout and QC goals.",
+            "pt-BR": "Rota Calma de HIST-06: corredor protegido pela prefeitura com o mesmo pagamento e metas de CQ."
+          }
+        }
+      ]
+    },
+    {
+      "mission_id": "HIST-07",
+      "cues": [
+        {
+          "id": "on_fail_hist_07",
+          "speaker_id": "inspetora_bia",
+          "program_id": "HIST-07",
+          "kind": "failure",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "QC audit rejected the HIST-07 batch; check RMSE, coverage, or privacy redaction before resubmitting.",
+            "pt-BR": "Auditoria do CQ reprovou o lote de HIST-07; verifique RMSE, cobertura ou privacidade antes do reenvio."
+          }
+        },
+        {
+          "id": "on_rework_hist_07",
+          "speaker_id": "eng_arnaldo",
+          "program_id": "HIST-07",
+          "kind": "rework",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "Rework HIST-07: keep prior custody intact and recapture only the gapped segments.",
+            "pt-BR": "Retrabalho HIST-07: preserve o lote anterior e capture somente os trechos com lacuna."
+          }
+        },
+        {
+          "id": "hist_07_calm_calm_intro",
+          "speaker_id": "dona_clara",
+          "program_id": "HIST-07-CALM",
+          "kind": "calm_intro",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "Calm Route for HIST-07: municipality-protected corridor with identical payout and QC goals.",
+            "pt-BR": "Rota Calma de HIST-07: corredor protegido pela prefeitura com o mesmo pagamento e metas de CQ."
+          }
+        }
+      ]
+    },
+    {
+      "mission_id": "HIST-08",
+      "cues": [
+        {
+          "id": "on_fail_hist_08",
+          "speaker_id": "inspetora_bia",
+          "program_id": "HIST-08",
+          "kind": "failure",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "QC audit rejected the HIST-08 batch; check RMSE, coverage, or privacy redaction before resubmitting.",
+            "pt-BR": "Auditoria do CQ reprovou o lote de HIST-08; verifique RMSE, cobertura ou privacidade antes do reenvio."
+          }
+        },
+        {
+          "id": "on_rework_hist_08",
+          "speaker_id": "eng_arnaldo",
+          "program_id": "HIST-08",
+          "kind": "rework",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "Rework HIST-08: keep prior custody intact and recapture only the gapped segments.",
+            "pt-BR": "Retrabalho HIST-08: preserve o lote anterior e capture somente os trechos com lacuna."
+          }
+        },
+        {
+          "id": "hist_08_calm_calm_intro",
+          "speaker_id": "dona_clara",
+          "program_id": "HIST-08-CALM",
+          "kind": "calm_intro",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "Calm Route for HIST-08: municipality-protected corridor with identical payout and QC goals.",
+            "pt-BR": "Rota Calma de HIST-08: corredor protegido pela prefeitura com o mesmo pagamento e metas de CQ."
+          }
+        }
+      ]
+    },
+    {
+      "mission_id": "HIST-09",
+      "cues": [
+        {
+          "id": "on_fail_hist_09",
+          "speaker_id": "inspetora_bia",
+          "program_id": "HIST-09",
+          "kind": "failure",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "QC audit rejected the HIST-09 batch; check RMSE, coverage, or privacy redaction before resubmitting.",
+            "pt-BR": "Auditoria do CQ reprovou o lote de HIST-09; verifique RMSE, cobertura ou privacidade antes do reenvio."
+          }
+        },
+        {
+          "id": "on_rework_hist_09",
+          "speaker_id": "eng_arnaldo",
+          "program_id": "HIST-09",
+          "kind": "rework",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "Rework HIST-09: keep prior custody intact and recapture only the gapped segments.",
+            "pt-BR": "Retrabalho HIST-09: preserve o lote anterior e capture somente os trechos com lacuna."
+          }
+        },
+        {
+          "id": "hist_09_calm_calm_intro",
+          "speaker_id": "dona_clara",
+          "program_id": "HIST-09-CALM",
+          "kind": "calm_intro",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "Calm Route for HIST-09: municipality-protected corridor with identical payout and QC goals.",
+            "pt-BR": "Rota Calma de HIST-09: corredor protegido pela prefeitura com o mesmo pagamento e metas de CQ."
+          }
+        }
+      ]
+    },
+    {
+      "mission_id": "HIST-10",
+      "cues": [
+        {
+          "id": "on_fail_hist_10",
+          "speaker_id": "inspetora_bia",
+          "program_id": "HIST-10",
+          "kind": "failure",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "QC audit rejected the HIST-10 batch; check RMSE, coverage, or privacy redaction before resubmitting.",
+            "pt-BR": "Auditoria do CQ reprovou o lote de HIST-10; verifique RMSE, cobertura ou privacidade antes do reenvio."
+          }
+        },
+        {
+          "id": "on_rework_hist_10",
+          "speaker_id": "eng_arnaldo",
+          "program_id": "HIST-10",
+          "kind": "rework",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "Rework HIST-10: keep prior custody intact and recapture only the gapped segments.",
+            "pt-BR": "Retrabalho HIST-10: preserve o lote anterior e capture somente os trechos com lacuna."
+          }
+        },
+        {
+          "id": "hist_10_calm_calm_intro",
+          "speaker_id": "dona_clara",
+          "program_id": "HIST-10-CALM",
+          "kind": "calm_intro",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "Calm Route for HIST-10: municipality-protected corridor with identical payout and QC goals.",
+            "pt-BR": "Rota Calma de HIST-10: corredor protegido pela prefeitura com o mesmo pagamento e metas de CQ."
+          }
+        }
+      ]
+    },
+    {
+      "mission_id": "HIST-11",
+      "cues": [
+        {
+          "id": "on_fail_hist_11",
+          "speaker_id": "inspetora_bia",
+          "program_id": "HIST-11",
+          "kind": "failure",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "QC audit rejected the HIST-11 batch; check RMSE, coverage, or privacy redaction before resubmitting.",
+            "pt-BR": "Auditoria do CQ reprovou o lote de HIST-11; verifique RMSE, cobertura ou privacidade antes do reenvio."
+          }
+        },
+        {
+          "id": "on_rework_hist_11",
+          "speaker_id": "eng_arnaldo",
+          "program_id": "HIST-11",
+          "kind": "rework",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "Rework HIST-11: keep prior custody intact and recapture only the gapped segments.",
+            "pt-BR": "Retrabalho HIST-11: preserve o lote anterior e capture somente os trechos com lacuna."
+          }
+        },
+        {
+          "id": "hist_11_calm_calm_intro",
+          "speaker_id": "dona_clara",
+          "program_id": "HIST-11-CALM",
+          "kind": "calm_intro",
+          "fallback_seconds": 4,
+          "text": {
+            "en-US": "Calm Route for HIST-11: municipality-protected corridor with identical payout and QC goals.",
+            "pt-BR": "Rota Calma de HIST-11: corredor protegido pela prefeitura com o mesmo pagamento e metas de CQ."
+          }
+        }
+      ]
+    }
+  ]
+}

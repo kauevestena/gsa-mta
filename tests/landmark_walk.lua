@@ -47,7 +47,14 @@ local cmd=assert(handlers.gsalandmarkwalk)
 cmd(false,nil,'start','zero');assert(#blips==0)
 p.int=1;cmd(p,nil,'start','zero');assert(#blips==0);p.int=0
 p.vehicle={};cmd(p,nil,'start','zero');assert(#blips==0);p.vehicle=nil
+local before=#chat
 cmd(p,nil,'start','zero','en');cmd(q,nil,'start','clock','pt')
+assert(#chat==before+4)
+assert(chat[before+1][1]=='[GSA Landmark Practice] Original instruction (reference only) — Dona Clara: Hold position for five seconds over the brass cap to log the landmark in Geopedia.' and chat[before+1][2]==p)
+assert(chat[before+2][1]:find('No campaign reward',1,true) and chat[before+2][2]==p)
+assert(chat[before+3][1]=='[GSA Landmark Practice] Instrução original (apenas referência) — Dona Clara: Permaneça imóvel por cinco segundos sobre o pino para registrar o marco na Geopédia.' and chat[before+3][2]==q)
+assert(chat[before+4][1]:find('Sem recompensa de campanha',1,true) and chat[before+4][2]==q)
+print('GSA_MTA_ORIGINAL_LANDMARK_DISPATCH_PASS 2')
 assert(blips[1].owner==p and blips[1].dim==4 and blips[2].owner==q and blips[2].dim==7)
 q.x=15 -- outside 4m
 p.x=104 -- inclusive horizontal boundary, height ignored
@@ -62,11 +69,14 @@ assert(not blips[2].deleted)
 step(500,1);step(100,49);assert(not blips[2].deleted);step(100,1)
 assert(blips[2].deleted and chat[#chat][2]==q)
 cmd(p,nil,'start','zero');local old=blips[#blips];local oldtimer=timers[#timers]
-fail_blip=true;cmd(p,nil,'start','clock');fail_blip=false
+before=#chat;fail_blip=true;cmd(p,nil,'start','clock');fail_blip=false
+assert(#chat==before+1 and not chat[#chat][1]:find('Original instruction',1,true))
 assert(not old.deleted and not oldtimer.dead and blips[#blips]==old)
-fail_dim=true;cmd(p,nil,'start','clock');fail_dim=false
+before=#chat;fail_dim=true;cmd(p,nil,'start','clock');fail_dim=false
+assert(#chat==before+1 and not chat[#chat][1]:find('Original instruction',1,true))
 assert(not old.deleted and not oldtimer.dead and blips[#blips].deleted)
-fail_timer=true;cmd(p,nil,'start','clock');fail_timer=false
+before=#chat;fail_timer=true;cmd(p,nil,'start','clock');fail_timer=false
+assert(#chat==before+1 and not chat[#chat][1]:find('Original instruction',1,true))
 assert(not old.deleted and not oldtimer.dead and blips[#blips].deleted)
 p.x=109;step(100,1);p.x=104;step(100,50);assert(not old.deleted)
 p.x=108.01;step(100,1);p.x=104;step(100,50);assert(not old.deleted)

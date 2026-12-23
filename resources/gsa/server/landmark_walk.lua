@@ -7,6 +7,12 @@ local marks = {
     clock = {en='Old Commerce Clock Bench',pt='Referência do Relógio do Comércio'}
 }
 local locales = {en=true,pt=true}
+-- Original act_landmark_occupy recording; read-only reference from shared
+-- original-field-dispatch 0.1.0. This rehearsal never logs a career landmark.
+local original_instruction = {
+    en='Original instruction (reference only) — Dona Clara: Hold position for five seconds over the brass cap to log the landmark in Geopedia.',
+    pt='Instrução original (apenas referência) — Dona Clara: Permaneça imóvel por cinco segundos sobre o pino para registrar o marco na Geopédia.'
+}
 local words = {
     en={start='Practice mark placed: %s. Stay or step away and return; remain on foot within 4 m horizontally for 5 s. No campaign reward.',
         status='Practice: %.2f m horizontally; %.1f / 5 s sampled hold.', outside='Return to the practice mark on foot.',
@@ -93,6 +99,7 @@ addCommandHandler('gsalandmarkwalk',function(p,_,action,mark,lang,extra)
     if not fresh.timer then destroyElement(blip);return say(p,text.failure) end
     clear(p)
     sessions[p]=fresh
+    say(p,original_instruction[lang])
     return say(p,text.start:format(marks[mark][lang]))
 end)
 -- Brief vehicle transitions can fall between sampled positions. Reset the

@@ -1,0 +1,246 @@
+{
+  "schema": "hist-05-capture-readiness/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "storage_cost_per_face": 1,
+  "panoramic_face_ids": [
+    "front",
+    "right",
+    "back",
+    "left",
+    "up",
+    "down"
+  ],
+  "platform_storage_capacity_units": {
+    "car": 1600,
+    "kombi": 4000,
+    "pickup": 8000,
+    "van": 16000
+  },
+  "cases": [
+    {
+      "id": "exact_open_all_six_fit",
+      "platform": "car",
+      "position_enu": [
+        500900,
+        7401070,
+        100
+      ],
+      "second_of_day": 36000,
+      "observed_navigation": true,
+      "remaining_autonomy_s": 1,
+      "used_storage_units": 1594,
+      "gimbalina_fled": false,
+      "expected": "ready"
+    },
+    {
+      "platform": "car",
+      "position_enu": [
+        500900,
+        7401070,
+        100
+      ],
+      "second_of_day": 36000,
+      "observed_navigation": true,
+      "remaining_autonomy_s": 1,
+      "used_storage_units": 1595,
+      "gimbalina_fled": false,
+      "expected": "virtual_storage_full",
+      "id": "one_storage_unit_short"
+    },
+    {
+      "platform": "car",
+      "position_enu": [
+        500900,
+        7401070,
+        100
+      ],
+      "second_of_day": 57599,
+      "observed_navigation": true,
+      "remaining_autonomy_s": 1,
+      "used_storage_units": 1594,
+      "gimbalina_fled": false,
+      "expected": "ready",
+      "id": "last_open_second"
+    },
+    {
+      "platform": "car",
+      "position_enu": [
+        500900,
+        7401070,
+        100
+      ],
+      "second_of_day": 57600,
+      "observed_navigation": true,
+      "remaining_autonomy_s": 1,
+      "used_storage_units": 1594,
+      "gimbalina_fled": false,
+      "expected": "survey_window_closed",
+      "id": "exact_window_close"
+    },
+    {
+      "platform": "car",
+      "position_enu": [
+        500902.26,
+        7401070,
+        100
+      ],
+      "second_of_day": 36000,
+      "observed_navigation": true,
+      "remaining_autonomy_s": 1,
+      "used_storage_units": 1594,
+      "gimbalina_fled": false,
+      "expected": "use_bus_lane",
+      "id": "outside_lane"
+    },
+    {
+      "platform": "car",
+      "position_enu": [
+        500900,
+        7401070,
+        100
+      ],
+      "second_of_day": 36000,
+      "observed_navigation": false,
+      "remaining_autonomy_s": 1,
+      "used_storage_units": 1594,
+      "gimbalina_fled": false,
+      "expected": "wait_navigation",
+      "id": "navigation_missing"
+    },
+    {
+      "platform": "scooter",
+      "position_enu": [
+        500900,
+        7401070,
+        100
+      ],
+      "second_of_day": 36000,
+      "observed_navigation": true,
+      "remaining_autonomy_s": 1,
+      "used_storage_units": 1594,
+      "gimbalina_fled": false,
+      "expected": "requires_platform",
+      "id": "scooter_not_eligible"
+    },
+    {
+      "platform": "car",
+      "position_enu": [
+        500900,
+        7401070,
+        100
+      ],
+      "second_of_day": 36000,
+      "observed_navigation": true,
+      "remaining_autonomy_s": 0,
+      "used_storage_units": 1594,
+      "gimbalina_fled": false,
+      "expected": "autonomy_exhausted",
+      "id": "empty_tank"
+    },
+    {
+      "platform": "car",
+      "position_enu": [
+        500900,
+        7401070,
+        100
+      ],
+      "second_of_day": 36000,
+      "observed_navigation": true,
+      "remaining_autonomy_s": 0,
+      "used_storage_units": 1599,
+      "gimbalina_fled": true,
+      "expected": "gimbalina_fled",
+      "id": "fled_first"
+    },
+    {
+      "platform": "car",
+      "position_enu": [
+        500900,
+        7401070,
+        100
+      ],
+      "second_of_day": 57600,
+      "observed_navigation": true,
+      "remaining_autonomy_s": 1,
+      "used_storage_units": 1599,
+      "gimbalina_fled": false,
+      "expected": "survey_window_closed",
+      "id": "window_blocks_before_resources"
+    },
+    {
+      "platform": "car",
+      "position_enu": [
+        500906,
+        7401070,
+        102
+      ],
+      "second_of_day": 36000,
+      "observed_navigation": false,
+      "remaining_autonomy_s": 1,
+      "used_storage_units": 1594,
+      "gimbalina_fled": false,
+      "expected": "use_bus_lane",
+      "id": "lane_blocks_before_nav"
+    },
+    {
+      "platform": "kombi",
+      "position_enu": [
+        500900,
+        7401070,
+        100
+      ],
+      "second_of_day": 36000,
+      "observed_navigation": true,
+      "remaining_autonomy_s": 1,
+      "used_storage_units": 3994,
+      "gimbalina_fled": false,
+      "expected": "ready",
+      "id": "kombi_exact_storage"
+    },
+    {
+      "platform": "pickup",
+      "position_enu": [
+        500900,
+        7401070,
+        100
+      ],
+      "second_of_day": 36000,
+      "observed_navigation": true,
+      "remaining_autonomy_s": 1,
+      "used_storage_units": 7994,
+      "gimbalina_fled": false,
+      "expected": "ready",
+      "id": "pickup_exact_storage"
+    },
+    {
+      "platform": "van",
+      "position_enu": [
+        500900,
+        7401070,
+        100
+      ],
+      "second_of_day": 36000,
+      "observed_navigation": true,
+      "remaining_autonomy_s": 1,
+      "used_storage_units": 15994,
+      "gimbalina_fled": false,
+      "expected": "ready",
+      "id": "van_exact_storage"
+    },
+    {
+      "platform": "van",
+      "position_enu": [
+        500900,
+        7401070,
+        100
+      ],
+      "second_of_day": 36000,
+      "observed_navigation": true,
+      "remaining_autonomy_s": 1,
+      "used_storage_units": 15995,
+      "gimbalina_fled": false,
+      "expected": "virtual_storage_full",
+      "id": "van_storage_short"
+    }
+  ]
+}

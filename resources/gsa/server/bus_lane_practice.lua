@@ -2,6 +2,7 @@
 -- persistent campaign changes, navigation estimate or delivery.
 local A,M,Signals=GSA.bus_lane_adapter,GSA.bus_wagon_motion,GSA.bus_signal_lesson
 local Rays=GSA.bus_reconstruction_lesson
+local Readiness=GSA.bus_capture_readiness
 local plans,marked_vehicles={},{}
 local cmd='gsabuslane'
 -- Follow the two defined legs from the far Port end through the bend,
@@ -180,6 +181,36 @@ local function show(player,plan,vehicle)
     tell(player,string.format('From the corner: %.1f m east / %.1f m north. Lane and clock check only; no images or credit.',
         view.east_m,view.north_m))
 end
+-- Only location/time and wagon ownership are read from the actual practice.
+-- The other inputs are explicitly prepared examples, never observed navigation,
+-- actual battery, autonomy or storage. No capture or state change is performed.
+local function capture_readiness(player,plan,vehicle,label)
+    local hour,minute=getTime()
+    local world=position(vehicle)
+    local view=A.read(plan.frame,world,hour,minute)
+    if not view then tell(player,'The practice position or clock is unavailable.'); return end
+    if label==nil then
+        tell(player,string.format('Owned wagon · modeled lane %s · window %s. Actual capture readiness is unavailable: no observed navigation, Gimbalina, autonomy or storage evidence.',
+            view.in_lane and 'inside' or 'outside',view.window_open and 'open' or 'closed'))
+        tell(player,'Try readiness nominal, no-nav, fled, no-power or five-free for a prepared example at this position and time. No capture or credit.')
+        return
+    end
+    local scenarios={nominal={true,false,60,1594},['no-nav']={false,false,60,1594},
+        fled={true,true,60,1594},['no-power']={true,false,0,1594},['five-free']={true,false,60,1595}}
+    local example=scenarios[label]
+    if not example then tell(player,'Use readiness nominal, no-nav, fled, no-power or five-free.'); return end
+    local point=A.to_reference(plan.frame,world)
+    local _,reason=Readiness.check({platform='car',position_enu=point,
+        second_of_day=hour*3600+minute*60,observed_navigation=example[1],gimbalina_fled=example[2],
+        remaining_autonomy_s=example[3],used_storage_units=example[4]})
+    local advice={ready='six storage units fit; preflight would pass',survey_window_closed='survey window closed (10:00 to before 16:00)',
+        use_bus_lane='outside the modeled lane',wait_navigation='wait for observed navigation',
+        gimbalina_fled='Gimbalina fled; recover her before capture',autonomy_exhausted='autonomy exhausted',
+        virtual_storage_full='only five storage units free; six required',requires_platform='requires a mounted car or better'}
+    tell(player,string.format('Prepared %s example: navigation %s, Gimbalina %s, autonomy %d s, %d/1600 storage units used.',
+        label,example[1] and 'available' or 'missing',example[2] and 'fled' or 'present',example[3],example[4]))
+    tell(player,'Preflight result: '..(advice[reason] or 'invalid preparation')..'. No actual navigation, capture, storage change or campaign credit.')
+end
 local function show_framing(player,labels)
     if #labels==0 then tell(player,'No modeled bus stop is framed here.'); return end
     for _,item in ipairs(labels) do
@@ -266,9 +297,9 @@ addCommandHandler(cmd,function(player,_,action,label)
         tell(player,'Modeled lane cleared.')
         return
     end
-    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy' and action~='stops' and action~='waypoint' and action~='marker' and action~='guide' and action~='preview' and action~='snapshot') then
+    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy' and action~='stops' and action~='waypoint' and action~='marker' and action~='guide' and action~='preview' and action~='snapshot' and action~='readiness') then
         tell(player,'In your owned survey wagon on a clear, level outdoor site, use /'..cmd..' start.')
-        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint, marker, guide, preview, snapshot, layout, deadline or cancel. No campaign credit.')
+        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint, marker, guide, preview, snapshot, readiness, layout, deadline or cancel. No campaign credit.')
         return
     end
     local vehicle=is_driver(player)
@@ -302,6 +333,7 @@ addCommandHandler(cmd,function(player,_,action,label)
         tell(player,'This modeled lane belongs to the original wagon and dimension. Cancel to set another.')
         return
     end
+    if action=='readiness' then capture_readiness(player,plan,vehicle,label); return end
     if action=='signals' then
         tell(player,'Signal examples only: modeled sky, not your current fix or campaign progress.')
         for _,example in ipairs(Signals.examples()) do tell(player,example) end
@@ -455,3 +487,4 @@ end
 addEventHandler('onElementDestroy',root,function()
     clear_marker(marked_vehicles[source])
 end)
+

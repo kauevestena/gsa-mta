@@ -1,6 +1,6 @@
 local path=assert(arg[1])
 for _,n in ipairs({'codec','science','navigation','camera','panoramic_visibility','panoramic_quality','bus_lane',
-    'bus_reference_sweep','bus_sky_replay','bus_gnss_observation','bus_observed_nav','bus_observation_clock'}) do dofile(path..'/core/'..n..'.lua') end
+    'bus_reference_sweep','bus_sky_replay','bus_gnss_observation','bus_observed_nav','bus_capture_readiness','bus_sweep_outcomes','bus_observation_clock'}) do dofile(path..'/core/'..n..'.lua') end
 local B,N,J=GSA.bus_observed_nav,GSA.navigation,GSA.codec
 local sqrt=math.sqrt(.5)
 local T=36000
@@ -281,6 +281,58 @@ for tick=1,80 do
         packet={gnss=q,heading_observation=assert(G.synthesize_heading(t,math.pi/2,{1,0,0},q,0))}
     end
     assert(Clock.step(timed_rig,tick,imu,packet))
+    if tick==19 or tick==50 then
+        local capture=J.decode(J.encode(physical)); capture.time_s=t
+        local resources={gimbalina_fled=false,remaining_autonomy_s=10,used_storage_units=1594}
+        local states={}
+        for _,face in ipairs({'front','right','back','left','up','down'}) do
+            states[face]={sequence_exhausted=false,pending_queue_count=0}
+        end
+        states.right.sequence_exhausted=true
+        states.back.pending_queue_count=1
+        local before=J.encode({resources=resources,states=states,session=timed_rig})
+        if tick==19 then
+            local missing,why=Clock.reference_attempt(timed_rig,'car',capture,36000,30,resources,states,no_block,environment)
+            assert(not missing and why=='wait_navigation')
+        else
+            -- Physical sensor time .50 s, physical 60Hz scheduler tick 30,
+            -- and game calendar 10:00 are three distinct inputs.
+            local a=assert(Clock.reference_attempt(timed_rig,'car',capture,36000,30,resources,states,no_block,environment))
+            assert(a.source=='original_reference_simulation' and a.second_of_day==36000 and #a.faces==4)
+            assert(a.estimated_body_pose.time_s==.5 and a.navigation_quality.last_gnss_age_s>=.29)
+            assert(a.outcomes.storage_units_used==4 and a.outcomes.shutter and a.outcomes.saturated_dropped_count==1)
+            assert(a.outcomes.reject_reasons.right=='sensor_sequence_exhausted' and a.outcomes.reject_reasons.back=='sensor_queue_saturated')
+            local full=assert(Clock.reference_sweep(timed_rig,capture,36000,no_block,environment))
+            local expected={}
+            for _,f in ipairs(full.faces) do
+                if f.sensor_id~='camera-360-right' and f.sensor_id~='camera-360-back' then expected[#expected+1]=f end
+            end
+            assert(J.encode(expected)==J.encode(a.faces))
+            assert(J.encode(full.estimated_body_pose)==J.encode(a.estimated_body_pose))
+            local bad_env=J.decode(J.encode(environment))
+            for _,e in pairs(bad_env) do e.base_clipping_fraction=1 end
+            local rejected_quality=assert(Clock.reference_attempt(timed_rig,'car',capture,36000,30,resources,states,no_block,bad_env))
+            assert(#rejected_quality.faces==4 and rejected_quality.outcomes.storage_units_used==4)
+            assert(rejected_quality.outcomes.shutter and #rejected_quality.outcomes.quality_passed_face_ids==0
+                and #rejected_quality.outcomes.visible_feature_ids==0 and rejected_quality.outcomes.required_stop_count==0)
+            local saturated={}
+            for id in pairs(states) do saturated[id]={sequence_exhausted=false,pending_queue_count=1} end
+            local no_face=assert(Clock.reference_attempt(timed_rig,'car',capture,36000,30,resources,saturated,nil,nil))
+            assert(#no_face.faces==0 and not no_face.outcomes.shutter and no_face.outcomes.storage_units_used==0
+                and no_face.outcomes.saturated_dropped_count==6)
+            local wait=assert(Clock.reference_attempt(timed_rig,'car',capture,36000,29,resources,states,nil,nil))
+            assert(#wait.faces==0 and not wait.outcomes.shutter and wait.outcomes.storage_units_used==0)
+            assert(not Clock.reference_attempt(timed_rig,'car',capture,36000,30,resources,states,no_block,nil))
+            local reject,why=Clock.reference_attempt(timed_rig,'car',capture,57600,30,resources,states,no_block,environment)
+            assert(not reject and why=='survey_window_closed')
+            resources.used_storage_units=1595
+            reject,why=Clock.reference_attempt(timed_rig,'car',capture,36000,30,resources,states,no_block,environment)
+            assert(not reject and why=='virtual_storage_full')
+            resources.used_storage_units=1594
+            print('GSA_MTA_BUS_RECORDED_REFERENCE_ATTEMPT_PASS 4')
+        end
+        assert(before==J.encode({resources=resources,states=states,session=timed_rig}))
+    end
     if tick==19 or tick%20==0 then
         local capture=J.decode(J.encode(physical)); capture.time_s=t
         if tick==19 then
@@ -332,3 +384,4 @@ local actual=GSA.science.add(physical.position_enu_m,GSA.science.rotate(physical
 for k=1,3 do near(ray.origin[k],v[k]) end
 assert(J.encode(ray.origin)~=J.encode(actual))
 print('GSA_MTA_BUS_SHUTTER_NAVIGATION_PROVENANCE_PASS')
+

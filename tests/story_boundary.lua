@@ -2,7 +2,7 @@
 local resource = assert(arg[1])
 dofile(resource .. '/core/codec.lua')
 for _, module in ipairs({'science', 'camera', 'platform', 'quality', 'facades',
-    'progression', 'story_images', 'story_survey', 'story_bundle', 'drainage', 'drainage_story_custody', 'sidewalk', 'sidewalk_story_custody', 'signs'}) do
+    'progression', 'story_images', 'story_survey', 'story_bundle', 'drainage', 'drainage_story_custody', 'sidewalk', 'sidewalk_story_custody', 'signs', 'signs_story_custody'}) do
     dofile(resource .. '/core/' .. module .. '.lua')
 end
 local commands, chat = {}, {}
@@ -1594,7 +1594,22 @@ local function sign_status(tip)
     assert(writes == before_writes and avenue.account[signs_key] == old_survey
         and avenue.account[hist04_key] == old_campaign)
 end
+local function sign_upload()
+    local x,y,z=campaign_scooter.x,campaign_scooter.y,campaign_scooter.z
+    campaign_scooter.x,campaign_scooter.y,campaign_scooter.z=0,0,0
+    commands.gsasignsoffload(avenue)
+    campaign_scooter.x,campaign_scooter.y,campaign_scooter.z=x,y,z
+end
 sign_status('Spacing check exceeds 0.15 m. Capture the missing published control view')
+commands.gsasignsdeliver(avenue)
+assert(chat[#chat].message:find('Upload your photos',1,true) and Shop.inspect(avenue).balance==159)
+commands.gsasignsoffload(avenue)
+assert(chat[#chat].message:find('Upload point',1,true))
+sign_upload()
+assert(chat[#chat].message:find('Protected 26 photos',1,true))
+local protected_first=avenue.account[signs_key]
+sign_upload()
+assert(chat[#chat].message:find('already protected',1,true) and avenue.account[signs_key]==protected_first)
 commands.gsasignsredact(avenue)
 commands.gsasignsdeliver(avenue)
 assert(chat[#chat].message:find('Sign spacing failed', 1, true))
@@ -1615,6 +1630,11 @@ for _ = 1, 9 do sign_view(1, -3) end
 local A = GSA.signs
 local viewed = A.inspect(A.restore(GSA.codec.decode(avenue.account[signs_key])))
 assert(viewed.usable_images == 33 and viewed.images == 39 and viewed.valid_image_fraction < 0.85)
+local before_controls=GSA.codec.decode(avenue.account[signs_key])
+local prefix=assert(GSA.signs_story_custody.review(before_controls,before_controls.protection,function(bytes) return hash('sha256',bytes):lower() end))
+assert(prefix.report.control_count==0 and prefix.protected_count==26 and prefix.pending_count==17)
+sign_upload()
+assert(chat[#chat].message:find('Protected 43 photos',1,true))
 sign_status('Below 85% usable. Retake signs from the published same-side oblique views')
 commands.gsasignsredact(avenue)
 commands.gsasignsdeliver(avenue)
@@ -1624,9 +1644,12 @@ sign_view(1, -3)
 viewed = A.inspect(A.restore(GSA.codec.decode(avenue.account[signs_key])))
 assert(viewed.usable_images == 34 and viewed.images == 40 and viewed.valid_image_fraction == 0.85)
 sign_status('Inspector Bia: Use /gsasignsredact to review images and /gsasignsdeliver to submit for validation')
+sign_upload()
+assert(chat[#chat].message:find('Protected 44 photos',1,true))
 commands.gsasignsdeliver(avenue)
 assert(chat[#chat].message:find('Review the current images', 1, true) and Shop.inspect(avenue).balance == 159)
 commands.gsasignsredact(avenue)
+print('GSA_MTA_HIST04_PROTECTED_STORY_PASS')
 print('GSA_MTA_HIST04_STORY_VOICES_PASS 3')
 print('PASS HIST-04 readiness guidance: private spacing recovery, glare shortfall and exact 85% without bypassing review')
 source = avenue

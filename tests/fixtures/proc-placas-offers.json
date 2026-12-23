@@ -1,0 +1,158 @@
+{
+  "schema": "proc-placas-offers/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "title": {
+    "en-US": "Urban corridor traffic signage",
+    "pt-BR": "Sinalização viária de corredor urbano"
+  },
+  "template_id": "PROC-PLACAS",
+  "client_id": "map_company",
+  "area_id": "commerce_street_signs",
+  "product": "feature_inventory",
+  "story_prerequisites": [],
+  "city_review": {
+    "required_selected_signs": "all",
+    "relative_rmse_max_m": 0.15,
+    "valid_image_fraction_min": 0.8,
+    "privacy_redacted": true,
+    "format_valid": true,
+    "relative_pair_order": "adjacent selected IDs in offer order",
+    "measure": "3D distance"
+  },
+  "offers": [
+    {
+      "seed": 0,
+      "id": "proc_placas_signs_corridor_west_0",
+      "variant": "signs_corridor_west",
+      "minimum_platform_level": 2,
+      "starter_compatible": false,
+      "route_estimate_seconds": 1600,
+      "storage_units": 20,
+      "required_capabilities": [
+        "camera",
+        "gnss_basic"
+      ],
+      "target_ids": [
+        "sign_02",
+        "sign_04",
+        "sign_05"
+      ],
+      "base_coords": 295,
+      "base_xp": 90,
+      "client_reputation": 1
+    },
+    {
+      "seed": 1,
+      "id": "proc_placas_signs_corridor_east_1",
+      "variant": "signs_corridor_east",
+      "minimum_platform_level": 0,
+      "starter_compatible": true,
+      "route_estimate_seconds": 2700,
+      "storage_units": 24,
+      "required_capabilities": [
+        "camera",
+        "gnss_basic"
+      ],
+      "target_ids": [
+        "sign_08",
+        "sign_10",
+        "sign_12"
+      ],
+      "base_coords": 295,
+      "base_xp": 90,
+      "client_reputation": 1
+    },
+    {
+      "seed": 7,
+      "id": "proc_placas_signs_corridor_east_7",
+      "variant": "signs_corridor_east",
+      "minimum_platform_level": 0,
+      "starter_compatible": true,
+      "route_estimate_seconds": 2700,
+      "storage_units": 24,
+      "required_capabilities": [
+        "camera",
+        "gnss_basic"
+      ],
+      "target_ids": [
+        "sign_07",
+        "sign_09",
+        "sign_11",
+        "sign_12"
+      ],
+      "base_coords": 320,
+      "base_xp": 95,
+      "client_reputation": 1
+    },
+    {
+      "seed": 8,
+      "id": "proc_placas_signs_corridor_west_8",
+      "variant": "signs_corridor_west",
+      "minimum_platform_level": 2,
+      "starter_compatible": false,
+      "route_estimate_seconds": 1600,
+      "storage_units": 20,
+      "required_capabilities": [
+        "camera",
+        "gnss_basic"
+      ],
+      "target_ids": [
+        "sign_01",
+        "sign_03",
+        "sign_04",
+        "sign_05"
+      ],
+      "base_coords": 320,
+      "base_xp": 95,
+      "client_reputation": 1
+    },
+    {
+      "seed": 21,
+      "id": "proc_placas_signs_corridor_east_21",
+      "variant": "signs_corridor_east",
+      "minimum_platform_level": 0,
+      "starter_compatible": true,
+      "route_estimate_seconds": 2700,
+      "storage_units": 24,
+      "required_capabilities": [
+        "camera",
+        "gnss_basic"
+      ],
+      "target_ids": [
+        "sign_07",
+        "sign_08",
+        "sign_09",
+        "sign_10",
+        "sign_11",
+        "sign_12"
+      ],
+      "base_coords": 370,
+      "base_xp": 105,
+      "client_reputation": 1
+    },
+    {
+      "seed": 22,
+      "id": "proc_placas_signs_corridor_west_22",
+      "variant": "signs_corridor_west",
+      "minimum_platform_level": 2,
+      "starter_compatible": false,
+      "route_estimate_seconds": 1600,
+      "storage_units": 20,
+      "required_capabilities": [
+        "camera",
+        "gnss_basic"
+      ],
+      "target_ids": [
+        "sign_01",
+        "sign_02",
+        "sign_03",
+        "sign_04",
+        "sign_05",
+        "sign_06"
+      ],
+      "base_coords": 370,
+      "base_xp": 105,
+      "client_reputation": 1
+    }
+  ]
+}

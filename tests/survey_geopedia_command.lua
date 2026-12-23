@@ -907,6 +907,36 @@ handler(parked, 'gsageopedia', 'parkphoto', 'pt')
 assert(#chat == 0)
 handler(player, 'gsageopedia', 'parkphoto', 'pt', 'accept')
 assert(#chat == 4 and chat[4]:find('parkphoto', 1, true))
+local sepia_file = assert(io.open(assert(arg[6]), 'rb'))
+local sepia = GSA.codec.decode(sepia_file:read('*a'))
+sepia_file:close()
+assert(sepia.suite == 'daguerreotype/0.1.0' and sepia.source_revision == news.original_revision and #sepia.cases == 9)
+local cases = {}
+for _, case in ipairs(sepia.cases) do
+    assert(not cases[case.id] and case.rgba[4] == case.expected_rgba[4])
+    cases[case.id] = case
+end
+local off = cases['both-off']
+for i = 1, 4 do assert(off.rgba[i] == off.expected_rgba[i]) end
+assert(cases['sepia-center'].expected_rgba[1] ~= off.expected_rgba[1])
+assert(cases['dither-only-low-cell'].expected_rgba[1] ~= off.expected_rgba[1])
+assert(cases['both-low-cell'].expected_rgba[1] ~= cases['both-high-cell'].expected_rgba[1])
+for _, locale in ipairs({'en-US', 'pt-BR'}) do
+    local pt = locale == 'pt-BR'
+    command('sepia', locale, 5)
+    contains(1, pt and 'Filtro Sépia Daguerreótipo' or 'Daguerreotype Sepia Filter')
+    contains(2, pt and 'independente' or 'independent')
+    contains(3, pt and 'fotos salvas' or 'saved photos')
+    contains(3, pt and 'máscaras de privacidade' or 'privacy masks')
+    contains(4, pt and 'Desligue os dois' or 'both switches off')
+    contains(5, pt and 'Não muda a tela' or 'Does not change this client')
+end
+chat = {}
+handler(parked, 'gsageopedia', 'sepia', 'pt')
+assert(#chat == 0)
+handler(player, 'gsageopedia', 'sepia', 'pt', 'apply')
+assert(#chat == 4 and chat[4]:find('sepia', 1, true))
+print('GSA_MTA_SHARED_DAGUERREOTYPE_REFERENCE_PASS 2')
 print('GSA_MTA_SHARED_PARK_PHOTO_REFERENCE_PASS 2')
 print('GSA_MTA_GEOPEDIA_HISTORICAL_MARKS_PASS 2')
 print('GSA_MTA_ORLA_TROPICA_TRANSCRIPTS_PASS 3')

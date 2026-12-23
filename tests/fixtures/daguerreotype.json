@@ -1,0 +1,231 @@
+{
+  "suite": "daguerreotype/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "cases": [
+    {
+      "id": "both-off",
+      "rgba": [
+        0.19,
+        0.47,
+        0.71,
+        0.37
+      ],
+      "uv": [
+        0.05,
+        0.85
+      ],
+      "fragment_xy": [
+        5,
+        3
+      ],
+      "dither": false,
+      "sepia": false,
+      "expected_rgba": [
+        0.19,
+        0.47,
+        0.71,
+        0.37
+      ]
+    },
+    {
+      "id": "sepia-center",
+      "rgba": [
+        0.19,
+        0.47,
+        0.71,
+        0.37
+      ],
+      "uv": [
+        0.5,
+        0.5
+      ],
+      "fragment_xy": [
+        5,
+        3
+      ],
+      "dither": false,
+      "sepia": true,
+      "expected_rgba": [
+        0.430483584,
+        0.398563008,
+        0.332722176,
+        0.37
+      ]
+    },
+    {
+      "id": "sepia-edge",
+      "rgba": [
+        0.19,
+        0.47,
+        0.71,
+        0.37
+      ],
+      "uv": [
+        0.05,
+        0.85
+      ],
+      "fragment_xy": [
+        5,
+        3
+      ],
+      "dither": false,
+      "sepia": true,
+      "expected_rgba": [
+        0.3750803467,
+        0.3472679489,
+        0.2899008319,
+        0.37
+      ]
+    },
+    {
+      "id": "dither-only-low-cell",
+      "rgba": [
+        0.19,
+        0.47,
+        0.71,
+        0.37
+      ],
+      "uv": [
+        0.05,
+        0.85
+      ],
+      "fragment_xy": [
+        0,
+        0
+      ],
+      "dither": true,
+      "sepia": false,
+      "expected_rgba": [
+        0.1744470234,
+        0.4344969492,
+        0.6439607109,
+        0.37
+      ]
+    },
+    {
+      "id": "dither-only-high-cell",
+      "rgba": [
+        0.19,
+        0.47,
+        0.71,
+        0.37
+      ],
+      "uv": [
+        0.05,
+        0.85
+      ],
+      "fragment_xy": [
+        0,
+        3
+      ],
+      "dither": true,
+      "sepia": false,
+      "expected_rgba": [
+        0.1744470234,
+        0.4344969492,
+        0.6627713555,
+        0.37
+      ]
+    },
+    {
+      "id": "both-low-cell",
+      "rgba": [
+        0.19,
+        0.47,
+        0.71,
+        0.37
+      ],
+      "uv": [
+        0.05,
+        0.85
+      ],
+      "fragment_xy": [
+        0,
+        0
+      ],
+      "dither": true,
+      "sepia": true,
+      "expected_rgba": [
+        0.3410290663,
+        0.3159867216,
+        0.2626459023,
+        0.37
+      ]
+    },
+    {
+      "id": "both-high-cell",
+      "rgba": [
+        0.19,
+        0.47,
+        0.71,
+        0.37
+      ],
+      "uv": [
+        0.05,
+        0.85
+      ],
+      "fragment_xy": [
+        4,
+        7
+      ],
+      "dither": true,
+      "sepia": true,
+      "expected_rgba": [
+        0.3428488708,
+        0.3175140575,
+        0.2656943547,
+        0.37
+      ]
+    },
+    {
+      "id": "highlight-clamp",
+      "rgba": [
+        1,
+        1,
+        1,
+        0.61
+      ],
+      "uv": [
+        1,
+        1
+      ],
+      "fragment_xy": [
+        4,
+        7
+      ],
+      "dither": true,
+      "sepia": true,
+      "expected_rgba": [
+        0.68825,
+        0.6519104,
+        0.4944388,
+        0.61
+      ]
+    },
+    {
+      "id": "transparent-black",
+      "rgba": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "uv": [
+        0,
+        0
+      ],
+      "fragment_xy": [
+        2,
+        2
+      ],
+      "dither": false,
+      "sepia": true,
+      "expected_rgba": [
+        0.0,
+        0.0,
+        0.0,
+        0
+      ]
+    }
+  ]
+}

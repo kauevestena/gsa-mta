@@ -1,0 +1,379 @@
+{
+  "schema": "hist-03-original-field-office-presentation/0.1.0",
+  "mission_id": "HIST-03",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "scope": "prepared_display_arguments_and_original_cues_not_review_or_settlement",
+  "cues": [
+    {
+      "id": "city.story.sidewalk_brief",
+      "source_line": 1943,
+      "text": {
+        "en-US": "At each of the eight sidewalk sections, frame the three blue control marks and three measurement marks from two separated camera positions. The office will measure width and curb height from the uploaded photos. Finish the survey to unlock the scooter.",
+        "pt-BR": "Em cada um dos oito trechos de calçada, enquadre os três marcos azuis de controle e os três alvos de medição de duas posições separadas. O escritório calcula a largura e a altura da guia usando as fotos descarregadas. Conclua o levantamento para liberar a motoneta."
+      }
+    },
+    {
+      "id": "city.story.capture_status",
+      "source_line": 1946,
+      "text": {
+        "en-US": "Targets photographed {0}/{1} · Photos on device {2}",
+        "pt-BR": "Alvos fotografados {0}/{1} · Fotos no dispositivo {2}"
+      }
+    },
+    {
+      "id": "city.office.collect_control",
+      "source_line": 1973,
+      "text": {
+        "en-US": "Frame each section’s blue control marks and its three measurement marks from two positions. Only the blue marks constrain camera position.",
+        "pt-BR": "Enquadre os marcos azuis de controle e os três alvos de medição de cada trecho de duas posições. Apenas os marcos azuis ajustam a posição da câmera."
+      }
+    },
+    {
+      "id": "city.office.survey_review",
+      "source_line": 1913,
+      "text": {
+        "en-US": "Office review · {0}/{1} required targets · {2}/{3} valid photos",
+        "pt-BR": "Revisão do escritório · {0}/{1} alvos obrigatórios · {2}/{3} fotos válidas"
+      }
+    },
+    {
+      "id": "city.office.rmse_relative",
+      "source_line": 1919,
+      "text": {
+        "en-US": "Width and curb RMSE {0:F3} m (limit {1:F2} m)",
+        "pt-BR": "RMSE de largura e altura da guia {0:F3} m (limite {1:F2} m)"
+      }
+    },
+    {
+      "id": "city.office.sidewalk_measurement",
+      "source_line": 1922,
+      "text": {
+        "en-US": "{0} · width {1:F2} m · curb height {2:F2} m",
+        "pt-BR": "{0} · largura {1:F2} m · altura da guia {2:F2} m"
+      }
+    },
+    {
+      "id": "city.office.need_parallax",
+      "source_line": 1925,
+      "text": {
+        "en-US": "Some targets could not be measured. Photograph each from two different positions, then upload again.",
+        "pt-BR": "Alguns alvos ainda não foram medidos. Fotografe cada um de duas posições diferentes e descarregue novamente."
+      }
+    },
+    {
+      "id": "city.office.measurement_rework",
+      "source_line": 1928,
+      "text": {
+        "en-US": "Measurements missed the quality limit. Try wider separation between camera positions and upload again.",
+        "pt-BR": "As medições ficaram fora da tolerância. Aumente a distância entre as posições das fotos e descarregue novamente."
+      }
+    },
+    {
+      "id": "city.office.control_adjusted",
+      "source_line": 1964,
+      "text": {
+        "en-US": "Camera positions adjusted from control in {0} photos",
+        "pt-BR": "Posições de câmera ajustadas com controle em {0} fotos"
+      }
+    },
+    {
+      "id": "city.office.invalid_photos",
+      "source_line": 1886,
+      "text": {
+        "en-US": "Too few uploaded photos pass image quality checks. Retake blurred or obstructed shots and upload them.",
+        "pt-BR": "Poucas fotos enviadas passaram no controle de qualidade. Refaça e envie as imagens borradas ou obstruídas."
+      }
+    },
+    {
+      "id": "city.office.upload_first",
+      "source_line": 1874,
+      "text": {
+        "en-US": "Upload your photos at an upload point before processing.",
+        "pt-BR": "Descarregue suas fotos em um ponto de envio antes de processar."
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "field-only-not-adjusted",
+      "field": {
+        "found": 8,
+        "pending": 16,
+        "protected": 0
+      },
+      "office": null,
+      "expected": {
+        "field_args": [
+          8,
+          8,
+          16
+        ],
+        "office_args": null,
+        "control_adjusted_args": null,
+        "relative_rmse_args": null,
+        "selected_section_args": [],
+        "feedback": null
+      }
+    },
+    {
+      "id": "valid-images-not-all-adjusted",
+      "field": {
+        "found": 8,
+        "pending": 0,
+        "protected": 16
+      },
+      "office": {
+        "matched": 4,
+        "valid": 16,
+        "reviewed": 16,
+        "adjusted": 8,
+        "relative_rmse": null,
+        "limit": null,
+        "sections": [
+          [
+            "sidewalk_seg_01",
+            1.82,
+            0.13
+          ],
+          [
+            "sidewalk_seg_04",
+            1.64,
+            0.09
+          ]
+        ],
+        "reason": "cq.failure.all_required_features"
+      },
+      "expected": {
+        "field_args": [
+          8,
+          8,
+          0
+        ],
+        "office_args": [
+          4,
+          8,
+          16,
+          16
+        ],
+        "control_adjusted_args": [
+          8
+        ],
+        "relative_rmse_args": null,
+        "selected_section_args": [
+          [
+            "sidewalk_seg_01",
+            1.82,
+            0.13
+          ],
+          [
+            "sidewalk_seg_04",
+            1.64,
+            0.09
+          ]
+        ],
+        "feedback": "city.office.need_parallax"
+      }
+    },
+    {
+      "id": "control-adjusted-relative-rework",
+      "field": {
+        "found": 8,
+        "pending": 0,
+        "protected": 24
+      },
+      "office": {
+        "matched": 8,
+        "valid": 24,
+        "reviewed": 24,
+        "adjusted": 20,
+        "relative_rmse": 0.201,
+        "limit": 0.2,
+        "sections": [
+          [
+            "sidewalk_seg_01",
+            1.56,
+            0.11
+          ]
+        ],
+        "reason": "cq.failure.relative_rmse"
+      },
+      "expected": {
+        "field_args": [
+          8,
+          8,
+          0
+        ],
+        "office_args": [
+          8,
+          8,
+          24,
+          24
+        ],
+        "control_adjusted_args": [
+          20
+        ],
+        "relative_rmse_args": [
+          0.201,
+          0.2
+        ],
+        "selected_section_args": [
+          [
+            "sidewalk_seg_01",
+            1.56,
+            0.11
+          ]
+        ],
+        "feedback": "city.office.measurement_rework"
+      }
+    },
+    {
+      "id": "valid-fraction-rework",
+      "field": {
+        "found": 8,
+        "pending": 3,
+        "protected": 24
+      },
+      "office": {
+        "matched": 7,
+        "valid": 17,
+        "reviewed": 24,
+        "adjusted": 14,
+        "relative_rmse": 0.12,
+        "limit": 0.2,
+        "sections": [
+          [
+            "sidewalk_seg_02",
+            2.1,
+            0.15
+          ]
+        ],
+        "reason": "cq.failure.valid_image_fraction"
+      },
+      "expected": {
+        "field_args": [
+          8,
+          8,
+          3
+        ],
+        "office_args": [
+          7,
+          8,
+          17,
+          24
+        ],
+        "control_adjusted_args": [
+          14
+        ],
+        "relative_rmse_args": [
+          0.12,
+          0.2
+        ],
+        "selected_section_args": [
+          [
+            "sidewalk_seg_02",
+            2.1,
+            0.15
+          ]
+        ],
+        "feedback": "city.office.invalid_photos"
+      }
+    },
+    {
+      "id": "no-adjusted-photos-no-inventory",
+      "field": {
+        "found": 8,
+        "pending": 0,
+        "protected": 16
+      },
+      "office": {
+        "matched": 0,
+        "valid": 16,
+        "reviewed": 16,
+        "adjusted": 0,
+        "relative_rmse": null,
+        "limit": null,
+        "sections": [],
+        "reason": "cq.failure.all_required_features"
+      },
+      "expected": {
+        "field_args": [
+          8,
+          8,
+          0
+        ],
+        "office_args": [
+          0,
+          8,
+          16,
+          16
+        ],
+        "control_adjusted_args": null,
+        "relative_rmse_args": null,
+        "selected_section_args": [],
+        "feedback": "city.office.need_parallax"
+      }
+    },
+    {
+      "id": "good-display-not-approval",
+      "field": {
+        "found": 8,
+        "pending": 0,
+        "protected": 24
+      },
+      "office": {
+        "matched": 8,
+        "valid": 24,
+        "reviewed": 24,
+        "adjusted": 24,
+        "relative_rmse": 0.071,
+        "limit": 0.2,
+        "sections": [
+          [
+            "sidewalk_seg_01",
+            1.82,
+            0.13
+          ],
+          [
+            "sidewalk_seg_02",
+            2.1,
+            0.15
+          ]
+        ],
+        "reason": null
+      },
+      "expected": {
+        "field_args": [
+          8,
+          8,
+          0
+        ],
+        "office_args": [
+          8,
+          8,
+          24,
+          24
+        ],
+        "control_adjusted_args": [
+          24
+        ],
+        "relative_rmse_args": [
+          0.071,
+          0.2
+        ],
+        "selected_section_args": [
+          [
+            "sidewalk_seg_01",
+            1.82,
+            0.13
+          ],
+          [
+            "sidewalk_seg_02",
+            2.1,
+            0.15
+          ]
+        ],
+        "feedback": null
+      }
+    }
+  ]
+}

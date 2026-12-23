@@ -1,0 +1,228 @@
+{
+  "suite": "proc-inventory-clocks/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "units": "game_seconds",
+  "scope": "original_prepared_inventory_offer_clocks_not_delivery_or_progression",
+  "variants": [
+    {
+      "template_id": "PROC-DRENAGEM",
+      "id": "drainage_west",
+      "route_estimate_seconds": 1800,
+      "cases": [
+        {
+          "path": "standalone_generator",
+          "accepted": 79200,
+          "due_after": 7200,
+          "expires_after": 12600,
+          "due_at": 86400,
+          "expires_at": 91800,
+          "due_day_time": [
+            1,
+            "00:00:00"
+          ],
+          "expiry_day_time": [
+            1,
+            "01:30:00"
+          ]
+        },
+        {
+          "path": "city_board",
+          "accepted": 79200,
+          "due_after": 28800,
+          "expires_after": 43200,
+          "due_at": 108000,
+          "expires_at": 122400,
+          "due_day_time": [
+            1,
+            "06:00:00"
+          ],
+          "expiry_day_time": [
+            1,
+            "10:00:00"
+          ]
+        },
+        {
+          "path": "city_board",
+          "accepted": 46800,
+          "due_after": 28800,
+          "expires_after": 43200,
+          "due_at": 75600,
+          "expires_at": 90000,
+          "due_day_time": [
+            0,
+            "21:00:00"
+          ],
+          "expiry_day_time": [
+            1,
+            "01:00:00"
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "PROC-DRENAGEM",
+      "id": "drainage_east",
+      "route_estimate_seconds": 2100,
+      "cases": [
+        {
+          "path": "standalone_generator",
+          "accepted": 79200,
+          "due_after": 8400,
+          "expires_after": 13800,
+          "due_at": 87600,
+          "expires_at": 93000,
+          "due_day_time": [
+            1,
+            "00:20:00"
+          ],
+          "expiry_day_time": [
+            1,
+            "01:50:00"
+          ]
+        },
+        {
+          "path": "city_board",
+          "accepted": 79200,
+          "due_after": 28800,
+          "expires_after": 43200,
+          "due_at": 108000,
+          "expires_at": 122400,
+          "due_day_time": [
+            1,
+            "06:00:00"
+          ],
+          "expiry_day_time": [
+            1,
+            "10:00:00"
+          ]
+        },
+        {
+          "path": "city_board",
+          "accepted": 46800,
+          "due_after": 28800,
+          "expires_after": 43200,
+          "due_at": 75600,
+          "expires_at": 90000,
+          "due_day_time": [
+            0,
+            "21:00:00"
+          ],
+          "expiry_day_time": [
+            1,
+            "01:00:00"
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "PROC-CALCADAS",
+      "id": "sidewalks_loop_a",
+      "route_estimate_seconds": 1500,
+      "cases": [
+        {
+          "path": "standalone_generator",
+          "accepted": 79200,
+          "due_after": 7200,
+          "expires_after": 12600,
+          "due_at": 86400,
+          "expires_at": 91800,
+          "due_day_time": [
+            1,
+            "00:00:00"
+          ],
+          "expiry_day_time": [
+            1,
+            "01:30:00"
+          ]
+        },
+        {
+          "path": "city_board",
+          "accepted": 79200,
+          "due_after": 28800,
+          "expires_after": 43200,
+          "due_at": 108000,
+          "expires_at": 122400,
+          "due_day_time": [
+            1,
+            "06:00:00"
+          ],
+          "expiry_day_time": [
+            1,
+            "10:00:00"
+          ]
+        },
+        {
+          "path": "city_board",
+          "accepted": 46800,
+          "due_after": 28800,
+          "expires_after": 43200,
+          "due_at": 75600,
+          "expires_at": 90000,
+          "due_day_time": [
+            0,
+            "21:00:00"
+          ],
+          "expiry_day_time": [
+            1,
+            "01:00:00"
+          ]
+        }
+      ]
+    },
+    {
+      "template_id": "PROC-CALCADAS",
+      "id": "sidewalks_loop_b",
+      "route_estimate_seconds": 2200,
+      "cases": [
+        {
+          "path": "standalone_generator",
+          "accepted": 79200,
+          "due_after": 8800,
+          "expires_after": 14200,
+          "due_at": 88000,
+          "expires_at": 93400,
+          "due_day_time": [
+            1,
+            "00:26:40"
+          ],
+          "expiry_day_time": [
+            1,
+            "01:56:40"
+          ]
+        },
+        {
+          "path": "city_board",
+          "accepted": 79200,
+          "due_after": 28800,
+          "expires_after": 43200,
+          "due_at": 108000,
+          "expires_at": 122400,
+          "due_day_time": [
+            1,
+            "06:00:00"
+          ],
+          "expiry_day_time": [
+            1,
+            "10:00:00"
+          ]
+        },
+        {
+          "path": "city_board",
+          "accepted": 46800,
+          "due_after": 28800,
+          "expires_after": 43200,
+          "due_at": 75600,
+          "expires_at": 90000,
+          "due_day_time": [
+            0,
+            "21:00:00"
+          ],
+          "expiry_day_time": [
+            1,
+            "01:00:00"
+          ]
+        }
+      ]
+    }
+  ]
+}

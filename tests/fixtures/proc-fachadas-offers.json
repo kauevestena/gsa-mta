@@ -1,0 +1,250 @@
+{
+  "schema": "proc-fachadas-offers/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "title": {
+    "en-US": "Commerce block building facades",
+    "pt-BR": "Fachadas comerciais do centro"
+  },
+  "template_id": "PROC-FACHADAS",
+  "area_id": "commerce_street_facades",
+  "client_id": "city_hall",
+  "product": "images",
+  "story_prerequisites": [],
+  "city_review": {
+    "area_coverage_min": 0.85,
+    "required_selected_facades": "all",
+    "valid_image_fraction_min": 0.8,
+    "privacy_redacted": true,
+    "format_valid": true,
+    "area_scope": "accepted facade target surfaces only"
+  },
+  "offers": [
+    {
+      "seed": 0,
+      "id": "proc_fachadas_facades_west_0",
+      "variant": "facades_west",
+      "minimum_platform_level": 0,
+      "starter_compatible": true,
+      "storage_units": 20,
+      "required_capabilities": [
+        "camera",
+        "gnss_basic"
+      ],
+      "route_estimate_seconds": 1800,
+      "target_ids": [
+        "facade_02",
+        "facade_08",
+        "facade_09"
+      ],
+      "base_coords": 295,
+      "base_xp": 90,
+      "city_hall_reputation": 1
+    },
+    {
+      "seed": 1,
+      "id": "proc_fachadas_facades_east_1",
+      "variant": "facades_east",
+      "minimum_platform_level": 0,
+      "starter_compatible": true,
+      "storage_units": 24,
+      "required_capabilities": [
+        "camera",
+        "gnss_basic"
+      ],
+      "route_estimate_seconds": 2400,
+      "target_ids": [
+        "facade_14",
+        "facade_17",
+        "facade_20"
+      ],
+      "base_coords": 295,
+      "base_xp": 90,
+      "city_hall_reputation": 1
+    },
+    {
+      "seed": 7,
+      "id": "proc_fachadas_facades_east_7",
+      "variant": "facades_east",
+      "minimum_platform_level": 0,
+      "starter_compatible": true,
+      "storage_units": 24,
+      "required_capabilities": [
+        "camera",
+        "gnss_basic"
+      ],
+      "route_estimate_seconds": 2400,
+      "target_ids": [
+        "facade_11",
+        "facade_13",
+        "facade_18",
+        "facade_20"
+      ],
+      "base_coords": 320,
+      "base_xp": 95,
+      "city_hall_reputation": 1
+    },
+    {
+      "seed": 8,
+      "id": "proc_fachadas_facades_west_8",
+      "variant": "facades_west",
+      "minimum_platform_level": 0,
+      "starter_compatible": true,
+      "storage_units": 20,
+      "required_capabilities": [
+        "camera",
+        "gnss_basic"
+      ],
+      "route_estimate_seconds": 1800,
+      "target_ids": [
+        "facade_01",
+        "facade_03",
+        "facade_04",
+        "facade_09"
+      ],
+      "base_coords": 320,
+      "base_xp": 95,
+      "city_hall_reputation": 1
+    },
+    {
+      "seed": 49,
+      "id": "proc_fachadas_facades_east_49",
+      "variant": "facades_east",
+      "minimum_platform_level": 0,
+      "starter_compatible": true,
+      "storage_units": 24,
+      "required_capabilities": [
+        "camera",
+        "gnss_basic"
+      ],
+      "route_estimate_seconds": 2400,
+      "target_ids": [
+        "facade_11",
+        "facade_12",
+        "facade_13",
+        "facade_14",
+        "facade_15",
+        "facade_16",
+        "facade_17",
+        "facade_18",
+        "facade_19",
+        "facade_20"
+      ],
+      "base_coords": 470,
+      "base_xp": 125,
+      "city_hall_reputation": 1
+    },
+    {
+      "seed": 50,
+      "id": "proc_fachadas_facades_west_50",
+      "variant": "facades_west",
+      "minimum_platform_level": 0,
+      "starter_compatible": true,
+      "storage_units": 20,
+      "required_capabilities": [
+        "camera",
+        "gnss_basic"
+      ],
+      "route_estimate_seconds": 1800,
+      "target_ids": [
+        "facade_01",
+        "facade_02",
+        "facade_03",
+        "facade_04",
+        "facade_05",
+        "facade_06",
+        "facade_07",
+        "facade_08",
+        "facade_09",
+        "facade_10"
+      ],
+      "base_coords": 470,
+      "base_xp": 125,
+      "city_hall_reputation": 1
+    }
+  ],
+  "city_examples": [
+    {
+      "id": "optional-thresholds",
+      "seed": 0,
+      "coverage": 0.85,
+      "valid_images": 0.8,
+      "privacy": true,
+      "format": true,
+      "observed_ids": [
+        "facade_02",
+        "facade_08",
+        "facade_09"
+      ],
+      "approved": true
+    },
+    {
+      "id": "coverage-not-enough-with-missing-target",
+      "seed": 0,
+      "coverage": 0.95,
+      "valid_images": 1,
+      "privacy": true,
+      "format": true,
+      "observed_ids": [
+        "facade_02",
+        "facade_08"
+      ],
+      "approved": false
+    },
+    {
+      "id": "all-targets-not-enough-with-low-coverage",
+      "seed": 0,
+      "coverage": 0.849,
+      "valid_images": 1,
+      "privacy": true,
+      "format": true,
+      "observed_ids": [
+        "facade_02",
+        "facade_08",
+        "facade_09"
+      ],
+      "approved": false
+    },
+    {
+      "id": "good-area-not-enough-with-low-image-quality",
+      "seed": 1,
+      "coverage": 0.95,
+      "valid_images": 0.799,
+      "privacy": true,
+      "format": true,
+      "observed_ids": [
+        "facade_14",
+        "facade_17",
+        "facade_20"
+      ],
+      "approved": false
+    },
+    {
+      "id": "privacy-is-independent",
+      "seed": 1,
+      "coverage": 0.95,
+      "valid_images": 1,
+      "privacy": false,
+      "format": true,
+      "observed_ids": [
+        "facade_14",
+        "facade_17",
+        "facade_20"
+      ],
+      "approved": false
+    },
+    {
+      "id": "format-is-independent",
+      "seed": 1,
+      "coverage": 0.95,
+      "valid_images": 1,
+      "privacy": true,
+      "format": false,
+      "observed_ids": [
+        "facade_14",
+        "facade_17",
+        "facade_20"
+      ],
+      "approved": false
+    }
+  ]
+}

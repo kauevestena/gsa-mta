@@ -135,6 +135,7 @@
     <script src="server/city_detour_reference.lua" type="server" />
     <script src="server/golden_egg_practice.lua" type="server" />
     <script src="server/tunnel_chunk_store.lua" type="server" />
+    <script src="server/bus_photo_store.lua" type="server" />
     <script src="server/viaduct_chunk_store.lua" type="server" />
     <script src="server/finale_chunk_staging.lua" type="server" />
     <script src="server/finale_campaign_protection.lua" type="server" />

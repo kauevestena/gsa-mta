@@ -2,7 +2,7 @@
 local resource = assert(arg[1])
 dofile(resource .. '/core/codec.lua')
 for _, module in ipairs({'science', 'camera', 'platform', 'quality', 'facades',
-    'progression', 'story_images', 'story_survey', 'story_bundle', 'drainage', 'sidewalk', 'signs'}) do
+    'progression', 'story_images', 'story_survey', 'story_bundle', 'drainage', 'drainage_story_custody', 'sidewalk', 'signs'}) do
     dofile(resource .. '/core/' .. module .. '.lua')
 end
 local commands, chat = {}, {}
@@ -877,6 +877,20 @@ assert(practice_survey().anchor[1] == 40 and #practice_survey().exposures == 0)
 print('PASS MTA story route: capture, privacy mask, bundle validation, recollection and durable delivery')
 
 local drainage_survey_key = 'gsa.story.hist02.survey.v1'
+function hash(kind,bytes)
+    assert(kind=='sha256')
+    local n=0
+    for j=1,#bytes do n=(131*n+bytes:byte(j))%2147483647 end
+    return string.rep(string.format('%08x',n),8)
+end
+local function offload(person)
+    local field=GSA.codec.decode(person.account[drainage_survey_key])
+    local x,y,z=person.x,person.y,person.z
+    person.x,person.y,person.z=field.anchor[1],field.anchor[2],field.anchor[3]
+    commands.gsadrainoffload(person)
+    person.x,person.y,person.z=x,y,z
+end
+
 local crew = {account = rejoined.account, x = 0}
 local facade_log = crew.account[survey_key]
 local Shop = GSA.story_shop
@@ -900,6 +914,26 @@ do
     crew.z = 0
     commands.gsadrainredact(crew)
     before, saved = writes, crew.account[drainage_survey_key]
+    commands.gsadraindeliver(crew)
+    assert(chat[#chat].message:find('Upload your photos at the site anchor',1,true))
+    assert(writes==before and crew.account[drainage_survey_key]==saved)
+    crew.x=-4
+    commands.gsadrainoffload(crew)
+    assert(chat[#chat].message:find('Upload point (site anchor)',1,true) and writes==before)
+    crew.dimension=7
+    offload(crew)
+    assert(chat[#chat].message:find('Return to the dimension and interior',1,true) and writes==before)
+    crew.dimension=0
+    crew.x=-2
+    fail_write=true
+    offload(crew)
+    assert(chat[#chat].message:find('Offload save not verified',1,true) and crew.account[drainage_survey_key]==saved)
+    fail_write=false
+    offload(crew)
+    assert(chat[#chat].message:find('Protected 1 photos',1,true))
+    before, saved = writes, crew.account[drainage_survey_key]
+    offload(crew)
+    assert(chat[#chat].message:find('already protected',1,true) and writes==before)
     commands.gsadraindeliver(crew)
     assert(chat[#chat - 1].message:find('at least 11 of the 12 drains', 1, true))
     assert(chat[#chat].recipient == crew and chat[#chat].message:find('Next east view for manhole_01', 1, true))
@@ -929,6 +963,10 @@ for index = 2, 11 do
     commands.gsadraincapture(crew)
 end
 commands.gsadrainredact(crew)
+commands.gsadrainoffload(crew)
+assert(chat[#chat].message:find('Upload point (site anchor)',1,true))
+offload(crew)
+assert(chat[#chat].message:find('Protected 28 photos',1,true))
 local before_rain_rejection, saved_rain_log = writes, crew.account[drainage_survey_key]
 local invalid_before = #chat
 commands.gsadraindeliver(crew, 'gsadraindeliver', 'es')
@@ -945,7 +983,7 @@ assert(writes == before_rain_rejection and crew.account[drainage_survey_key] == 
 do
     -- Same route and image rejection, with only dry motion blur.
     local dry = GSA.codec.decode(saved_rain_log)
-    dry.variant, dry.weather_model = 'calm', nil
+    dry.variant, dry.weather_model, dry.protection = 'calm', nil, nil
     local calm_campaign = GSA.codec.decode(crew.account[drainage_key])
     calm_campaign.variant, calm_campaign.drainage_calendar = 'calm', nil
     for i, shot in ipairs(dry.exposures) do
@@ -956,6 +994,7 @@ do
         [key] = settled, [drainage_key] = GSA.codec.encode(calm_campaign),
         [drainage_survey_key] = GSA.codec.encode(dry)
     }}
+    offload(copy)
     local previous, before = #chat, writes
     commands.gsadraindeliver(copy, 'gsadraindeliver', 'pt')
     assert(#chat == previous + 2 and chat[#chat-1].message:find('At least 80%% of views'))
@@ -970,6 +1009,7 @@ do
     }}
     for _ = 29, GSA.drainage.capture_limit do commands.gsadraincapture(capped) end
     commands.gsadrainredact(capped)
+    offload(capped)
     local before, saved = writes, capped.account[drainage_survey_key]
     commands.gsadraindeliver(capped)
     assert(chat[#chat].recipient == capped and chat[#chat].message:find('22/100 usable views', 1, true)
@@ -981,6 +1021,11 @@ end
 
 crew = {account = crew.account, x = 152}
 commands.gsadraincapture(crew)
+local previous_protection=GSA.codec.decode(saved_rain_log).protection
+assert(GSA.codec.decode(crew.account[drainage_survey_key]).protection.bytes==previous_protection.bytes)
+commands.gsadraindeliver(crew)
+assert(chat[#chat].message:find('1 photos still on the device',1,true))
+offload(crew)
 commands.gsadraindeliver(crew)
 assert(chat[#chat].message:find('Review the current thumbnails', 1, true))
 commands.gsadrainredact(crew)
@@ -989,6 +1034,7 @@ assert(chat[#chat].recipient == crew and chat[#chat].message:find(
     '23/29 usable views. Capture at least 1 more usable view without further rejections.', 1, true))
 commands.gsadraincapture(crew)
 commands.gsadrainredact(crew)
+offload(crew)
 fail_write = true
 local before_failed_commit_reply = #chat
 commands.gsadraindeliver(crew, 'gsadraindeliver', 'pt')
@@ -1008,6 +1054,7 @@ assert(drainage_reward.story_coords == 400 and drainage_reward.unlocked[1] == 'H
 commands.gsadraindeliver(crew)
 assert(crew.account[drainage_key] == drainage_save and crew.account[key] == settled
     and crew.account[survey_key] == facade_log)
+print('GSA_MTA_HIST02_STORY_OFFLOAD_PASS')
 print('PASS MTA HIST-02 route: rain failure, shorter exposure, recollection, reconnect and one-time unlocks')
 
 local shop_key = 'gsa.story.bicycle.v1'

@@ -42,6 +42,7 @@
     <script src="core/bus_photo_office_scope.lua" type="server" />
     <script src="core/authorized_thumbnail.lua" type="server" />
     <script src="core/drainage.lua" type="server" />
+    <script src="core/drainage_story_custody.lua" type="server" />
     <script src="core/optional_contract_clock.lua" type="server" />
     <script src="core/park_photo_review.lua" type="server" />
     <script src="core/drainage_calendar.lua" type="server" />

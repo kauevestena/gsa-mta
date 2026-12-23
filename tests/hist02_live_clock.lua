@@ -1,6 +1,6 @@
 local resource = assert(arg[1])
 for _, module in ipairs({'codec', 'science', 'platform', 'camera', 'quality', 'facades', 'progression',
-    'story_images', 'story_survey', 'story_bundle', 'drainage', 'sidewalk', 'signs',
+    'story_images', 'story_survey', 'story_bundle', 'drainage', 'drainage_story_custody', 'sidewalk', 'signs',
     'optional_contract_clock', 'drainage_calendar'}) do
     dofile(resource .. '/core/' .. module .. '.lua')
 end

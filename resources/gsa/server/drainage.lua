@@ -1,5 +1,6 @@
 -- Drainage gameplay accepts player actions and reads observations from server state.
 local Story, D, J = GSA.story, GSA.drainage, GSA.codec
+local Custody = GSA.drainage_story_custody
 local survey_key = 'gsa.story.hist02.survey.v1'
 local clock_unavailable = 'The rain clock could not be verified. Retry without losing any exposures.'
 
@@ -59,6 +60,30 @@ local function sameWorld(player, survey)
     return getElementDimension(player) == survey.dimension and getElementInterior(player) == survey.interior
 end
 
+local function digest(bytes)
+    local value = hash('sha256', bytes)
+    return type(value) == 'string' and value:lower() or nil
+end
+
+-- The synthetic portable route uses its setup anchor as the declared upload
+-- point, separate from sampling stations and from the Office review action.
+local function atUploadPoint(player, survey)
+    if not onFoot(player) or not sameWorld(player, survey) then return false end
+    local x,y,z = getElementPosition(player)
+    return (x-survey.anchor[1])^2 + (y-survey.anchor[2])^2 <= 2.5^2
+        and math.abs(z-survey.anchor[3]) <= 1.5
+end
+
+local function showUploadPoint(player, survey)
+    if not sameWorld(player, survey) then
+        tell(player, 'Return to the dimension and interior where you set the route to offload.')
+        return
+    end
+    local x,y,z = getElementPosition(player)
+    tell(player, string.format('Upload point (site anchor): east %.1f m, north %.1f m, up %.1f m. /gsadrainoffload',
+        survey.anchor[1]-x,survey.anchor[2]-y,survey.anchor[3]-z))
+end
+
 local function showNextView(player, survey, report)
     if not sameWorld(player, survey) then
         tell(player, 'Return to the dimension and interior where you set the route.')
@@ -87,9 +112,16 @@ function Story.showDrainage(player, campaign, account)
         tell(player, string.format('Independent 3D check RMSE %.3f m (%d checks).',
             report.absolute_rmse_m, report.checkpoint_count))
     end
+    local protected = Custody.review(survey, survey.protection, digest)
+    if protected then
+        tell(player,string.format('Photos on device: %d. Protected: %d. Protected reconstructed drains: %d/12.',
+            protected.pending_count,protected.protected_count,protected.report.feature_count))
+    else
+        tell(player,string.format('Photos on device: %d. No verified protected copy.',#survey.exposures))
+    end
     showNextView(player, survey, report)
     if report.feature_count >= math.ceil(D.target_count * 0.90) then
-        tell(player, 'Review images with /gsadrainredact, then submit with /gsadraindeliver.')
+        tell(player, 'Offload at the site anchor with /gsadrainoffload, review with /gsadrainredact, then submit with /gsadraindeliver.')
     end
 end
 
@@ -171,9 +203,34 @@ addCommandHandler('gsadrainreset', function(player, _, confirmation)
     if not survey then return end
     if confirmation ~= 'confirm' then tell(player, 'Use /gsadrainreset confirm to clear saved exposures.'); return end
     if #survey.exposures == 0 then tell(player, 'No saved exposures to clear.'); return end
-    survey.exposures, survey.redacted_through = {}, nil
+    survey.exposures, survey.redacted_through, survey.protection = {}, nil, nil
     tell(player, setAccountData(account, survey_key, J.encode(survey))
         and 'Exposures cleared. Survey site kept.' or 'Save failed. Exposures kept.')
+end)
+
+addCommandHandler('gsadrainoffload', function(player)
+    local survey, account = activeSurvey(player)
+    if not survey then return end
+    if not atUploadPoint(player, survey) then showUploadPoint(player, survey); return end
+    local protection, reason = Custody.seal(survey,digest)
+    if not protection then
+        tell(player,reason == 'no_field_evidence' and 'Capture views before offloading.' or 'Offload could not be verified. Your field photos are kept.')
+        return
+    end
+    if survey.protection and survey.protection.bytes == protection.bytes
+        and survey.protection.digest == protection.digest then
+        tell(player,'Current field photos already protected.')
+        return
+    end
+    local expected=getAccountData(account,survey_key)
+    survey.protection=protection
+    local bytes=J.encode(survey)
+    if getAccountData(account,survey_key)~=expected or not setAccountData(account,survey_key,bytes)
+        or getAccountData(account,survey_key)~=bytes then
+        tell(player,'Offload save not verified. Check status before retrying.')
+        return
+    end
+    tell(player,string.format('Protected %d photos. Offload does not approve delivery.',#survey.exposures))
 end)
 
 addCommandHandler('gsadrainredact', function(player)
@@ -195,14 +252,18 @@ local delivery_messages = {
     image_quality = 'At least 80% of views must be usable. Recollect at lower speed or with shorter exposure.'
 }
 
-local function showImageRecovery(player, report)
+local function showImageRecovery(player, report, pending_count)
+    if pending_count > 0 then
+        tell(player,string.format('%d photos still on the device. Offload them before assessing further capture needs.',pending_count))
+        return
+    end
     local needed = D.usable_views_needed(report)
     local count = string.format('%d/%d usable views.', report.usable_images, report.images)
     if needed > D.capture_limit - report.images then
         tell(player, count .. ' Not enough capture slots left to reach 80%. /gsadrainreset confirm clears all exposures but keeps the site.')
     else
         local noun = needed == 1 and 'view' or 'views'
-        tell(player, string.format('%s Capture at least %d more usable %s without further rejections.', count, needed, noun))
+        tell(player, string.format('%s Capture at least %d more usable %s without further rejections. Offload again before review.', count, needed, noun))
     end
 end
 
@@ -214,7 +275,20 @@ addCommandHandler('gsadraindeliver', function(player, _, language, extra)
         tell(player, 'Usage: /gsadraindeliver [en|pt]')
         return
     end
-    local report, office_frames = D.report(survey, D.build(survey), true)
+    if not sameWorld(player, survey) then
+        tell(player,'Return to the dimension and interior where you set the route.')
+        return
+    end
+    local protected, reason = Custody.review(survey,survey.protection,digest)
+    if not protected then
+        if reason == 'offload_first' then
+            tell(player,'Upload your photos at the site anchor before processing. /gsadrainoffload')
+        else
+            tell(player,'Protected photos could not be verified. Offload again; field photos are kept.')
+        end
+        return
+    end
+    local report, office_frames = protected.report, protected.frames
     local outcome, qc = Story.deliver(player, D.contract_id, report)
     if outcome == 'settled' then
         Story.tellDrainageOfficeVoice(player, true, lang)
@@ -232,9 +306,14 @@ addCommandHandler('gsadraindeliver', function(player, _, language, extra)
         end
         tell(player, delivery_messages[qc.reason] or 'Drainage bundle failed quality checks.')
         if qc.reason == 'image_quality' then
-            showImageRecovery(player, report)
+            showImageRecovery(player, report, protected.pending_count)
         elseif qc.reason == 'missing_features' then
-            showNextView(player, survey, report)
+            local field_report = D.inspect(survey)
+            if field_report.feature_count >= math.ceil(D.target_count * 0.90) and protected.pending_count > 0 then
+                showUploadPoint(player, survey)
+            else
+                showNextView(player, survey, field_report)
+            end
         end
     else
         tell(player, access_messages[outcome] or 'HIST-02 could not be delivered.')

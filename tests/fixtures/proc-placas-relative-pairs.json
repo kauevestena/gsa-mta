@@ -1,0 +1,254 @@
+{
+  "schema": "proc-placas-relative-pairs/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "scope": "fictional coordinates; original optional PROC-PLACAS selected-pair rule; not map placement or HIST-04",
+  "offer_seed": 0,
+  "assigned_ids": [
+    "sign_02",
+    "sign_04",
+    "sign_05"
+  ],
+  "relative_rmse_limit_m": 0.15,
+  "reference_enu_m": {
+    "sign_02": [
+      0,
+      0,
+      0
+    ],
+    "sign_04": [
+      5,
+      0,
+      0
+    ],
+    "sign_05": [
+      10,
+      0,
+      0
+    ]
+  },
+  "cases": [
+    {
+      "id": "common_shift",
+      "measured_enu_m": {
+        "sign_02": [
+          7,
+          -3,
+          1
+        ],
+        "sign_04": [
+          12,
+          -3,
+          1
+        ],
+        "sign_05": [
+          17,
+          -3,
+          1
+        ]
+      },
+      "expected": {
+        "pairs": [
+          {
+            "first": "sign_02",
+            "second": "sign_04",
+            "distance_3d_m": 5,
+            "horizontal_m": 5
+          },
+          {
+            "first": "sign_04",
+            "second": "sign_05",
+            "distance_3d_m": 5,
+            "horizontal_m": 5
+          }
+        ],
+        "evaluated_pairs": 2,
+        "relative_rmse_m": 0,
+        "horizontal_diagnostic_rmse_m": 0,
+        "relative_status": "passed",
+        "all_assigned_present": true,
+        "review_pass_if_other_gates_pass": true
+      }
+    },
+    {
+      "id": "height_only",
+      "measured_enu_m": {
+        "sign_02": [
+          0,
+          0,
+          0
+        ],
+        "sign_04": [
+          5,
+          0,
+          0
+        ],
+        "sign_05": [
+          10,
+          0,
+          2
+        ]
+      },
+      "expected": {
+        "pairs": [
+          {
+            "first": "sign_02",
+            "second": "sign_04",
+            "distance_3d_m": 5,
+            "horizontal_m": 5
+          },
+          {
+            "first": "sign_04",
+            "second": "sign_05",
+            "distance_3d_m": 5.385164807134505,
+            "horizontal_m": 5
+          }
+        ],
+        "evaluated_pairs": 2,
+        "relative_rmse_m": 0.2723526469992169,
+        "horizontal_diagnostic_rmse_m": 0,
+        "relative_status": "failed",
+        "all_assigned_present": true,
+        "review_pass_if_other_gates_pass": false
+      }
+    },
+    {
+      "id": "missing_middle",
+      "measured_enu_m": {
+        "sign_02": [
+          0,
+          0,
+          0
+        ],
+        "sign_05": [
+          10,
+          0,
+          0
+        ]
+      },
+      "expected": {
+        "pairs": [],
+        "evaluated_pairs": 0,
+        "relative_rmse_m": null,
+        "horizontal_diagnostic_rmse_m": null,
+        "relative_status": "insufficient_data",
+        "all_assigned_present": false,
+        "review_pass_if_other_gates_pass": false
+      }
+    },
+    {
+      "id": "missing_end",
+      "measured_enu_m": {
+        "sign_02": [
+          0,
+          0,
+          0
+        ],
+        "sign_04": [
+          5,
+          0,
+          0
+        ]
+      },
+      "expected": {
+        "pairs": [
+          {
+            "first": "sign_02",
+            "second": "sign_04",
+            "distance_3d_m": 5,
+            "horizontal_m": 5
+          }
+        ],
+        "evaluated_pairs": 1,
+        "relative_rmse_m": 0,
+        "horizontal_diagnostic_rmse_m": 0,
+        "relative_status": "passed",
+        "all_assigned_present": false,
+        "review_pass_if_other_gates_pass": false
+      }
+    },
+    {
+      "id": "below_limit",
+      "measured_enu_m": {
+        "sign_02": [
+          0,
+          0,
+          0
+        ],
+        "sign_04": [
+          5.149,
+          0,
+          0
+        ],
+        "sign_05": [
+          10.298,
+          0,
+          0
+        ]
+      },
+      "expected": {
+        "pairs": [
+          {
+            "first": "sign_02",
+            "second": "sign_04",
+            "distance_3d_m": 5.149,
+            "horizontal_m": 5.149
+          },
+          {
+            "first": "sign_04",
+            "second": "sign_05",
+            "distance_3d_m": 5.149,
+            "horizontal_m": 5.149
+          }
+        ],
+        "evaluated_pairs": 2,
+        "relative_rmse_m": 0.14900000000000002,
+        "horizontal_diagnostic_rmse_m": 0.14900000000000002,
+        "relative_status": "passed",
+        "all_assigned_present": true,
+        "review_pass_if_other_gates_pass": true
+      }
+    },
+    {
+      "id": "above_limit",
+      "measured_enu_m": {
+        "sign_02": [
+          0,
+          0,
+          0
+        ],
+        "sign_04": [
+          5.151,
+          0,
+          0
+        ],
+        "sign_05": [
+          10.302,
+          0,
+          0
+        ]
+      },
+      "expected": {
+        "pairs": [
+          {
+            "first": "sign_02",
+            "second": "sign_04",
+            "distance_3d_m": 5.151,
+            "horizontal_m": 5.151
+          },
+          {
+            "first": "sign_04",
+            "second": "sign_05",
+            "distance_3d_m": 5.151,
+            "horizontal_m": 5.151
+          }
+        ],
+        "evaluated_pairs": 2,
+        "relative_rmse_m": 0.1509999999999998,
+        "horizontal_diagnostic_rmse_m": 0.1509999999999998,
+        "relative_status": "failed",
+        "all_assigned_present": true,
+        "review_pass_if_other_gates_pass": false
+      }
+    }
+  ]
+}

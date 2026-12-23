@@ -1,0 +1,308 @@
+{
+  "schema": "proc-energia-offers/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "template_id": "PROC-ENERGIA",
+  "title": {
+    "en-US": "Serra utility pole inventory",
+    "pt-BR": "Inventário de postes da Serra"
+  },
+  "client_id": "power_utility",
+  "region_id": "serra",
+  "product": "feature_inventory",
+  "calm": true,
+  "starter_compatible": false,
+  "story_prerequisites": [],
+  "required_capabilities": [
+    "camera",
+    "gnss_rtk"
+  ],
+  "city_review": {
+    "requires_protected_input": true,
+    "all_required_features": true,
+    "absolute_rmse_max_m": 4,
+    "valid_image_fraction_min": 0.8,
+    "privacy_redacted": true,
+    "format_valid": true
+  },
+  "generator_reference_only": {
+    "feature_completeness_min": 0.85,
+    "absolute_rmse_max_m": 0.5,
+    "valid_image_fraction_min": 0.8
+  },
+  "offers": [
+    {
+      "seed": 0,
+      "id": "proc_energia_energia_serra_foothill_0",
+      "variant": "energia_serra_foothill",
+      "area_id": "serra_power_corridor",
+      "minimum_platform_level": 4,
+      "storage_units": 45,
+      "route_estimate_seconds": 1200,
+      "target_ids": [
+        "serra_utility_pole_02",
+        "serra_utility_pole_05",
+        "serra_utility_pole_08"
+      ],
+      "base_coords": 4360,
+      "base_xp": 220,
+      "client_reputation": 2
+    },
+    {
+      "seed": 1,
+      "id": "proc_energia_energia_serra_ridge_1",
+      "variant": "energia_serra_ridge",
+      "area_id": "serra_ridge_feeder",
+      "minimum_platform_level": 5,
+      "storage_units": 60,
+      "route_estimate_seconds": 1500,
+      "target_ids": [
+        "serra_utility_pole_04",
+        "serra_utility_pole_06",
+        "serra_utility_pole_07"
+      ],
+      "base_coords": 7360,
+      "base_xp": 220,
+      "client_reputation": 2
+    },
+    {
+      "seed": 11,
+      "id": "proc_energia_energia_serra_ridge_11",
+      "variant": "energia_serra_ridge",
+      "area_id": "serra_ridge_feeder",
+      "minimum_platform_level": 5,
+      "storage_units": 60,
+      "route_estimate_seconds": 1500,
+      "target_ids": [
+        "serra_utility_pole_04",
+        "serra_utility_pole_06",
+        "serra_utility_pole_07",
+        "serra_utility_pole_08"
+      ],
+      "base_coords": 7480,
+      "base_xp": 235,
+      "client_reputation": 2
+    },
+    {
+      "seed": 12,
+      "id": "proc_energia_energia_serra_foothill_12",
+      "variant": "energia_serra_foothill",
+      "area_id": "serra_power_corridor",
+      "minimum_platform_level": 4,
+      "storage_units": 45,
+      "route_estimate_seconds": 1200,
+      "target_ids": [
+        "serra_utility_pole_03",
+        "serra_utility_pole_04",
+        "serra_utility_pole_05",
+        "serra_utility_pole_07"
+      ],
+      "base_coords": 4480,
+      "base_xp": 235,
+      "client_reputation": 2
+    },
+    {
+      "seed": 54,
+      "id": "proc_energia_energia_serra_foothill_54",
+      "variant": "energia_serra_foothill",
+      "area_id": "serra_power_corridor",
+      "minimum_platform_level": 4,
+      "storage_units": 45,
+      "route_estimate_seconds": 1200,
+      "target_ids": [
+        "serra_utility_pole_01",
+        "serra_utility_pole_02",
+        "serra_utility_pole_04",
+        "serra_utility_pole_05",
+        "serra_utility_pole_06",
+        "serra_utility_pole_07",
+        "serra_utility_pole_08"
+      ],
+      "base_coords": 4840,
+      "base_xp": 280,
+      "client_reputation": 2
+    },
+    {
+      "seed": 55,
+      "id": "proc_energia_energia_serra_ridge_55",
+      "variant": "energia_serra_ridge",
+      "area_id": "serra_ridge_feeder",
+      "minimum_platform_level": 5,
+      "storage_units": 60,
+      "route_estimate_seconds": 1500,
+      "target_ids": [
+        "serra_utility_pole_01",
+        "serra_utility_pole_02",
+        "serra_utility_pole_03",
+        "serra_utility_pole_04",
+        "serra_utility_pole_05",
+        "serra_utility_pole_06",
+        "serra_utility_pole_07",
+        "serra_utility_pole_08"
+      ],
+      "base_coords": 7960,
+      "base_xp": 295,
+      "client_reputation": 2
+    },
+    {
+      "seed": 56,
+      "id": "proc_energia_energia_serra_foothill_56",
+      "variant": "energia_serra_foothill",
+      "area_id": "serra_power_corridor",
+      "minimum_platform_level": 4,
+      "storage_units": 45,
+      "route_estimate_seconds": 1200,
+      "target_ids": [
+        "serra_utility_pole_01",
+        "serra_utility_pole_02",
+        "serra_utility_pole_03",
+        "serra_utility_pole_04",
+        "serra_utility_pole_05",
+        "serra_utility_pole_06",
+        "serra_utility_pole_07",
+        "serra_utility_pole_08"
+      ],
+      "base_coords": 4960,
+      "base_xp": 295,
+      "client_reputation": 2
+    },
+    {
+      "seed": 2000,
+      "id": "proc_energia_energia_serra_foothill_2000",
+      "variant": "energia_serra_foothill",
+      "area_id": "serra_power_corridor",
+      "minimum_platform_level": 4,
+      "storage_units": 45,
+      "route_estimate_seconds": 1200,
+      "target_ids": [
+        "serra_utility_pole_02",
+        "serra_utility_pole_04",
+        "serra_utility_pole_05",
+        "serra_utility_pole_07"
+      ],
+      "base_coords": 4480,
+      "base_xp": 235,
+      "client_reputation": 2
+    }
+  ],
+  "city_examples": [
+    {
+      "id": "playable_at_both_boundaries",
+      "seed": 0,
+      "protected_input": true,
+      "observed_ids": [
+        "serra_utility_pole_02",
+        "serra_utility_pole_05",
+        "serra_utility_pole_08"
+      ],
+      "position_rmse_m": 4,
+      "valid_image_fraction": 0.8,
+      "privacy_redacted": true,
+      "format_valid": true,
+      "approved": true
+    },
+    {
+      "seed": 0,
+      "protected_input": true,
+      "observed_ids": [
+        "serra_utility_pole_02",
+        "serra_utility_pole_05"
+      ],
+      "position_rmse_m": 0.15,
+      "valid_image_fraction": 1,
+      "privacy_redacted": true,
+      "format_valid": true,
+      "approved": false,
+      "id": "missing_assigned_pole"
+    },
+    {
+      "seed": 0,
+      "protected_input": true,
+      "observed_ids": [
+        "serra_utility_pole_02",
+        "serra_utility_pole_05",
+        "serra_utility_pole_08"
+      ],
+      "position_rmse_m": 4.01,
+      "valid_image_fraction": 0.8,
+      "privacy_redacted": true,
+      "format_valid": true,
+      "approved": false,
+      "id": "outside_positional_limit"
+    },
+    {
+      "seed": 0,
+      "protected_input": true,
+      "observed_ids": [
+        "serra_utility_pole_02",
+        "serra_utility_pole_05",
+        "serra_utility_pole_08"
+      ],
+      "position_rmse_m": 4,
+      "valid_image_fraction": 0.79,
+      "privacy_redacted": true,
+      "format_valid": true,
+      "approved": false,
+      "id": "too_few_usable_images"
+    },
+    {
+      "seed": 0,
+      "protected_input": false,
+      "observed_ids": [
+        "serra_utility_pole_02",
+        "serra_utility_pole_05",
+        "serra_utility_pole_08"
+      ],
+      "position_rmse_m": 4,
+      "valid_image_fraction": 0.8,
+      "privacy_redacted": true,
+      "format_valid": true,
+      "approved": false,
+      "id": "unprotected_field_photos"
+    },
+    {
+      "seed": 0,
+      "protected_input": true,
+      "observed_ids": [
+        "serra_utility_pole_02",
+        "serra_utility_pole_05",
+        "serra_utility_pole_08"
+      ],
+      "position_rmse_m": 4,
+      "valid_image_fraction": 0.8,
+      "privacy_redacted": false,
+      "format_valid": true,
+      "approved": false,
+      "id": "privacy_not_met"
+    },
+    {
+      "seed": 0,
+      "protected_input": true,
+      "observed_ids": [
+        "serra_utility_pole_02",
+        "serra_utility_pole_05",
+        "serra_utility_pole_08"
+      ],
+      "position_rmse_m": 4,
+      "valid_image_fraction": 0.8,
+      "privacy_redacted": true,
+      "format_valid": false,
+      "approved": false,
+      "id": "format_not_met"
+    },
+    {
+      "seed": 1,
+      "protected_input": true,
+      "observed_ids": [
+        "serra_utility_pole_04",
+        "serra_utility_pole_06",
+        "serra_utility_pole_07"
+      ],
+      "position_rmse_m": 1.25,
+      "valid_image_fraction": 0.8,
+      "privacy_redacted": true,
+      "format_valid": true,
+      "approved": true,
+      "id": "ridge_same_quality_rule"
+    }
+  ]
+}

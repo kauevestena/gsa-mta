@@ -205,3 +205,21 @@ addCommandHandler('gsasidewalkdeliver', function(player)
         tell(player, messages[outcome] or 'HIST-03 could not be delivered.')
     end
 end)
+
+-- Standalone reference lesson: never read a player survey, account or campaign.
+addCommandHandler('gsasidewalkrelative', function(player)
+    if not isElement(player) or getElementType(player)~='player' then return end
+    tell(player, 'Practice only: fictional ENU checks, not a survey or campaign delivery.')
+    local labels={common_shift='Shared position shift',
+        at_threshold='At the inclusive 0.20 m limit',
+        curb_height_reversed='Curb height reversed (signed)',
+        one_missing_endpoint='One missing endpoint', no_complete_pair='No complete pair'}
+    for _, example in ipairs(W.reference_relative_examples()) do
+        local r=example.result
+        local result=r.relative_rmse_m and string.format('RMSE %.3f m (%s)',r.relative_rmse_m,r.state)
+            or 'insufficient data (no RMSE)'
+        tell(player, string.format('%s: %d pair(s); %s.',labels[example.id],r.evaluated_pairs,result))
+    end
+    tell(player, 'Width is horizontal distance; curb height is signed Up difference. Keep independent checks out of adjustment.')
+    tell(player, 'Passing one metric does not waive the eight-segment inventory or other delivery checks.')
+end)

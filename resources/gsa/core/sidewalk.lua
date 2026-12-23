@@ -166,6 +166,43 @@ local function measure(a, b)
     return math.sqrt(d[1]^2 + d[2]^2), d[3]
 end
 
+
+-- Original relative-check metric, isolated from field observations and campaign
+-- approval. These small ENU examples are shared by gsa-spec, not route truth.
+local relative_reference = {curb={0,0,.15},back={1.5,2,.25},foot={0,0,0}}
+local relative_pairs = {{from='curb',to='back',measure='horizontal_distance'},
+    {from='foot',to='curb',measure='height_difference'}}
+
+function W.reference_relative_metric(estimated)
+    local count, squared = 0, 0
+    for _, pair in ipairs(relative_pairs) do
+        local a, b = estimated[pair.from], estimated[pair.to]
+        if vector(a) and vector(b) then
+            local width, height = measure(a,b)
+            local ref_width, ref_height = measure(relative_reference[pair.from],relative_reference[pair.to])
+            local err = pair.measure=='horizontal_distance' and width-ref_width or height-ref_height
+            count, squared = count+1, squared+err*err
+        end
+    end
+    if count==0 then return {state='insufficient_data',evaluated_pairs=0} end
+    local rmse=math.sqrt(squared/count)
+    return {state=rmse<=.20+1e-12 and 'passed' or 'failed',evaluated_pairs=count,relative_rmse_m=rmse}
+end
+
+function W.reference_relative_examples()
+    local examples={
+        {id='common_shift',measured_enu_m={curb={.5,-.4,.45},back={2,1.6,.55},foot={.5,-.4,.3}}},
+        {id='at_threshold',measured_enu_m={curb={0,0,.35},back={1.62,2.16,2},foot={0,0,0}}},
+        {id='curb_height_reversed',measured_enu_m={curb={0,0,-.15},back={1.5,2,.25},foot={0,0,0}}},
+        {id='one_missing_endpoint',measured_enu_m={curb={0,0,.15},back={1.5,2,.25}}},
+        {id='no_complete_pair',measured_enu_m={curb={0,0,.15}}},
+    }
+    for _, example in ipairs(examples) do
+        example.result=W.reference_relative_metric(example.measured_enu_m)
+    end
+    return examples
+end
+
 local function published_station(survey, index, pass)
     return S.add(survey.anchor, {index * W.spacing - 2, passes[pass].y, 0})
 end

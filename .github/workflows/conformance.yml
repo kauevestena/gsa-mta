@@ -338,6 +338,9 @@ jobs:
             shared-lore/specs/geopedia-survey-reference.md story-image-results.json shared-lore/specs/gameplay.md \
             shared-park-sprint/specs/gimbalina-park-sprint.md tests/fixtures/daguerreotype.json
       - run: >-
+          ${{ matrix.lua }} tests/park_photo_review.lua resources/gsa
+          tests/fixtures/proc-parque-offers.json
+      - run: >-
           ${{ matrix.lua }} tests/park_sprint_replay.lua resources/gsa
           shared-park-sprint-replay/fixtures/park-sprint-replay/0.1.0/cases.json
       - run: >-

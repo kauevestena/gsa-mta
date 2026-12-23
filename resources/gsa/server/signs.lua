@@ -1,5 +1,7 @@
 local Story, A, Vehicles, J = GSA.story, GSA.signs, GSA.story_vehicles, GSA.codec
 local key = 'gsa.story.hist04.survey.v1'
+local Custody=GSA.signs_story_custody
+local function digest(bytes) return hash('sha256',bytes):lower() end
 local site_missing = 'Set the route with /gsasignssite in a clear, level area.'
 
 local function tell(player, message)
@@ -53,6 +55,18 @@ local function sameWorld(element, survey)
     return getElementDimension(element) == survey.dimension and getElementInterior(element) == survey.interior
 end
 
+local function uploadPosition(player,survey)
+    local scooter=Vehicles.riddenBy(player,'scooter')
+    if isPedDead(player) or not sameWorld(player,survey) or (scooter and not sameWorld(scooter,survey)) then return nil end
+    return getElementPosition(scooter or player)
+end
+local function showUploadPoint(player,survey)
+    local x,y,z=uploadPosition(player,survey)
+    if not x then tell(player,'Return to the dimension and interior where you set the route.');return end
+    tell(player,string.format('Upload point (site anchor): east %.1f m, north %.1f m, up %.1f m. /gsasignsoffload',
+        survey.anchor[1]-x,survey.anchor[2]-y,survey.anchor[3]-z))
+end
+
 function Story.showSigns(player, _, account)
     local survey, reason = readSurvey(account)
     if not survey then
@@ -80,6 +94,13 @@ function Story.showSigns(player, _, account)
                 station.feature_id, station.side, station.position[1] - x, station.position[2] - y))
         end
     end
+    local protected=Custody.review(survey,survey.protection,digest)
+    if protected then
+        tell(player,string.format('Photos on device: %d. Protected: %d. Protected controls: %d/2.',
+            protected.pending_count,protected.protected_count,protected.report.control_count))
+    else
+        tell(player,string.format('Photos on device: %d. No verified protected copy.',#survey.exposures))
+    end
     guide(report.next_control)
     guide(report.next_station)
     if report.feature_count == A.target_count then
@@ -99,6 +120,7 @@ function Story.showSigns(player, _, account)
                 tell(player, 'Below 85% usable. Retake signs from the published same-side oblique views before review.')
             end
         elseif not failure then
+            tell(player, 'First offload at the site anchor with /gsasignsoffload. Field counts do not approve Office delivery.')
             tell(player, 'Inspector Bia: Use /gsasignsredact to review images and /gsasignsdeliver to submit for validation.')
         end
     end
@@ -154,7 +176,7 @@ addCommandHandler('gsasignsreset', function(player, _, confirmation)
     if not survey then return end
     if confirmation ~= 'confirm' then tell(player, 'Use /gsasignsreset confirm to clear exposures.'); return end
     if #survey.exposures == 0 then tell(player, 'No exposures to clear.'); return end
-    survey.exposures, survey.redacted_through = {}, nil
+    survey.exposures, survey.redacted_through, survey.protection = {}, nil, nil
     tell(player, save(account, survey) and 'Exposures cleared. Site kept.' or 'Save failed. Exposures kept.')
 end)
 
@@ -168,10 +190,44 @@ addCommandHandler('gsasignsredact', function(player)
     tell(player, save(account, survey) and 'Privacy mask applied to the current synthetic images.' or 'Review save failed. Retry.')
 end)
 
+addCommandHandler('gsasignsoffload', function(player)
+    local survey,account=activeSurvey(player)
+    if not survey then return end
+    local x,y,z=uploadPosition(player,survey)
+    if not x or (x-survey.anchor[1])^2+(y-survey.anchor[2])^2>2.5^2 or math.abs(z-survey.anchor[3])>1.5 then
+        showUploadPoint(player,survey);return
+    end
+    local protection,reason=Custody.seal(survey,digest)
+    if not protection then
+        tell(player,reason=='no_field_evidence' and 'Capture images before offloading.' or 'Offload could not be verified. Your field photos are kept.')
+        return
+    end
+    if survey.protection and survey.protection.bytes==protection.bytes and survey.protection.digest==protection.digest then
+        tell(player,'Current field photos already protected.');return
+    end
+    local expected=getAccountData(account,key)
+    survey.protection=protection
+    local bytes=J.encode(survey)
+    if getAccountData(account,key)~=expected or not setAccountData(account,key,bytes) or getAccountData(account,key)~=bytes then
+        tell(player,'Offload save not verified. Check status before retrying.');return
+    end
+    tell(player,string.format('Protected %d photos. Offload does not approve delivery.',#survey.exposures))
+end)
+
 addCommandHandler('gsasignsdeliver', function(player)
     local survey = activeSurvey(player)
     if not survey then return end
-    local outcome, qc = Story.deliver(player, A.contract_id, A.report(survey, A.build(survey)))
+    local scooter=Vehicles.riddenBy(player,'scooter')
+    if isPedDead(player) or not sameWorld(player,survey) or (scooter and not sameWorld(scooter,survey)) then
+        tell(player,'Return to the dimension and interior where you set the route.');return
+    end
+    local protected,reason=Custody.review(survey,survey.protection,digest)
+    if not protected then
+        tell(player,reason=='offload_first' and 'Upload your photos at the site anchor before processing. /gsasignsoffload'
+            or 'Protected photos could not be verified. Offload again; field photos are kept.')
+        return
+    end
+    local outcome, qc = Story.deliver(player, A.contract_id, protected.report)
     if outcome == 'settled' then
         tell(player, 'Act 1 complete.')
         Story.tellActOneUnlocks(player)
@@ -179,6 +235,10 @@ addCommandHandler('gsasignsdeliver', function(player)
         tell(player, 'Delivery save failed. The survey is kept. Retry delivery.')
     elseif qc then
         tell(player, messages[qc.reason])
+        if protected.pending_count>0 then
+            tell(player,string.format('%d photos still on the device. Offload before reviewing them.',protected.pending_count))
+            showUploadPoint(player,survey)
+        end
     else
         tell(player, messages[outcome] or 'HIST-04 could not be delivered.')
     end

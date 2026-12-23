@@ -1,0 +1,148 @@
+{
+  "schema": "hist-09-original-field-cues/0.1.0",
+  "mission_id": "HIST-09",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "scope": "original_city_cue_archive_not_event_activation",
+  "cues": [
+    {
+      "id": "city.boundary.field_brief",
+      "source_line": 2096,
+      "kind": "briefing",
+      "context": "story acceptance; original keyboard C",
+      "text": {
+        "en-US": "Drive to the Serra service road. Stop at both orange stations for each of the six monuments and press C to record a reading. Upload at the blue pads and process in the Office.",
+        "pt-BR": "Siga até a via de serviço da Serra. Pare nas duas estações laranja de cada um dos seis marcos e pressione C para registrar a leitura. Envie os lotes nos pontos azuis e processe no Escritório."
+      }
+    },
+    {
+      "id": "city.boundary.office_help",
+      "source_line": 2099,
+      "kind": "instruction",
+      "context": "active boundary job; explanatory QC",
+      "text": {
+        "en-US": "Two readings locate each monument. The Office checks agreement within 0.08 m and compares the resulting position to the published coordinates. A horizontal offset of at least 1.50 m confirms displacement.",
+        "pt-BR": "Duas leituras localizam cada marco. O Escritório verifica a concordância em até 0,08 m e compara a posição estimada às coordenadas publicadas. Um desvio horizontal de pelo menos 1,50 m confirma o deslocamento."
+      }
+    },
+    {
+      "id": "city.boundary.capture_status",
+      "source_line": 2102,
+      "kind": "status",
+      "context": "distinct A/B station occupations across pending and protected readings",
+      "text": {
+        "en-US": "Monuments with both readings {0}/6 · Pending {1} · Uploaded {2}",
+        "pt-BR": "Marcos com duas leituras {0}/6 · Pendentes {1} · Enviadas {2}"
+      }
+    },
+    {
+      "id": "city.boundary.use_station",
+      "source_line": 2105,
+      "kind": "instruction",
+      "context": "no eligible station at current stopped position",
+      "text": {
+        "en-US": "Stop on an orange A or B station and press C.",
+        "pt-BR": "Pare em uma estação laranja A ou B e pressione C."
+      }
+    },
+    {
+      "id": "city.boundary.station_occluded",
+      "source_line": 2108,
+      "kind": "conditional_feedback",
+      "context": "station ray is obstructed",
+      "text": {
+        "en-US": "The instrument cannot see the monument from this station.",
+        "pt-BR": "O instrumento está sem visada para o marco nesta estação."
+      }
+    },
+    {
+      "id": "city.boundary.storage",
+      "source_line": 2111,
+      "kind": "conditional_feedback",
+      "context": "new station slot cannot consume capture storage",
+      "text": {
+        "en-US": "The instrument cannot record. Check storage and vehicle status.",
+        "pt-BR": "O instrumento está sem condição de registrar. Confira o armazenamento e o estado do veículo."
+      }
+    },
+    {
+      "id": "city.boundary.shot_recorded",
+      "source_line": 2114,
+      "kind": "conditional_feedback",
+      "context": "reading recorded or replaced in field buffer",
+      "text": {
+        "en-US": "Monument {0} · Station {1} reading recorded",
+        "pt-BR": "Marco {0} · Leitura da estação {1} registrada"
+      }
+    },
+    {
+      "id": "city.boundary.pursuit",
+      "source_line": 2117,
+      "kind": "conditional_feedback",
+      "context": "normal-route pursuit actually triggered; never a calm preview finding",
+      "text": {
+        "en-US": "The claim jumpers are following you. Blue upload pads are protected.",
+        "pt-BR": "Os grileiros estão seguindo você. Os pontos azuis de envio são protegidos."
+      }
+    },
+    {
+      "id": "city.boundary.vehicle_lost",
+      "source_line": 2120,
+      "kind": "conditional_feedback",
+      "context": "vehicle loss handler when boundary job active; pending removed and protected retained",
+      "text": {
+        "en-US": "Boundary readings lost {0} · Uploaded readings preserved {1}",
+        "pt-BR": "Leituras de divisas perdidas {0} · Leituras enviadas preservadas {1}"
+      }
+    },
+    {
+      "id": "city.boundary.recollect",
+      "source_line": 2123,
+      "kind": "instruction",
+      "context": "office review guidance after evaluation",
+      "text": {
+        "en-US": "Check the station readings listed in the Office and return to the indicated monuments.",
+        "pt-BR": "Confira as leituras de estação no Escritório e retorne aos marcos indicados."
+      }
+    },
+    {
+      "id": "city.boundary.unconfirmed",
+      "source_line": 2126,
+      "kind": "review_label",
+      "context": "evaluated A/B pair does not confirm displacement",
+      "text": {
+        "en-US": "Displacement unconfirmed",
+        "pt-BR": "Deslocamento a confirmar"
+      }
+    },
+    {
+      "id": "city.boundary.moved",
+      "source_line": 2129,
+      "kind": "review_label",
+      "context": "evaluated A/B pair confirms displacement",
+      "text": {
+        "en-US": "Displacement confirmed",
+        "pt-BR": "Deslocamento confirmado"
+      }
+    },
+    {
+      "id": "city.boundary.missing_station",
+      "source_line": 2132,
+      "kind": "conditional_feedback",
+      "context": "missing A or B or both in evaluated report",
+      "text": {
+        "en-US": "Monument {0} · Missing station {1}",
+        "pt-BR": "Marco {0} · Falta a estação {1}"
+      }
+    },
+    {
+      "id": "city.boundary.result",
+      "source_line": 2135,
+      "kind": "status",
+      "context": "evaluated A/B report; original two/three-decimal display only",
+      "text": {
+        "en-US": "Monument {0} · Horizontal offset {1:F2} m · Repeat difference {2:F3} m · {3}",
+        "pt-BR": "Marco {0} · Desvio horizontal {1:F2} m · Diferença entre leituras {2:F3} m · {3}"
+      }
+    }
+  ]
+}

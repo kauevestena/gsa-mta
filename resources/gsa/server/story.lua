@@ -331,6 +331,10 @@ addCommandHandler('gsastorydeliver', function(player)
     if not survey then tell(player, reason); return end
     local report = B.report(survey, B.build(survey))
     local outcome, qc = Story.deliver(player, B.contract_id, report)
+    if outcome == 'qc_failed' and getElementDimension(player) == survey.dimension
+        and getElementInterior(player) == survey.interior then
+        Story.tellOriginalResponse(player, 'HIST-01', 'failure')
+    end
     if outcome == 'settled' then
         tell(player, 'Delivered HIST-01. Use /gsastory for the reward and successor unlock.')
     elseif outcome == 'save_failed' then

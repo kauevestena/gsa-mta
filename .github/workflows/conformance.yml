@@ -439,6 +439,10 @@ jobs:
           fixture=shared-bus-delivery-clock/fixtures/hist-05-delivery-clock/0.1.0/cases.json
           echo "a3e3f142b4b089e59dd46799ee09fb1a61d42c0b1387a3c0f5ebbebad6c41397  $fixture" | sha256sum --check
           ${{ matrix.lua }} tests/bus_original_delivery_clock.lua resources/gsa "$fixture"
+      - name: Original bus panoramic capture preflight
+        run: |
+          echo "ae153da00da417d4e0ae781545f6b3ded98adae0154b9e98402c8a616111ec95  tests/fixtures/hist-05-capture-readiness.json" | sha256sum --check
+          ${{ matrix.lua }} tests/bus_capture_readiness.lua
       - run: >-
           ${{ matrix.lua }} tests/bus_original_layout.lua resources/gsa
           shared-bus-original-layout/fixtures/hist-05-original-layout/0.1.0/layout.json
@@ -553,3 +557,4 @@ jobs:
             story-image-fraction-results.json
             thumbnail-mask-results.json
             photographic-review-results.json
+

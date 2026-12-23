@@ -18,6 +18,7 @@
     <script src="core/story_survey.lua" type="server" />
     <script src="core/story_bundle.lua" type="server" />
     <script src="core/bus_lane.lua" type="server" />
+    <script src="core/bus_capture_readiness.lua" type="server" />
     <script src="core/bus_lane_adapter.lua" type="server" />
     <script src="core/bus_wagon_motion.lua" type="server" />
     <script src="core/bus_reference_sweep.lua" type="server" />
@@ -171,3 +172,4 @@
     <script src="client/park_visual_frame.lua" type="client" />
     <export function="parkArtControl" type="client" />
 </meta>
+

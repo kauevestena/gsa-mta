@@ -513,6 +513,10 @@ jobs:
         run: |
           echo "9a8ca8e1f86f40dd25716e3d7f967281a8c29f47c5b31060c049225ef004cfcb  tests/fixtures/proc-obras-handoff.json" | sha256sum --check
           ${{ matrix.lua }} tests/serra_earthworks_worksheet.lua resources/gsa tests/fixtures/proc-obras-handoff.json
+      - name: Original optional municipal pavement handoff worksheet
+        run: |
+          echo "0844976dfaf31d996ee303de3763de851c17bf210397b32bd7266f96f1a02793  tests/fixtures/proc-pavimento-handoff.json" | sha256sum --check
+          ${{ matrix.lua }} tests/pavement_handoff_worksheet.lua resources/gsa tests/fixtures/proc-pavimento-handoff.json
       - name: Original drainage two-pass reference and port replay
         run: |
           echo "34103cb1ffc57447b39b399ed7e4c9369b38fa8ccd98125831a0a1c423946a68  tests/fixtures/hist-02-two-pass.json" | sha256sum --check
@@ -647,4 +651,3 @@ jobs:
             story-image-fraction-results.json
             thumbnail-mask-results.json
             photographic-review-results.json
-

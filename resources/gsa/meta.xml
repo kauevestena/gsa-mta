@@ -162,6 +162,7 @@
     <script src="core/serra_utility_offers.lua" type="server" />
     <script src="server/serra_utility_worksheet.lua" type="server" />
     <script src="server/serra_earthworks_worksheet.lua" type="server" />
+    <script src="server/pavement_handoff_worksheet.lua" type="server" />
     <script src="server/optional_tunnel_worksheet.lua" type="server" />
     <script src="server/sidewalk.lua" type="server" />
     <script src="server/optional_sidewalk.lua" type="server" />
@@ -191,4 +192,3 @@
     <script src="client/park_visual_frame.lua" type="client" />
     <export function="parkArtControl" type="client" />
 </meta>
-

@@ -1,0 +1,249 @@
+{
+  "schema": "proc-pavimento-handoff/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "scope": "original_optional_single_sector_reference_not_progression",
+  "title": {
+    "en-US": "Municipal pavement profile",
+    "pt-BR": "Perfil municipal de pavimento"
+  },
+  "template_id": "PROC-PAVIMENTO",
+  "client_id": "city_hall",
+  "product": "pavement_profile",
+  "platform_level": 6,
+  "required_capabilities": [
+    "lidar",
+    "camera"
+  ],
+  "starter_compatible": false,
+  "required_features": [],
+  "story_prerequisites": [],
+  "story_unlocks": [],
+  "base_xp": 240,
+  "client_reputation": 3,
+  "routes": [
+    {
+      "region": "old_center",
+      "variant": "pavimento_old_center_corridor",
+      "area": "pavement_corridor_old_center",
+      "surface_id": "old_center_ring_surface",
+      "route_estimate_seconds": 900,
+      "storage_units": 160,
+      "city_sector": "final_sector_old_center"
+    },
+    {
+      "region": "port",
+      "variant": "pavimento_port_corridor",
+      "area": "pavement_corridor_port",
+      "surface_id": "port_tunnel_mouth_surface",
+      "route_estimate_seconds": 1050,
+      "storage_units": 180,
+      "city_sector": "final_sector_port"
+    },
+    {
+      "region": "waterfront",
+      "variant": "pavimento_waterfront_corridor",
+      "area": "pavement_corridor_waterfront",
+      "surface_id": "waterfront_promenade_surface",
+      "route_estimate_seconds": 1100,
+      "storage_units": 180,
+      "city_sector": "final_sector_waterfront"
+    },
+    {
+      "region": "serra",
+      "variant": "pavimento_serra_corridor",
+      "area": "pavement_corridor_serra",
+      "surface_id": "serra_works_surface",
+      "route_estimate_seconds": 1350,
+      "storage_units": 210,
+      "city_sector": "final_sector_serra"
+    }
+  ],
+  "offers": [
+    {
+      "seed": 0,
+      "region_override": null,
+      "force_calm": false,
+      "region": "old_center",
+      "base_coords": 9200,
+      "calm": true
+    },
+    {
+      "seed": 1,
+      "region_override": null,
+      "force_calm": false,
+      "region": "port",
+      "base_coords": 9350,
+      "calm": false
+    },
+    {
+      "seed": 2,
+      "region_override": null,
+      "force_calm": false,
+      "region": "waterfront",
+      "base_coords": 9500,
+      "calm": false
+    },
+    {
+      "seed": 3,
+      "region_override": null,
+      "force_calm": false,
+      "region": "serra",
+      "base_coords": 9650,
+      "calm": true
+    },
+    {
+      "seed": 4,
+      "region_override": "serra",
+      "force_calm": false,
+      "region": "serra",
+      "base_coords": 9800,
+      "calm": false
+    },
+    {
+      "seed": 4,
+      "region_override": "port",
+      "force_calm": true,
+      "region": "port",
+      "base_coords": 9800,
+      "calm": true
+    }
+  ],
+  "clock": {
+    "generator_due_after": 18000,
+    "generator_expires_after": 25200,
+    "city_due_after": 28800,
+    "city_expires_after": 43200
+  },
+  "board": [
+    {
+      "mounted_level": 6,
+      "mounted_owned": true,
+      "unlocked_regions": [
+        "old_center",
+        "port"
+      ],
+      "offered_regions": [
+        "old_center",
+        "port"
+      ]
+    },
+    {
+      "mounted_level": 5,
+      "mounted_owned": true,
+      "unlocked_regions": [
+        "old_center",
+        "port"
+      ],
+      "offered_regions": []
+    },
+    {
+      "mounted_level": 6,
+      "mounted_owned": false,
+      "unlocked_regions": [
+        "old_center",
+        "port"
+      ],
+      "offered_regions": []
+    },
+    {
+      "mounted_level": 6,
+      "mounted_owned": true,
+      "unlocked_regions": [
+        "old_center",
+        "serra"
+      ],
+      "offered_regions": [
+        "old_center",
+        "serra"
+      ]
+    }
+  ],
+  "upload_cases": [
+    {
+      "distance_to_pad_m": 5,
+      "speed_mps": 0.5,
+      "correct_sector": true,
+      "mode": "van",
+      "allowed": true
+    },
+    {
+      "distance_to_pad_m": 5,
+      "speed_mps": -0.5,
+      "correct_sector": true,
+      "mode": "van",
+      "allowed": true
+    },
+    {
+      "distance_to_pad_m": 5.01,
+      "speed_mps": 0,
+      "correct_sector": true,
+      "mode": "van",
+      "allowed": false
+    },
+    {
+      "distance_to_pad_m": 5,
+      "speed_mps": 0.51,
+      "correct_sector": true,
+      "mode": "van",
+      "allowed": false
+    },
+    {
+      "distance_to_pad_m": 5,
+      "speed_mps": -0.51,
+      "correct_sector": true,
+      "mode": "van",
+      "allowed": false
+    },
+    {
+      "distance_to_pad_m": 5,
+      "speed_mps": 0,
+      "correct_sector": false,
+      "mode": "van",
+      "allowed": false
+    },
+    {
+      "distance_to_pad_m": 5,
+      "speed_mps": 0,
+      "correct_sector": true,
+      "mode": "pickup",
+      "allowed": false
+    }
+  ],
+  "office_cases": [
+    {
+      "pending_returns": 0,
+      "selected_uploaded_slices": 1,
+      "prepared_cloud_pass": true,
+      "prepared_pavement_pass": true,
+      "approved": true
+    },
+    {
+      "pending_returns": 1,
+      "selected_uploaded_slices": 1,
+      "prepared_cloud_pass": true,
+      "prepared_pavement_pass": true,
+      "approved": false
+    },
+    {
+      "pending_returns": 0,
+      "selected_uploaded_slices": 0,
+      "prepared_cloud_pass": true,
+      "prepared_pavement_pass": true,
+      "approved": false
+    },
+    {
+      "pending_returns": 0,
+      "selected_uploaded_slices": 1,
+      "prepared_cloud_pass": false,
+      "prepared_pavement_pass": true,
+      "approved": false
+    },
+    {
+      "pending_returns": 0,
+      "selected_uploaded_slices": 1,
+      "prepared_cloud_pass": true,
+      "prepared_pavement_pass": false,
+      "approved": false
+    }
+  ]
+}

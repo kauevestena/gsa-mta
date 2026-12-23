@@ -1,0 +1,324 @@
+{
+  "schema": "hist-06-original-field-office-presentation/0.1.0",
+  "mission_id": "HIST-06",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "scope": "prepared_display_arguments_and_original_cues_not_review_or_settlement",
+  "cues": [
+    {
+      "id": "city.lidar.field_brief",
+      "source_line": 2000,
+      "text": {
+        "en-US": "Drive to the west Port tunnel pad with the Kombi. Turn LiDAR on and hold still on both orange pads for a zero-velocity update. Scan the 200 m marked lane at about 3 m/s. Upload at the portals or the blue middle pad and deliver at the Office.",
+        "pt-BR": "Leve a Kombi à plataforma oeste do túnel do Porto. Ligue o LiDAR e pare sobre as duas plataformas laranja para obter a atualização de velocidade zero. Varra os 200 m da faixa demarcada a cerca de 3 m/s. Descarregue nos portais ou na plataforma azul central e entregue no Escritório."
+      }
+    },
+    {
+      "id": "city.lidar.capture_status",
+      "source_line": 2003,
+      "text": {
+        "en-US": "Returns aboard {0} · Protected {1} · Skipped ticks (no pose {2}, no storage or power {3})",
+        "pt-BR": "Retornos a bordo {0} · Protegidos {1} · Passos ignorados (sem pose {2}, sem espaço ou energia {3})"
+      }
+    },
+    {
+      "id": "city.tunnel.portal_rework",
+      "source_line": 2012,
+      "text": {
+        "en-US": "Collect and upload a stationary observation at each orange portal pad, then process again.",
+        "pt-BR": "Colete e descarregue uma observação parada em cada plataforma laranja. Em seguida, processe novamente."
+      }
+    },
+    {
+      "id": "city.tunnel.road_rework",
+      "source_line": 2015,
+      "text": {
+        "en-US": "Survey the missing road sections and check panels in the office report, then upload and process again.",
+        "pt-BR": "Recolete os trechos e as placas de checagem indicados no relatório. Descarregue e processe novamente."
+      }
+    },
+    {
+      "id": "city.tunnel.report",
+      "source_line": 2018,
+      "text": {
+        "en-US": "Portal stops {0}/2 · Cells at target density {1}/{2} ({3:P1}, target 90%)\nRoad density {4:F1} pts/m² · Worst check panel RMSE {5} m (≤0.20 m) · Relative height RMSE {6} m (≤0.10 m)",
+        "pt-BR": "Paradas nos portais {0}/2 · Células na densidade exigida {1}/{2} ({3:P1}, meta 90%)\nDensidade da pista {4:F1} pts/m² · Pior RMSE das placas {5} m (≤0,20 m) · RMSE altimétrico relativo {6} m (≤0,10 m)"
+      }
+    },
+    {
+      "id": "city.tunnel.gaps",
+      "source_line": 2021,
+      "text": {
+        "en-US": "Road sections to revisit, measured from the west mouth: {0}",
+        "pt-BR": "Trechos para recoletar, medidos a partir da boca oeste: {0}"
+      }
+    },
+    {
+      "id": "city.tunnel.portal_observed",
+      "source_line": 2024,
+      "text": {
+        "en-US": "Zero-velocity portal observation recorded. Upload it with your scan.",
+        "pt-BR": "Observação de velocidade zero registrada no portal. Descarregue com a varredura."
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "pending-portal-not-protected",
+      "field": {
+        "aboard": 800,
+        "protected": 0,
+        "skipped_no_pose": 5,
+        "skipped_no_capacity": 2
+      },
+      "review": null,
+      "expected": {
+        "field_args": [
+          800,
+          0,
+          5,
+          2
+        ],
+        "report_args": null,
+        "revisit_ranges": [],
+        "feedback": null
+      }
+    },
+    {
+      "id": "one-protected-portal",
+      "field": {
+        "aboard": 80,
+        "protected": 2400,
+        "skipped_no_pose": 7,
+        "skipped_no_capacity": 3
+      },
+      "review": {
+        "portals": 1,
+        "covered": 42,
+        "total": 50,
+        "fraction": 0.84,
+        "density": 5.2,
+        "worst": null,
+        "relative": null,
+        "failed": true,
+        "missing_offsets_m": [
+          0,
+          2,
+          18,
+          20,
+          22,
+          38,
+          180,
+          182
+        ]
+      },
+      "expected": {
+        "field_args": [
+          80,
+          2400,
+          7,
+          3
+        ],
+        "report_args": [
+          1,
+          42,
+          50,
+          0.84,
+          5.2,
+          null,
+          null
+        ],
+        "revisit_ranges": [
+          [
+            0,
+            20
+          ],
+          [
+            20,
+            40
+          ],
+          [
+            180,
+            200
+          ]
+        ],
+        "feedback": "city.tunnel.portal_rework"
+      }
+    },
+    {
+      "id": "two-portals-missing-plate",
+      "field": {
+        "aboard": 0,
+        "protected": 4800,
+        "skipped_no_pose": 1,
+        "skipped_no_capacity": 0
+      },
+      "review": {
+        "portals": 2,
+        "covered": 50,
+        "total": 50,
+        "fraction": 1,
+        "density": 6.3,
+        "worst": 0.113,
+        "relative": null,
+        "failed": true,
+        "missing_offsets_m": []
+      },
+      "expected": {
+        "field_args": [
+          0,
+          4800,
+          1,
+          0
+        ],
+        "report_args": [
+          2,
+          50,
+          50,
+          1,
+          6.3,
+          0.113,
+          null
+        ],
+        "revisit_ranges": [],
+        "feedback": "city.tunnel.road_rework"
+      }
+    },
+    {
+      "id": "two-portals-density-gap",
+      "field": {
+        "aboard": 200,
+        "protected": 3600,
+        "skipped_no_pose": 2,
+        "skipped_no_capacity": 1
+      },
+      "review": {
+        "portals": 2,
+        "covered": 44,
+        "total": 50,
+        "fraction": 0.88,
+        "density": 5,
+        "worst": 0.15,
+        "relative": 0.081,
+        "failed": true,
+        "missing_offsets_m": [
+          40,
+          42,
+          58,
+          60,
+          62,
+          198
+        ]
+      },
+      "expected": {
+        "field_args": [
+          200,
+          3600,
+          2,
+          1
+        ],
+        "report_args": [
+          2,
+          44,
+          50,
+          0.88,
+          5,
+          0.15,
+          0.081
+        ],
+        "revisit_ranges": [
+          [
+            40,
+            60
+          ],
+          [
+            60,
+            80
+          ],
+          [
+            180,
+            200
+          ]
+        ],
+        "feedback": "city.tunnel.road_rework"
+      }
+    },
+    {
+      "id": "two-portals-vertical-rework",
+      "field": {
+        "aboard": 0,
+        "protected": 5100,
+        "skipped_no_pose": 0,
+        "skipped_no_capacity": 0
+      },
+      "review": {
+        "portals": 2,
+        "covered": 50,
+        "total": 50,
+        "fraction": 1,
+        "density": 6.4,
+        "worst": 0.201,
+        "relative": 0.1,
+        "failed": true,
+        "missing_offsets_m": []
+      },
+      "expected": {
+        "field_args": [
+          0,
+          5100,
+          0,
+          0
+        ],
+        "report_args": [
+          2,
+          50,
+          50,
+          1,
+          6.4,
+          0.201,
+          0.1
+        ],
+        "revisit_ranges": [],
+        "feedback": "city.tunnel.road_rework"
+      }
+    },
+    {
+      "id": "passing-report-not-settlement",
+      "field": {
+        "aboard": 0,
+        "protected": 5200,
+        "skipped_no_pose": 0,
+        "skipped_no_capacity": 0
+      },
+      "review": {
+        "portals": 2,
+        "covered": 50,
+        "total": 50,
+        "fraction": 1,
+        "density": 6.6,
+        "worst": 0.16,
+        "relative": 0.079,
+        "failed": false,
+        "missing_offsets_m": []
+      },
+      "expected": {
+        "field_args": [
+          0,
+          5200,
+          0,
+          0
+        ],
+        "report_args": [
+          2,
+          50,
+          50,
+          1,
+          6.6,
+          0.16,
+          0.079
+        ],
+        "revisit_ranges": [],
+        "feedback": null
+      }
+    }
+  ]
+}

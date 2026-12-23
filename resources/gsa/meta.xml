@@ -191,6 +191,7 @@
     <script src="server/original_facade_presentation.lua" type="server" />
     <script src="server/original_drainage_presentation.lua" type="server" />
     <script src="server/original_sidewalk_presentation.lua" type="server" />
+    <script src="server/original_tunnel_presentation.lua" type="server" />
     <script src="server/port_works_practice.lua" type="server" />
     <script src="server/finale_practice.lua" type="server" />
     <script src="client/main.lua" type="client" />

@@ -1,0 +1,315 @@
+{
+  "schema": "hist-02-original-field-office-presentation/0.1.0",
+  "mission_id": "HIST-02",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "scope": "prepared_display_arguments_and_original_cues_not_review_or_settlement",
+  "cues": [
+    {
+      "id": "city.story.drainage_brief",
+      "source_line": 1940,
+      "text": {
+        "en-US": "Photograph each of the 12 drains from two separated positions. Rain arrives after three in-game hours. Upload your photos, then deliver the inventory at the office to unlock the bicycle.",
+        "pt-BR": "Fotografe cada um dos 12 bueiros de duas posições separadas. A chuva chega após três horas de jogo. Descarregue as fotos e entregue o inventário no escritório para liberar a bicicleta."
+      }
+    },
+    {
+      "id": "city.story.capture_status",
+      "source_line": 1946,
+      "text": {
+        "en-US": "Targets photographed {0}/{1} · Photos on device {2}",
+        "pt-BR": "Alvos fotografados {0}/{1} · Fotos no dispositivo {2}"
+      }
+    },
+    {
+      "id": "city.office.collect_inventory",
+      "source_line": 1976,
+      "text": {
+        "en-US": "Photograph each target from two separated positions, then upload your photos.",
+        "pt-BR": "Fotografe cada alvo de duas posições separadas e descarregue as fotos."
+      }
+    },
+    {
+      "id": "city.office.survey_review",
+      "source_line": 1913,
+      "text": {
+        "en-US": "Office review · {0}/{1} required targets · {2}/{3} valid photos",
+        "pt-BR": "Revisão do escritório · {0}/{1} alvos obrigatórios · {2}/{3} fotos válidas"
+      }
+    },
+    {
+      "id": "city.office.rmse_absolute",
+      "source_line": 1916,
+      "text": {
+        "en-US": "Position RMSE {0:F3} m (limit {1:F2} m)",
+        "pt-BR": "RMSE de posição {0:F3} m (limite {1:F2} m)"
+      }
+    },
+    {
+      "id": "city.office.need_parallax",
+      "source_line": 1925,
+      "text": {
+        "en-US": "Some targets could not be measured. Photograph each from two different positions, then upload again.",
+        "pt-BR": "Alguns alvos ainda não foram medidos. Fotografe cada um de duas posições diferentes e descarregue novamente."
+      }
+    },
+    {
+      "id": "city.office.measurement_rework",
+      "source_line": 1928,
+      "text": {
+        "en-US": "Measurements missed the quality limit. Try wider separation between camera positions and upload again.",
+        "pt-BR": "As medições ficaram fora da tolerância. Aumente a distância entre as posições das fotos e descarregue novamente."
+      }
+    },
+    {
+      "id": "city.office.invalid_photos",
+      "source_line": 1886,
+      "text": {
+        "en-US": "Too few uploaded photos pass image quality checks. Retake blurred or obstructed shots and upload them.",
+        "pt-BR": "Poucas fotos enviadas passaram no controle de qualidade. Refaça e envie as imagens borradas ou obstruídas."
+      }
+    },
+    {
+      "id": "city.office.rain_forecast",
+      "source_line": 1931,
+      "text": {
+        "en-US": "Rain expected in {0} game minutes.",
+        "pt-BR": "Chuva prevista em {0} minutos de jogo."
+      }
+    },
+    {
+      "id": "city.office.rain_arrived",
+      "source_line": 1934,
+      "text": {
+        "en-US": "Rain has arrived. Slow down or stop for clearer photos.",
+        "pt-BR": "A chuva chegou. Reduza a velocidade ou pare para fotografar com mais nitidez."
+      }
+    },
+    {
+      "id": "city.office.upload_first",
+      "source_line": 1874,
+      "text": {
+        "en-US": "Upload your photos at an upload point before processing.",
+        "pt-BR": "Descarregue suas fotos em um ponto de envio antes de processar."
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "pending-first-pass",
+      "field": {
+        "found": 12,
+        "total": 12,
+        "pending_photos": 12,
+        "protected_photos": 0
+      },
+      "office": null,
+      "forecast": {
+        "accepted_at_s": 79200,
+        "now_s": 86459,
+        "is_raining": false
+      },
+      "expected": {
+        "field_args": [
+          12,
+          12,
+          12
+        ],
+        "office_args": null,
+        "rmse_args": null,
+        "feedback": null,
+        "forecast_minutes": 60
+      }
+    },
+    {
+      "id": "protected-first-pass",
+      "field": {
+        "found": 12,
+        "total": 12,
+        "pending_photos": 0,
+        "protected_photos": 12
+      },
+      "office": {
+        "matched": 0,
+        "total": 12,
+        "valid_photos": 12,
+        "reviewed_photos": 12,
+        "absolute_rmse_m": null,
+        "limit_m": null,
+        "primary_failure": "cq.failure.all_required_features"
+      },
+      "forecast": {
+        "accepted_at_s": 79200,
+        "now_s": 86519,
+        "is_raining": false
+      },
+      "expected": {
+        "field_args": [
+          12,
+          12,
+          0
+        ],
+        "office_args": [
+          0,
+          12,
+          12,
+          12
+        ],
+        "rmse_args": null,
+        "feedback": "city.office.need_parallax",
+        "forecast_minutes": 59
+      }
+    },
+    {
+      "id": "wet-blurred-revisit",
+      "field": {
+        "found": 12,
+        "total": 12,
+        "pending_photos": 4,
+        "protected_photos": 24
+      },
+      "office": {
+        "matched": 10,
+        "total": 12,
+        "valid_photos": 17,
+        "reviewed_photos": 24,
+        "absolute_rmse_m": 1.1,
+        "limit_m": 2,
+        "primary_failure": "cq.failure.valid_image_fraction"
+      },
+      "forecast": {
+        "accepted_at_s": 79200,
+        "now_s": 90000,
+        "is_raining": true
+      },
+      "expected": {
+        "field_args": [
+          12,
+          12,
+          4
+        ],
+        "office_args": [
+          10,
+          12,
+          17,
+          24
+        ],
+        "rmse_args": [
+          1.1,
+          2
+        ],
+        "feedback": "city.office.invalid_photos",
+        "forecast_minutes": null
+      }
+    },
+    {
+      "id": "wide-baseline-needed",
+      "field": {
+        "found": 12,
+        "total": 12,
+        "pending_photos": 0,
+        "protected_photos": 24
+      },
+      "office": {
+        "matched": 12,
+        "total": 12,
+        "valid_photos": 24,
+        "reviewed_photos": 24,
+        "absolute_rmse_m": 2.001,
+        "limit_m": 2,
+        "primary_failure": "cq.failure.absolute_rmse"
+      },
+      "forecast": {
+        "accepted_at_s": 79200,
+        "now_s": 90000,
+        "is_raining": true
+      },
+      "expected": {
+        "field_args": [
+          12,
+          12,
+          0
+        ],
+        "office_args": [
+          12,
+          12,
+          24,
+          24
+        ],
+        "rmse_args": [
+          2.001,
+          2
+        ],
+        "feedback": "city.office.measurement_rework",
+        "forecast_minutes": null
+      }
+    },
+    {
+      "id": "complete-display-not-delivery",
+      "field": {
+        "found": 12,
+        "total": 12,
+        "pending_photos": 0,
+        "protected_photos": 24
+      },
+      "office": {
+        "matched": 12,
+        "total": 12,
+        "valid_photos": 24,
+        "reviewed_photos": 24,
+        "absolute_rmse_m": 0.912,
+        "limit_m": 2,
+        "primary_failure": null
+      },
+      "forecast": {
+        "accepted_at_s": 79200,
+        "now_s": 90000,
+        "is_raining": true
+      },
+      "expected": {
+        "field_args": [
+          12,
+          12,
+          0
+        ],
+        "office_args": [
+          12,
+          12,
+          24,
+          24
+        ],
+        "rmse_args": [
+          0.912,
+          2
+        ],
+        "feedback": null,
+        "forecast_minutes": null
+      }
+    },
+    {
+      "id": "partial-minute-forecast",
+      "field": {
+        "found": 2,
+        "total": 12,
+        "pending_photos": 3,
+        "protected_photos": 0
+      },
+      "office": null,
+      "forecast": {
+        "accepted_at_s": 79200,
+        "now_s": 89999,
+        "is_raining": false
+      },
+      "expected": {
+        "field_args": [
+          2,
+          12,
+          3
+        ],
+        "office_args": null,
+        "rmse_args": null,
+        "feedback": null,
+        "forecast_minutes": 1
+      }
+    }
+  ]
+}

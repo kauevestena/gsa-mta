@@ -1,0 +1,22 @@
+{
+  "version": "0.1.0",
+  "scope": "original_park_clock_examples_not_delivery_or_progression",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "template_id": "PROC-PARQUE",
+  "units": "game_seconds",
+  "variants": [
+    {"id": "park_calm_inner", "route_estimate_seconds": 900},
+    {"id": "park_calm_perimeter", "route_estimate_seconds": 1200}
+  ],
+  "cases": [
+    {"path": "standalone_generator", "accepted": 79200,
+     "due_after": 7200, "expires_after": 12600, "due_at": 86400, "expires_at": 91800,
+     "due_day_time": [1, "00:00"], "expiry_day_time": [1, "01:30"]},
+    {"path": "city_board", "accepted": 79200,
+     "due_after": 28800, "expires_after": 43200, "due_at": 108000, "expires_at": 122400,
+     "due_day_time": [1, "06:00"], "expiry_day_time": [1, "10:00"]},
+    {"path": "city_board", "accepted": 172740,
+     "due_after": 28800, "expires_after": 43200, "due_at": 201540, "expires_at": 215940,
+     "due_day_time": [2, "07:59"], "expiry_day_time": [2, "11:59"]}
+  ]
+}

@@ -15,7 +15,11 @@ local copy = {
         area='Area coverage is below 85%.',
         images='Usable images are below 80%.',
         privacy='Privacy redaction is missing.',
-        format='The delivery format is invalid.'},
+        format='The delivery format is invalid.',
+        clock_help='Use /gsaparkworksheet clock 22:00 to compare the two original clocks.',
+        clock_bad='Enter a game time as HH:MM, from 00:00 to 23:59.',
+        clock_board='City board: due %s; expires %s.',
+        clock_template='Standalone generator, not the board: due %s; expires %s.'},
     pt = {intro='Levantamento tranquilo no parque central: só prática. Não abre contrato nem paga Coords.',
         assigned='Bancos designados: %s. Mínimos: 85%% de área e 80%% de imagens válidas.',
         help='Use /gsaparkworksheet pt 0 ou /gsaparkworksheet pt 0 99 100 sim sim 01,02,03.',
@@ -27,7 +31,11 @@ local copy = {
         area='A cobertura de área ficou abaixo de 85%.',
         images='As imagens válidas ficaram abaixo de 80%.',
         privacy='Falta mascaramento de privacidade.',
-        format='O formato de entrega é inválido.'},
+        format='O formato de entrega é inválido.',
+        clock_help='Use /gsaparkworksheet pt clock 22:00 para comparar os dois relógios originais.',
+        clock_bad='Informe a hora do jogo no formato HH:MM, de 00:00 a 23:59.',
+        clock_board='Quadro da cidade: entrega às %s; expira às %s.',
+        clock_template='Gerador isolado, não o quadro: entrega às %s; expira às %s.'},
 }
 
 local function tell(player, message)
@@ -65,13 +73,36 @@ local function labels(ids)
     return table.concat(parts, ', ')
 end
 
+-- This is an illustrative time-of-day comparison, not a contract clock.
+-- Values are the two original PROC-PARQUE paths, not a shared RTK timer.
+local function clock_label(seconds)
+    local day = math.floor(seconds/86400)
+    local time = seconds%86400
+    local label = ('%02d:%02d'):format(math.floor(time/3600), math.floor((time%3600)/60))
+    return day == 0 and label or ('%s (+%d d)'):format(label, day)
+end
+
+local function show_clock(player, t, args)
+    local hh, mm
+    if #args == 2 and type(args[2]) == 'string' and #args[2] == 5 then
+        hh, mm = args[2]:match('^(%d%d):(%d%d)$')
+    end
+    local hour, minute = tonumber(hh), tonumber(mm)
+    if not hour or not minute or hour > 23 or minute > 59 then tell(player,t.clock_bad); return end
+    local accepted = hour*3600 + minute*60
+    tell(player,t.intro)
+    tell(player,t.clock_board:format(clock_label(accepted+28800), clock_label(accepted+43200)))
+    tell(player,t.clock_template:format(clock_label(accepted+7200), clock_label(accepted+12600)))
+end
+
 addCommandHandler('gsaparkworksheet', function(player, _, ...)
     if not isElement(player) or getElementType(player) ~= 'player' then return end
     local args = {...}
     local lang = 'en'
     if args[1] == 'en' or args[1] == 'pt' then lang = table.remove(args, 1) end
     local t = copy[lang]
-    if #args == 0 then tell(player,t.help); tell(player,t.inputs); return end
+    if #args == 0 then tell(player,t.help); tell(player,t.inputs); tell(player,t.clock_help); return end
+    if args[1] == 'clock' then show_clock(player,t,args); return end
     local seed = seeds[args[1]]
     if seed == nil or (#args ~= 1 and #args ~= 6) then tell(player,t.bad); return end
     local offer = assert(Park.prepared_offer(seed))

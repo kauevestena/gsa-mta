@@ -187,6 +187,7 @@
     <script src="server/serra_field_cue_archive.lua" type="server" />
     <script src="server/works_field_cue_archive.lua" type="server" />
     <script src="server/finale_field_cue_archive.lua" type="server" />
+    <script src="server/original_street_handoff_preview.lua" type="server" />
     <script src="server/port_works_practice.lua" type="server" />
     <script src="server/finale_practice.lua" type="server" />
     <script src="client/main.lua" type="client" />

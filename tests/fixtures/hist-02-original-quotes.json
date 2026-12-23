@@ -1,0 +1,25 @@
+{
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "contract_id": "contract_hist_02",
+  "acceptance_game_seconds": 79200,
+  "contract": {
+    "due_after_s": 21600,
+    "expires_after_s": 27000,
+    "late_penalty_per_hour": 0.05,
+    "late_penalty_cap": 0.5,
+    "base_coords": 400,
+    "base_xp": 100,
+    "reputation": 2,
+    "story_unlocks": ["HIST-03"],
+    "partial_mode": "disabled"
+  },
+  "cases": [
+    {"id": "exact_due_at_excellent_quality", "delivery_game_seconds": 100800, "quality": 1, "request": "auto", "coords": 400, "xp": 100, "reputation": 3, "stars": 5},
+    {"id": "one_second_late_rounds_down", "delivery_game_seconds": 100801, "quality": 1, "request": "auto", "coords": 399, "xp": 100, "reputation": 3, "stars": 5},
+    {"id": "one_hour_late", "delivery_game_seconds": 104400, "quality": 1, "request": "auto", "coords": 380, "xp": 100, "reputation": 3, "stars": 5},
+    {"id": "exact_expiry_is_eligible", "delivery_game_seconds": 106200, "quality": 1, "request": "auto", "coords": 370, "xp": 100, "reputation": 3, "stars": 5},
+    {"id": "after_expiry_is_ineligible", "delivery_game_seconds": 106201, "quality": 1, "request": "auto", "reason": "quote.rejected.expired", "expired": true, "coords": 0, "xp": 0, "reputation": -1, "stars": 0},
+    {"id": "late_penalty_scales_coords_not_xp", "delivery_game_seconds": 104400, "quality": 0.5, "request": "auto", "coords": 342, "xp": 90, "reputation": 2, "stars": 3},
+    {"id": "partial_cannot_be_requested", "delivery_game_seconds": 100800, "quality": 1, "request": "partial", "reason": "quote.rejected.cq_failed", "expired": false, "coords": 0, "xp": 0, "reputation": 0, "stars": 0}
+  ]
+}

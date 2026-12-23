@@ -240,3 +240,29 @@ addCommandHandler('gsadraindeliver', function(player, _, language, extra)
         tell(player, access_messages[outcome] or 'HIST-02 could not be delivered.')
     end
 end)
+
+-- Original quote arithmetic rehearsal, not a port payout or deadline.
+addCommandHandler('gsadrainquotepractice',function(player, _, language)
+    if not isElement(player) or getElementType(player)~='player' then return end
+    if language and language~='en' and language~='pt' then
+        return tell(player,'Use /gsadrainquotepractice [en|pt].')
+    end
+    local pt=language=='pt'
+    tell(player,pt and 'Exercício do orçamento original, sem crédito de campanha. Aceite às 22h; prazo às 04h; expiração após 05h30, no dia seguinte.'
+        or 'Original quote practice, no campaign credit. Accept at 22:00; due 04:00; expires after 05:30 the next day.')
+    local labels=pt and {'No prazo, qualidade excelente','Um segundo atrasado','Uma hora atrasado',
+        'No instante da expiração','Um segundo após expirar','Uma hora atrasado, qualidade 0,5','Pedido parcial'}
+        or {'At due time, excellent quality','One second late','One hour late',
+        'At the expiry instant','One second past expiry','One hour late, quality 0.5','Partial request'}
+    for i, example in ipairs(D.original_quote_examples()) do
+        local r=example.result
+        local suffix=''
+        if not r.eligible then suffix=r.expired and (pt and ' (expirado)' or ' (expired)')
+            or (pt and ' (parcial não permitido)' or ' (partial not permitted)') end
+        tell(player,string.format(pt and '%s: %d Coords, %d XP, reputação %+d, %d estrelas%s.'
+            or '%s: %d Coords, %d XP, reputation %+d, %d stars%s.',
+            labels[i],r.coords,r.xp,r.reputation,r.stars,suffix))
+    end
+    tell(player,pt and 'A multa por atraso reduz Coords, não XP. Qualidade é a média das margens de CQ; as regras e recompensas desta versão não mudam.'
+        or 'Late penalties reduce Coords, not XP. Quality is the average of QC margins; this port’s rules and rewards are unchanged.')
+end)

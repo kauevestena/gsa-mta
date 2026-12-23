@@ -169,6 +169,24 @@ hour,minute=16,0; ask(player,'preview','10:00 to before 16:00'); hour,minute=10,
 wagon.point=at(2.251,170); ask(player,'preview','Return to the modeled Bus Corridor lane')
 wagon.point=at(0,0); ask(player,'preview','No modeled bus stop is framed here.')
 print('GSA_MTA_BUS_WAGON_CLEAR_PREVIEW_PASS')
+-- A clear lens can be technically valid on a stop-bearing face; glare or
+-- blocked glass must not erase its observation from the fraction denominator.
+wagon.point=at(0,170)
+ask(visitor,'quality','wagon you own')
+ask_command(player,'quality','clean','Prepared clean','right:','technical pass','1/1 stop-bearing','6 selected faces total','No observed obstructions')
+ask_command(player,'quality','glare','47% clipping','0/1 stop-bearing','6 selected faces total')
+ask_command(player,'quality','blocked','25% obstruction','0/1 stop-bearing','lens obstruction')
+wagon.vx=1.0
+ask_command(player,'quality','clean','blur','0/1 stop-bearing')
+wagon.vx=0
+ask_command(player,'snapshot','last','No reference snapshot yet')
+ask_command(player,'quality','bad','Use quality clean')
+hour,minute=16,0; ask(player,'quality','10:00 to before 16:00'); hour,minute=10,0
+wagon.point=at(2.251,170); ask(player,'quality','Return to the modeled Bus Corridor lane')
+wagon.point=at(0,0); ask(player,'quality','0/0 stop-bearing','6 selected faces total')
+assert(#blips==0 and player.account.race=='unchanged')
+print('GSA_MTA_BUS_WAGON_QUALITY_PRACTICE_PASS 10')
+
 local function last_framing(...)
     ask_command(player,'snapshot','last',...)
 end

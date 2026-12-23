@@ -211,6 +211,48 @@ local function capture_readiness(player,plan,vehicle,label)
         label,example[1] and 'available' or 'missing',example[2] and 'fled' or 'present',example[3],example[4]))
     tell(player,'Preflight result: '..(advice[reason] or 'invalid preparation')..'. No actual navigation, capture, storage change or campaign credit.')
 end
+-- Use the actual modeled wagon pose/motion, but deliberately prepared
+-- lighting/lens conditions. No image, privacy or native line-of-sight evidence.
+local function quality_preview(player,motion,sec,label)
+    local environments={
+        clean={math.pi/3,0.02,0},
+        glare={0,0.02,0},
+        blocked={math.pi/3,0.02,0.25},
+    }
+    local example=environments[label or 'clean']
+    if not example then tell(player,'Use quality clean, glare or blocked.'); return end
+    local per_face={}
+    for _,suffix in ipairs({'front','right','back','left','up','down'}) do
+        per_face['camera-360-'..suffix]={sun_angle_rad=example[1],base_clipping_fraction=example[2],
+            lens_obstruction_fraction=example[3]}
+    end
+    local observation=GSA.bus_reference_sweep.preview_quality_reference(motion,sec,per_face)
+    if not observation then tell(player,'The reference panorama quality could not be evaluated.'); return end
+    tell(player,string.format('Prepared %s conditions on all six faces: sun angle %.0f degrees, base clipping %.0f%%, lens obstruction %.0f%%.',
+        label or 'clean',math.deg(example[1]),100*example[2],100*example[3]))
+    local selected={}
+    for _,face in ipairs(observation.faces) do
+        selected[#selected+1]='practice/'..face.sensor_id
+        if #face.features>0 then
+            local q=face.technical_quality
+            local problems={}
+            if q.motion_blur_exceeded then problems[#problems+1]='blur' end
+            if q.clipping_exceeded then problems[#problems+1]='clipping' end
+            if q.lens_obstruction_exceeded then problems[#problems+1]='lens obstruction' end
+            tell(player,string.format('%s: %d stop(s), %.2f px blur, %.0f%% clipping, %.0f%% obstruction; %s.',
+                face.sensor_id:gsub('^camera%-360%-',''),#face.features,face.motion_blur_px,
+                100*q.clipping_fraction,100*q.lens_obstruction_fraction,
+                q.passed and 'technical pass' or table.concat(problems,', ')))
+        end
+    end
+    local scope=GSA.bus_inventory.scope_reference({{id='practice',observation=observation}},selected)
+    if scope then
+        tell(player,string.format('One modeled sweep: %d/%d stop-bearing faces technically valid; %d selected faces total.',
+            scope.valid_face_count,#scope.fraction_face_ids,#scope.full_selected_sweep_ids))
+    end
+    tell(player,'Prepared lighting and clear-scene geometry only. No observed obstructions, images, privacy, delivery or campaign credit.')
+end
+
 local function show_framing(player,labels)
     if #labels==0 then tell(player,'No modeled bus stop is framed here.'); return end
     for _,item in ipairs(labels) do
@@ -297,9 +339,9 @@ addCommandHandler(cmd,function(player,_,action,label)
         tell(player,'Modeled lane cleared.')
         return
     end
-    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy' and action~='stops' and action~='waypoint' and action~='marker' and action~='guide' and action~='preview' and action~='snapshot' and action~='readiness') then
+    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy' and action~='stops' and action~='waypoint' and action~='marker' and action~='guide' and action~='preview' and action~='quality' and action~='snapshot' and action~='readiness') then
         tell(player,'In your owned survey wagon on a clear, level outdoor site, use /'..cmd..' start.')
-        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint, marker, guide, preview, snapshot, readiness, layout, deadline or cancel. No campaign credit.')
+        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint, marker, guide, preview, quality, snapshot, readiness, layout, deadline or cancel. No campaign credit.')
         return
     end
     local vehicle=is_driver(player)
@@ -421,7 +463,7 @@ addCommandHandler(cmd,function(player,_,action,label)
         tell(player,'Use /'..cmd..' snapshot to remember this framing, snapshot last to review it, snapshot compare, snapshot second then snapshot pair, or snapshot clear.')
         return
     end
-    if action=='preview' or action=='snapshot' then
+    if action=='preview' or action=='snapshot' or action=='quality' then
         local hour,minute=getTime()
         local world=position(vehicle)
         local view=A.read(plan.frame,world,hour,minute)
@@ -431,6 +473,7 @@ addCommandHandler(cmd,function(player,_,action,label)
         local sec=hour*3600+minute*60
         local motion=M.read(plan.frame,getElementMatrix(vehicle,false),{getElementVelocity(vehicle)},sec)
         if not motion then tell(player,'The vehicle pose or motion could not be read.'); return end
+        if action=='quality' then quality_preview(player,motion,sec,label); return end
         local labels,_,rays=GSA.bus_reference_sweep.preview_clear_reference(motion,sec,action=='snapshot')
         if not labels then tell(player,'The reference panorama could not be projected.'); return end
         if compare then

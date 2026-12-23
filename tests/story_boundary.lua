@@ -55,7 +55,8 @@ do
     chat={}
     local f=assert(io.open(resource..'/../../tests/fixtures/original-campaign-response-voices.json','rb'))
     local fixture=GSA.codec.decode(f:read('*a')); f:close()
-    assert(fixture.scope=='original_recording_cues_not_live_failure_or_variant_state'
+    assert(fixture.version=='0.1.1'
+        and fixture.scope=='original_recording_cues_not_live_failure_or_variant_state'
         and fixture.source.original_revision=='bb4b6fc15fde66c893e6b1059a47b3425388e0f4'
         and #fixture.missions==11)
     local speakers={inspetora_bia={en='Inspector Bia',pt='Inspetora Bia'},
@@ -66,6 +67,10 @@ do
     for _,person in ipairs({player,guest}) do
         for _,row in ipairs(fixture.missions) do
             for _,cue in ipairs(row.cues) do
+                local slug=row.mission_id:lower():gsub('-','_')
+                local expected_id=cue.kind=='calm_intro' and slug..'_calm_calm_intro'
+                    or slug..'_on_'..(cue.kind=='failure' and 'fail' or 'rework')..'_'..slug
+                assert(cue.id==expected_id)
                 for _,lang in ipairs({'en','pt'}) do
                     local before=#chat
                     commands.gsastorycue(person,'gsastorycue',row.mission_id,cue.kind,lang)
@@ -87,6 +92,7 @@ do
     getAccountData,getPlayerAccount=old_get,old_account
     chat=before_chat
     print('GSA_MTA_ORIGINAL_CAMPAIGN_RESPONSES_PASS 33 2')
+    print('GSA_MTA_ORIGINAL_CAMPAIGN_RECORDING_IDS_PASS 33')
 end
 
 do

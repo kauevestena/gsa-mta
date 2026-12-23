@@ -954,8 +954,9 @@ do
     crew.z = 0
     commands.gsadrainredact(crew)
     before, saved = writes, crew.account[drainage_survey_key]
+    local before_unprotected=#chat
     commands.gsadraindeliver(crew)
-    assert(chat[#chat].message:find('Upload your photos at the site anchor',1,true))
+    assert(#chat==before_unprotected+1 and chat[#chat].message:find('Upload your photos at the site anchor',1,true))
     assert(writes==before and crew.account[drainage_survey_key]==saved)
     crew.x=-4
     commands.gsadrainoffload(crew)
@@ -974,7 +975,10 @@ do
     before, saved = writes, crew.account[drainage_survey_key]
     offload(crew)
     assert(chat[#chat].message:find('already protected',1,true) and writes==before)
+    local before_protected=#chat
     commands.gsadraindeliver(crew)
+    assert(#chat==before_protected+3 and chat[before_protected+1].recipient==crew
+        and chat[before_protected+1].message=="[GSA Story] Inspector Bia: QC audit rejected the HIST-02 batch; check RMSE, coverage, or privacy redaction before resubmitting.")
     assert(chat[#chat - 1].message:find('at least 11 of the 12 drains', 1, true))
     assert(chat[#chat].recipient == crew and chat[#chat].message:find('Next east view for manhole_01', 1, true))
     crew.dimension = 7
@@ -1013,6 +1017,7 @@ commands.gsadraindeliver(crew, 'gsadraindeliver', 'es')
 assert(#chat == invalid_before + 1 and chat[#chat].message:find('Usage: /gsadraindeliver [en|pt]', 1, true))
 assert(writes == before_rain_rejection and crew.account[drainage_survey_key] == saved_rain_log)
 commands.gsadraindeliver(crew, 'gsadraindeliver', 'pt')
+assert(chat[#chat-3].recipient==crew and chat[#chat-3].message=="[GSA Story] Inspetora Bia: Auditoria do CQ reprovou o lote de HIST-02; verifique RMSE, cobertura ou privacidade antes do reenvio.")
 assert(chat[#chat - 2].recipient == crew and chat[#chat - 2].message == drainageVoice(4, 'pt'))
 assert(chat[#chat - 1].recipient == crew and chat[#chat - 1].message:find('At least 80%% of views'))
 assert(chat[#chat].recipient == crew and chat[#chat].message:find(
@@ -1073,7 +1078,9 @@ do
     offload(copy)
     local previous, before = #chat, writes
     commands.gsadraindeliver(copy, 'gsadraindeliver', 'pt')
-    assert(#chat == previous + 2 and chat[#chat-1].message:find('At least 80%% of views'))
+    assert(#chat == previous + 3 and chat[previous+1].recipient==copy
+        and chat[previous+1].message=="[GSA Story] Inspetora Bia: Auditoria do CQ reprovou o lote de HIST-02; verifique RMSE, cobertura ou privacidade antes do reenvio."
+        and chat[#chat-1].message:find('At least 80%% of views'))
     assert(writes == before and chat[#chat].recipient == copy)
 end
 
@@ -1123,6 +1130,7 @@ assert(chat[#chat].message:find('HIST-03 unlocked', 1, true))
 drainageOriginalBrief(crew, 'en', 'completed')
 drainageOriginalBrief(crew, 'pt', 'completed')
 print('GSA_MTA_HIST02_ORIGINAL_VOICES_PASS 5 2')
+print('GSA_MTA_DRAINAGE_LIVE_FAILURE_VOICE_PASS 2')
 local drainage_save = crew.account[drainage_key]
 local drainage_reward = P.view(P.restore(drainage_save))
 assert(drainage_reward.story_coords == 400 and drainage_reward.unlocked[1] == 'HIST-03'
@@ -1369,8 +1377,9 @@ for pass = 1, 2 do
             survey_bike.x, survey_bike.y, survey_bike.vx = 13, 1, 0
             commands.gsasidewalkredact(rider)
             local before,saved=writes,rider.account[sidewalk_key]
+            local before_unprotected=#chat
             commands.gsasidewalkdeliver(rider)
-            assert(chat[#chat].message:find('Upload your photos at the site anchor',1,true) and writes==before)
+            assert(#chat==before_unprotected+1 and chat[#chat].message:find('Upload your photos at the site anchor',1,true) and writes==before)
             commands.gsasidewalkoffload(rider)
             assert(chat[#chat].message:find('Upload point (site anchor)',1,true) and writes==before)
             fail_write=true
@@ -1384,7 +1393,9 @@ for pass = 1, 2 do
             assert(chat[#chat].message:find('already protected',1,true) and writes==before)
             local before_chat=#chat
             commands.gsasidewalkdeliver(rider)
-            assert(#chat == before_chat + 2 and chat[#chat - 1].recipient == rider
+            assert(#chat == before_chat + 3 and chat[before_chat+1].recipient==rider
+                and chat[before_chat+1].message=="[GSA Story] Inspector Bia: QC audit rejected the HIST-03 batch; check RMSE, coverage, or privacy redaction before resubmitting."
+                and chat[#chat - 1].recipient == rider
                 and chat[#chat - 1].message:find('Capture both passes', 1, true)
                 and chat[#chat].recipient == rider
                 and chat[#chat].message:find('Sidewalk segment 01 pass 2: east offset 10.0 m, north offset 1.0 m. /gsasidewalkcapture', 1, true))
@@ -1405,6 +1416,7 @@ offloadSidewalk(rider,survey_bike)
 local diagnostic_writes = writes
 local prior_sidewalk = rider.account[sidewalk_key]
 commands.gsasidewalkdeliver(rider)
+assert(chat[#chat-3].recipient==rider and chat[#chat-3].message=="[GSA Story] Inspector Bia: QC audit rejected the HIST-03 batch; check RMSE, coverage, or privacy redaction before resubmitting.")
 assert(chat[#chat - 2].recipient == rider and chat[#chat - 2].message:find('Independent relative checks failed', 1, true)
     and chat[#chat - 1].recipient == rider
     and chat[#chat - 1].message:find('horizontal width RMSE 0.480 m; signed curb height RMSE 0.100 m', 1, true)
@@ -1455,6 +1467,7 @@ assert(Shop.inspect(returned).balance == 1352)
 originalSidewalkBrief(returned, 'en', 'completed')
 originalSidewalkBrief(returned, 'pt', 'completed')
 print('GSA_MTA_HIST03_ORIGINAL_VOICES_PASS 10')
+print('GSA_MTA_SIDEWALK_LIVE_FAILURE_VOICE_PASS')
 commands.gsasidewalkmeasure(returned, 'gsasidewalkmeasure', '1')
 assert(chat[#chat].recipient == returned and chat[#chat].message:find('has already been delivered', 1, true))
 commands.gsasidewalkdeliver(returned)

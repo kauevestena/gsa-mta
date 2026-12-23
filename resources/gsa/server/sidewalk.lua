@@ -246,6 +246,7 @@ addCommandHandler('gsasidewalkdeliver', function(player)
     elseif outcome == 'save_failed' then
         tell(player, 'Delivery save failed. The survey is kept. Retry delivery.')
     elseif qc then
+        if outcome == 'qc_failed' then Story.tellOriginalResponse(player, 'HIST-03', 'failure') end
         tell(player, messages[qc.reason])
         if protected.pending_count>0 and (qc.reason=='missing_features' or qc.reason=='relative_rmse' or qc.reason=='image_quality') then
             local field_report=W.inspect(survey)

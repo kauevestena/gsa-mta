@@ -55,3 +55,53 @@ function C.reference_sweep(session,physical,second_of_day,occluded,environment)
     }
     return observation
 end
+
+-- Offline reference acquisition tied to a recorded navigation epoch.
+-- Explicit prepared scheduler/resource states, simulated visibility and
+-- quality only. Never create real photos, debit storage or settle a job.
+function C.reference_attempt(session,platform,physical,second_of_day,scheduler_tick,resources,states,occluded,environment)
+    local Readiness,Outcomes=GSA.bus_capture_readiness,GSA.bus_sweep_outcomes
+    if type(physical)~='table' or type(resources)~='table' then return nil,'invalid_reference_attempt' end
+    -- The availability flag comes exclusively from the recorded inertial
+    -- epoch. A supplied location/time or a clear-sky model cannot set it.
+    local estimate=C.at_shutter(session,physical.time_s)
+    local ready,why=Readiness.check({platform=platform,position_enu=physical.position_enu_m,
+        second_of_day=second_of_day,observed_navigation=estimate~=nil,gimbalina_fled=resources.gimbalina_fled,
+        remaining_autonomy_s=resources.remaining_autonomy_s,used_storage_units=resources.used_storage_units})
+    if not ready then return nil,why end
+    local plan
+    plan,why=Outcomes.plan(scheduler_tick,states)
+    if not plan then return nil,why end
+    local attempted={}
+    local eligible={}
+    for _,id in ipairs(plan.eligible_face_ids) do eligible[id]=true end
+    for id,state in pairs(states) do
+        attempted[id]={sequence_exhausted=state.sequence_exhausted,pending_queue_count=state.pending_queue_count}
+    end
+    local result={source='original_reference_simulation',second_of_day=second_of_day,faces={},
+        navigation_quality={last_gnss_age_s=estimate.last_gnss_age_s,position_sigma_m=estimate.position_sigma_m}}
+    if #plan.eligible_face_ids>0 then
+        if type(environment)~='table' then return nil,'missing_reference_quality_inputs' end
+        local projected
+        projected,why=GSA.bus_reference_sweep.observe_at_calendar(platform,physical,estimate,second_of_day,occluded,environment)
+        if not projected then return nil,why end
+        result.estimated_body_pose=projected.estimated_body_pose
+        for _,face in ipairs(projected.faces) do
+            local id=face.sensor_id:gsub('^camera%-360%-','')
+            if eligible[id] then
+                if type(face.technical_quality)~='table' or type(face.technical_quality.passed)~='boolean' then
+                    return nil,'missing_reference_quality_inputs'
+                end
+                local features={}
+                for _,feature in ipairs(face.features) do features[#features+1]=feature.target_id end
+                attempted[id].quality_passed=face.technical_quality.passed
+                attempted[id].feature_ids=features
+                result.faces[#result.faces+1]=face
+            end
+        end
+    end
+    result.outcomes,why=Outcomes.reduce(scheduler_tick,attempted)
+    if not result.outcomes then return nil,why end
+    return result
+end
+

@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Opt-in, offline MTA server smoke. Never fetches or installs software."""
 import argparse
+from contextlib import closing
 import hashlib
 import io
+import json
 import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
+import sqlite3
+import stat
 import subprocess
 import sys
 import tarfile
@@ -282,9 +286,131 @@ def prepare_viaduct(scratch, spec, revision):
         "-- Wait for the separate Office replay to finish."), encoding="utf-8")
 
 
-def smoke(scratch, *, viaduct=False, harbor=False, park=False):
+PHOTO_PHASE_MARKERS = {
+    "stage": "NATIVE_BUS_PHOTO_STORE_STAGED_HIDDEN",
+    "commit": "NATIVE_BUS_PHOTO_STORE_ONE_COMMIT",
+    "restore": "NATIVE_BUS_PHOTO_STORE_RESTART_EXACT",
+}
+PHOTO_DB = Path("databases/global/gsa-hist05-photo-batches-v1.sqlite")
+PHOTO_DB_LIMIT = 1024 * 1024
+
+
+def prepare_photo_phase(scratch, revision, phase):
+    """Use only committed probe code in a fresh disposable GSA resource."""
+    marker = PHOTO_PHASE_MARKERS[phase]
+    data = scratch / "deathmatch"
+    resource = data / "resources/gsa"
+    blob = subprocess.check_output(["/usr/bin/git", "-C", ROOT, "show",
+                                    revision + ":tests/bus_photo_store_native.lua"])
+    if not blob or len(blob) > 64 * 1024:
+        raise ValueError("unexpected native photo probe size")
+    script = blob.decode("utf-8")
+    success = "print('" + marker + "')"
+    phase_anchor = "local phase='__PHASE__'"
+    if script.count(phase_anchor) != 1 or script.count(success) != 1:
+        raise ValueError("native photo probe phase or success anchor changed")
+    script = script.replace(phase_anchor, "local phase='" + phase + "'").replace(
+        success, "outputServerLog('" + marker + "')\n"
+        "setTimer(function() shutdown('Disposable photo QA phase complete') end, 250, 1)")
+    # Run after resource registration and the independent clock probe. No
+    # player, command invocation or live career participates.
+    wrapped = "addEventHandler('onResourceStart', resourceRoot, function()\n" \
+              "setTimer(function()\n" + script + "\nend, 1000, 1)\nend)\n"
+    (resource / "qa-photo-native.lua").write_text(wrapped, encoding="utf-8")
+    meta = resource / "meta.xml"
+    content = meta.read_text(encoding="utf-8")
+    if content.count("</meta>") != 1:
+        raise ValueError("invalid GSA resource metadata")
+    meta.write_text(content.replace("</meta>", '<script src="qa-photo-native.lua" type="server"/>\n</meta>'),
+                    encoding="utf-8")
+    # Give this disposable resource only shutdown permission. The clock
+    # resource retains its original time-setting ACL.
+    acl = ACL.replace(' <acl name="Default"/>',
+        '<group name="PhotoQA"><acl name="PhotoQA"/><object name="resource.gsa"/></group>\n'
+        ' <acl name="PhotoQA"><right name="function.shutdown" access="true"/></acl>\n <acl name="Default"/>', 1)
+    (data / "acl.xml").write_text(acl, encoding="utf-8")
+    (data / "resources/clock_probe/probe.lua").write_text(PROBE.replace(
+        "shutdown('Disposable GSA native clock smoke complete')",
+        "-- Wait for the photo QA phase to finish."), encoding="utf-8")
+
+
+def checked_photo_blob(scratch, phase):
+    """Read only a clean, bounded SQLite QA database; never carry accounts."""
+    data = scratch / "deathmatch"
+    folder = data
+    if not stat.S_ISDIR(folder.lstat().st_mode):
+        raise ValueError("photo data root is not an ordinary isolated directory")
+    for part in PHOTO_DB.parts[:-1]:
+        folder = folder / part
+        if not stat.S_ISDIR(folder.lstat().st_mode):
+            raise ValueError("photo database path is not an ordinary isolated directory")
+    path = folder / PHOTO_DB.name
+    for suffix in ("-wal", "-shm", "-journal"):
+        if os.path.lexists(str(path) + suffix):
+            raise ValueError("photo database retained an incomplete journal")
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as source:
+        info = os.fstat(source.fileno())
+        if not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= PHOTO_DB_LIMIT:
+            raise ValueError("invalid isolated photo database size or type")
+        blob = source.read(PHOTO_DB_LIMIT + 1)
+    if len(blob) != info.st_size or not blob.startswith(b"SQLite format 3\x00"):
+        raise ValueError("invalid isolated photo database")
+    # Deserialize a bounded copy, not an untrusted file path or sidecar.
+    try:
+        with closing(sqlite3.connect(":memory:")) as db:
+            db.deserialize(blob)
+            db.execute("PRAGMA trusted_schema=OFF")
+            db.execute("PRAGMA query_only=ON")
+            if db.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+                raise ValueError("photo QA SQLite integrity check failed")
+            tables = set(db.execute("SELECT name,type FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"))
+            if tables != {("photo_payloads", "table"), ("photo_manifest", "table")}:
+                raise ValueError("unexpected photo QA database schema")
+            payload = json.dumps({"photos": [{"sample_id": "q1", "sensor_id": "cam_front",
+                "timestamp_s": 1.25, "quality_pass": False, "thumbnail_rgb_base64": "AAE="}]},
+                sort_keys=True, separators=(",", ":"))
+            sha = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+            rows = db.execute("SELECT career,batch,contract,payload,digest,octets,staged_at FROM photo_payloads").fetchall()
+            expected = [("qa_photo_a", "photo-batch-qa", "HIST-05", payload, sha, len(payload), 10.0)]
+            manifest = db.execute("SELECT career,batch,contract,digest,saved_at FROM photo_manifest").fetchall()
+            expected_manifest = [] if phase == "stage" else [("qa_photo_a", "photo-batch-qa", "HIST-05", sha, 23.0)]
+            if rows != expected or manifest != expected_manifest:
+                raise ValueError("photo QA database payload or manifest differs from expected phase")
+    except sqlite3.Error as err:
+        raise ValueError("invalid isolated photo SQLite database") from err
+    return blob
+
+
+def carry_photo_blob(scratch, blob):
+    """Populate exactly one file in a newly prepared private data directory."""
+    path = scratch / "deathmatch" / PHOTO_DB
+    path.parent.mkdir(parents=True, exist_ok=False)
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "wb") as out:
+        out.write(blob)
+
+
+def smoke_photo_store(archive, expected, scratch):
+    previous = None
+    pinned_revision = None
+    for phase in PHOTO_PHASE_MARKERS:
+        isolated = scratch / phase
+        isolated.mkdir(mode=0o700)
+        revision = prepare(archive, expected, isolated)
+        if pinned_revision is not None and revision != pinned_revision:
+            raise ValueError("GSA commit changed between native photo QA phases")
+        pinned_revision = revision
+        if previous is not None:
+            carry_photo_blob(isolated, previous)
+        prepare_photo_phase(isolated, revision, phase)
+        smoke(isolated, photo_phase=phase)
+        previous = checked_photo_blob(isolated, phase)
+    print("GSA_MTA_NATIVE_PHOTO_STORE_THREE_PROCESSES_PASS", flush=True)
+
+
+def smoke(scratch, *, viaduct=False, harbor=False, park=False, photo_phase=None):
     extra = HARBOR_RESOURCES if harbor else (PARK_RESOURCES if park else ())
-    budget = 70 if viaduct else 25
+    budget = 70 if viaduct or photo_phase else 25
     guard = GUARD.replace("'25s'", f"'{budget}s'")
     if extra:
         # Independently verify additional resources are mounted read-only.
@@ -315,7 +441,7 @@ def smoke(scratch, *, viaduct=False, harbor=False, park=False):
     print(result.stdout, end="")
     required = ["GSA_CLOCK_GUARD PASS", f"Resources: {2 + len(extra)} loaded, 0 failed", "GSA mobile mapping training loaded.",
                 "GSA_CLOCK_NATIVE registered; no players", "GSA_CLOCK_NATIVE PASS (no player command invoked)",
-                "Server shutdown as requested by resource " + ("gsa" if viaduct else "clock_probe"),
+                "Server shutdown as requested by resource " + ("gsa" if viaduct or photo_phase else "clock_probe"),
                 "Server stopped!"] + [
                     "GSA_CLOCK_NATIVE " + case for case in CASES]
     if harbor:
@@ -325,6 +451,8 @@ def smoke(scratch, *, viaduct=False, harbor=False, park=False):
     if viaduct:
         required += ["gsaviaductpractice registered on native server", "gsatunnelreview registered on native server", "gsatunnelstop registered on native server", "gsatunnelwalk registered on native server", "NATIVE_REVIEW_PENDING_1980",
                      "NATIVE_REVIEW_PROTECTED_2000", "NATIVE_REVIEW_SAME_CLOUD_CORRECTED"]
+    if photo_phase:
+        required.append(PHOTO_PHASE_MARKERS[photo_phase])
     debug = data / "logs/scripts.log"
     if (result.returncode or not all(s in result.stdout for s in required)
             or not re.search(r"HTTP port\s*:\s*0\b", result.stdout)
@@ -345,6 +473,8 @@ def main():
                       help="load the optional art resource without any player or model mount")
     mode.add_argument("--viaduct-spec", type=Path,
                         help="run the separate native viaduct replay using this pinned gsa-spec checkout")
+    mode.add_argument("--bus-photo-store", action="store_true",
+                      help="run three isolated native HIST-05 photo-store processes")
     args = parser.parse_args()
     if not re.fullmatch("[0-9a-f]{64}", args.sha256):
         parser.error("expected SHA-256 must be 64 lowercase hexadecimal characters")
@@ -352,6 +482,9 @@ def main():
     try:
         with tempfile.TemporaryDirectory(prefix="gsa-native-clock-", dir=args.scratch.resolve(strict=True)) as path:
             scratch = Path(path)
+            if args.bus_photo_store:
+                smoke_photo_store(args.archive, args.sha256, scratch)
+                return
             revision = prepare(args.archive, args.sha256, scratch, harbor=args.harbor_preview, park=args.park_art_registration)
             if args.viaduct_spec:
                 prepare_viaduct(scratch, args.viaduct_spec, revision)
@@ -366,3 +499,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

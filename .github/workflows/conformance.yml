@@ -486,6 +486,8 @@ jobs:
         run: ${{ matrix.lua }} tests/bus_photo_office_scope.lua
       - name: Original authorized thumbnail raster core
         run: ${{ matrix.lua }} tests/authorized_thumbnail.lua
+      - name: Offline native photo runner isolation and restart handoff
+        run: python tests/native_photo_runner.py
       - run: >-
           ${{ matrix.lua }} tests/bus_original_layout.lua resources/gsa
           shared-bus-original-layout/fixtures/hist-05-original-layout/0.1.0/layout.json

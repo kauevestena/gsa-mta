@@ -1,0 +1,158 @@
+{
+  "schema": "hist-10-original-field-cues/0.1.0",
+  "mission_id": "HIST-10",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "scope": "original_city_cue_archive_not_event_activation",
+  "cues": [
+    {
+      "id": "city.works.field_brief",
+      "source_line": 2144,
+      "kind": "briefing",
+      "context": "original story acceptance; original L key and Office tab",
+      "text": {
+        "en-US": "Scan all four sides of the 100 × 100 m Port worksite with LiDAR (L). Stop at a red field pad and select Upload survey data in the Office tab. Hold position until the transfer finishes.",
+        "pt-BR": "Escaneie com o LiDAR (L) os quatro lados da obra de 100 × 100 m no Porto. Pare em um ponto vermelho e selecione Enviar dados de levantamento na aba Escritório. Mantenha a posição até concluir a transferência."
+      }
+    },
+    {
+      "id": "city.works.office_help",
+      "source_line": 2147,
+      "kind": "instruction",
+      "context": "active Port works contract; independent side and protected field gate",
+      "text": {
+        "en-US": "The perimeter needs 90% coverage on every side and at least one protected LiDAR batch from a red field pad.",
+        "pt-BR": "O perímetro precisa de 90% de cobertura em cada lado e de pelo menos um lote LiDAR protegido enviado em um ponto vermelho."
+      }
+    },
+    {
+      "id": "city.works.stop_for_upload",
+      "source_line": 2150,
+      "kind": "conditional_feedback",
+      "context": "resolved pad but speed or vehicle mode does not qualify",
+      "text": {
+        "en-US": "Stop the vehicle on the red pad to start the transfer.",
+        "pt-BR": "Pare o veículo no ponto vermelho para iniciar a transferência."
+      }
+    },
+    {
+      "id": "city.works.upload_started",
+      "source_line": 2153,
+      "kind": "conditional_feedback",
+      "context": "eligible transfer started after contract clock advance",
+      "text": {
+        "en-US": "Field transfer started. Hold position for four seconds.",
+        "pt-BR": "Transferência de campo iniciada. Mantenha a posição por quatro segundos."
+      }
+    },
+    {
+      "id": "city.works.upload_progress",
+      "source_line": 2156,
+      "kind": "status",
+      "context": "active transfer; ceiling of remaining seconds, not evidence of commit",
+      "text": {
+        "en-US": "Field transfer · {0:N0} s remaining",
+        "pt-BR": "Transferência de campo · faltam {0:N0} s"
+      }
+    },
+    {
+      "id": "city.works.upload_interrupted",
+      "source_line": 2159,
+      "kind": "conditional_feedback",
+      "context": "transfer conditions failed; attempt cleared, scan still pending",
+      "text": {
+        "en-US": "Field transfer interrupted. The scan is still on board.",
+        "pt-BR": "Transferência de campo interrompida. A varredura permanece a bordo."
+      }
+    },
+    {
+      "id": "city.works.interception",
+      "source_line": 2162,
+      "kind": "conditional_feedback",
+      "context": "actual first transfer update in risk zone and not protected; never a calm preview finding",
+      "text": {
+        "en-US": "The construction faction is approaching the field pad. Hold position to protect the scan, or move to interrupt the transfer.",
+        "pt-BR": "A facção da obra se aproxima do ponto de envio. Mantenha a posição para proteger a varredura ou saia para interromper a transferência."
+      }
+    },
+    {
+      "id": "city.works.field_required",
+      "source_line": 2165,
+      "kind": "instruction",
+      "context": "prepared Office review has no qualifying field uploads",
+      "text": {
+        "en-US": "Send a calibrated scan from a red field pad before delivering.",
+        "pt-BR": "Envie uma varredura calibrada em um ponto vermelho antes de entregar."
+      }
+    },
+    {
+      "id": "city.works.side_gap",
+      "source_line": 2168,
+      "kind": "instruction",
+      "context": "Office review guidance; inspect each side and checkpoint errors",
+      "text": {
+        "en-US": "Review the coverage of each side and the checkpoint errors, then revisit the missing sections.",
+        "pt-BR": "Confira a cobertura de cada lado e os erros de checagem. Depois recolete os trechos ausentes."
+      }
+    },
+    {
+      "id": "city.works.side_report",
+      "source_line": 2171,
+      "kind": "status",
+      "context": "evaluated side counts and displayed percentage only",
+      "text": {
+        "en-US": "{0} {1}/{2} cells ({3:P0})",
+        "pt-BR": "{0} {1}/{2} células ({3:P0})"
+      }
+    },
+    {
+      "id": "city.works.quality_report",
+      "source_line": 2174,
+      "kind": "status",
+      "context": "evaluated cloud/report values and qualifying field upload count",
+      "text": {
+        "en-US": "Mean density {0:F1} pts/m² · Worst check panel RMSE {1} m · Relative RMSE {2} m · Field uploads {3}",
+        "pt-BR": "Densidade média {0:F1} pts/m² · Maior RMSE de painel {1} m · RMSE relativo {2} m · Envios em campo {3}"
+      }
+    },
+    {
+      "id": "city.works.side.south",
+      "source_line": 2177,
+      "kind": "direction_label",
+      "context": "first reference side",
+      "text": {
+        "en-US": "South",
+        "pt-BR": "Sul"
+      }
+    },
+    {
+      "id": "city.works.side.east",
+      "source_line": 2180,
+      "kind": "direction_label",
+      "context": "second reference side",
+      "text": {
+        "en-US": "East",
+        "pt-BR": "Leste"
+      }
+    },
+    {
+      "id": "city.works.side.north",
+      "source_line": 2183,
+      "kind": "direction_label",
+      "context": "third reference side",
+      "text": {
+        "en-US": "North",
+        "pt-BR": "Norte"
+      }
+    },
+    {
+      "id": "city.works.side.west",
+      "source_line": 2186,
+      "kind": "direction_label",
+      "context": "fourth reference side",
+      "text": {
+        "en-US": "West",
+        "pt-BR": "Oeste"
+      }
+    }
+  ]
+}

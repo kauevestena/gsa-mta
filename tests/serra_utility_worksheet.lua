@@ -1,5 +1,6 @@
 GSA={}
 dofile('resources/gsa/core/codec.lua')
+dofile('resources/gsa/core/serra_utility_offers.lua')
 local f=assert(io.open('tests/fixtures/proc-energia-offers.json','rb'))
 local data=GSA.codec.decode(f:read('*a'));f:close()
 assert(data.template_id=='PROC-ENERGIA' and data.source_revision=='bb4b6fc15fde66c893e6b1059a47b3425388e0f4')
@@ -63,6 +64,10 @@ end
 for _,v in ipairs({'nan','inf','-1','4.1.0'}) do
     has(call('0',v,'100','yes','yes','yes','02,05,08'),'Use seed')
 end
+local novel=GSA.serra_utility_offers.generate('18446744073709551615')
+has(call('18446744073709551615'),table.concat(novel.ids,', '))
+has(call('18446744073709551615','4','80','yes','yes','yes',table.concat(novel.ids,',')),'Prepared review passed')
+has(call('18446744073709551616'),'Use seed')
 lines={}
 callback(vehicle,'gsaenergyworksheet','0')
 callback(nil,'gsaenergyworksheet','0')

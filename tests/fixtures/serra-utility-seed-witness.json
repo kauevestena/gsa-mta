@@ -1,0 +1,1488 @@
+{
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "cases": [
+    {
+      "seed": "2000",
+      "ids": [
+        "02",
+        "04",
+        "05",
+        "07"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4480,
+      "xp": 235
+    },
+    {
+      "seed": "2037",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7960,
+      "xp": 295
+    },
+    {
+      "seed": "2074",
+      "ids": [
+        "01",
+        "03",
+        "05",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4600,
+      "xp": 250
+    },
+    {
+      "seed": "2111",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7960,
+      "xp": 295
+    },
+    {
+      "seed": "2148",
+      "ids": [
+        "02",
+        "03",
+        "04",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4720,
+      "xp": 265
+    },
+    {
+      "seed": "2185",
+      "ids": [
+        "01",
+        "02",
+        "07"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7360,
+      "xp": 220
+    },
+    {
+      "seed": "2222",
+      "ids": [
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4840,
+      "xp": 280
+    },
+    {
+      "seed": "2259",
+      "ids": [
+        "02",
+        "04",
+        "05",
+        "07"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7480,
+      "xp": 235
+    },
+    {
+      "seed": "2296",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4840,
+      "xp": 280
+    },
+    {
+      "seed": "2333",
+      "ids": [
+        "01",
+        "02",
+        "05",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7600,
+      "xp": 250
+    },
+    {
+      "seed": "2370",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4960,
+      "xp": 295
+    },
+    {
+      "seed": "2407",
+      "ids": [
+        "01",
+        "04",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7600,
+      "xp": 250
+    },
+    {
+      "seed": "2444",
+      "ids": [
+        "02",
+        "05",
+        "06"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4360,
+      "xp": 220
+    },
+    {
+      "seed": "2481",
+      "ids": [
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7720,
+      "xp": 265
+    },
+    {
+      "seed": "2518",
+      "ids": [
+        "03",
+        "04",
+        "07"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4360,
+      "xp": 220
+    },
+    {
+      "seed": "2555",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7840,
+      "xp": 280
+    },
+    {
+      "seed": "2592",
+      "ids": [
+        "01",
+        "04",
+        "06",
+        "07"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4480,
+      "xp": 235
+    },
+    {
+      "seed": "2629",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7960,
+      "xp": 295
+    },
+    {
+      "seed": "2666",
+      "ids": [
+        "01",
+        "02",
+        "04",
+        "05",
+        "06"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4600,
+      "xp": 250
+    },
+    {
+      "seed": "2703",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7960,
+      "xp": 295
+    },
+    {
+      "seed": "2740",
+      "ids": [
+        "01",
+        "03",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4720,
+      "xp": 265
+    },
+    {
+      "seed": "2777",
+      "ids": [
+        "01",
+        "03",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7360,
+      "xp": 220
+    },
+    {
+      "seed": "2814",
+      "ids": [
+        "01",
+        "03",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4720,
+      "xp": 265
+    },
+    {
+      "seed": "2851",
+      "ids": [
+        "01",
+        "05",
+        "06",
+        "07"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7480,
+      "xp": 235
+    },
+    {
+      "seed": "2888",
+      "ids": [
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4840,
+      "xp": 280
+    },
+    {
+      "seed": "2925",
+      "ids": [
+        "01",
+        "02",
+        "05",
+        "07"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7480,
+      "xp": 235
+    },
+    {
+      "seed": "2962",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4960,
+      "xp": 295
+    },
+    {
+      "seed": "2999",
+      "ids": [
+        "01",
+        "02",
+        "04",
+        "05",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7600,
+      "xp": 250
+    },
+    {
+      "seed": "3036",
+      "ids": [
+        "04",
+        "06",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4360,
+      "xp": 220
+    },
+    {
+      "seed": "3073",
+      "ids": [
+        "01",
+        "02",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7720,
+      "xp": 265
+    },
+    {
+      "seed": "3110",
+      "ids": [
+        "01",
+        "02",
+        "04"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4360,
+      "xp": 220
+    },
+    {
+      "seed": "3147",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7840,
+      "xp": 280
+    },
+    {
+      "seed": "3184",
+      "ids": [
+        "03",
+        "05",
+        "06",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4480,
+      "xp": 235
+    },
+    {
+      "seed": "3221",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7840,
+      "xp": 280
+    },
+    {
+      "seed": "3258",
+      "ids": [
+        "03",
+        "04",
+        "05",
+        "06",
+        "07"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4600,
+      "xp": 250
+    },
+    {
+      "seed": "3295",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7960,
+      "xp": 295
+    },
+    {
+      "seed": "3332",
+      "ids": [
+        "01",
+        "03",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4600,
+      "xp": 250
+    },
+    {
+      "seed": "3369",
+      "ids": [
+        "01",
+        "04",
+        "07"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7360,
+      "xp": 220
+    },
+    {
+      "seed": "3406",
+      "ids": [
+        "01",
+        "03",
+        "04",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4720,
+      "xp": 265
+    },
+    {
+      "seed": "3443",
+      "ids": [
+        "01",
+        "02",
+        "04",
+        "07"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7480,
+      "xp": 235
+    },
+    {
+      "seed": "3480",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4840,
+      "xp": 280
+    },
+    {
+      "seed": "3517",
+      "ids": [
+        "01",
+        "02",
+        "06",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7480,
+      "xp": 235
+    },
+    {
+      "seed": "3554",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4960,
+      "xp": 295
+    },
+    {
+      "seed": "3591",
+      "ids": [
+        "02",
+        "03",
+        "04",
+        "05",
+        "06"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7600,
+      "xp": 250
+    },
+    {
+      "seed": "3628",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4960,
+      "xp": 295
+    },
+    {
+      "seed": "3665",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "06",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7720,
+      "xp": 265
+    },
+    {
+      "seed": "3702",
+      "ids": [
+        "02",
+        "04",
+        "06"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4360,
+      "xp": 220
+    },
+    {
+      "seed": "3739",
+      "ids": [
+        "01",
+        "02",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7720,
+      "xp": 265
+    },
+    {
+      "seed": "3776",
+      "ids": [
+        "01",
+        "05",
+        "06",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4480,
+      "xp": 235
+    },
+    {
+      "seed": "3813",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7840,
+      "xp": 280
+    },
+    {
+      "seed": "3850",
+      "ids": [
+        "02",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4600,
+      "xp": 250
+    },
+    {
+      "seed": "3887",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7960,
+      "xp": 295
+    },
+    {
+      "seed": "3924",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4600,
+      "xp": 250
+    },
+    {
+      "seed": "3961",
+      "ids": [
+        "03",
+        "06",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7360,
+      "xp": 220
+    },
+    {
+      "seed": "3998",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4720,
+      "xp": 265
+    },
+    {
+      "seed": "4035",
+      "ids": [
+        "01",
+        "06",
+        "07"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7360,
+      "xp": 220
+    },
+    {
+      "seed": "4072",
+      "ids": [
+        "01",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4840,
+      "xp": 280
+    },
+    {
+      "seed": "4109",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7480,
+      "xp": 235
+    },
+    {
+      "seed": "4146",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4840,
+      "xp": 280
+    },
+    {
+      "seed": "4183",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "05",
+        "07"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7600,
+      "xp": 250
+    },
+    {
+      "seed": "4220",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4960,
+      "xp": 295
+    },
+    {
+      "seed": "4257",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "05",
+        "06",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7720,
+      "xp": 265
+    },
+    {
+      "seed": "4294",
+      "ids": [
+        "03",
+        "05",
+        "06"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4360,
+      "xp": 220
+    },
+    {
+      "seed": "4331",
+      "ids": [
+        "01",
+        "03",
+        "04",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7720,
+      "xp": 265
+    },
+    {
+      "seed": "4368",
+      "ids": [
+        "03",
+        "04",
+        "05",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4480,
+      "xp": 235
+    },
+    {
+      "seed": "4405",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7840,
+      "xp": 280
+    },
+    {
+      "seed": "4442",
+      "ids": [
+        "01",
+        "02",
+        "04",
+        "07"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4480,
+      "xp": 235
+    },
+    {
+      "seed": "4479",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7960,
+      "xp": 295
+    },
+    {
+      "seed": "4516",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4600,
+      "xp": 250
+    },
+    {
+      "seed": "4553",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7960,
+      "xp": 295
+    },
+    {
+      "seed": "4590",
+      "ids": [
+        "01",
+        "03",
+        "04",
+        "05",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4720,
+      "xp": 265
+    },
+    {
+      "seed": "4627",
+      "ids": [
+        "03",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7360,
+      "xp": 220
+    },
+    {
+      "seed": "4664",
+      "ids": [
+        "01",
+        "02",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4840,
+      "xp": 280
+    },
+    {
+      "seed": "4701",
+      "ids": [
+        "01",
+        "03",
+        "05",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7480,
+      "xp": 235
+    },
+    {
+      "seed": "4738",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4840,
+      "xp": 280
+    },
+    {
+      "seed": "4775",
+      "ids": [
+        "02",
+        "03",
+        "04",
+        "06",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7600,
+      "xp": 250
+    },
+    {
+      "seed": "4812",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4960,
+      "xp": 295
+    },
+    {
+      "seed": "4849",
+      "ids": [
+        "01",
+        "03",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7600,
+      "xp": 250
+    },
+    {
+      "seed": "4886",
+      "ids": [
+        "01",
+        "02",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4360,
+      "xp": 220
+    },
+    {
+      "seed": "4923",
+      "ids": [
+        "01",
+        "02",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7720,
+      "xp": 265
+    },
+    {
+      "seed": "4960",
+      "ids": [
+        "02",
+        "05",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4360,
+      "xp": 220
+    },
+    {
+      "seed": "4997",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7840,
+      "xp": 280
+    },
+    {
+      "seed": "5034",
+      "ids": [
+        "02",
+        "03",
+        "05",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4480,
+      "xp": 235
+    },
+    {
+      "seed": "5071",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7960,
+      "xp": 295
+    },
+    {
+      "seed": "5108",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "06",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4600,
+      "xp": 250
+    },
+    {
+      "seed": "5145",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7960,
+      "xp": 295
+    },
+    {
+      "seed": "5182",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "06",
+        "07"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4720,
+      "xp": 265
+    },
+    {
+      "seed": "5219",
+      "ids": [
+        "01",
+        "03",
+        "05"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7360,
+      "xp": 220
+    },
+    {
+      "seed": "5256",
+      "ids": [
+        "01",
+        "02",
+        "04",
+        "05",
+        "06",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4720,
+      "xp": 265
+    },
+    {
+      "seed": "5293",
+      "ids": [
+        "01",
+        "05",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7480,
+      "xp": 235
+    },
+    {
+      "seed": "5330",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4840,
+      "xp": 280
+    },
+    {
+      "seed": "5367",
+      "ids": [
+        "01",
+        "03",
+        "04",
+        "05"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7480,
+      "xp": 235
+    },
+    {
+      "seed": "5404",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4960,
+      "xp": 295
+    },
+    {
+      "seed": "5441",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7600,
+      "xp": 250
+    },
+    {
+      "seed": "5478",
+      "ids": [
+        "01",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4360,
+      "xp": 220
+    },
+    {
+      "seed": "5515",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7720,
+      "xp": 265
+    },
+    {
+      "seed": "5552",
+      "ids": [
+        "03",
+        "04",
+        "06"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4360,
+      "xp": 220
+    },
+    {
+      "seed": "5589",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7840,
+      "xp": 280
+    },
+    {
+      "seed": "5626",
+      "ids": [
+        "01",
+        "02",
+        "04",
+        "05"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4480,
+      "xp": 235
+    },
+    {
+      "seed": "5663",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7840,
+      "xp": 280
+    },
+    {
+      "seed": "65535",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7960,
+      "xp": 295
+    },
+    {
+      "seed": "65536",
+      "ids": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4960,
+      "xp": 295
+    },
+    {
+      "seed": "4294967295",
+      "ids": [
+        "01",
+        "04",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7360,
+      "xp": 220
+    },
+    {
+      "seed": "4294967296",
+      "ids": [
+        "01",
+        "05",
+        "06"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4360,
+      "xp": 220
+    },
+    {
+      "seed": "9007199254740991",
+      "ids": [
+        "01",
+        "02",
+        "04"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7360,
+      "xp": 220
+    },
+    {
+      "seed": "9007199254740992",
+      "ids": [
+        "01",
+        "06",
+        "07"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4360,
+      "xp": 220
+    },
+    {
+      "seed": "9007199254740993",
+      "ids": [
+        "01",
+        "03",
+        "06"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7360,
+      "xp": 220
+    },
+    {
+      "seed": "9223372036854775807",
+      "ids": [
+        "04",
+        "06",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7360,
+      "xp": 220
+    },
+    {
+      "seed": "9223372036854775808",
+      "ids": [
+        "01",
+        "02",
+        "07"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4360,
+      "xp": 220
+    },
+    {
+      "seed": "18446744073709551614",
+      "ids": [
+        "01",
+        "02",
+        "04",
+        "06"
+      ],
+      "variant": "energia_serra_foothill",
+      "coords": 4480,
+      "xp": 235
+    },
+    {
+      "seed": "18446744073709551615",
+      "ids": [
+        "03",
+        "06",
+        "07",
+        "08"
+      ],
+      "variant": "energia_serra_ridge",
+      "coords": 7480,
+      "xp": 235
+    }
+  ]
+}

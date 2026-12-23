@@ -491,6 +491,10 @@ jobs:
         run: |
           echo "503fd26c7e30d8360685b78e15a1898b0ba3377548530c59ed69ddea2d2f1495  tests/fixtures/hist-05-reference-thumbnail.json" | sha256sum --check
           python tests/hist05_reference_thumbnail.py ${{ matrix.lua }}
+      - name: Original standalone relative sidewalk checks
+        run: |
+          echo "4fc34d2e0bce5ad9429876d9b754b74bd0c3fac75799df102743dcb425976c1d  tests/fixtures/hist-03-relative-pairs.json" | sha256sum --check
+          ${{ matrix.lua }} tests/hist03_relative_reference.lua resources/gsa tests/fixtures/hist-03-relative-pairs.json
       - name: Original non-sensitive reference panorama packet
         run: |
           echo "b35650277fb790fa8201ae43d3de11e08d905771875e2a44c6e7f72bbc7b0ec0  tests/fixtures/hist-05-reference-packet.json" | sha256sum --check

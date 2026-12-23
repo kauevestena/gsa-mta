@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "contract_id": "contract_hist_03",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "relative_rmse_limit_m": 0.2,
+  "reference_enu_m": {
+    "curb": [0, 0, 0.15],
+    "back": [1.5, 2, 0.25],
+    "foot": [0, 0, 0]
+  },
+  "pairs": [
+    {"from": "curb", "to": "back", "measure": "horizontal_distance", "reference_m": 2.5},
+    {"from": "foot", "to": "curb", "measure": "height_difference", "reference_m": 0.15}
+  ],
+  "cases": [
+    {
+      "id": "common_shift",
+      "measured_enu_m": {"curb": [0.5, -0.4, 0.45], "back": [2, 1.6, 0.55], "foot": [0.5, -0.4, 0.3]},
+      "expected": {"state": "passed", "evaluated_pairs": 2, "relative_rmse_m": 0}
+    },
+    {
+      "id": "at_threshold",
+      "measured_enu_m": {"curb": [0, 0, 0.35], "back": [1.62, 2.16, 2.0], "foot": [0, 0, 0]},
+      "expected": {"state": "passed", "evaluated_pairs": 2, "relative_rmse_m": 0.2}
+    },
+    {
+      "id": "curb_height_reversed",
+      "measured_enu_m": {"curb": [0, 0, -0.15], "back": [1.5, 2, 0.25], "foot": [0, 0, 0]},
+      "expected": {"state": "failed", "evaluated_pairs": 2, "relative_rmse_m": 0.21213203435596426}
+    },
+    {
+      "id": "one_missing_endpoint",
+      "measured_enu_m": {"curb": [0, 0, 0.15], "back": [1.5, 2, 0.25]},
+      "expected": {"state": "passed", "evaluated_pairs": 1, "relative_rmse_m": 0}
+    },
+    {
+      "id": "no_complete_pair",
+      "measured_enu_m": {"curb": [0, 0, 0.15]},
+      "expected": {"state": "insufficient_data", "evaluated_pairs": 0, "relative_rmse_m": null}
+    }
+  ]
+}

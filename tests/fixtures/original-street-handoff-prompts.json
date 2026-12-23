@@ -1,0 +1,447 @@
+{
+  "schema": "original-street-handoff-prompts/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "scope": "prepared_context_prompt_only_no_action",
+  "count_order": [
+    "photos",
+    "lidar_returns",
+    "boundary_shots"
+  ],
+  "cues": [
+    {
+      "id": "city.street.offload_prompt",
+      "source_line": 2357,
+      "pt_source_line": 2357,
+      "text": {
+        "en-US": "[E] Upload Field Observations to Terminal",
+        "pt-BR": "[E] Descarregar Observações no Terminal"
+      }
+    },
+    {
+      "id": "city.street.office_prompt",
+      "source_line": 2360,
+      "pt_source_line": 2360,
+      "text": {
+        "en-US": "[E] Deliver & Settle Contract at GSA Survey HQ",
+        "pt-BR": "[E] Entregar e Liquidar Contrato na Sede GSA"
+      }
+    },
+    {
+      "id": "city.street.office_recover_gimbalina",
+      "source_line": 2408,
+      "pt_source_line": 2408,
+      "text": {
+        "en-US": "[E] GSA Survey HQ · Recover Gimbalina & Open Tablet",
+        "pt-BR": "[E] Sede GSA · Recuperar Gimbalina e Abrir Tablet"
+      }
+    },
+    {
+      "id": "city.street.office_upload_first_prompt",
+      "source_line": 2405,
+      "pt_source_line": 2405,
+      "text": {
+        "en-US": "GSA Survey HQ · Upload field data at the amber Terminal first, or press [E] to open Office",
+        "pt-BR": "Sede GSA · Descarregue os dados no Terminal âmbar antes, ou aperte [E] para abrir Escritório"
+      }
+    },
+    {
+      "id": "city.street.office_open_prompt",
+      "source_line": 2402,
+      "pt_source_line": 2402,
+      "text": {
+        "en-US": "[E] Open GSA Survey HQ Tablet (Contracts & Office)",
+        "pt-BR": "[E] Abrir Tablet da Sede GSA (Contratos e Escritório)"
+      }
+    },
+    {
+      "id": "city.street.unload_recover_gimbalina",
+      "source_line": 2417,
+      "pt_source_line": 2417,
+      "text": {
+        "en-US": "[E] Data Offload Terminal · Recover Gimbalina",
+        "pt-BR": "[E] Terminal de Descarga · Recuperar Gimbalina"
+      }
+    },
+    {
+      "id": "city.street.unload_collect_first_prompt",
+      "source_line": 2414,
+      "pt_source_line": 2414,
+      "text": {
+        "en-US": "Data Offload Terminal · Capture survey data ([C] / LiDAR) first, then press [E] here to upload",
+        "pt-BR": "Terminal de Descarga · Capture dados ([C] / LiDAR) em campo antes de descarregar com [E]"
+      }
+    },
+    {
+      "id": "city.street.unload_idle_prompt",
+      "source_line": 2411,
+      "pt_source_line": 2411,
+      "text": {
+        "en-US": "Data Offload Terminal · Accept a contract first, then press [E] here to upload field data",
+        "pt-BR": "Terminal de Descarga · Aceite um contrato primeiro e aperte [E] aqui para proteger os dados"
+      }
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "idle-at-basic-terminal",
+      "active": false,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "protected": [
+        0,
+        0,
+        0
+      ],
+      "fled": false,
+      "office": false,
+      "eligible_unload": true,
+      "basic_unload": true,
+      "expected": "city.street.unload_idle_prompt"
+    },
+    {
+      "case_id": "active-collect-first",
+      "active": true,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "protected": [
+        0,
+        0,
+        0
+      ],
+      "fled": false,
+      "office": false,
+      "eligible_unload": true,
+      "basic_unload": true,
+      "expected": "city.street.unload_collect_first_prompt"
+    },
+    {
+      "case_id": "active-photo-pending",
+      "active": true,
+      "pending": [
+        1,
+        0,
+        0
+      ],
+      "protected": [
+        0,
+        0,
+        0
+      ],
+      "fled": false,
+      "office": false,
+      "eligible_unload": true,
+      "basic_unload": true,
+      "expected": "city.street.offload_prompt"
+    },
+    {
+      "case_id": "active-lidar-pending-special-pad",
+      "active": true,
+      "pending": [
+        0,
+        1,
+        0
+      ],
+      "protected": [
+        0,
+        0,
+        0
+      ],
+      "fled": false,
+      "office": false,
+      "eligible_unload": true,
+      "basic_unload": false,
+      "expected": "city.street.offload_prompt"
+    },
+    {
+      "case_id": "active-boundary-pending-special-pad",
+      "active": true,
+      "pending": [
+        0,
+        0,
+        2
+      ],
+      "protected": [
+        0,
+        0,
+        0
+      ],
+      "fled": false,
+      "office": false,
+      "eligible_unload": true,
+      "basic_unload": false,
+      "expected": "city.street.offload_prompt"
+    },
+    {
+      "case_id": "active-pending-at-HQ",
+      "active": true,
+      "pending": [
+        0,
+        1,
+        0
+      ],
+      "protected": [
+        0,
+        0,
+        0
+      ],
+      "fled": false,
+      "office": true,
+      "eligible_unload": false,
+      "basic_unload": false,
+      "expected": "city.street.office_upload_first_prompt"
+    },
+    {
+      "case_id": "idle-HQ-contracts",
+      "active": false,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "protected": [
+        0,
+        0,
+        0
+      ],
+      "fled": false,
+      "office": true,
+      "eligible_unload": false,
+      "basic_unload": false,
+      "expected": "city.street.office_open_prompt"
+    },
+    {
+      "case_id": "active-empty-HQ",
+      "active": true,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "protected": [
+        0,
+        0,
+        0
+      ],
+      "fled": false,
+      "office": true,
+      "eligible_unload": false,
+      "basic_unload": false,
+      "expected": "city.street.office_open_prompt"
+    },
+    {
+      "case_id": "active-protected-photo-HQ",
+      "active": true,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "protected": [
+        1,
+        0,
+        0
+      ],
+      "fled": false,
+      "office": true,
+      "eligible_unload": false,
+      "basic_unload": false,
+      "expected": "city.street.office_prompt"
+    },
+    {
+      "case_id": "active-protected-lidar-HQ",
+      "active": true,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "protected": [
+        0,
+        1,
+        0
+      ],
+      "fled": false,
+      "office": true,
+      "eligible_unload": false,
+      "basic_unload": false,
+      "expected": "city.street.office_prompt"
+    },
+    {
+      "case_id": "active-protected-boundary-HQ",
+      "active": true,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "protected": [
+        0,
+        0,
+        2
+      ],
+      "fled": false,
+      "office": true,
+      "eligible_unload": false,
+      "basic_unload": false,
+      "expected": "city.street.office_prompt"
+    },
+    {
+      "case_id": "HQ-pending-and-protected",
+      "active": true,
+      "pending": [
+        1,
+        0,
+        0
+      ],
+      "protected": [
+        1,
+        0,
+        0
+      ],
+      "fled": false,
+      "office": true,
+      "eligible_unload": false,
+      "basic_unload": false,
+      "expected": "city.street.office_prompt"
+    },
+    {
+      "case_id": "recover-at-HQ",
+      "active": true,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "protected": [
+        0,
+        0,
+        0
+      ],
+      "fled": true,
+      "office": true,
+      "eligible_unload": false,
+      "basic_unload": false,
+      "expected": "city.street.office_recover_gimbalina"
+    },
+    {
+      "case_id": "recover-at-terminal",
+      "active": true,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "protected": [
+        0,
+        0,
+        0
+      ],
+      "fled": true,
+      "office": false,
+      "eligible_unload": true,
+      "basic_unload": true,
+      "expected": "city.street.unload_recover_gimbalina"
+    },
+    {
+      "case_id": "pending-offload-before-recovery",
+      "active": true,
+      "pending": [
+        1,
+        0,
+        0
+      ],
+      "protected": [
+        0,
+        0,
+        0
+      ],
+      "fled": true,
+      "office": false,
+      "eligible_unload": true,
+      "basic_unload": true,
+      "expected": "city.street.offload_prompt"
+    },
+    {
+      "case_id": "protected-HQ-before-recovery",
+      "active": true,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "protected": [
+        1,
+        0,
+        0
+      ],
+      "fled": true,
+      "office": true,
+      "eligible_unload": false,
+      "basic_unload": false,
+      "expected": "city.street.office_prompt"
+    },
+    {
+      "case_id": "special-pad-with-no-pending",
+      "active": true,
+      "pending": [
+        0,
+        0,
+        0
+      ],
+      "protected": [
+        1,
+        0,
+        0
+      ],
+      "fled": false,
+      "office": false,
+      "eligible_unload": true,
+      "basic_unload": false,
+      "expected": null
+    },
+    {
+      "case_id": "pending-at-ineligible-basic-pad",
+      "active": true,
+      "pending": [
+        0,
+        1,
+        0
+      ],
+      "protected": [
+        0,
+        0,
+        0
+      ],
+      "fled": false,
+      "office": false,
+      "eligible_unload": false,
+      "basic_unload": true,
+      "expected": "city.street.unload_collect_first_prompt"
+    },
+    {
+      "case_id": "other-location-outside-slice",
+      "active": true,
+      "pending": [
+        1,
+        0,
+        0
+      ],
+      "protected": [
+        0,
+        0,
+        0
+      ],
+      "fled": false,
+      "office": false,
+      "eligible_unload": false,
+      "basic_unload": false,
+      "expected": null
+    }
+  ]
+}

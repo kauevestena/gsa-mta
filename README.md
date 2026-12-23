@@ -311,6 +311,8 @@ Use `/gsaworksfield [en|pt] [briefing|transfer|recovery|review]` to read the [fi
 
 Use `/gsafinalefield [en|pt] [briefing|collection|review|calendar]` to read the [fourteen original Great Survey city cues](https://github.com/kauevestena/gsa-spec/blob/2982777c1513d2b5dfe07bb7ab84d630b18d9b4c/specs/hist-11-original-field-cues.md), including the district-specific Van upload, independent LiDAR and pavement review templates, and calendar labels. The point-view label is an archived template, not a postgame unlock. No fieldwork, QC, clock or progression state is changed.
 
+Use `/gsahandoff [en|pt] [list|case-id]` to explore the [nineteen original Survey HQ and field terminal prompt cases](https://github.com/kauevestena/gsa-spec/blob/5e16ebab8c9fee2ed52b03abb3ce86d84e995024/specs/original-street-handoff-prompts.md). Choose a prepared case to see its three observation counts, location flags and Gimbalina flag, then the resulting original bilingual prompt. The preview reads no live data and does not upload, recover, settle, approve or unlock anything.
+
 ## Optional University sidewalk commissions
 
 The optional University sidewalk commissions are separate from HIST-03. The survey core now binds captures and reviews to the exact published segments of each of the [four shared offers](https://github.com/kauevestena/gsa-spec/blob/3cd0d2c66d35892843be0c3cb24701ab06fde64e/specs/proc-calcadas-offers.md). Use `/gsasidejob` for the starter field exercise. With a logged-in account, set up on clear, level ground with `/gsasidejob start`, follow station guidance on foot, then use `redact` and `qc`. The on-foot camera stands in for the handcart. Only the loop B seed 3 exercise is exposed here; the full board, career payout and vehicle unlocks are not wired to it yet.

@@ -1,0 +1,21 @@
+{
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "contract_id": "contract_hist_02",
+  "target_layout": "../hist-02-drainage-layout/layout.json",
+  "platform": "handcart",
+  "visits": [
+    {
+      "name": "first-pass",
+      "platform_offset_enu_m": [-1.5, -5, 0],
+      "next_stage": "protected_review",
+      "original_witness": "needs_parallax"
+    },
+    {
+      "name": "opposite-pass-after-announced-rain",
+      "platform_offset_enu_m": [1.5, -5, 0],
+      "next_stage": "protected_review",
+      "original_witness": "approved_after_both_passes"
+    }
+  ],
+  "original_final_absolute_rmse_sample_count": 12
+}

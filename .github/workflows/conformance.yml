@@ -496,6 +496,10 @@ jobs:
           echo "a71d20d20bc800512ba1b645e2e790f0d12b982928dc07caa918933b5d0f176c  tests/fixtures/hist-05-intermediate-face-inputs.json" | sha256sum --check
           echo "ac81305d07c6ee4f109134c146f6e0baecce8ac77c9131ab3499e2f61f6e80b6  tests/fixtures/hist-05-intermediate-face-expected.json" | sha256sum --check
           ${{ matrix.lua }} tests/hist05_intermediate_face_scope.lua resources/gsa tests/fixtures/hist-05-intermediate-face-inputs.json tests/fixtures/hist-05-intermediate-face-expected.json
+      - name: Original drainage two-pass reference and port replay
+        run: |
+          echo "34103cb1ffc57447b39b399ed7e4c9369b38fa8ccd98125831a0a1c423946a68  tests/fixtures/hist-02-two-pass.json" | sha256sum --check
+          ${{ matrix.lua }} tests/hist02_two_pass_practice.lua resources/gsa tests/fixtures/hist-02-two-pass.json
       - name: Original drainage quote worksheet
         run: |
           echo "ae86e9f95172c388c7bb0fd72a836c09e4541088bb997c19604caa5eaa662ebd  tests/fixtures/hist-02-original-quotes.json" | sha256sum --check

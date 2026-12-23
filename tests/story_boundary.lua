@@ -1810,6 +1810,41 @@ do
     print('GSA_MTA_ORIGINAL_SIDEWALK_BRIEFING_PASS 2')
 end
 
+do
+    local test_dir = arg[0]:match('^(.*[/])[^/]+$') or './'
+    local file = assert(io.open(test_dir .. 'fixtures/hist04-original-briefing.json', 'rb'))
+    local card = assert(GSA.codec.decode(file:read('*a')))
+    file:close()
+    assert(card.mission == 'HIST-04' and card.scope == 'original_localized_briefing_only')
+    local old_writes = writes
+    local saved = GSA.codec.encode(avenue.account)
+    for _, row in ipairs({{'en-US'}, {'pt-BR','PT'}, {'en-US','en'}}) do
+        local first = #chat
+        commands.gsastory(avenue, 'gsastory', 'hist-04', 'summary', row[2])
+        local expected = card.locales[row[1]]
+        assert(#chat == first + 3)
+        assert(chat[first + 1].message == '[GSA Story] HIST-04 · ' .. expected.title)
+        assert(chat[first + 2].message == '[GSA Story] ' .. expected.summary)
+        assert(chat[first + 3].message:find(row[2] == 'PT' and 'não libera a compra do carro' or 'does not accept the job', 1, true))
+        for i = first + 1, #chat do assert(chat[i].recipient == avenue and #chat[i].message < 200) end
+    end
+    local first = #chat
+    commands.gsastory(avenue, 'gsastory', 'hist-04', 'summary', 'es')
+    assert(#chat == first + 1 and chat[#chat].recipient == avenue)
+    assert(chat[#chat].message == '[GSA Story] Usage: /gsastory hist-04 summary [en|pt]')
+    commands.gsastory(false, 'gsastory', 'hist-04', 'summary', 'pt')
+    assert(#chat == first + 1 and GSA.codec.encode(avenue.account) == saved and writes == old_writes)
+    for _, case in ipairs({{signs_locked_player, 'Deliver HIST-03'}, {guest, 'Log in to save campaign progress.'}}) do
+        local prior = #chat
+        local snapshot = GSA.codec.encode(case[1].account)
+        commands.gsastory(case[1], 'gsastory', 'hist-04', 'summary', 'en')
+        assert(#chat == prior + 1 and chat[#chat].recipient == case[1]
+            and chat[#chat].message:find(case[2], 1, true))
+        assert(GSA.codec.encode(case[1].account) == snapshot and writes == old_writes)
+    end
+    print('GSA_MTA_ORIGINAL_SIGNS_BRIEFING_PASS 2')
+end
+
 local function bus_practice_handoff(p, ...)
     local before = #chat
     local account_before, writes_before = GSA.codec.encode(p.account), writes

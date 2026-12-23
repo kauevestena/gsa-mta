@@ -186,6 +186,38 @@ wagon.point=at(2.251,170); ask(player,'quality','Return to the modeled Bus Corri
 wagon.point=at(0,0); ask(player,'quality','0/0 stop-bearing','6 selected faces total')
 assert(#blips==0 and player.account.race=='unchanged')
 print('GSA_MTA_BUS_WAGON_QUALITY_PRACTICE_PASS 10')
+-- A separate temporary sequence truly consumes the modeled wagon's current
+-- position, motion and open-window timestamp. It does not touch a snapshot,
+-- radar guide, account data or vehicle resource.
+ask(visitor,'review','wagon you own')
+ask(player,'review','No temporary modeled sweeps')
+wagon.point=at(0,170)
+ask_command(player,'record','clean','Temporary modeled sweep 1/24')
+ask(player,'review','1/24 sweeps, 6 unique selected faces','1/1 stop-bearing','1/6; seen in technically valid faces: 1/6','90% threshold passes','No reconstructed')
+ask_command(player,'record','glare','Temporary modeled sweep 2/24')
+ask(player,'review','2/24 sweeps, 12 unique selected faces','1/2 stop-bearing','50.00%','90% threshold does not pass')
+wagon.point=at(0,210)
+ask_command(player,'record','clean','Temporary modeled sweep 3/24')
+ask(player,'review','3/24 sweeps, 18 unique selected faces','2/3 stop-bearing','2/6; seen in technically valid faces: 2/6')
+hour,minute=16,0
+ask_command(player,'record','clean','10:00 to before 16:00')
+ask(player,'review','3/24 sweeps')
+hour,minute=10,0
+wagon.point=at(2.251,170)
+ask_command(player,'record','clean','Return to the modeled Bus Corridor lane')
+wagon.point=at(0,170)
+ask_command(player,'record','invalid','Use quality clean')
+ask(player,'review','3/24 sweeps')
+for i=4,24 do ask_command(player,'record','clean','Temporary modeled sweep '..i..'/24') end
+ask_command(player,'record','clean','full (24 sweeps)','not vehicle storage')
+ask(player,'review','24/24 sweeps, 144 unique selected faces','23/24 stop-bearing')
+ask_command(player,'review','clear','Temporary sweep log cleared','modeled lane, marker and remembered framing unchanged')
+ask(player,'review','No temporary modeled sweeps')
+ask_command(player,'snapshot','last','No reference snapshot yet')
+assert(#blips==0 and player.account.race=='unchanged')
+wagon.point=at(0,0)
+print('GSA_MTA_BUS_TEMPORARY_SWEEP_LOG_PASS 24')
+
 
 local function last_framing(...)
     ask_command(player,'snapshot','last',...)
@@ -290,10 +322,12 @@ wagon.point=at(0,170)
 ask(player,'snapshot','port-02 · left panorama face')
 last_framing('15:59','port-02 · left panorama face')
 ask_command(visitor,'snapshot','last','wagon you own')
+ask_command(player,'record','clean','Temporary modeled sweep 1/24')
 source=player; events.onPlayerLogout(); source=nil
 last_framing('start first')
 hour,minute=10,0; wagon.point=at(0,0); wagon.forward={-.8,.6,0,0}; wagon.right=nil
 ask(player,'start','Modeled corner set')
+ask(player,'review','No temporary modeled sweeps')
 last_framing('No reference snapshot yet')
 print('GSA_MTA_BUS_LAST_REFERENCE_FRAMING_PASS')
 print('GSA_MTA_BUS_FRAMING_BASELINE_PASS')
@@ -503,11 +537,15 @@ ask(player,'snapshot','Simulated framing remembered')
 wagon.forward={.8,-.6,0,0}; wagon.right={-.6,-.8,0,0}; wagon.point=at(0,175)
 ask_command(player,'snapshot','second','Second simulated framing remembered')
 ask_command(player,'snapshot','pair','39.8° acute angle')
+ask_command(player,'record','clean','Temporary modeled sweep 1/24')
 hour,minute=16,0
 local clock_before_clear, position_before_clear=getTime,getElementPosition
 getTime=function() error('Clearing remembered framings does not sample time') end
 getElementPosition=function() error('Clearing remembered framings does not read position') end
 ask_command(visitor,'snapshot','clear','wagon you own')
+ask_command(visitor,'review','clear','wagon you own')
+ask_command(player,'review','clear','Temporary sweep log cleared')
+ask(player,'review','No temporary modeled sweeps')
 ask_command(player,'snapshot','pair','39.8° acute angle')
 ask_command(player,'snapshot','clear','Practice framings cleared.','radar guide are unchanged')
 ask_command(player,'snapshot','clear','No practice framings to clear')

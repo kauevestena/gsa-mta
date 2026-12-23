@@ -1,0 +1,322 @@
+{
+  "schema": "hist-01-original-field-office-presentation/0.1.0",
+  "mission_id": "HIST-01",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "scope": "prepared_display_arguments_and_original_cues_not_review_or_settlement",
+  "cues": [
+    {
+      "id": "city.story.facades_brief",
+      "source_line": 1949,
+      "text": {
+        "en-US": "Photograph the full south-facing surface of all 20 façades. Step back or take overlapping photos to cover the edges. Upload your photos and review coverage at the office.",
+        "pt-BR": "Fotografe toda a face sul das 20 fachadas. Afaste-se ou faça fotos sobrepostas para cobrir as bordas. Descarregue as fotos e confira a cobertura no escritório."
+      }
+    },
+    {
+      "id": "city.story.step_back_framing",
+      "source_line": 2243,
+      "text": {
+        "en-US": "Too close to the wall! Step back to the opposite curb (~9 m) and face north so all window cells fit in frame.",
+        "pt-BR": "Perto demais da parede! Afaste-se para a calçada oposta (~9 m) olhando para o norte para enquadrar toda a fachada."
+      }
+    },
+    {
+      "id": "city.story.coverage_status",
+      "source_line": 2246,
+      "text": {
+        "en-US": "Façades: {0}/{1} · Surface coverage: {2}% / 90% · Photos: {3}",
+        "pt-BR": "Fachadas: {0}/{1} · Cobertura: {2}% / 90% · Fotos: {3}"
+      }
+    },
+    {
+      "id": "city.office.collect_surface",
+      "source_line": 1970,
+      "text": {
+        "en-US": "Frame the whole south-facing surface of each target. Use overlapping photos when one frame is too narrow.",
+        "pt-BR": "Enquadre toda a face sul de cada alvo. Faça fotos sobrepostas quando uma só for insuficiente."
+      }
+    },
+    {
+      "id": "city.office.survey_review",
+      "source_line": 1913,
+      "text": {
+        "en-US": "Office review · {0}/{1} required targets · {2}/{3} valid photos",
+        "pt-BR": "Revisão do escritório · {0}/{1} alvos obrigatórios · {2}/{3} fotos válidas"
+      }
+    },
+    {
+      "id": "city.office.surface_coverage",
+      "source_line": 1958,
+      "text": {
+        "en-US": "Surface coverage {0:P0} · required {1:P0}",
+        "pt-BR": "Cobertura da superfície {0:P0} · mínimo {1:P0}"
+      }
+    },
+    {
+      "id": "city.office.incomplete_surfaces",
+      "source_line": 1967,
+      "text": {
+        "en-US": "Surfaces to revisit · {0}",
+        "pt-BR": "Superfícies a revisitar · {0}"
+      }
+    },
+    {
+      "id": "city.office.missing_photo_targets",
+      "source_line": 1883,
+      "text": {
+        "en-US": "Some required targets are missing from the valid uploaded photos. Collect and upload them.",
+        "pt-BR": "Faltam alvos obrigatórios nas fotos válidas já enviadas. Colete e envie as fotos restantes."
+      }
+    },
+    {
+      "id": "city.office.coverage_rework",
+      "source_line": 1961,
+      "text": {
+        "en-US": "Some surfaces are still uncovered. Step back or capture overlapping views of the edges, then upload again.",
+        "pt-BR": "Ainda há superfícies sem cobertura. Afaste-se ou faça fotos sobrepostas das bordas e descarregue novamente."
+      }
+    },
+    {
+      "id": "city.office.invalid_photos",
+      "source_line": 1886,
+      "text": {
+        "en-US": "Too few uploaded photos pass image quality checks. Retake blurred or obstructed shots and upload them.",
+        "pt-BR": "Poucas fotos enviadas passaram no controle de qualidade. Refaça e envie as imagens borradas ou obstruídas."
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "field-ahead-of-protected-review",
+      "field": {
+        "matched": 20,
+        "total": 20,
+        "covered_cells": 72,
+        "total_cells": 80,
+        "pending_photos": 4,
+        "protected_photos": 10
+      },
+      "office": {
+        "matched": 19,
+        "total": 20,
+        "valid_photos": 8,
+        "reviewed_photos": 10,
+        "covered_cells": 71,
+        "total_cells": 80,
+        "incomplete_surfaces": [
+          "facade_04",
+          "facade_13",
+          "facade_20"
+        ],
+        "primary_failure": "cq.failure.all_required_features"
+      },
+      "expected": {
+        "field_args": [
+          20,
+          20,
+          90,
+          14
+        ],
+        "office_args": [
+          19,
+          20,
+          8,
+          10
+        ],
+        "coverage_fraction": [
+          71,
+          80
+        ],
+        "feedback": "city.office.missing_photo_targets"
+      }
+    },
+    {
+      "id": "enough-area-not-enough-valid",
+      "field": {
+        "matched": 20,
+        "total": 20,
+        "covered_cells": 72,
+        "total_cells": 80,
+        "pending_photos": 0,
+        "protected_photos": 13
+      },
+      "office": {
+        "matched": 20,
+        "total": 20,
+        "valid_photos": 9,
+        "reviewed_photos": 13,
+        "covered_cells": 72,
+        "total_cells": 80,
+        "incomplete_surfaces": [],
+        "primary_failure": "cq.failure.valid_image_fraction"
+      },
+      "expected": {
+        "field_args": [
+          20,
+          20,
+          90,
+          13
+        ],
+        "office_args": [
+          20,
+          20,
+          9,
+          13
+        ],
+        "coverage_fraction": [
+          72,
+          80
+        ],
+        "feedback": "city.office.invalid_photos"
+      }
+    },
+    {
+      "id": "area-passes-target-missing",
+      "field": {
+        "matched": 19,
+        "total": 20,
+        "covered_cells": 76,
+        "total_cells": 80,
+        "pending_photos": 0,
+        "protected_photos": 20
+      },
+      "office": {
+        "matched": 19,
+        "total": 20,
+        "valid_photos": 18,
+        "reviewed_photos": 20,
+        "covered_cells": 76,
+        "total_cells": 80,
+        "incomplete_surfaces": [],
+        "primary_failure": "cq.failure.all_required_features"
+      },
+      "expected": {
+        "field_args": [
+          19,
+          20,
+          95,
+          20
+        ],
+        "office_args": [
+          19,
+          20,
+          18,
+          20
+        ],
+        "coverage_fraction": [
+          76,
+          80
+        ],
+        "feedback": "city.office.missing_photo_targets"
+      }
+    },
+    {
+      "id": "field-only-no-office-review",
+      "field": {
+        "matched": 20,
+        "total": 20,
+        "covered_cells": 72,
+        "total_cells": 80,
+        "pending_photos": 20,
+        "protected_photos": 0
+      },
+      "office": null,
+      "expected": {
+        "field_args": [
+          20,
+          20,
+          90,
+          20
+        ],
+        "office_args": null,
+        "coverage_fraction": null,
+        "feedback": null
+      }
+    },
+    {
+      "id": "all-photographic-check-display-only",
+      "field": {
+        "matched": 20,
+        "total": 20,
+        "covered_cells": 80,
+        "total_cells": 80,
+        "pending_photos": 0,
+        "protected_photos": 21
+      },
+      "office": {
+        "matched": 20,
+        "total": 20,
+        "valid_photos": 21,
+        "reviewed_photos": 21,
+        "covered_cells": 80,
+        "total_cells": 80,
+        "incomplete_surfaces": [],
+        "primary_failure": null
+      },
+      "expected": {
+        "field_args": [
+          20,
+          20,
+          100,
+          21
+        ],
+        "office_args": [
+          20,
+          20,
+          21,
+          21
+        ],
+        "coverage_fraction": [
+          80,
+          80
+        ],
+        "feedback": null
+      }
+    },
+    {
+      "id": "required-targets-but-uncovered-cells",
+      "field": {
+        "matched": 20,
+        "total": 20,
+        "covered_cells": 67,
+        "total_cells": 80,
+        "pending_photos": 0,
+        "protected_photos": 20
+      },
+      "office": {
+        "matched": 20,
+        "total": 20,
+        "valid_photos": 20,
+        "reviewed_photos": 20,
+        "covered_cells": 67,
+        "total_cells": 80,
+        "incomplete_surfaces": [
+          "facade_03",
+          "facade_07",
+          "facade_12",
+          "facade_16"
+        ],
+        "primary_failure": "cq.failure.area_coverage"
+      },
+      "expected": {
+        "field_args": [
+          20,
+          20,
+          83,
+          20
+        ],
+        "office_args": [
+          20,
+          20,
+          20,
+          20
+        ],
+        "coverage_fraction": [
+          67,
+          80
+        ],
+        "feedback": "city.office.coverage_rework"
+      }
+    }
+  ]
+}

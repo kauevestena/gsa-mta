@@ -788,6 +788,31 @@ for _, exposure in ipairs(GSA.codec.decode(saved).exposures) do
     assert(exposure.framing_demo_columns == nil and GSA.story_survey.evaluate(exposure).framing_demo_columns == nil)
 end
 
+local rejoined, settled
+do
+-- The original generic recording is only a response to a rejected live
+-- synthetic facade bundle, never a claimed field acquisition or state change.
+local facade_response_file=assert(io.open(resource .. '/../../tests/fixtures/original-campaign-response-voices.json','rb'))
+local facade_responses=GSA.codec.decode(facade_response_file:read('*a'))
+facade_response_file:close()
+local facade_failure='[GSA Story] Inspector Bia: ' .. facade_responses.missions[1].cues[1].text['en-US']
+assert(facade_responses.missions[1].mission_id=='HIST-01' and facade_responses.missions[1].cues[1].kind=='failure')
+local function facadeRejected(person,...)
+    local before,before_writes=#chat,writes
+    local saved=GSA.codec.encode(person.account)
+    commands.gsastorydeliver(person,...)
+    assert(#chat>before+1 and chat[before+1].recipient==person and chat[before+1].message==facade_failure)
+    for i=before+2,#chat do assert(chat[i].recipient==person and chat[i].message~=facade_failure) end
+    assert(writes==before_writes and GSA.codec.encode(person.account)==saved)
+end
+local function facadeNoFailureVoice(person,...)
+    local before=#chat
+    commands.gsastorydeliver(person,...)
+    assert(#chat>before)
+    for i=before+1,#chat do
+        assert(chat[i].recipient==person and chat[i].message~=facade_failure)
+    end
+end
 local returning = {account = surveyor.account, y = 40, z = 5}
 local before_resume_chat = #chat
 commands.gsastory(returning)
@@ -801,7 +826,7 @@ end
 local partial = survey_report()
 assert(#partial.feature_ids == 19 and partial.area_coverage == 0.95 and partial.next_station[1] == 220)
 commands.gsastoryredact(returning)
-commands.gsastorydeliver(returning)
+facadeRejected(returning)
 assert(chat[#chat - 1].recipient == returning and chat[#chat - 1].message:find('Missing facades: facade_20', 1, true))
 assert(chat[#chat].recipient == returning and chat[#chat].message:find(
     'Synthetic facade_20 needs a usable photo: east offset 10.0 m, north offset 0.0 m.', 1, true))
@@ -810,7 +835,7 @@ returning.x = 220
 commands.gsastorycapture(returning)
 local complete = survey_report()
 assert(#complete.feature_ids == 20 and complete.area_coverage == 1 and complete.valid_image_fraction == 21 / 22)
-commands.gsastorydeliver(returning, 'gsastorydeliver', 'privacy approved')
+facadeRejected(returning, 'gsastorydeliver', 'privacy approved')
 assert(chat[#chat].message:find('Some thumbnails are unmasked', 1, true))
 assert(P.restore(returning.account[key]).state == 'active')
 facadeOriginalBrief(returning, 'pt', 'preview')
@@ -818,7 +843,7 @@ facadeOriginalBrief(returning, 'pt', 'preview')
 fail_write = true
 commands.gsastoryredact(returning)
 assert(chat[#chat].message:find('Privacy review save failed', 1, true))
-commands.gsastorydeliver(returning)
+facadeRejected(returning)
 assert(chat[#chat].message:find('Some thumbnails are unmasked', 1, true))
 fail_write = false
 commands.gsastoryredact(returning)
@@ -834,19 +859,19 @@ bundle.images[1].exposure_index = bundle.images[2].exposure_index
 assert(not B.report(survey, bundle).format_valid)
 
 fail_write = true
-commands.gsastorydeliver(returning)
+facadeNoFailureVoice(returning)
 assert(chat[#chat].message:find('Delivery save failed', 1, true))
 assert(P.restore(returning.account[key]).state == 'active')
 facadeOriginalBrief(returning, 'en', 'preview')
 fail_write = false
-local rejoined = {account = returning.account}
-commands.gsastorydeliver(rejoined)
+rejoined = {account = returning.account}
+facadeNoFailureVoice(rejoined)
 assert(chat[#chat].message:find('Delivered HIST-01', 1, true))
-local settled = rejoined.account[key]
+settled = rejoined.account[key]
 local reward = P.view(P.restore(settled))
 assert(reward.story_coords == 400 and reward.story_xp == 100 and reward.story_reputation == 2
     and reward.unlocked[1] == 'HIST-02' and #reward.vehicle_unlocks == 0)
-commands.gsastorydeliver(rejoined)
+facadeNoFailureVoice(rejoined)
 assert(rejoined.account[key] == settled and chat[#chat].message:find('already been delivered', 1, true))
 facadeOriginalBrief(rejoined, 'en', 'complete')
 facadeOriginalBrief({account = rejoined.account}, 'pt', 'complete')
@@ -870,7 +895,7 @@ for index = 1, last - 1 do
         chat[#chat].message)
 end
 commands.gsastoryredact(incomplete_support)
-commands.gsastorydeliver(incomplete_support)
+facadeRejected(incomplete_support)
 assert(chat[#chat].message:find('Synthetic facade_20 needs a usable photo', 1, true))
 incomplete_support.x = 190
 commands.gsastorycapture(incomplete_support)
@@ -879,12 +904,12 @@ local coverage_draft = incomplete_support.account[survey_key]
 local coverage = GSA.story_survey.inspect(GSA.codec.decode(coverage_draft))
 assert(#coverage.feature_ids == 20 and coverage.covered_cells == 17 and coverage.valid_images == 20)
 local before_coverage_rejection = writes
-commands.gsastorydeliver(incomplete_support)
+facadeRejected(incomplete_support)
 assert(chat[#chat - 1].recipient == incomplete_support and chat[#chat - 1].message:find('Cover at least 90%', 1, true))
 assert(chat[#chat].recipient == incomplete_support and chat[#chat].message:find(
     'Synthetic facade_01 is visible but needs full cell support: east offset -190.0 m, north offset 0.0 m.', 1, true))
 incomplete_support.dimension = 2
-commands.gsastorydeliver(incomplete_support)
+facadeNoFailureVoice(incomplete_support)
 assert(chat[#chat].message:find('Return to the interior and dimension', 1, true))
 assert(writes == before_coverage_rejection and incomplete_support.account[survey_key] == coverage_draft
     and P.restore(incomplete_support.account[key]).state == 'active')
@@ -892,9 +917,11 @@ incomplete_support.x, incomplete_support.dimension = 0, 0
 commands.gsastorycapture(incomplete_support)
 commands.gsastoryredact(incomplete_support)
 assert(GSA.story_survey.inspect(GSA.codec.decode(incomplete_support.account[survey_key])).covered_cells == 18)
-commands.gsastorydeliver(incomplete_support)
+facadeNoFailureVoice(incomplete_support)
 assert(P.restore(incomplete_support.account[key]).state == 'completed')
+print('GSA_MTA_HIST01_LIVE_FAILURE_VOICE_PASS 5')
 print('PASS HIST-01 rework: missing IDs before partial support, world guard and recovered 90% coverage')
+end
 
 local practice = {account = {}, x = 30}
 assert(Story.start(practice) == 'started')

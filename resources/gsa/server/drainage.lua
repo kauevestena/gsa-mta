@@ -267,19 +267,46 @@ local function showImageRecovery(player, report, pending_count)
     end
 end
 
-addCommandHandler('gsadraindeliver', function(player, _, language, extra)
+local function recipeName(recipe)
+    return recipe==nil or recipe=='all' or recipe=='prune-rejected'
+end
+
+-- Preview is read-only and never creates an upload or starts settlement.
+addCommandHandler('gsadrainreview',function(player,_,recipe,extra)
+    local survey=activeSurvey(player)
+    if not survey then return end
+    if extra or not recipeName(recipe) then
+        tell(player,'Usage: /gsadrainreview [all|prune-rejected]')
+        return
+    end
+    if not sameWorld(player,survey) then
+        tell(player,'Return to the dimension and interior where you set the route.')
+        return
+    end
+    local review,reason=Custody.review(survey,survey.protection,digest,recipe)
+    if not review then
+        tell(player,reason=='offload_first' and 'Upload your photos at the site anchor before processing. /gsadrainoffload'
+            or 'Protected photos could not be verified. Offload again; field photos are kept.')
+        return
+    end
+    local report=review.report
+    tell(player,string.format('Office %s: %d/%d selected views usable (%.1f%%). %d protected, %d pending. %d/12 reconstructed drains. No delivery or reward.',
+        review.recipe,report.usable_images,report.images,100*report.valid_image_fraction,review.protected_count,review.pending_count,report.feature_count))
+end)
+
+addCommandHandler('gsadraindeliver', function(player, _, language, recipe, extra)
     local survey = activeSurvey(player)
     if not survey then return end
     local lang = language and language:lower() or 'en'
-    if extra or (lang ~= 'en' and lang ~= 'pt') then
-        tell(player, 'Usage: /gsadraindeliver [en|pt]')
+    if extra or not recipeName(recipe) or (lang ~= 'en' and lang ~= 'pt') then
+        tell(player, 'Usage: /gsadraindeliver [en|pt] [all|prune-rejected]')
         return
     end
     if not sameWorld(player, survey) then
         tell(player,'Return to the dimension and interior where you set the route.')
         return
     end
-    local protected, reason = Custody.review(survey,survey.protection,digest)
+    local protected, reason = Custody.review(survey,survey.protection,digest,recipe)
     if not protected then
         if reason == 'offload_first' then
             tell(player,'Upload your photos at the site anchor before processing. /gsadrainoffload')

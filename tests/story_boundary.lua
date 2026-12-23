@@ -981,6 +981,42 @@ assert(writes == before_rain_rejection and crew.account[drainage_survey_key] == 
     and P.restore(crew.account[drainage_key]).state == 'active')
 
 do
+    local copy={x=152,account={[key]=settled,[drainage_key]=crew.account[drainage_key],
+        [drainage_survey_key]=saved_rain_log}}
+    commands.gsadraincapture(copy)
+    local raw=copy.account[drainage_survey_key]
+    local progress=copy.account[drainage_key]
+    local previous=writes
+    commands.gsadrainreview(copy,'gsadrainreview','all')
+    assert(chat[#chat].recipient==copy and chat[#chat].message:find('22/28 selected views usable (78.6%)',1,true))
+    commands.gsadrainreview(copy,'gsadrainreview','prune-rejected')
+    assert(chat[#chat].recipient==copy and chat[#chat].message:find('22/22 selected views usable (100.0%)',1,true)
+        and chat[#chat].message:find('28 protected, 1 pending',1,true))
+    commands.gsadrainreview(copy,'gsadrainreview','all')
+    assert(chat[#chat].message:find('22/28 selected views usable (78.6%)',1,true))
+    assert(writes==previous and copy.account[drainage_survey_key]==raw and copy.account[drainage_key]==progress)
+    local unmasked=GSA.codec.decode(raw); unmasked.redacted_through=0
+    copy.account[drainage_survey_key]=GSA.codec.encode(unmasked)
+    commands.gsadraindeliver(copy,'gsadraindeliver','en','prune-rejected')
+    assert(chat[#chat].message:find('Review the current thumbnails',1,true))
+    assert(writes==previous and copy.account[drainage_key]==progress)
+    copy.account[drainage_survey_key]=raw
+    fail_write=true
+    commands.gsadraindeliver(copy,'gsadraindeliver','en','prune-rejected')
+    assert(chat[#chat].message:find('Delivery save failed',1,true) and copy.account[drainage_key]==progress)
+    fail_write=false
+    commands.gsadraindeliver(copy,'gsadraindeliver','en','prune-rejected')
+    assert(chat[#chat].message:find('HIST-03 unlocked',1,true))
+    local save=copy.account[drainage_key]
+    assert(P.view(P.restore(save)).story_coords==400 and copy.account[drainage_survey_key]==raw)
+    commands.gsadraindeliver(copy,'gsadraindeliver','en','prune-rejected')
+    assert(copy.account[drainage_key]==save and copy.account[drainage_survey_key]==raw)
+    assert(crew.account[drainage_survey_key]==saved_rain_log and P.restore(crew.account[drainage_key]).state=='active')
+end
+print('GSA_MTA_HIST02_STORY_REVIEW_RECIPE_PASS 22 28')
+
+
+do
     -- Same route and image rejection, with only dry motion blur.
     local dry = GSA.codec.decode(saved_rain_log)
     dry.variant, dry.weather_model, dry.protection = 'calm', nil, nil

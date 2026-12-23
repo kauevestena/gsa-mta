@@ -355,6 +355,10 @@ jobs:
         run: |
           echo "79bac86a34349b3ff818d906ed63d7a129265e871f282d384dd212f28ef16ac4  tests/fixtures/proc-fachadas-offers.json" | sha256sum --check
           ${{ matrix.lua }} tests/optional_facade_worksheet.lua
+      - name: Check original optional Serra utility worksheet
+        run: |
+          echo "b47a8dde82199cbb78311d638146e640871c6793c3c7815ba6315255c73307fb  tests/fixtures/proc-energia-offers.json" | sha256sum --check
+          ${{ matrix.lua }} tests/serra_utility_worksheet.lua
       - run: >-
           ${{ matrix.lua }} tests/park_sprint_replay.lua resources/gsa
           shared-park-sprint-replay/fixtures/park-sprint-replay/0.1.0/cases.json

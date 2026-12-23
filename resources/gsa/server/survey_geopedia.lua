@@ -661,6 +661,18 @@ local text = {
             "São Datum e sua história são fictícios; o sistema local não possui código EPSG. A rede não é uma reconstrução histórica de um levantamento real.",
             "Ler este verbete não registra uma visita nem certifica o marco como ponto de controle."},
     },
+    sepia = {
+        en = {'Daguerreotype Sepia Filter',
+            'In the original São Datum tablet, Sepia starts off and is independent of retro dithering.',
+            'Sepia changes the screen only, not saved photos, quality checks, privacy masks or exports.',
+            'Turn both switches off to restore the unfiltered screen. No medal, contract or purchase is required.',
+            'Reference only. Does not change this client’s display or unlock City Point View.'},
+        pt = {'Filtro Sépia Daguerreótipo',
+            'No tablet original de São Datum, o filtro começa desligado e é independente do pontilhado retrô.',
+            'O sépia muda só a tela, não as fotos salvas, o CQ, as máscaras de privacidade ou as exportações.',
+            'Desligue os dois filtros para restaurar a tela sem efeito. Não exige medalha, contrato nem compra.',
+            'Apenas referência. Não muda a tela deste cliente nem libera a cidade em nuvem de pontos.'},
+    },
     parkphoto = {
         en = {'Central park calm photo survey',
             'An insurer commissions this optional photography job in Old Center. It is not Gimbalina’s sprint or a parking offer.',
@@ -806,7 +818,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note|coverage-note|checks-note|territory-meter')
         tell(player, 'Original references: timing-note|mentors|radio-original|dmi-zupt|drift|navigation-map|dispatch-phone|lidar-occlusion|lidar-returns|lidar-preview|gnss-base|dgnss-sky [en|pt]')
         tell(player, 'Mount and navigation references: rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note|navigation-start [en|pt]')
-        tell(player, 'Original localized station subtitles: radio-geodesy-short|radio-multipath|radio-carrier [en|pt]; park photo survey: parkphoto [en|pt]')
+        tell(player, 'Original localized station subtitles: radio-geodesy-short|radio-multipath|radio-carrier [en|pt]; park photo survey: parkphoto [en|pt]; display: sepia [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']
@@ -829,7 +841,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_parallax(player, lines)
     elseif key == 'relative' then
         show_relative(player, lines, selected == 'pt')
-    elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'parkphoto' or key == 'marks' or key == 'waterfront'
+    elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'parkphoto' or key == 'sepia' or key == 'marks' or key == 'waterfront'
             or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'navigation-map' or key == 'navigation-start' or key == 'dispatch-phone'
             or key == 'lidar-occlusion' or key == 'lidar-preview' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' or key == 'exposure' or key == 'frame-height-note' or key == 'overlap-note' or key == 'coverage-note' or key == 'checks-note' or key == 'territory-meter' or key == 'dgnss-sky'
             or key == 'radio-geodesy-short' or key == 'radio-multipath' or key == 'radio-carrier' or key == 'workshop-voices' or key == 'field-dispatch' then

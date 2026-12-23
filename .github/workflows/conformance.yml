@@ -333,9 +333,10 @@ jobs:
           echo "13c1829e46f9e030228b9979875fb61482efcf7b2847cb5404d7c8f285e3f41e  tests/fixtures/original-navigation-initialization.json" | sha256sum --check
           echo "fabe298c3a347594a7bb00a783ecf379076f11dcb4a75ec9d34d10b7e563a91f  tests/fixtures/sao-datum-faction-catalog.json" | sha256sum --check
           echo "a25565bfff0ebb7d88bdf4af8f344cdf56183c34ffe58e0ba514b49c0438e9b1  tests/fixtures/proc-parque-offers.json" | sha256sum --check
+          echo "13d9683f1ea1816cba4d3368d90d9c244c4d05551b89c769754e61efd14966a6  tests/fixtures/daguerreotype.json" | sha256sum --check
           ${{ matrix.lua }} tests/survey_geopedia_command.lua resources/gsa \
             shared-lore/specs/geopedia-survey-reference.md story-image-results.json shared-lore/specs/gameplay.md \
-            shared-park-sprint/specs/gimbalina-park-sprint.md
+            shared-park-sprint/specs/gimbalina-park-sprint.md tests/fixtures/daguerreotype.json
       - run: >-
           ${{ matrix.lua }} tests/park_sprint_replay.lua resources/gsa
           shared-park-sprint-replay/fixtures/park-sprint-replay/0.1.0/cases.json

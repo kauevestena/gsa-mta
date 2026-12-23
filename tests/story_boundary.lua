@@ -1452,12 +1452,31 @@ for pass = 1, 2 do
             assert(chat[#chat].message:find('already protected',1,true) and writes==before)
             local before_chat=#chat
             commands.gsasidewalkdeliver(rider)
-            assert(#chat == before_chat + 3 and chat[before_chat+1].recipient==rider
+            assert(#chat == before_chat + 4 and chat[before_chat+1].recipient==rider
                 and chat[before_chat+1].message=="[GSA Story] Inspector Bia: QC audit rejected the HIST-03 batch; check RMSE, coverage, or privacy redaction before resubmitting."
+                and chat[before_chat+2].recipient==rider
+                and chat[before_chat+2].message:find('Capture both passes', 1, true)
                 and chat[#chat - 1].recipient == rider
-                and chat[#chat - 1].message:find('Capture both passes', 1, true)
+                and chat[#chat - 1].message=="[GSA Story] Engineer Arnaldo: Rework HIST-03: keep prior custody intact and recapture only the gapped segments."
                 and chat[#chat].recipient == rider
                 and chat[#chat].message:find('Sidewalk segment 01 pass 2: east offset 10.0 m, north offset 1.0 m. /gsasidewalkcapture', 1, true))
+            do
+                local review=GSA.sidewalk_story_custody.review
+                GSA.sidewalk_story_custody.review=function(...)
+                    local protected,reason=review(...)
+                    assert(protected and protected.pending_count==0)
+                    protected.pending_count=1
+                    return protected,reason
+                end
+                local first=#chat
+                commands.gsasidewalkdeliver(rider)
+                GSA.sidewalk_story_custody.review=review
+                assert(#chat>first)
+                for i=first+1,#chat do
+                    assert(chat[i].recipient==rider and not chat[i].message:find('Rework HIST-03',1,true))
+                end
+                assert(writes==before and rider.account[sidewalk_key]==saved)
+            end
             survey_bike.dimension = 1
             before_chat = #chat
             commands.gsasidewalkdeliver(rider)
@@ -1527,6 +1546,7 @@ originalSidewalkBrief(returned, 'en', 'completed')
 originalSidewalkBrief(returned, 'pt', 'completed')
 print('GSA_MTA_HIST03_ORIGINAL_VOICES_PASS 10')
 print('GSA_MTA_SIDEWALK_LIVE_FAILURE_VOICE_PASS')
+print('GSA_MTA_SIDEWALK_LIVE_REWORK_VOICE_PASS')
 commands.gsasidewalkmeasure(returned, 'gsasidewalkmeasure', '1')
 assert(chat[#chat].recipient == returned and chat[#chat].message:find('has already been delivered', 1, true))
 commands.gsasidewalkdeliver(returned)

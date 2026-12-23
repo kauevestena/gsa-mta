@@ -1,0 +1,18 @@
+{
+  "version": "0.1.0",
+  "mission": "HIST-04",
+  "scope": "original_localized_briefing_only",
+  "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "locales": {
+    "en-US": {
+      "source": "game/localization/en_US.po",
+      "title": "Avenue Traffic Signs",
+      "summary": "Inventory 12 avenue traffic signs by scooter using local control targets; closes Act 1 and unlocks the car, Port, and Waterfront."
+    },
+    "pt-BR": {
+      "source": "game/localization/pt_BR.po",
+      "title": "Placas da Avenida",
+      "summary": "Inventariar 12 placas da avenida de motoneta usando controle local; conclui o Ato 1 e libera carro, Porto e Orla."
+    }
+  }
+}

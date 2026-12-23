@@ -717,9 +717,22 @@ local serra_original_summary = {
         notice = "Apenas referência original. O HIST-09 ainda não é jogável no MTA.",
     },
 }
+local signs_original_summary = {
+    en = {
+        title = "Avenue Traffic Signs",
+        summary = "Inventory 12 avenue traffic signs by scooter using local control targets; closes Act 1 and unlocks the car, Port, and Waterfront.",
+        notice = "Original briefing only. Reading does not accept the job, unlock car purchase or grant sector access.",
+    },
+    pt = {
+        title = "Placas da Avenida",
+        summary = "Inventariar 12 placas da avenida de motoneta usando controle local; conclui o Ato 1 e libera carro, Porto e Orla.",
+        notice = "Apenas briefing original. A leitura não aceita o trabalho, não libera a compra do carro nem concede acesso aos setores.",
+    },
+}
+
 local read_only_summaries = {
     ["HIST-01"] = facade_original_summary, ["HIST-02"] = drainage_original_summary, ["HIST-03"] = sidewalk_original_brief,
-    ["HIST-09"] = serra_original_summary,
+    ["HIST-04"] = signs_original_summary, ["HIST-09"] = serra_original_summary,
 }
 
 local read_only_briefings = {["HIST-05"] = bus_original_brief, ["HIST-10"] = works_original_brief, ["HIST-11"] = final_original_brief}

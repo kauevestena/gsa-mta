@@ -1,0 +1,78 @@
+{
+  "version": "0.1.0",
+  "scope": "fictional_faction_catalog_only",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "locale_paths": {
+      "en-US": "game/localization/en_US.po",
+      "pt-BR": "game/localization/pt_BR.po"
+    },
+    "name_lines": [
+      659,
+      686
+    ],
+    "permissions_path": "specs/features/F16-faccoes/spec.md"
+  },
+  "factions": [
+    {
+      "id": "marco_torto",
+      "name": {
+        "en-US": "Crooked Benchmark Syndicate",
+        "pt-BR": "Sindicato do Marco Torto"
+      },
+      "role": {
+        "en-US": "Disputes cadastral boundaries by moving survey marks.",
+        "pt-BR": "Disputa divisas cadastrais deslocando marcos de levantamento."
+      }
+    },
+    {
+      "id": "cimento",
+      "name": {
+        "en-US": "Cement Cartel",
+        "pt-BR": "Cartel do Cimento"
+      },
+      "role": {
+        "en-US": "Tries to keep clandestine construction out of official surveys.",
+        "pt-BR": "Tenta manter obras clandestinas fora dos levantamentos oficiais."
+      }
+    },
+    {
+      "id": "mapa_velho",
+      "name": {
+        "en-US": "Old Map Mob",
+        "pt-BR": "Máfia do Mapa Velho"
+      },
+      "role": {
+        "en-US": "Defends the outdated paper parcel maps from 1974.",
+        "pt-BR": "Defende as plantas cadastrais em papel de 1974, hoje desatualizadas."
+      }
+    },
+    {
+      "id": "terra_plana",
+      "name": {
+        "en-US": "Flat Earth Society",
+        "pt-BR": "Sociedade da Terra Plana"
+      },
+      "role": {
+        "en-US": "Interferes with navigation observations and survey imagery.",
+        "pt-BR": "Interfere em observações de navegação e nas imagens de levantamento."
+      }
+    },
+    {
+      "id": "mapafacil",
+      "name": {
+        "en-US": "EasyMap Inc.",
+        "pt-BR": "MapaFácil S/A"
+      },
+      "role": {
+        "en-US": "A rival contractor that competes for mapping jobs.",
+        "pt-BR": "Empresa concorrente que disputa contratos de mapeamento."
+      }
+    }
+  ],
+  "neighborhood_permission": {
+    "id": "neighborhood_association",
+    "faction": false,
+    "scope": "applicable_contract_and_territory"
+  }
+}

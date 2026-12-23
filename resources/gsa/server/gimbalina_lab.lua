@@ -9,11 +9,13 @@ local words={
     en={banner='Gimbalina recovery lab: practice time moves only when you use wait or rest. No real corn, camera or campaign changes.',
         state='Stress %s/100 · corn cooldown %s s · max-stress hold %s s · %s · safe retreats %d.',
         here='present',away='retreated unharmed',corn='Practice corn accepted.',denied='Corn unavailable in this state.',
+        cluck='Original script (reference only): Gimbalina: Steady cluck! Gimbalina stabilized the gimbal and settled optical jitter.',
         office='Practice Office return. Earlier observations and real progress are untouched.',stop='Practice discarded.',
         delta='Use a positive duration in seconds, up to 120 (at most three decimal places).'},
     pt={banner='Laboratório de recuperação: o tempo simulado só avança com wait ou rest. Não muda milho, câmera nem campanha reais.',
         state='Estresse %s/100 · espera do milho %s s · tempo no máximo %s s · %s · afastamentos seguros %d.',
         here='presente',away='afastou-se ilesa',corn='Milho simulado aceito.',denied='Milho indisponível nesse estado.',
+        cluck='Roteiro original (apenas referência): Gimbalina: Cocoricó estável! Gimbalina alinhou o cardã e zerou o tremor da câmera.',
         office='Retorno simulado ao Escritório. Observações e progresso reais permanecem intactos.',stop='Exercício descartado.',
         delta='Informe um tempo positivo em segundos, até 120 (no máximo três casas decimais).'}
 }
@@ -62,7 +64,11 @@ addCommandHandler('gsagimbalinalab',function(p,_,action,arg,extra)
     local next_state,problem,fed=Recovery.apply(session.state,event)
     if not next_state then return tell(p,usage) end
     session.state=next_state
-    if action=='corn' then tell(p,fed and text.corn or text.denied)
+    if action=='corn' then
+        tell(p,fed and text.corn or text.denied)
+        -- The shared subtitle is an explicitly labeled original quote, not
+        -- a camera measurement. Display only after an accepted practice feed.
+        if fed then tell(p,text.cluck) end
     elseif action=='office' then tell(p,text.office) end
     return show(p,session)
 end)

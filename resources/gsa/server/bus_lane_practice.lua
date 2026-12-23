@@ -9,6 +9,8 @@ local cmd='gsabuslane'
 -- then out along Waterfront. This is an optional training itinerary.
 local guide_stations={'port-03','port-02','port-01','corner','waterfront-01','waterfront-02','waterfront-03'}
 local guide_radius_m=4
+-- Bounded temporary training history only, not the original physical buffer.
+local practice_sweep_limit=24
 
 local function tell(player,message) outputChatBox('[GSA Bus Lane] '..message,player,180,230,255) end
 local function finite(n) return type(n)=='number' and n==n and math.abs(n)<math.huge end
@@ -251,6 +253,60 @@ local function quality_preview(player,motion,sec,label)
             scope.valid_face_count,#scope.fraction_face_ids,#scope.full_selected_sweep_ids))
     end
     tell(player,'Prepared lighting and clear-scene geometry only. No observed obstructions, images, privacy, delivery or campaign credit.')
+    return observation
+end
+
+-- A deliberately temporary log of reference sweeps, driven by distinct
+-- player-requested modeled shutter events. Retakes remain distinct IDs,
+-- and even failed or non-stop faces stay in the selected sweep.
+local function review_sweeps(player,plan,action)
+    if action=='clear' then
+        plan.practice_sweeps=nil
+        tell(player,'Temporary sweep log cleared; modeled lane, marker and remembered framing unchanged.')
+        return
+    elseif action~=nil then
+        tell(player,'Use review or review clear.'); return
+    end
+    local sweeps=plan.practice_sweeps or {}
+    if #sweeps==0 then tell(player,'No temporary modeled sweeps. Use record clean, glare or blocked inside the open lane.'); return end
+    local selected,seen,usable={},{},{}
+    for _,sweep in ipairs(sweeps) do
+        for _,face in ipairs(sweep.observation.faces) do
+            selected[#selected+1]=sweep.id..'/'..face.sensor_id
+            for _,feature in ipairs(face.features) do
+                seen[feature.target_id]=true
+                if face.technical_quality.passed then usable[feature.target_id]=true end
+            end
+        end
+    end
+    local review=GSA.bus_inventory.scope_reference(sweeps,selected)
+    if not review then tell(player,'Temporary sweep evidence unavailable.'); return end
+    tell(player,string.format('Temporary log: %d/%d sweeps, %d unique selected faces. %d/%d stop-bearing faces technically valid (%.2f%%).',
+        #sweeps,practice_sweep_limit,#review.full_selected_sweep_ids,review.valid_face_count,
+        #review.fraction_face_ids,100*review.valid_image_fraction))
+    local total,good,missing=0,0,{}
+    for _,id in ipairs(GSA.bus_lane.required_stop_ids()) do
+        if seen[id] then total=total+1 end
+        if usable[id] then good=good+1
+        else missing[#missing+1]=id:gsub('^bus_stop_',''):gsub('_','-') end
+    end
+    tell(player,string.format('Modeled signs seen: %d/6; seen in technically valid faces: %d/6.',total,good))
+    if #missing>0 then tell(player,'Revisit for a technically valid face: '..table.concat(missing,', ')..'.') end
+    tell(player,'Intermediate fraction only: '..(review.valid_image_fraction_passed and '90% threshold passes' or '90% threshold does not pass')..
+        '. No reconstructed positions, check RMSE, privacy, format, mission approval or credit.')
+end
+
+local function record_sweep(player,plan,motion,sec,label)
+    local sweeps=plan.practice_sweeps or {}
+    if #sweeps>=practice_sweep_limit then
+        tell(player,'Temporary practice log is full (24 sweeps). Review or review clear; this is not vehicle storage.')
+        return
+    end
+    local observation=quality_preview(player,motion,sec,label)
+    if not observation then return end
+    sweeps[#sweeps+1]={id='practice-'..(#sweeps+1),observation=observation}
+    plan.practice_sweeps=sweeps
+    tell(player,string.format('Temporary modeled sweep %d/%d remembered. Use review. No images or vehicle storage.',#sweeps,practice_sweep_limit))
 end
 
 local function show_framing(player,labels)
@@ -339,9 +395,9 @@ addCommandHandler(cmd,function(player,_,action,label)
         tell(player,'Modeled lane cleared.')
         return
     end
-    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy' and action~='stops' and action~='waypoint' and action~='marker' and action~='guide' and action~='preview' and action~='quality' and action~='snapshot' and action~='readiness') then
+    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy' and action~='stops' and action~='waypoint' and action~='marker' and action~='guide' and action~='preview' and action~='quality' and action~='record' and action~='review' and action~='snapshot' and action~='readiness') then
         tell(player,'In your owned survey wagon on a clear, level outdoor site, use /'..cmd..' start.')
-        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint, marker, guide, preview, quality, snapshot, readiness, layout, deadline or cancel. No campaign credit.')
+        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint, marker, guide, preview, quality, record, review, snapshot, readiness, layout, deadline or cancel. No campaign credit.')
         return
     end
     local vehicle=is_driver(player)
@@ -375,6 +431,7 @@ addCommandHandler(cmd,function(player,_,action,label)
         tell(player,'This modeled lane belongs to the original wagon and dimension. Cancel to set another.')
         return
     end
+    if action=='review' then review_sweeps(player,plan,label); return end
     if action=='readiness' then capture_readiness(player,plan,vehicle,label); return end
     if action=='signals' then
         tell(player,'Signal examples only: modeled sky, not your current fix or campaign progress.')
@@ -463,7 +520,7 @@ addCommandHandler(cmd,function(player,_,action,label)
         tell(player,'Use /'..cmd..' snapshot to remember this framing, snapshot last to review it, snapshot compare, snapshot second then snapshot pair, or snapshot clear.')
         return
     end
-    if action=='preview' or action=='snapshot' or action=='quality' then
+    if action=='preview' or action=='snapshot' or action=='quality' or action=='record' then
         local hour,minute=getTime()
         local world=position(vehicle)
         local view=A.read(plan.frame,world,hour,minute)
@@ -474,6 +531,7 @@ addCommandHandler(cmd,function(player,_,action,label)
         local motion=M.read(plan.frame,getElementMatrix(vehicle,false),{getElementVelocity(vehicle)},sec)
         if not motion then tell(player,'The vehicle pose or motion could not be read.'); return end
         if action=='quality' then quality_preview(player,motion,sec,label); return end
+        if action=='record' then record_sweep(player,plan,motion,sec,label); return end
         local labels,_,rays=GSA.bus_reference_sweep.preview_clear_reference(motion,sec,action=='snapshot')
         if not labels then tell(player,'The reference panorama could not be projected.'); return end
         if compare then

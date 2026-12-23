@@ -19,6 +19,7 @@
     <script src="core/story_bundle.lua" type="server" />
     <script src="core/bus_lane.lua" type="server" />
     <script src="core/bus_capture_readiness.lua" type="server" />
+    <script src="core/bus_sweep_outcomes.lua" type="server" />
     <script src="core/bus_lane_adapter.lua" type="server" />
     <script src="core/bus_wagon_motion.lua" type="server" />
     <script src="core/bus_reference_sweep.lua" type="server" />

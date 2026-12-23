@@ -443,6 +443,10 @@ jobs:
         run: |
           echo "ae153da00da417d4e0ae781545f6b3ded98adae0154b9e98402c8a616111ec95  tests/fixtures/hist-05-capture-readiness.json" | sha256sum --check
           ${{ matrix.lua }} tests/bus_capture_readiness.lua
+      - name: Original bus per-face sweep outcomes
+        run: |
+          echo "81687c6552cca1bc0a654cc7741e4ecd1d444509bb7fd7814df73812c0305cf6  tests/fixtures/hist-05-original-sweep-outcomes.json" | sha256sum --check
+          ${{ matrix.lua }} tests/bus_sweep_outcomes.lua
       - run: >-
           ${{ matrix.lua }} tests/bus_original_layout.lua resources/gsa
           shared-bus-original-layout/fixtures/hist-05-original-layout/0.1.0/layout.json

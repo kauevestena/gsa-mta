@@ -1,0 +1,469 @@
+{
+  "schema": "hist-05-original-sweep-outcomes/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "scope": "normal original scheduler outcomes after a successful preflight, synthetic inputs and no real evidence",
+  "physics_ticks_per_second": 60,
+  "panoramic_rate_hz": 2,
+  "max_pending_per_face": 1,
+  "storage_units_per_captured_face": 1,
+  "face_order": [
+    "front",
+    "right",
+    "back",
+    "left",
+    "up",
+    "down"
+  ],
+  "required_stop_ids": [
+    "bus_stop_port_01",
+    "bus_stop_port_02",
+    "bus_stop_port_03",
+    "bus_stop_waterfront_01",
+    "bus_stop_waterfront_02",
+    "bus_stop_waterfront_03"
+  ],
+  "cases": [
+    {
+      "id": "off_cadence",
+      "tick": 29,
+      "attempts": {
+        "front": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 0,
+          "quality_passed": true,
+          "feature_ids": [
+            "bus_stop_port_01",
+            "other_target"
+          ]
+        },
+        "right": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 0,
+          "quality_passed": true,
+          "feature_ids": [
+            "bus_stop_port_01",
+            "bus_stop_port_02"
+          ]
+        },
+        "back": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 0,
+          "quality_passed": false,
+          "feature_ids": [
+            "bus_stop_port_03"
+          ]
+        },
+        "left": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 0,
+          "quality_passed": true,
+          "feature_ids": [
+            "bus_stop_waterfront_01"
+          ]
+        },
+        "up": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 0,
+          "quality_passed": false,
+          "feature_ids": [
+            "bus_stop_waterfront_02"
+          ]
+        },
+        "down": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 0,
+          "quality_passed": false,
+          "feature_ids": []
+        }
+      },
+      "expected": {
+        "captured_face_ids": [],
+        "quality_passed_face_ids": [],
+        "reject_reasons": {
+          "front": "off_cadence",
+          "right": "off_cadence",
+          "back": "off_cadence",
+          "left": "off_cadence",
+          "up": "off_cadence",
+          "down": "off_cadence"
+        },
+        "storage_units_used": 0,
+        "saturated_dropped_count": 0,
+        "visible_feature_ids": [],
+        "required_stop_count": 0,
+        "shutter": false
+      }
+    },
+    {
+      "id": "eligible_tick_mixed_quality",
+      "tick": 30,
+      "attempts": {
+        "front": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 0,
+          "quality_passed": true,
+          "feature_ids": [
+            "bus_stop_port_01",
+            "other_target"
+          ]
+        },
+        "right": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 0,
+          "quality_passed": true,
+          "feature_ids": [
+            "bus_stop_port_01",
+            "bus_stop_port_02"
+          ]
+        },
+        "back": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 0,
+          "quality_passed": false,
+          "feature_ids": [
+            "bus_stop_port_03"
+          ]
+        },
+        "left": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 0,
+          "quality_passed": true,
+          "feature_ids": [
+            "bus_stop_waterfront_01"
+          ]
+        },
+        "up": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 0,
+          "quality_passed": false,
+          "feature_ids": [
+            "bus_stop_waterfront_02"
+          ]
+        },
+        "down": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 0,
+          "quality_passed": false,
+          "feature_ids": []
+        }
+      },
+      "expected": {
+        "captured_face_ids": [
+          "front",
+          "right",
+          "back",
+          "left",
+          "up",
+          "down"
+        ],
+        "quality_passed_face_ids": [
+          "front",
+          "right",
+          "left"
+        ],
+        "reject_reasons": {},
+        "storage_units_used": 6,
+        "saturated_dropped_count": 0,
+        "visible_feature_ids": [
+          "bus_stop_port_01",
+          "bus_stop_port_02",
+          "bus_stop_waterfront_01",
+          "other_target"
+        ],
+        "required_stop_count": 3,
+        "shutter": true
+      }
+    },
+    {
+      "id": "partial_queue_and_sequence",
+      "tick": 60,
+      "attempts": {
+        "front": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 0,
+          "quality_passed": true,
+          "feature_ids": [
+            "bus_stop_port_03"
+          ]
+        },
+        "right": {
+          "sequence_exhausted": true,
+          "pending_queue_count": 0
+        },
+        "back": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 1
+        },
+        "left": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 0,
+          "quality_passed": false,
+          "feature_ids": [
+            "bus_stop_waterfront_02"
+          ]
+        },
+        "up": {
+          "sequence_exhausted": true,
+          "pending_queue_count": 1
+        },
+        "down": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 0,
+          "quality_passed": true,
+          "feature_ids": [
+            "bus_stop_port_03"
+          ]
+        }
+      },
+      "expected": {
+        "captured_face_ids": [
+          "front",
+          "left",
+          "down"
+        ],
+        "quality_passed_face_ids": [
+          "front",
+          "down"
+        ],
+        "reject_reasons": {
+          "right": "sensor_sequence_exhausted",
+          "back": "sensor_queue_saturated",
+          "up": "sensor_sequence_exhausted"
+        },
+        "storage_units_used": 3,
+        "saturated_dropped_count": 1,
+        "visible_feature_ids": [
+          "bus_stop_port_03"
+        ],
+        "required_stop_count": 1,
+        "shutter": true
+      }
+    },
+    {
+      "id": "no_faces_accepted",
+      "tick": 90,
+      "attempts": {
+        "front": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 1
+        },
+        "right": {
+          "sequence_exhausted": true,
+          "pending_queue_count": 0
+        },
+        "back": {
+          "sequence_exhausted": true,
+          "pending_queue_count": 1
+        },
+        "left": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 1
+        },
+        "up": {
+          "sequence_exhausted": true,
+          "pending_queue_count": 0
+        },
+        "down": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 1
+        }
+      },
+      "expected": {
+        "captured_face_ids": [],
+        "quality_passed_face_ids": [],
+        "reject_reasons": {
+          "front": "sensor_queue_saturated",
+          "right": "sensor_sequence_exhausted",
+          "back": "sensor_sequence_exhausted",
+          "left": "sensor_queue_saturated",
+          "up": "sensor_sequence_exhausted",
+          "down": "sensor_queue_saturated"
+        },
+        "storage_units_used": 0,
+        "saturated_dropped_count": 3,
+        "visible_feature_ids": [],
+        "required_stop_count": 0,
+        "shutter": false
+      }
+    },
+    {
+      "id": "all_captured_but_all_quality_rejected",
+      "tick": 120,
+      "attempts": {
+        "front": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 0,
+          "quality_passed": false,
+          "feature_ids": [
+            "bus_stop_port_01"
+          ]
+        },
+        "right": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 0,
+          "quality_passed": false,
+          "feature_ids": [
+            "bus_stop_port_02"
+          ]
+        },
+        "back": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 0,
+          "quality_passed": false,
+          "feature_ids": [
+            "bus_stop_port_03"
+          ]
+        },
+        "left": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 0,
+          "quality_passed": false,
+          "feature_ids": [
+            "bus_stop_waterfront_01"
+          ]
+        },
+        "up": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 0,
+          "quality_passed": false,
+          "feature_ids": [
+            "bus_stop_waterfront_02"
+          ]
+        },
+        "down": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 0,
+          "quality_passed": false,
+          "feature_ids": [
+            "bus_stop_waterfront_03"
+          ]
+        }
+      },
+      "expected": {
+        "captured_face_ids": [
+          "front",
+          "right",
+          "back",
+          "left",
+          "up",
+          "down"
+        ],
+        "quality_passed_face_ids": [],
+        "reject_reasons": {},
+        "storage_units_used": 6,
+        "saturated_dropped_count": 0,
+        "visible_feature_ids": [],
+        "required_stop_count": 0,
+        "shutter": true
+      }
+    },
+    {
+      "id": "off_cadence_precedes_sequence_and_queue",
+      "tick": 31,
+      "attempts": {
+        "front": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 1
+        },
+        "right": {
+          "sequence_exhausted": true,
+          "pending_queue_count": 0
+        },
+        "back": {
+          "sequence_exhausted": true,
+          "pending_queue_count": 1
+        },
+        "left": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 1
+        },
+        "up": {
+          "sequence_exhausted": true,
+          "pending_queue_count": 0
+        },
+        "down": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 1
+        }
+      },
+      "expected": {
+        "captured_face_ids": [],
+        "quality_passed_face_ids": [],
+        "reject_reasons": {
+          "front": "off_cadence",
+          "right": "off_cadence",
+          "back": "off_cadence",
+          "left": "off_cadence",
+          "up": "off_cadence",
+          "down": "off_cadence"
+        },
+        "storage_units_used": 0,
+        "saturated_dropped_count": 0,
+        "visible_feature_ids": [],
+        "required_stop_count": 0,
+        "shutter": false
+      }
+    },
+    {
+      "id": "tick_zero_is_eligible",
+      "tick": 0,
+      "attempts": {
+        "front": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 0,
+          "quality_passed": true,
+          "feature_ids": [
+            "bus_stop_waterfront_03"
+          ]
+        },
+        "right": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 0,
+          "quality_passed": true,
+          "feature_ids": [
+            "bus_stop_waterfront_03"
+          ]
+        },
+        "back": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 1
+        },
+        "left": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 1
+        },
+        "up": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 1
+        },
+        "down": {
+          "sequence_exhausted": false,
+          "pending_queue_count": 1
+        }
+      },
+      "expected": {
+        "captured_face_ids": [
+          "front",
+          "right"
+        ],
+        "quality_passed_face_ids": [
+          "front",
+          "right"
+        ],
+        "reject_reasons": {
+          "back": "sensor_queue_saturated",
+          "left": "sensor_queue_saturated",
+          "up": "sensor_queue_saturated",
+          "down": "sensor_queue_saturated"
+        },
+        "storage_units_used": 2,
+        "saturated_dropped_count": 4,
+        "visible_feature_ids": [
+          "bus_stop_waterfront_03"
+        ],
+        "required_stop_count": 1,
+        "shutter": true
+      }
+    }
+  ]
+}

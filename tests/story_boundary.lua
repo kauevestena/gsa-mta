@@ -49,6 +49,46 @@ dofile(resource .. '/server/story_shop.lua')
 local Story, P = GSA.story, GSA.progression
 local drainage_key = 'gsa.story.hist02.v1'
 
+-- The same authored recording preview is accessible without any campaign read or write.
+do
+    local before_chat, old_writes=chat,writes
+    chat={}
+    local f=assert(io.open(resource..'/../../tests/fixtures/original-campaign-response-voices.json','rb'))
+    local fixture=GSA.codec.decode(f:read('*a')); f:close()
+    assert(fixture.scope=='original_recording_cues_not_live_failure_or_variant_state'
+        and fixture.source.original_revision=='bb4b6fc15fde66c893e6b1059a47b3425388e0f4'
+        and #fixture.missions==11)
+    local speakers={inspetora_bia={en='Inspector Bia',pt='Inspetora Bia'},
+        eng_arnaldo={en='Engineer Arnaldo',pt='Engenheiro Arnaldo'},dona_clara={en='Dona Clara',pt='Dona Clara'}}
+    local old_get,old_account=getAccountData,getPlayerAccount
+    getAccountData=function() error('preview must not read campaign') end
+    getPlayerAccount=function() error('preview must not access account') end
+    for _,person in ipairs({player,guest}) do
+        for _,row in ipairs(fixture.missions) do
+            for _,cue in ipairs(row.cues) do
+                for _,lang in ipairs({'en','pt'}) do
+                    local before=#chat
+                    commands.gsastorycue(person,'gsastorycue',row.mission_id,cue.kind,lang)
+                    assert(#chat==before+2 and chat[before+1].recipient==person and chat[before+2].recipient==person)
+                    assert(chat[before+1].message:find(lang=='en' and 'not the current mission state' or 'não é o estado atual',1,true))
+                    local expected='[GSA Story] '..speakers[cue.speaker_id][lang]..': '..cue.text[lang=='en' and 'en-US' or 'pt-BR']
+                    assert(chat[before+2].message==expected and #expected<200)
+                end
+            end
+        end
+    end
+    commands.gsastorycue(player,'gsastorycue','HIST-12','failure','en')
+    assert(chat[#chat].message:find('Use /gsastorycue',1,true))
+    commands.gsastorycue(player,'gsastorycue','HIST-01','failure','en','extra')
+    assert(chat[#chat].message:find('Use /gsastorycue',1,true))
+    local prev=#chat
+    commands.gsastorycue(false,'gsastorycue','HIST-01','failure','en')
+    assert(#chat==prev and writes==old_writes)
+    getAccountData,getPlayerAccount=old_get,old_account
+    chat=before_chat
+    print('GSA_MTA_ORIGINAL_CAMPAIGN_RESPONSES_PASS 33 2')
+end
+
 do
     local saved_chat = chat
     chat = {}
@@ -1601,8 +1641,11 @@ local function sign_upload()
     campaign_scooter.x,campaign_scooter.y,campaign_scooter.z=x,y,z
 end
 sign_status('Spacing check exceeds 0.15 m. Capture the missing published control view')
-commands.gsasignsdeliver(avenue)
-assert(chat[#chat].message:find('Upload your photos',1,true) and Shop.inspect(avenue).balance==159)
+do
+    local before_offload_failure=#chat
+    commands.gsasignsdeliver(avenue)
+    assert(#chat==before_offload_failure+1 and chat[#chat].message:find('Upload your photos',1,true) and Shop.inspect(avenue).balance==159)
+end
 commands.gsasignsoffload(avenue)
 assert(chat[#chat].message:find('Upload point',1,true))
 sign_upload()
@@ -1611,8 +1654,16 @@ local protected_first=avenue.account[signs_key]
 sign_upload()
 assert(chat[#chat].message:find('already protected',1,true) and avenue.account[signs_key]==protected_first)
 commands.gsasignsredact(avenue)
+do
+local response_before,response_writes=#chat,writes
+local response_campaign,response_survey=avenue.account[hist04_key],avenue.account[signs_key]
 commands.gsasignsdeliver(avenue)
+assert(#chat==response_before+2 and chat[response_before+1].recipient==avenue
+    and chat[response_before+1].message=='[GSA Story] Inspector Bia: QC audit rejected the HIST-04 batch; check RMSE, coverage, or privacy redaction before resubmitting.')
 assert(chat[#chat].message:find('Sign spacing failed', 1, true))
+assert(writes==response_writes and avenue.account[hist04_key]==response_campaign and avenue.account[signs_key]==response_survey)
+print('GSA_MTA_SIGNS_LIVE_FAILURE_VOICE_PASS')
+end
 assert(Shop.inspect(avenue).balance == 159)
 local unfinished = P.view(P.restore(avenue.account[hist04_key]))
 assert(not unfinished.act_1_complete and #unfinished.sector_unlocks == 0 and #unfinished.vehicle_unlocks == 0)

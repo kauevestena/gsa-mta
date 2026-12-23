@@ -147,6 +147,37 @@ local function tell(player, message)
     outputChatBox('[GSA Story] ' .. message, player, 180, 230, 255)
 end
 
+
+-- Original recording-manifest templates. Preview is not live campaign evidence.
+local response_voices={
+    failure={en={speaker="Inspector Bia",line="QC audit rejected the %s batch; check RMSE, coverage, or privacy redaction before resubmitting."},pt={speaker="Inspetora Bia",line="Auditoria do CQ reprovou o lote de %s; verifique RMSE, cobertura ou privacidade antes do reenvio."}},
+    rework={en={speaker="Engineer Arnaldo",line="Rework %s: keep prior custody intact and recapture only the gapped segments."},pt={speaker="Engenheiro Arnaldo",line="Retrabalho %s: preserve o lote anterior e capture somente os trechos com lacuna."}},
+    calm_intro={en={speaker="Dona Clara",line="Calm Route for %s: municipality-protected corridor with identical payout and QC goals."},pt={speaker="Dona Clara",line="Rota Calma de %s: corredor protegido pela prefeitura com o mesmo pagamento e metas de CQ."}},
+}
+local function originalResponse(mission,kind,lang)
+    if type(mission)~='string' or not mission:match('^HIST%-%d%d$') then return end
+    local n=tonumber(mission:sub(-2))
+    if n<1 or n>11 then return end
+    local cue=response_voices[kind]
+    local copy=cue and cue[lang or 'en']
+    if copy then return copy.speaker..': '..copy.line:format(mission) end
+end
+function Story.tellOriginalResponse(player,mission,kind,lang)
+    if not isElement(player) or getElementType(player)~='player' then return false end
+    local line=originalResponse(mission,kind,lang)
+    if not line then return false end
+    tell(player,line)
+    return true
+end
+addCommandHandler('gsastorycue',function(player,_,mission,kind,lang,extra)
+    if not isElement(player) or getElementType(player)~='player' then return end
+    local line=not extra and originalResponse(mission and mission:upper(),kind,lang)
+    if not line then return tell(player,'Use /gsastorycue HIST-01..HIST-11 failure|rework|calm_intro [en|pt].') end
+    tell(player,lang=='pt' and 'Prévia de gravação original; não é o estado atual da missão.' or
+        'Original recording preview; not the current mission state.')
+    tell(player,line)
+end)
+
 function Story.tellActOneUnlocks(player)
     tell(player, 'Campaign unlocks recorded: car purchase, Port and Waterfront. Check purchase eligibility with /gsastoryshop. Travel to those sectors is not playable in this build. Briefing: /gsastory hist-05.')
 end

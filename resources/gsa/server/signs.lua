@@ -234,6 +234,7 @@ addCommandHandler('gsasignsdeliver', function(player)
     elseif outcome == 'save_failed' then
         tell(player, 'Delivery save failed. The survey is kept. Retry delivery.')
     elseif qc then
+        if outcome == 'qc_failed' then Story.tellOriginalResponse(player, 'HIST-04', 'failure') end
         tell(player, messages[qc.reason])
         if protected.pending_count>0 then
             tell(player,string.format('%d photos still on the device. Offload before reviewing them.',protected.pending_count))

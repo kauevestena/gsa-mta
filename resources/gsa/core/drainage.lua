@@ -378,3 +378,46 @@ function D.original_quote_examples()
     end
     return examples
 end
+
+-- Original smoke recipe is a reference, not the port's handheld geometry.
+function D.original_two_pass_reference()
+    return {platform='handcart', west={-1.5,-5,0}, east={1.5,-5,0},
+        platform_height_m=100, first_review='needs_parallax',
+        second_review='approved_after_both_passes', original_check_samples=12}
+end
+
+-- A disposable teaching survey. Snapshots are frozen in memory only, never
+-- read from or written to the player's account or the live weather clock.
+function D.two_pass_practice(anchor)
+    local J=GSA.codec
+    anchor=anchor or {0,0,0}
+    local survey=D.new(anchor,0,0,'ordinary',nil,D.captured_weather_model)
+    local function pass(side,wet)
+        for i=1,D.target_count do
+            local position=S.add(anchor,{(i-1)*spacing+side*2,0,0})
+            local view=D.capture(survey,position,{0,0,0},wet)
+            assert(view and view.ray and view.feature_id==id(i))
+        end
+    end
+    local function snapshot()
+        survey.redacted_through=#survey.exposures
+        return J.encode(survey),J.encode(D.build(survey))
+    end
+    local function review(state,bundle)
+        local frozen=D.restore(J.decode(state),'ordinary')
+        local report=D.report(frozen,J.decode(bundle))
+        report.result=D.evaluate(report)
+        return report
+    end
+    pass(-1,false)
+    local first_state,first_bundle=snapshot()
+    local first=review(first_state,first_bundle)
+    -- The second pass occurs after an announced rain boundary in this
+    -- exercise only. The live weather adapter remains responsible for time.
+    survey=D.restore(J.decode(first_state),'ordinary')
+    survey.exposure='short'
+    pass(1,true)
+    local second_state,second_bundle=snapshot()
+    return {first=first,second=review(second_state,second_bundle),
+        earlier=review(first_state,first_bundle)}
+end

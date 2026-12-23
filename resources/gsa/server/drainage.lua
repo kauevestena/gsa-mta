@@ -266,3 +266,37 @@ addCommandHandler('gsadrainquotepractice',function(player, _, language)
     tell(player,pt and 'A multa por atraso reduz Coords, não XP. Qualidade é a média das margens de CQ; as regras e recompensas desta versão não mudam.'
         or 'Late penalties reduce Coords, not XP. Quality is the average of QC margins; this port’s rules and rewards are unchanged.')
 end)
+
+-- The original two-pass witness and a separate in-memory port replay.
+addCommandHandler('gsadraintwopass',function(player, _, language, extra)
+    if not isElement(player) or getElementType(player)~='player' then return end
+    if extra or (language and language~='en' and language~='pt') then
+        return tell(player,'Use /gsadraintwopass [en|pt].')
+    end
+    local pt=language=='pt'
+    local ref=D.original_two_pass_reference()
+    local baseline=ref.east[1]-ref.west[1]
+    local example=D.two_pass_practice()
+    if example.first.result.reason~='missing_features' or example.second.result.status~='approved'
+        or example.earlier.result.reason~='missing_features' then
+        return tell(player,pt and 'O exercício não atingiu os resultados esperados; tente novamente após atualização.'
+            or 'The practice did not reach the expected results; retry after an update.')
+    end
+    tell(player,pt and 'Exercício de duas passadas, sem crédito de campanha. Referência do jogo original: carrinho de mão.'
+        or 'Two-pass practice, no campaign credit. Original game reference: handcart.')
+    tell(player,string.format(pt and 'Original: plataformas a %.1f m oeste e %.1f m leste, ambas %.0f m ao sul; base %.1f m.'
+        or 'Original: platform positions %.1f m west and %.1f m east, both %.0f m south; %.1f m baseline.',
+        math.abs(ref.west[1]),ref.east[1],math.abs(ref.west[2]),baseline))
+    tell(player,pt and 'São posições da plataforma, não centros de câmera. Uma passada: falta paralaxe; depois da chuva e da segunda passada: aprovado.'
+        or 'These are platform positions, not camera centers. One pass: needs parallax; after rain and the second pass: approved.')
+    tell(player,string.format(pt and 'Modelo portátil sintético MTA, primeira passada seca: %d/%d vistas utilizáveis, %d/%d drenos reconstruídos; falta inventário.'
+        or 'MTA synthetic handheld model, dry first pass: %d/%d usable views, %d/%d reconstructed drains; missing inventory.',
+        example.first.usable_images,example.first.images,example.first.feature_count,D.target_count))
+    tell(player,string.format(pt and 'Segunda passada na chuva, exposição curta: %d/%d vistas utilizáveis, %d/%d drenos; %d verificações, RMSE 3D %.3f m; aprovado.'
+        or 'Wet second pass, short exposure: %d/%d usable views, %d/%d drains; %d checks, 3D RMSE %.3f m; approved.',
+        example.second.usable_images,example.second.images,example.second.feature_count,D.target_count,
+        example.second.checkpoint_count,example.second.absolute_rmse_m))
+    tell(player,string.format(pt and 'O original registrou %d amostras de RMSE. O exemplo MTA usa %d; não é um novo mínimo. A revisão anterior permanece com %d drenos. Nenhum dado real ou salvamento foi alterado.'
+        or 'The original recorded %d RMSE samples. The MTA example uses %d; neither is a new minimum. The earlier review still has %d drains. No live data or save changed.',
+        ref.original_check_samples,example.second.checkpoint_count,example.earlier.feature_count))
+end)

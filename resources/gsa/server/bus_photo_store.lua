@@ -35,7 +35,7 @@ WHERE career=? AND batch=? AND contract='HIST-05'
 local read_manifest=[[
 SELECT contract,'h:'||digest AS digest_text,saved_at FROM photo_manifest WHERE career=? AND batch=? ]]
 local visible=[[
-SELECT 'p:'||p.payload AS payload_text,'h:'||p.digest AS digest_text,p.octets,m.saved_at FROM photo_payloads p
+SELECT 'p:'||p.payload AS payload_text,'h:'||p.digest AS digest_text,p.octets,p.staged_at,m.saved_at FROM photo_payloads p
 JOIN photo_manifest m ON p.career=m.career AND p.batch=m.batch
  AND p.contract=m.contract AND p.digest=m.digest
 WHERE p.career=? AND p.batch=? AND p.contract='HIST-05' ]]
@@ -76,7 +76,7 @@ local function bind(db,career)
             if r.contract~='HIST-05' or not exact(bytes,digest) or r.octets~=#bytes
                 or not clock(r.staged_at) then return done(false) end
             local row={id=id,contract=r.contract,sha256=digest,bytes=bytes,
-                stage='offloading',saved_at_s=r.staged_at}
+                stage='offloading',saved_at_s=r.staged_at,registered_at_s=r.staged_at}
             if r.manifest_present~=0 and r.manifest_present~=1 then return done(false) end
             if r.manifest_present==1 then
                 if r.committed_contract~=r.contract or unprefix(r.committed_digest_text,'h:')~=digest or not clock(r.committed_at) then
@@ -131,8 +131,8 @@ local function bind(db,career)
             local r=rows[1]
             if not r then return done(true,nil) end
             local bytes,digest=unprefix(r.payload_text,'p:'),unprefix(r.digest_text,'h:')
-            if not exact(bytes,digest) or r.octets~=#bytes or not clock(r.saved_at) then return done(false) end
-            done(true,{id=id,contract='HIST-05',bytes=bytes,sha256=digest,protected_at_s=r.saved_at})
+            if not exact(bytes,digest) or r.octets~=#bytes or not clock(r.saved_at) or not clock(r.staged_at) then return done(false) end
+            done(true,{id=id,contract='HIST-05',bytes=bytes,sha256=digest,protected_at_s=r.saved_at,registered_at_s=r.staged_at})
         end,visible,career,id)
     end
     return api

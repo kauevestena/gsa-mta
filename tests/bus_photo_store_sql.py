@@ -54,7 +54,7 @@ class PhotoStoreSQL(unittest.TestCase):
                 self.assertEqual(db.execute(SQL["read_manifest"], ["career-a", "batch-1"]).fetchone(),
                                  ("HIST-05", "h:"+digest(body), 5))
                 self.assertEqual(db.execute(SQL["visible"], ["career-a", "batch-1"]).fetchone(),
-                                 ("p:"+body, "h:"+digest(body), len(body.encode("utf-8")), 5))
+                                 ("p:"+body, "h:"+digest(body), len(body.encode("utf-8")), 2, 5))
                 self.assertIsNone(db.execute(SQL["visible"], ["career-b", "batch-1"]).fetchone())
                 self.assertEqual(commit(db, "career-b", "batch-1", "other", 12).rowcount, 1)
                 db.execute("UPDATE photo_payloads SET digest='bad' WHERE career='career-a'")

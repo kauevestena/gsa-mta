@@ -82,6 +82,32 @@ do
             end
         end
     end
+    local cf=assert(io.open(resource..'/../../tests/fixtures/original-campaign-cutscenes.json','rb'))
+    local chapters=GSA.codec.decode(cf:read('*a')); cf:close()
+    assert(chapters.scope=='original_cutscene_recording_metadata_not_live_completion'
+        and chapters.source.original_revision=='bb4b6fc15fde66c893e6b1059a47b3425388e0f4'
+        and #chapters.missions==11)
+    for _,person in ipairs({player,guest}) do
+        for _,row in ipairs(chapters.missions) do
+            for _,lang in ipairs({'en','pt'}) do
+                local before=#chat
+                commands.gsastorycue(person,'gsastorycue',row.mission_id:lower(),'cutscene',lang)
+                assert(#chat==before+3 and row.skippable and row.id=='cut_'..row.mission_id:lower():gsub('-','_'))
+                assert(chat[before+1].message:find(lang=='en' and 'not the current mission state' or 'não é o estado atual',1,true))
+                local expected='[GSA Story] '..(lang=='en' and 'Narrator' or 'Narrador')..': '..row.text[lang=='en' and 'en-US' or 'pt-BR']
+                assert(chat[before+2].message==expected)
+                assert(chat[before+3].message:find(tostring(row.fallback_seconds)..' s',1,true)
+                    and chat[before+3].message:find(lang=='en' and 'no wait or award' or 'sem espera ou recompensa',1,true))
+                for j=before+1,before+3 do assert(chat[j].recipient==person and #chat[j].message<200) end
+            end
+        end
+    end
+    for _,bad in ipairs({{'HIST-00','en'},{'HIST-12','pt'},{'HIST-01','es'},{'HIST-01','en','extra'}}) do
+        local before=#chat
+        commands.gsastorycue(player,'gsastorycue',bad[1],'cutscene',bad[2],bad[3])
+        assert(#chat==before+1 and chat[#chat].message:find('Use /gsastorycue',1,true))
+    end
+    print('GSA_MTA_ORIGINAL_CHAPTER_CUTSCENE_PREVIEW_PASS 11 2')
     commands.gsastorycue(player,'gsastorycue','HIST-12','failure','en')
     assert(chat[#chat].message:find('Use /gsastorycue',1,true))
     commands.gsastorycue(player,'gsastorycue','HIST-01','failure','en','extra')

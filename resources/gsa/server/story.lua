@@ -169,10 +169,33 @@ function Story.tellOriginalResponse(player,mission,kind,lang)
     tell(player,line)
     return true
 end
+-- Original chapter recording durations are preview metadata, never a wait or award.
+local chapter_seconds={30,35,35,45,50,50,55,60,65,70,90}
+local function chapterPreview(mission,lang)
+    if type(mission)~='string' or not mission:match('^HIST%-%d%d$') then return end
+    local duration=chapter_seconds[tonumber(mission:sub(-2))]
+    if not duration or (lang and lang~='en' and lang~='pt') then return end
+    if lang=='pt' then
+        return ('Narrador: Cena do capítulo %s: transição técnica e liberação de equipamentos e setores.'):format(mission),duration
+    end
+    return ('Narrator: Chapter %s cutscene: technical transition unlocking approved equipment and districts.'):format(mission),duration
+end
 addCommandHandler('gsastorycue',function(player,_,mission,kind,lang,extra)
     if not isElement(player) or getElementType(player)~='player' then return end
-    local line=not extra and originalResponse(mission and mission:upper(),kind,lang)
-    if not line then return tell(player,'Use /gsastorycue HIST-01..HIST-11 failure|rework|calm_intro [en|pt].') end
+    local mid=mission and mission:upper()
+    if not extra and kind=='cutscene' then
+        local chapter,duration=chapterPreview(mid,lang)
+        if chapter then
+            tell(player,lang=='pt' and 'Prévia de gravação original; não é o estado atual da missão.' or
+                'Original recording preview; not the current mission state.')
+            tell(player,chapter)
+            tell(player,(lang=='pt' and 'Duração original: %d s; pulável, sem espera ou recompensa nesta prévia.' or
+                'Original fallback: %d s; skippable, no wait or award in this preview.'):format(duration))
+            return
+        end
+    end
+    local line=not extra and originalResponse(mid,kind,lang)
+    if not line then return tell(player,'Use /gsastorycue HIST-01..HIST-11 failure|rework|calm_intro|cutscene [en|pt].') end
     tell(player,lang=='pt' and 'Prévia de gravação original; não é o estado atual da missão.' or
         'Original recording preview; not the current mission state.')
     tell(player,line)

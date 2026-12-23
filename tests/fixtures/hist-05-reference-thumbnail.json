@@ -1,0 +1,94 @@
+{
+  "version": "0.1.0",
+  "scope": "original daylight non-sensitive synthetic preview only",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "width": 256,
+  "height": 144,
+  "format": "rgb8",
+  "cases": [
+    {
+      "id": "empty-car",
+      "image_width": 512,
+      "image_height": 512,
+      "bounds_px": [],
+      "expected": {
+        "sha256": "a3eedb69c25c355f1cd15fa7957ced6eed5ba19b1ee262262b087946d0f01d83",
+        "box_pixel_count": 0
+      }
+    },
+    {
+      "id": "fractional-car",
+      "image_width": 512,
+      "image_height": 512,
+      "bounds_px": [
+        [
+          20.4,
+          30.2,
+          22.2,
+          34.1
+        ]
+      ],
+      "expected": {
+        "sha256": "98f3fc10886edbfe1a57a0cd0907cc3c6f0205da5581bf1a6336e75ed70c4250",
+        "box_pixel_count": 9
+      }
+    },
+    {
+      "id": "right-bottom-clamp",
+      "image_width": 512,
+      "image_height": 512,
+      "bounds_px": [
+        [
+          510.1,
+          510.2,
+          512,
+          512
+        ]
+      ],
+      "expected": {
+        "sha256": "d33220bbeb2cc49ec2280bcb3a3940686c86b29b446dbb2937369ab9aafb4808",
+        "box_pixel_count": 1
+      }
+    },
+    {
+      "id": "overlap-van",
+      "image_width": 1024,
+      "image_height": 1024,
+      "bounds_px": [
+        [
+          0,
+          0,
+          8,
+          16
+        ],
+        [
+          4,
+          8,
+          12,
+          24
+        ]
+      ],
+      "expected": {
+        "sha256": "68c96e00b3bf132ca896af8e68e7c2cd94187ea97f1b2b622a73b96cf340f203",
+        "box_pixel_count": 18
+      }
+    },
+    {
+      "id": "horizon-crossing",
+      "image_width": 512,
+      "image_height": 512,
+      "bounds_px": [
+        [
+          34.1,
+          250.1,
+          42.9,
+          262.3
+        ]
+      ],
+      "expected": {
+        "sha256": "23a3b7dc48a47bb878aa20cf7c97cda5418463cb170ab4b28de6fe37cb6c5a94",
+        "box_pixel_count": 30
+      }
+    }
+  ]
+}

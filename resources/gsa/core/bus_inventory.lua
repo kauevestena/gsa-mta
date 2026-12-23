@@ -44,6 +44,35 @@ function I.scope(selected,faces)
         valid_image_fraction=fraction,valid_image_fraction_passed=#scoped>0 and fraction+1e-12>=.9}
 end
 
+
+-- Two exact shared fictional Office selections. No live faces, check
+-- coordinates, privacy status, format verdict or delivery are created.
+function I.intermediate_scope_examples()
+    local faces={}
+    local function face(id,sensor,second,valid,observed)
+        faces[id]={sensor_id=sensor,second_of_day=second,valid=valid,observed_ids=observed}
+    end
+    face("p01","camera-360-front",36000,true,{"bus_stop_port_01","bus_stop_port_02"})
+    face("p02","camera-360-front",36001,true,{"bus_stop_port_02"})
+    face("p03","camera-360-front",36002,true,{"bus_stop_port_03"})
+    face("p04","camera-360-front",36003,true,{"bus_stop_port_03"})
+    face("p05","camera-360-front",40000,true,{"bus_stop_waterfront_01"})
+    face("p06","camera-360-front",42000,true,{"bus_stop_waterfront_02"})
+    face("p07","camera-360-front",44000,true,{"bus_stop_waterfront_03"})
+    face("p08","camera-360-front",54000,true,{"bus_stop_waterfront_02"})
+    face("p09","camera-360-front",57599,true,{"bus_stop_waterfront_03"})
+    face("q01","camera-360-front",54001,false,{"bus_stop_waterfront_02"})
+    face("q02","camera-360-back",57599,false,{"bus_stop_waterfront_03"})
+    face("x-early","camera-360-front",35999,true,{"bus_stop_port_01"})
+    face("x-close","camera-360-front",57600,true,{"bus_stop_waterfront_03"})
+    face("x-non-panorama","camera-front",40000,true,{"bus_stop_port_02"})
+    face("x-non-target","camera-360-back",40000,false,{"unrelated-street-feature"})
+    local cases={}
+    cases["inclusive-limit"]={"p01","p02","p03","p04","p05","p06","p07","p08","p09","p01","q01","x-early","x-close","x-non-panorama","x-non-target"}
+    cases["one-more-invalid"]={"p01","p02","p03","p04","p05","p06","p07","p08","p09","p01","q01","q02","x-early","x-close","x-non-panorama","x-non-target"}
+    return {suite="hist-05-intermediate-face-scope/0.1.0",required_stop_ids=GSA.bus_lane.required_stop_ids(),faces=faces,cases=cases}
+end
+
 local function reference_index(sweeps)
     if type(sweeps)~='table' then return nil,'invalid_reference_selection' end
     local references={}

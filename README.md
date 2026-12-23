@@ -204,6 +204,8 @@ Use `/gsaeggpractice closure`, `reload`, or `nextday` (optional `en` or `pt`) to
 
 ## Bus Corridor clock check (training only)
 
+Use `/gsabusfractionpractice [en|pt]` for the [shared intermediate image-fraction worksheet](https://github.com/kauevestena/gsa-spec/blob/c4fe64c67e47e0aa4ea5e0a45ae3fdf2f8c8283a/specs/hist-05-intermediate-face-conformance.md). Nine of ten eligible selected panorama faces passes exactly at 90%; adding one failed eligible face makes 9/11 fail. The four other selected faces remain outside this fraction but in the full selection. The exercise needs no wagon, live clock, account or assignment, and is not privacy, format, reconstruction, independent-check or delivery approval.
+
 Use `/gsastory hist-05 brief en` or `/gsastory hist-05 brief pt` for the original localized title and summary. The briefing does not start the mission, change the game clock, or unlock the Kombi.
 
 Both Lua test lanes replay the [12 shared original bus-lane cases](https://github.com/kauevestena/gsa-spec/blob/848ebd403ed6abc6d92a82b1d4cfeb1be44d9ee8/fixtures/hist-05-lane-window/0.1.0/cases.json). They cover the 10:00/16:00 boundaries, entry versus exit, sandbox's movement-only bypass and the next day's clock. This offline check covers only lane position and time, not live MTA play or mission credit.

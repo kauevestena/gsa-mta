@@ -149,13 +149,16 @@ function M.prepare(attempt,calendar_time_s,sequences)
                 rolling_shutter_shift_px=f.rolling_shutter_shift_px,requires_privacy_review=false}
         end
         row.source='original_reference_simulation'
+        -- The protected Office selection consumes top-level photo evidence.
+        -- Keep one canonical feature/mask list, not an independent nested copy.
+        row.observed_features=features
+        row.privacy_masks={}
         row.camera_packet={estimated_pose={time_s=calendar_time_s,position_enu_m=copied(nav.position_enu_m),
             body_to_map_xyzw=copied(nav.body_to_map_xyzw)},
             mount_estimate={lever_arm_body_m=copied(face.lever_arm_body_m),
                 sensor_to_body_xyzw=copied(face.sensor_to_body_xyzw),estimated_time_offset_s=0},
             intrinsics=k,quality=q,
-            motion_blur_px=face.motion_blur_px,exposure_s=face.exposure_s,observed_features=features,
-            privacy_masks={},thumbnail_rgb_base64=b64(bytes),thumbnail={width=256,height=144,format='rgb8',full_texture_persisted=false}}
+            motion_blur_px=face.motion_blur_px,exposure_s=face.exposure_s,thumbnail_rgb_base64=b64(bytes),thumbnail={width=256,height=144,format='rgb8',full_texture_persisted=false}}
     end
     return rows
 end

@@ -1,0 +1,251 @@
+{
+  "schema": "proc-tunel-handoff/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "title": {
+    "en-US": "Port tunnel section scan",
+    "pt-BR": "Varredura de seção do túnel"
+  },
+  "client_id": "university",
+  "region_id": "port",
+  "product": "point_cloud",
+  "required_capabilities": [
+    "lidar",
+    "imu",
+    "dmi"
+  ],
+  "city_requirements_reference": "PortTunnelQuality.Requirements",
+  "offers": [
+    {
+      "seed": 0,
+      "id": "proc_tunel_tunel_port_mouth_200m_0",
+      "variant": "tunel_port_mouth_200m",
+      "generator_area": "port_tunnel_section",
+      "generator_feature_ids": [
+        "tunnel_lining_rib_02",
+        "tunnel_lining_rib_04",
+        "tunnel_lining_rib_05"
+      ],
+      "city_area": "port_tunnel_section",
+      "city_feature_ids": [],
+      "minimum_platform_level": 4,
+      "storage_units": 90,
+      "route_estimate_seconds": 1400,
+      "base_coords": 4360,
+      "base_xp": 220,
+      "client_reputation": 2,
+      "calm": true,
+      "city_due_seconds": 28800,
+      "city_expiry_seconds": 43200,
+      "city_lidar_route_supported": true
+    },
+    {
+      "seed": 1,
+      "id": "proc_tunel_tunel_serra_gallery_1",
+      "variant": "tunel_serra_gallery",
+      "generator_area": "serra_tunnel_section",
+      "generator_feature_ids": [
+        "tunnel_lining_rib_02",
+        "tunnel_lining_rib_04",
+        "tunnel_lining_rib_06"
+      ],
+      "city_area": "serra_tunnel_section",
+      "city_feature_ids": [],
+      "minimum_platform_level": 4,
+      "storage_units": 110,
+      "route_estimate_seconds": 1700,
+      "base_coords": 4360,
+      "base_xp": 220,
+      "client_reputation": 2,
+      "calm": true,
+      "city_due_seconds": 28800,
+      "city_expiry_seconds": 43200,
+      "city_lidar_route_supported": false
+    },
+    {
+      "seed": 11,
+      "id": "proc_tunel_tunel_serra_gallery_11",
+      "variant": "tunel_serra_gallery",
+      "generator_area": "serra_tunnel_section",
+      "generator_feature_ids": [
+        "tunnel_lining_rib_01",
+        "tunnel_lining_rib_02",
+        "tunnel_lining_rib_04",
+        "tunnel_lining_rib_06"
+      ],
+      "city_area": "serra_tunnel_section",
+      "city_feature_ids": [],
+      "minimum_platform_level": 4,
+      "storage_units": 110,
+      "route_estimate_seconds": 1700,
+      "base_coords": 4480,
+      "base_xp": 235,
+      "client_reputation": 2,
+      "calm": true,
+      "city_due_seconds": 28800,
+      "city_expiry_seconds": 43200,
+      "city_lidar_route_supported": false
+    },
+    {
+      "seed": 12,
+      "id": "proc_tunel_tunel_port_mouth_200m_12",
+      "variant": "tunel_port_mouth_200m",
+      "generator_area": "port_tunnel_section",
+      "generator_feature_ids": [
+        "tunnel_lining_rib_02",
+        "tunnel_lining_rib_03",
+        "tunnel_lining_rib_04",
+        "tunnel_lining_rib_05"
+      ],
+      "city_area": "port_tunnel_section",
+      "city_feature_ids": [],
+      "minimum_platform_level": 4,
+      "storage_units": 90,
+      "route_estimate_seconds": 1400,
+      "base_coords": 4480,
+      "base_xp": 235,
+      "client_reputation": 2,
+      "calm": true,
+      "city_due_seconds": 28800,
+      "city_expiry_seconds": 43200,
+      "city_lidar_route_supported": true
+    },
+    {
+      "seed": 32,
+      "id": "proc_tunel_tunel_port_mouth_200m_32",
+      "variant": "tunel_port_mouth_200m",
+      "generator_area": "port_tunnel_section",
+      "generator_feature_ids": [
+        "tunnel_lining_rib_01",
+        "tunnel_lining_rib_02",
+        "tunnel_lining_rib_03",
+        "tunnel_lining_rib_04",
+        "tunnel_lining_rib_05"
+      ],
+      "city_area": "port_tunnel_section",
+      "city_feature_ids": [],
+      "minimum_platform_level": 4,
+      "storage_units": 90,
+      "route_estimate_seconds": 1400,
+      "base_coords": 4600,
+      "base_xp": 250,
+      "client_reputation": 2,
+      "calm": true,
+      "city_due_seconds": 28800,
+      "city_expiry_seconds": 43200,
+      "city_lidar_route_supported": true
+    },
+    {
+      "seed": 33,
+      "id": "proc_tunel_tunel_serra_gallery_33",
+      "variant": "tunel_serra_gallery",
+      "generator_area": "serra_tunnel_section",
+      "generator_feature_ids": [
+        "tunnel_lining_rib_01",
+        "tunnel_lining_rib_02",
+        "tunnel_lining_rib_03",
+        "tunnel_lining_rib_04",
+        "tunnel_lining_rib_05",
+        "tunnel_lining_rib_06"
+      ],
+      "city_area": "serra_tunnel_section",
+      "city_feature_ids": [],
+      "minimum_platform_level": 4,
+      "storage_units": 110,
+      "route_estimate_seconds": 1700,
+      "base_coords": 4720,
+      "base_xp": 265,
+      "client_reputation": 2,
+      "calm": true,
+      "city_due_seconds": 28800,
+      "city_expiry_seconds": 43200,
+      "city_lidar_route_supported": false
+    },
+    {
+      "seed": 34,
+      "id": "proc_tunel_tunel_port_mouth_200m_34",
+      "variant": "tunel_port_mouth_200m",
+      "generator_area": "port_tunnel_section",
+      "generator_feature_ids": [
+        "tunnel_lining_rib_01",
+        "tunnel_lining_rib_02",
+        "tunnel_lining_rib_03",
+        "tunnel_lining_rib_04",
+        "tunnel_lining_rib_05",
+        "tunnel_lining_rib_06"
+      ],
+      "city_area": "port_tunnel_section",
+      "city_feature_ids": [],
+      "minimum_platform_level": 4,
+      "storage_units": 90,
+      "route_estimate_seconds": 1400,
+      "base_coords": 4720,
+      "base_xp": 265,
+      "client_reputation": 2,
+      "calm": true,
+      "city_due_seconds": 28800,
+      "city_expiry_seconds": 43200,
+      "city_lidar_route_supported": true
+    },
+    {
+      "seed": 2001,
+      "id": "proc_tunel_tunel_serra_gallery_2001",
+      "variant": "tunel_serra_gallery",
+      "generator_area": "serra_tunnel_section",
+      "generator_feature_ids": [
+        "tunnel_lining_rib_01",
+        "tunnel_lining_rib_02",
+        "tunnel_lining_rib_04",
+        "tunnel_lining_rib_05"
+      ],
+      "city_area": "serra_tunnel_section",
+      "city_feature_ids": [],
+      "minimum_platform_level": 4,
+      "storage_units": 110,
+      "route_estimate_seconds": 1700,
+      "base_coords": 4480,
+      "base_xp": 235,
+      "client_reputation": 2,
+      "calm": true,
+      "city_due_seconds": 28800,
+      "city_expiry_seconds": 43200,
+      "city_lidar_route_supported": false
+    }
+  ],
+  "board_cases": [
+    {
+      "seed": 0,
+      "port_unlocked": false,
+      "listed": false,
+      "accept_enabled": false,
+      "level4_platform_available": true
+    },
+    {
+      "seed": 0,
+      "port_unlocked": true,
+      "listed": false,
+      "accept_enabled": false,
+      "level4_platform_available": false
+    },
+    {
+      "seed": 0,
+      "port_unlocked": true,
+      "listed": true,
+      "accept_enabled": true,
+      "level4_platform_available": true
+    },
+    {
+      "seed": 1,
+      "port_unlocked": true,
+      "listed": true,
+      "accept_enabled": false,
+      "level4_platform_available": true
+    },
+    {
+      "seed": 34,
+      "port_unlocked": true,
+      "listed": true,
+      "accept_enabled": true,
+      "level4_platform_available": true
+    }
+  ]
+}

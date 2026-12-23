@@ -178,3 +178,40 @@ function Offers.earthworks_office_examples()
         {id='prepared_cloud_fails',pending=0,slices=1,points=12,cloud=false}
     }
 end
+
+-- Original optional PROC-TUNEL. Both generator witnesses are preserved;
+-- only the Port area has the original city's LiDAR collection route.
+function Offers.generate_tunnel(seed)
+    local words_=parse_seed(seed)
+    if not words_ then return nil end
+    local mod44=0
+    for i=1,#seed do mod44=(10*mod44+seed:byte(i)-48)%44 end
+    local count=3+math.floor(mod44/11)
+    local serra=words_[1]%2==1
+    local keys={}
+    for i=1,6 do keys[i]={index=i,key=order_key(words_,i-1)} end
+    table.sort(keys,key_less)
+    local selected={}
+    for i=1,count do selected[i]=string.format('tunnel_lining_rib_%02d',keys[i].index) end
+    table.sort(selected)
+    local variant=serra and 'tunel_serra_gallery' or 'tunel_port_mouth_200m'
+    local area=serra and 'serra_tunnel_section' or 'port_tunnel_section'
+    return {seed=seed,id='proc_tunel_'..variant..'_'..seed,variant=variant,
+        title={['en-US']='Port tunnel section scan',['pt-BR']='Varredura de seção do túnel'},
+        client_id='university',region_id='port',product='point_cloud',required_capabilities={'lidar','imu','dmi'},
+        city_requirements_reference='PortTunnelQuality.Requirements',
+        generator_area=area,generator_feature_ids=selected,city_area=area,city_feature_ids={},
+        minimum_platform_level=4,storage_units=serra and 110 or 90,
+        route_estimate_seconds=serra and 1700 or 1400,
+        base_coords=4000+120*count,base_xp=175+15*count,client_reputation=2,
+        calm=true,city_due_seconds=28800,city_expiry_seconds=43200,city_lidar_route_supported=not serra}
+end
+
+-- These availability arguments are prepared examples, not the port's live
+-- career state. The Serra witness is listed but acceptance is disabled.
+function Offers.tunnel_board_reference(seed,port_unlocked,platform_available)
+    local offer=Offers.generate_tunnel(seed)
+    if not offer or type(port_unlocked)~='boolean' or type(platform_available)~='boolean' then return nil end
+    local listed=port_unlocked and platform_available
+    return {offer=offer,listed=listed,accept_enabled=listed and offer.city_lidar_route_supported}
+end

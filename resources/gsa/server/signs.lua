@@ -214,7 +214,7 @@ addCommandHandler('gsasignsoffload', function(player)
     tell(player,string.format('Protected %d photos. Offload does not approve delivery.',#survey.exposures))
 end)
 
-addCommandHandler('gsasignsdeliver', function(player)
+addCommandHandler('gsasignsdeliver', function(player, _, language)
     local survey = activeSurvey(player)
     if not survey then return end
     local scooter=Vehicles.riddenBy(player,'scooter')
@@ -234,11 +234,20 @@ addCommandHandler('gsasignsdeliver', function(player)
     elseif outcome == 'save_failed' then
         tell(player, 'Delivery save failed. The survey is kept. Retry delivery.')
     elseif qc then
-        if outcome == 'qc_failed' then Story.tellOriginalResponse(player, 'HIST-04', 'failure') end
+        local lang = language and language:lower() == 'pt' and 'pt' or 'en'
+        if outcome == 'qc_failed' then Story.tellOriginalResponse(player, 'HIST-04', 'failure', lang) end
         tell(player, messages[qc.reason])
         if protected.pending_count>0 then
             tell(player,string.format('%d photos still on the device. Offload before reviewing them.',protected.pending_count))
             showUploadPoint(player,survey)
+        elseif outcome == 'qc_failed' and qc.reason == 'missing_features' and protected.report.next_station then
+            -- The same protected report identifies the missing sign view. Do not
+            -- send recollection guidance while newer field photos await upload.
+            local station=protected.report.next_station
+            local x,y=getElementPosition(scooter or player)
+            Story.tellOriginalResponse(player, 'HIST-04', 'rework', lang)
+            tell(player, string.format('%s %s view. East offset %.1f m, north offset %.1f m. /gsasignscapture',
+                station.feature_id, station.side, station.position[1]-x, station.position[2]-y))
         end
     else
         tell(player, messages[outcome] or 'HIST-04 could not be delivered.')

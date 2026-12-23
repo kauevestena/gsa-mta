@@ -1738,6 +1738,47 @@ local function sign_view(index, offset)
     commands.gsasignscapture(avenue)
     assert(chat[#chat].message:find('view saved', 1, true))
 end
+-- Branch the same actual route at an incomplete protected inventory.
+-- Restore the test fixture's field bytes before the existing full-route oracle.
+do
+    local old=avenue.account[signs_key]
+    local x,y,z=campaign_scooter.x,campaign_scooter.y,campaign_scooter.z
+    campaign_scooter.x,campaign_scooter.y,campaign_scooter.z=0,0,0
+    commands.gsasignsoffload(avenue)
+    assert(chat[#chat].message:find('Protected 4 photos',1,true))
+    commands.gsasignsredact(avenue)
+    local protected_save=avenue.account[signs_key]
+    local old_campaign=avenue.account[hist04_key]
+    local before_writes=writes
+    local prefix=assert(GSA.signs_story_custody.review(GSA.codec.decode(protected_save),
+        GSA.codec.decode(protected_save).protection,function(bytes) return hash('sha256',bytes):lower() end))
+    assert(prefix.pending_count==0 and prefix.report.feature_count==1 and prefix.report.next_station.feature_id=='sign_02')
+    for _,lang in ipairs({'en','pt'}) do
+        local first=#chat
+        commands.gsasignsdeliver(avenue,'gsasignsdeliver',lang)
+        assert(#chat==first+4 and chat[first+2].message:find('Capture two usable views',1,true))
+        local expected=lang=='en' and '[GSA Story] Engineer Arnaldo: Rework HIST-04: keep prior custody intact and recapture only the gapped segments.'
+            or '[GSA Story] Engenheiro Arnaldo: Retrabalho HIST-04: preserve o lote anterior e capture somente os trechos com lacuna.'
+        assert(chat[first+3].message==expected and chat[first+4].message:find('sign_02 west view',1,true))
+        for i=first+1,#chat do assert(chat[i].recipient==avenue) end
+    end
+    assert(writes==before_writes and avenue.account[signs_key]==protected_save and avenue.account[hist04_key]==old_campaign)
+    sign_view(2,-3)
+    local pending_save=avenue.account[signs_key]
+    local pending=GSA.codec.decode(pending_save)
+    assert(pending.protection.bytes==GSA.codec.decode(protected_save).protection.bytes)
+    local first=#chat
+    before_writes=writes
+    commands.gsasignsdeliver(avenue,'gsasignsdeliver','pt')
+    assert(chat[#chat-1].message:find('1 photos still on the device',1,true))
+    for i=first+1,#chat do
+        assert(chat[i].recipient==avenue and not chat[i].message:find('Retrabalho',1,true))
+    end
+    assert(writes==before_writes and avenue.account[signs_key]==pending_save and avenue.account[hist04_key]==old_campaign)
+    avenue.account[signs_key]=old
+    campaign_scooter.x,campaign_scooter.y,campaign_scooter.z=x,y,z
+end
+print('GSA_MTA_SIGNS_LIVE_REWORK_VOICE_PASS 2')
 for index = 2, 12 do
     sign_view(index, -3)
     sign_view(index, 3)

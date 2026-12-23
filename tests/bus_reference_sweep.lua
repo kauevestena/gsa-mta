@@ -256,3 +256,42 @@ assert(GSA.codec.encode(assert(check({f,s},f,s)))==GSA.codec.encode(projected))
 first.physical_body_pose=nil
 second.physical_body_pose=nil
 print('GSA_MTA_BUS_SELECTED_REFERENCE_PAIR_PASS')
+
+-- Separate shared original-range fixture. A generic camera pair is still
+-- eligible without a domain cap; only the reference stop path supplies it.
+local range_file=assert(io.open('tests/fixtures/hist-05-stop-ray-range.json','rb'))
+local range_fixture=GSA.codec.decode(range_file:read('*a'));range_file:close()
+assert(range_fixture.original_revision=='bb4b6fc15fde66c893e6b1059a47b3425388e0f4')
+assert(range_fixture.max_ray_distance_m==250 and #range_fixture.cases==6)
+for _,case in ipairs(range_fixture.cases) do
+    local a,b=case.rays[1],case.rays[2]
+    local result,reason=C.triangulate(a,b,range_fixture.max_ray_distance_m)
+    if case.expected.reason then
+        assert(not result and reason==case.expected.reason,case.id)
+        if reason=='reference_ray_range_exceeded' then assert(C.triangulate(a,b)) end
+    else
+        assert(result and norm(S.sub(result.enu_m,case.expected.enu_m))<1e-9,case.id)
+        assert(math.abs(result.ray_separation_m-case.expected.ray_separation_m)<1e-9,case.id)
+    end
+end
+assert(select(2,C.triangulate(a,b,0/0))=='invalid_ray_range')
+assert(select(2,C.triangulate(a,b,math.huge))=='invalid_ray_range')
+assert(select(2,C.triangulate(a,b,0))=='invalid_ray_range')
+-- Use actual observed pixel + estimated pose ray generation in the selected
+-- reference adapter. Move the second estimated origin, not the scene truth:
+-- force one ray to meet at 250.1 m while the second is only 249 m.
+local navigation_before=second.estimated_body_pose.position_enu_m
+local function arrange(second_m,first_m)
+    local meeting=S.add(a.origin,S.scale(a.direction,first_m))
+    local desired=S.sub(meeting,S.scale(b.direction,second_m))
+    second.estimated_body_pose.position_enu_m=S.add(navigation_before,S.sub(desired,b.origin))
+end
+arrange(249,250.1)
+local long_b=assert(R.estimated_ray(second,'camera-360-left',target))
+assert(C.triangulate(a,long_b))
+rejected('reference_ray_range_exceeded',nil,{f,s},f,s)
+arrange(249,249.9)
+assert(check({f,s},f,s))
+second.estimated_body_pose.position_enu_m=navigation_before
+assert(GSA.codec.encode(assert(check({f,s},f,s)))==GSA.codec.encode(projected))
+print('GSA_MTA_BUS_STOP_RAY_RANGE_PASS 6')

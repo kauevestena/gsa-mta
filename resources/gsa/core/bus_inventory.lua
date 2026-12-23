@@ -137,7 +137,9 @@ function I.reconstruct_reference_pair(sweeps,selected,first_id,second_id,target_
     if not a then return nil,why,first_id end
     local b,another=GSA.bus_reference_sweep.estimated_ray(b_ref.observation,b_sensor,target_id)
     if not b then return nil,another,second_id end
-    local result,failure=GSA.camera.triangulate(a,b)
+    -- Original CitySurveyInventory's per-ray closest point bound. Do not
+    -- infer range from the midpoint or use surveyed stop truth to fit.
+    local result,failure=GSA.camera.triangulate(a,b,250)
     if not result then return nil,failure end
     result.source='original_reference_simulation'
     result.target_id=target_id

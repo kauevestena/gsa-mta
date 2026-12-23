@@ -39,4 +39,36 @@ messages={}
 handler(vehicle,'gsaparkworksheet','0')
 handler(nil,'gsaparkworksheet','0')
 assert(#messages==0)
+dofile(resource .. '/core/codec.lua')
+local data = assert(io.open(assert(arg[2]), 'rb'))
+local clock = GSA.codec.decode(data:read('*a'))
+data:close()
+assert(clock.version=='0.1.0' and clock.template_id=='PROC-PARQUE'
+    and clock.source_revision=='bb4b6fc15fde66c893e6b1059a47b3425388e0f4' and #clock.cases==3)
+local function hhmm(absolute)
+    local t=absolute%86400
+    return ('%02d:%02d'):format(math.floor(t/3600),math.floor((t%3600)/60))
+end
+local function relative_label(label, day0)
+    local offset=label[1]-day0
+    return label[2]..(offset>0 and (' (+%d d)'):format(offset) or '')
+end
+for _, locale in ipairs({'en','pt'}) do
+    for _, case in ipairs(clock.cases) do
+        call(locale,'clock',hhmm(case.accepted))
+        assert(#messages==3)
+        local line=messages[case.path=='city_board' and 2 or 3]
+        local day0=math.floor(case.accepted/86400)
+        has(line,relative_label(case.due_day_time,day0))
+        has(line,relative_label(case.expiry_day_time,day0))
+    end
+    local text=call(locale,'clock','00:00')
+    has(text,'08:00'); has(text,'12:00'); has(text,'02:00'); has(text,'03:30')
+end
+for _, v in ipairs({'24:00','00:60','9:00','22:man','22:00:00','-1:00'}) do
+    has(call('clock',v),'from 00:00 to 23:59')
+end
+has(call('clock'),'from 00:00 to 23:59')
+has(call('clock','22:00','accept'),'from 00:00 to 23:59')
+print('GSA_MTA_PARK_PHOTO_CLOCK_WORKSHEET_PASS 3 2')
 print('GSA_MTA_PARK_PHOTO_WORKSHEET_PASS 2')

@@ -257,6 +257,11 @@ addCommandHandler('gsasidewalkdeliver', function(player)
             end
         end
         if qc.reason == 'missing_features' and report.next_position then
+            -- Only advise recollection when all current field photos are protected
+            -- and the existing review identifies an actual missing view.
+            if outcome == 'qc_failed' and protected.pending_count == 0 then
+                Story.tellOriginalResponse(player, 'HIST-03', 'rework')
+            end
             local guide = stationGuide(player, survey)
             if guide then guide(report.next_position, report.next_pass, segmentLabel(report)) end
         elseif qc.reason == 'relative_rmse' then

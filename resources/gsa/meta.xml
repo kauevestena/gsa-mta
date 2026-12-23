@@ -37,6 +37,7 @@
     <script src="core/bus_signal_lesson.lua" type="server" />
     <script src="core/bus_observed_nav.lua" type="server" />
     <script src="core/bus_observation_clock.lua" type="server" />
+    <script src="core/bus_reference_packet.lua" type="server" />
     <script src="core/bus_inventory.lua" type="server" />
     <script src="core/bus_photo_office_scope.lua" type="server" />
     <script src="core/authorized_thumbnail.lua" type="server" />

@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "0.1.1",
   "scope": "original_recording_cues_not_live_failure_or_variant_state",
   "source": {
     "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
@@ -11,6 +11,10 @@
     "cue_lines": [
       611,
       655
+    ],
+    "cue_id_lines": [
+      340,
+      341
     ]
   },
   "missions": [
@@ -18,7 +22,7 @@
       "mission_id": "HIST-01",
       "cues": [
         {
-          "id": "on_fail_hist_01",
+          "id": "hist_01_on_fail_hist_01",
           "speaker_id": "inspetora_bia",
           "program_id": "HIST-01",
           "kind": "failure",
@@ -29,7 +33,7 @@
           }
         },
         {
-          "id": "on_rework_hist_01",
+          "id": "hist_01_on_rework_hist_01",
           "speaker_id": "eng_arnaldo",
           "program_id": "HIST-01",
           "kind": "rework",
@@ -56,7 +60,7 @@
       "mission_id": "HIST-02",
       "cues": [
         {
-          "id": "on_fail_hist_02",
+          "id": "hist_02_on_fail_hist_02",
           "speaker_id": "inspetora_bia",
           "program_id": "HIST-02",
           "kind": "failure",
@@ -67,7 +71,7 @@
           }
         },
         {
-          "id": "on_rework_hist_02",
+          "id": "hist_02_on_rework_hist_02",
           "speaker_id": "eng_arnaldo",
           "program_id": "HIST-02",
           "kind": "rework",
@@ -94,7 +98,7 @@
       "mission_id": "HIST-03",
       "cues": [
         {
-          "id": "on_fail_hist_03",
+          "id": "hist_03_on_fail_hist_03",
           "speaker_id": "inspetora_bia",
           "program_id": "HIST-03",
           "kind": "failure",
@@ -105,7 +109,7 @@
           }
         },
         {
-          "id": "on_rework_hist_03",
+          "id": "hist_03_on_rework_hist_03",
           "speaker_id": "eng_arnaldo",
           "program_id": "HIST-03",
           "kind": "rework",
@@ -132,7 +136,7 @@
       "mission_id": "HIST-04",
       "cues": [
         {
-          "id": "on_fail_hist_04",
+          "id": "hist_04_on_fail_hist_04",
           "speaker_id": "inspetora_bia",
           "program_id": "HIST-04",
           "kind": "failure",
@@ -143,7 +147,7 @@
           }
         },
         {
-          "id": "on_rework_hist_04",
+          "id": "hist_04_on_rework_hist_04",
           "speaker_id": "eng_arnaldo",
           "program_id": "HIST-04",
           "kind": "rework",
@@ -170,7 +174,7 @@
       "mission_id": "HIST-05",
       "cues": [
         {
-          "id": "on_fail_hist_05",
+          "id": "hist_05_on_fail_hist_05",
           "speaker_id": "inspetora_bia",
           "program_id": "HIST-05",
           "kind": "failure",
@@ -181,7 +185,7 @@
           }
         },
         {
-          "id": "on_rework_hist_05",
+          "id": "hist_05_on_rework_hist_05",
           "speaker_id": "eng_arnaldo",
           "program_id": "HIST-05",
           "kind": "rework",
@@ -208,7 +212,7 @@
       "mission_id": "HIST-06",
       "cues": [
         {
-          "id": "on_fail_hist_06",
+          "id": "hist_06_on_fail_hist_06",
           "speaker_id": "inspetora_bia",
           "program_id": "HIST-06",
           "kind": "failure",
@@ -219,7 +223,7 @@
           }
         },
         {
-          "id": "on_rework_hist_06",
+          "id": "hist_06_on_rework_hist_06",
           "speaker_id": "eng_arnaldo",
           "program_id": "HIST-06",
           "kind": "rework",
@@ -246,7 +250,7 @@
       "mission_id": "HIST-07",
       "cues": [
         {
-          "id": "on_fail_hist_07",
+          "id": "hist_07_on_fail_hist_07",
           "speaker_id": "inspetora_bia",
           "program_id": "HIST-07",
           "kind": "failure",
@@ -257,7 +261,7 @@
           }
         },
         {
-          "id": "on_rework_hist_07",
+          "id": "hist_07_on_rework_hist_07",
           "speaker_id": "eng_arnaldo",
           "program_id": "HIST-07",
           "kind": "rework",
@@ -284,7 +288,7 @@
       "mission_id": "HIST-08",
       "cues": [
         {
-          "id": "on_fail_hist_08",
+          "id": "hist_08_on_fail_hist_08",
           "speaker_id": "inspetora_bia",
           "program_id": "HIST-08",
           "kind": "failure",
@@ -295,7 +299,7 @@
           }
         },
         {
-          "id": "on_rework_hist_08",
+          "id": "hist_08_on_rework_hist_08",
           "speaker_id": "eng_arnaldo",
           "program_id": "HIST-08",
           "kind": "rework",
@@ -322,7 +326,7 @@
       "mission_id": "HIST-09",
       "cues": [
         {
-          "id": "on_fail_hist_09",
+          "id": "hist_09_on_fail_hist_09",
           "speaker_id": "inspetora_bia",
           "program_id": "HIST-09",
           "kind": "failure",
@@ -333,7 +337,7 @@
           }
         },
         {
-          "id": "on_rework_hist_09",
+          "id": "hist_09_on_rework_hist_09",
           "speaker_id": "eng_arnaldo",
           "program_id": "HIST-09",
           "kind": "rework",
@@ -360,7 +364,7 @@
       "mission_id": "HIST-10",
       "cues": [
         {
-          "id": "on_fail_hist_10",
+          "id": "hist_10_on_fail_hist_10",
           "speaker_id": "inspetora_bia",
           "program_id": "HIST-10",
           "kind": "failure",
@@ -371,7 +375,7 @@
           }
         },
         {
-          "id": "on_rework_hist_10",
+          "id": "hist_10_on_rework_hist_10",
           "speaker_id": "eng_arnaldo",
           "program_id": "HIST-10",
           "kind": "rework",
@@ -398,7 +402,7 @@
       "mission_id": "HIST-11",
       "cues": [
         {
-          "id": "on_fail_hist_11",
+          "id": "hist_11_on_fail_hist_11",
           "speaker_id": "inspetora_bia",
           "program_id": "HIST-11",
           "kind": "failure",
@@ -409,7 +413,7 @@
           }
         },
         {
-          "id": "on_rework_hist_11",
+          "id": "hist_11_on_rework_hist_11",
           "speaker_id": "eng_arnaldo",
           "program_id": "HIST-11",
           "kind": "rework",

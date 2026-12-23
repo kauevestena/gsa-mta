@@ -906,7 +906,7 @@ chat = {}
 handler(parked, 'gsageopedia', 'parkphoto', 'pt')
 assert(#chat == 0)
 handler(player, 'gsageopedia', 'parkphoto', 'pt', 'accept')
-assert(#chat == 4 and chat[2]:find('parkphoto', 1, true))
+assert(#chat == 4 and chat[4]:find('parkphoto', 1, true))
 print('GSA_MTA_SHARED_PARK_PHOTO_REFERENCE_PASS 2')
 print('GSA_MTA_GEOPEDIA_HISTORICAL_MARKS_PASS 2')
 print('GSA_MTA_ORLA_TROPICA_TRANSCRIPTS_PASS 3')

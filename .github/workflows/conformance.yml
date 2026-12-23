@@ -491,6 +491,10 @@ jobs:
         run: |
           echo "503fd26c7e30d8360685b78e15a1898b0ba3377548530c59ed69ddea2d2f1495  tests/fixtures/hist-05-reference-thumbnail.json" | sha256sum --check
           python tests/hist05_reference_thumbnail.py ${{ matrix.lua }}
+      - name: Original drainage quote worksheet
+        run: |
+          echo "ae86e9f95172c388c7bb0fd72a836c09e4541088bb997c19604caa5eaa662ebd  tests/fixtures/hist-02-original-quotes.json" | sha256sum --check
+          ${{ matrix.lua }} tests/hist02_original_quote_practice.lua resources/gsa tests/fixtures/hist-02-original-quotes.json
       - name: Original standalone relative sidewalk checks
         run: |
           echo "4fc34d2e0bce5ad9429876d9b754b74bd0c3fac75799df102743dcb425976c1d  tests/fixtures/hist-03-relative-pairs.json" | sha256sum --check

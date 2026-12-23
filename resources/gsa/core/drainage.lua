@@ -338,3 +338,43 @@ function D.evaluate(report)
     end
     return {status = 'approved'}
 end
+
+-- The original HIST-02 calculator, only for prepared passing/compliant
+-- examples. This does not assess a product, settle a port job or write a ledger.
+function D.original_quote_reference(accepted, delivered, quality, request)
+    if not finite(accepted) or accepted<0 or not finite(delivered) or delivered<accepted
+        or not finite(quality) or quality<0 or quality>1
+        or (request~='auto' and request~='full' and request~='partial') then return nil end
+    if delivered>accepted+27000 then
+        return {eligible=false,expired=true,reason='quote.rejected.expired',
+            coords=0,xp=0,reputation=-1,stars=0}
+    end
+    if request=='partial' then
+        return {eligible=false,expired=false,reason='quote.rejected.cq_failed',
+            coords=0,xp=0,reputation=0,stars=0}
+    end
+    local late=math.max(0,(delivered-accepted-21600)/3600)
+    local penalty=math.min(.5,late*.05)
+    local factor=.8+.2*quality
+    local stars=quality>=1-1e-9 and 5 or quality>=.75-1e-9 and 4
+        or quality>=.5-1e-9 and 3 or quality>=.25-1e-9 and 2 or 1
+    return {eligible=true,expired=false,coords=math.floor(400*factor*(1-penalty)),
+        xp=math.floor(100*factor),reputation=stars==5 and 3 or 2,stars=stars}
+end
+
+function D.original_quote_examples()
+    local accepted=79200 -- 22:00, monotonic game seconds
+    local examples={
+        {id='exact_due_at_excellent_quality',time=100800,quality=1,request='auto'},
+        {id='one_second_late_rounds_down',time=100801,quality=1,request='auto'},
+        {id='one_hour_late',time=104400,quality=1,request='auto'},
+        {id='exact_expiry_is_eligible',time=106200,quality=1,request='auto'},
+        {id='after_expiry_is_ineligible',time=106201,quality=1,request='auto'},
+        {id='late_penalty_scales_coords_not_xp',time=104400,quality=.5,request='auto'},
+        {id='partial_cannot_be_requested',time=100800,quality=1,request='partial'},
+    }
+    for _, example in ipairs(examples) do
+        example.result=D.original_quote_reference(accepted,example.time,example.quality,example.request)
+    end
+    return examples
+end

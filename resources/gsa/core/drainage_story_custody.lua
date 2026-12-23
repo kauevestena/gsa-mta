@@ -58,10 +58,23 @@ function S.open(field,protection,sha256)
     return protected
 end
 
-function S.review(field,protection,sha256)
+function S.review(field,protection,sha256,recipe)
+    recipe=recipe or 'all'
+    if recipe~='all' and recipe~='prune-rejected' then return nil,'invalid_recipe' end
     local protected,reason=S.open(field,protection,sha256)
     if not protected then return nil,reason end
     local report,frames=D.report(protected,D.build(protected),true)
+    -- Reconstruct first using raw capture order (including the original
+    -- legacy rain sequence). Only the Office selection is pruned. Rejected
+    -- frames already have no ray or thumbnail, so inventory and image
+    -- format/privacy proofs remain the same, and no indices are renumbered.
+    local prune=recipe=='prune-rejected' and report.usable_images>0
+    local selected={}
+    for index,frame in ipairs(frames) do
+        if not prune or frame.ray then selected[#selected+1]=index end
+    end
+    report.images=#selected
+    report.valid_image_fraction=#selected>0 and report.usable_images/#selected or 0
     return {report=report,frames=frames,protected_count=#protected.exposures,
-        pending_count=#field.exposures-#protected.exposures},nil
+        pending_count=#field.exposures-#protected.exposures,recipe=recipe,selected_indices=selected},nil
 end

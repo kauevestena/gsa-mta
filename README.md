@@ -524,10 +524,13 @@ angles separately from the running percentage. After a missed gate, the
 readout shows how far the line crossing was outside the north or south edge
 of the 2.05 m half-width. The south-side labels are promenade signs, not gates.
 
-A qualifying run can update your local bicycle practice best. A slower or
-failed attempt will not replace it. The practice record stays separate from
-career progress and pays no Coords. See the [original quick-start and
-record rules](https://github.com/kauevestena/gsa-spec/blob/ca51809c9ff89ecb4bf89b459c2ca586fdabb8ac/specs/gimbalina-park-sprint.md#best-time-and-the-separate-activity-reward).
+A qualifying run can update your local bicycle practice best. A tie, a slower
+finish, or a faster failed attempt will not replace it. The record stays
+separate from career progress and pays no Coords, matching the
+[original quick-start cases](https://github.com/kauevestena/gsa-spec/blob/74cb8e09bd0d2484a7b089583e859834977017c2/fixtures/park-sprint-records/0.1.0/cases.json).
+The [original city activity](https://github.com/kauevestena/gsa-spec/blob/ca51809c9ff89ecb4bf89b459c2ca586fdabb8ac/specs/gimbalina-park-sprint.md#best-time-and-the-separate-activity-reward)
+could award 100 Coords for a qualifying finish even when it was slower than
+the best. The MTA preview does not implement that city reward.
 
 The diagram does not move your character or place a physical park in GTA.
 It pauses input while other MTA windows are active and clears held inputs on

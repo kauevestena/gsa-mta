@@ -589,3 +589,35 @@ addEventHandler('onElementDestroy',root,function()
     clear_marker(marked_vehicles[source])
 end)
 
+
+-- Same exact selection worksheet as the shared fixture. This command
+-- deliberately works without a wagon, plan, account or live clock.
+addCommandHandler('gsabusfractionpractice',function(player, _, language)
+    if not isElement(player) or getElementType(player)~='player' then return end
+    if language and language~='en' and language~='pt' then
+        return tell(player,'Use /gsabusfractionpractice [en|pt].')
+    end
+    local pt=language=='pt'
+    local I=GSA.bus_inventory
+    local source=I.intermediate_scope_examples()
+    tell(player,pt and 'Exercício de referência: fração intermediária de imagens, sem progresso de campanha.'
+        or 'Reference exercise: intermediate image fraction only, no campaign progress.')
+    tell(player,pt and 'Contam faces panorâmicas distintas que observam uma das seis placas, das 10h até antes das 16h. Uma face inválida elegível permanece no denominador.'
+        or 'Count distinct panoramic faces observing a required stop, from 10:00 until before 16:00. An eligible failed face remains in the denominator.')
+    for _,id in ipairs({'inclusive-limit','one-more-invalid'}) do
+        local r=I.scope(source.cases[id],source.faces)
+        local selected=#r.full_selected_sweep_ids
+        local eligible=#r.fraction_face_ids
+        local percentage=string.format('%.2f',100*r.valid_image_fraction)
+        if pt then percentage=percentage:gsub('%.',',') end
+        local verdict=pt and (r.valid_image_fraction_passed and 'PASSA' or 'NÃO PASSA')
+            or (r.valid_image_fraction_passed and 'PASSES' or 'FAILS')
+        tell(player,string.format(pt and '%d/%d = %s%% (%s); %d faces selecionadas, %d fora da fração.'
+            or '%d/%d = %s%% (%s); %d selected faces, %d outside the fraction.',
+            r.valid_face_count,eligible,percentage,verdict,selected,selected-eligible))
+    end
+    tell(player,pt and 'As quatro faces fora da fração continuam selecionadas: 09:59:59, 16:00:00, câmera não panorâmica e feição não relacionada.'
+        or 'The four outside faces remain selected: 09:59:59, 16:00:00, a non-panoramic camera and an unrelated feature.')
+    tell(player,pt and 'Isto não avalia privacidade, formato, reconstrução, checagens ou entrega.'
+        or 'This does not assess privacy, format, reconstruction, independent checks or delivery.')
+end)

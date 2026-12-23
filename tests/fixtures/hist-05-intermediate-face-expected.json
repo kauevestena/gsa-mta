@@ -1,0 +1,16 @@
+{
+  "inclusive-limit": {
+    "fraction_face_ids": ["p01", "p02", "p03", "p04", "p05", "p06", "p07", "p08", "p09", "q01"],
+    "full_selected_sweep_ids": ["p01", "p02", "p03", "p04", "p05", "p06", "p07", "p08", "p09", "q01", "x-close", "x-early", "x-non-panorama", "x-non-target"],
+    "valid_face_count": 9,
+    "valid_image_fraction": 0.9,
+    "valid_image_fraction_passed": true
+  },
+  "one-more-invalid": {
+    "fraction_face_ids": ["p01", "p02", "p03", "p04", "p05", "p06", "p07", "p08", "p09", "q01", "q02"],
+    "full_selected_sweep_ids": ["p01", "p02", "p03", "p04", "p05", "p06", "p07", "p08", "p09", "q01", "q02", "x-close", "x-early", "x-non-panorama", "x-non-target"],
+    "valid_face_count": 9,
+    "valid_image_fraction": 0.8181818181818182,
+    "valid_image_fraction_passed": false
+  }
+}

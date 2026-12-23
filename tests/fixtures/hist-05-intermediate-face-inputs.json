@@ -1,0 +1,28 @@
+{
+  "suite": "hist-05-intermediate-face-scope/0.1.0",
+  "required_stop_ids": [
+    "bus_stop_port_01", "bus_stop_port_02", "bus_stop_port_03",
+    "bus_stop_waterfront_01", "bus_stop_waterfront_02", "bus_stop_waterfront_03"
+  ],
+  "faces": {
+    "p01": {"sensor_id": "camera-360-front", "second_of_day": 36000, "valid": true, "observed_ids": ["bus_stop_port_01", "bus_stop_port_02"]},
+    "p02": {"sensor_id": "camera-360-front", "second_of_day": 36001, "valid": true, "observed_ids": ["bus_stop_port_02"]},
+    "p03": {"sensor_id": "camera-360-front", "second_of_day": 36002, "valid": true, "observed_ids": ["bus_stop_port_03"]},
+    "p04": {"sensor_id": "camera-360-front", "second_of_day": 36003, "valid": true, "observed_ids": ["bus_stop_port_03"]},
+    "p05": {"sensor_id": "camera-360-front", "second_of_day": 40000, "valid": true, "observed_ids": ["bus_stop_waterfront_01"]},
+    "p06": {"sensor_id": "camera-360-front", "second_of_day": 42000, "valid": true, "observed_ids": ["bus_stop_waterfront_02"]},
+    "p07": {"sensor_id": "camera-360-front", "second_of_day": 44000, "valid": true, "observed_ids": ["bus_stop_waterfront_03"]},
+    "p08": {"sensor_id": "camera-360-front", "second_of_day": 54000, "valid": true, "observed_ids": ["bus_stop_waterfront_02"]},
+    "p09": {"sensor_id": "camera-360-front", "second_of_day": 57599, "valid": true, "observed_ids": ["bus_stop_waterfront_03"]},
+    "q01": {"sensor_id": "camera-360-front", "second_of_day": 54001, "valid": false, "observed_ids": ["bus_stop_waterfront_02"]},
+    "q02": {"sensor_id": "camera-360-back", "second_of_day": 57599, "valid": false, "observed_ids": ["bus_stop_waterfront_03"]},
+    "x-early": {"sensor_id": "camera-360-front", "second_of_day": 35999, "valid": true, "observed_ids": ["bus_stop_port_01"]},
+    "x-close": {"sensor_id": "camera-360-front", "second_of_day": 57600, "valid": true, "observed_ids": ["bus_stop_waterfront_03"]},
+    "x-non-panorama": {"sensor_id": "camera-front", "second_of_day": 40000, "valid": true, "observed_ids": ["bus_stop_port_02"]},
+    "x-non-target": {"sensor_id": "camera-360-back", "second_of_day": 40000, "valid": false, "observed_ids": ["unrelated-street-feature"]}
+  },
+  "cases": {
+    "inclusive-limit": ["p01", "p02", "p03", "p04", "p05", "p06", "p07", "p08", "p09", "p01", "q01", "x-early", "x-close", "x-non-panorama", "x-non-target"],
+    "one-more-invalid": ["p01", "p02", "p03", "p04", "p05", "p06", "p07", "p08", "p09", "p01", "q01", "q02", "x-early", "x-close", "x-non-panorama", "x-non-target"]
+  }
+}

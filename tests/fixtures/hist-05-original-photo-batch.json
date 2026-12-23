@@ -1,0 +1,221 @@
+{
+  "schema_version": "0.1.0",
+  "reference": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "scope": "original ordinary camera-only batch, metadata projection only",
+  "cases": [
+    {
+      "case": "single_failed_quality",
+      "input": {
+        "batch_id": "ref01",
+        "contract_id": "HIST-05",
+        "calendar_receipt_s": 40220,
+        "pending_photos": [
+          {
+            "sample_id": "f01",
+            "sensor_id": "cam_front",
+            "timestamp_s": 8.25,
+            "quality_pass": false
+          }
+        ]
+      },
+      "expected": {
+        "schema_version": 1,
+        "batch_id": "ref01",
+        "contract_id": "HIST-05",
+        "start_s": 8.25,
+        "end_s": 8.25,
+        "storage_units": 1,
+        "saturated_dropped": 0,
+        "stop_reason": "None",
+        "sensor_ids": [
+          "cam_front"
+        ],
+        "sample_ids": [
+          "f01"
+        ],
+        "footprint_count": 0,
+        "triangulated_feature_count": 0,
+        "checkpoint_count": 0,
+        "calendar_receipt_s": 40220
+      }
+    },
+    {
+      "case": "unsorted_two_sensors",
+      "input": {
+        "batch_id": "ref02",
+        "contract_id": "HIST-05",
+        "calendar_receipt_s": 40300,
+        "pending_photos": [
+          {
+            "sample_id": "f04",
+            "sensor_id": "cam_left",
+            "timestamp_s": 18.0,
+            "quality_pass": true
+          },
+          {
+            "sample_id": "f03",
+            "sensor_id": "cam_right",
+            "timestamp_s": 17.5,
+            "quality_pass": false
+          },
+          {
+            "sample_id": "f05",
+            "sensor_id": "cam_left",
+            "timestamp_s": 18.0,
+            "quality_pass": true
+          }
+        ]
+      },
+      "expected": {
+        "schema_version": 1,
+        "batch_id": "ref02",
+        "contract_id": "HIST-05",
+        "start_s": 17.5,
+        "end_s": 18.0,
+        "storage_units": 3,
+        "saturated_dropped": 0,
+        "stop_reason": "None",
+        "sensor_ids": [
+          "cam_left",
+          "cam_right"
+        ],
+        "sample_ids": [
+          "f04",
+          "f03",
+          "f05"
+        ],
+        "footprint_count": 0,
+        "triangulated_feature_count": 0,
+        "checkpoint_count": 0,
+        "calendar_receipt_s": 40300
+      }
+    },
+    {
+      "case": "equal_time_panorama",
+      "input": {
+        "batch_id": "ref03",
+        "contract_id": "HIST-05",
+        "calendar_receipt_s": 40400,
+        "pending_photos": [
+          {
+            "sample_id": "f11",
+            "sensor_id": "cam_front",
+            "timestamp_s": 22.0,
+            "quality_pass": true
+          },
+          {
+            "sample_id": "f12",
+            "sensor_id": "cam_left",
+            "timestamp_s": 22.0,
+            "quality_pass": false
+          },
+          {
+            "sample_id": "f13",
+            "sensor_id": "cam_back",
+            "timestamp_s": 22.0,
+            "quality_pass": true
+          },
+          {
+            "sample_id": "f14",
+            "sensor_id": "cam_right",
+            "timestamp_s": 22.0,
+            "quality_pass": false
+          }
+        ]
+      },
+      "expected": {
+        "schema_version": 1,
+        "batch_id": "ref03",
+        "contract_id": "HIST-05",
+        "start_s": 22.0,
+        "end_s": 22.0,
+        "storage_units": 4,
+        "saturated_dropped": 0,
+        "stop_reason": "None",
+        "sensor_ids": [
+          "cam_front",
+          "cam_left",
+          "cam_back",
+          "cam_right"
+        ],
+        "sample_ids": [
+          "f11",
+          "f12",
+          "f13",
+          "f14"
+        ],
+        "footprint_count": 0,
+        "triangulated_feature_count": 0,
+        "checkpoint_count": 0,
+        "calendar_receipt_s": 40400
+      }
+    },
+    {
+      "case": "quality_independent_sensor_order",
+      "input": {
+        "batch_id": "ref04",
+        "contract_id": "HIST-05",
+        "calendar_receipt_s": 40500,
+        "pending_photos": [
+          {
+            "sample_id": "f20",
+            "sensor_id": "cam_right",
+            "timestamp_s": 41.0,
+            "quality_pass": false
+          },
+          {
+            "sample_id": "f21",
+            "sensor_id": "cam_left",
+            "timestamp_s": 40.5,
+            "quality_pass": false
+          },
+          {
+            "sample_id": "f22",
+            "sensor_id": "cam_front",
+            "timestamp_s": 40.75,
+            "quality_pass": true
+          },
+          {
+            "sample_id": "f23",
+            "sensor_id": "cam_right",
+            "timestamp_s": 42.0,
+            "quality_pass": true
+          },
+          {
+            "sample_id": "f24",
+            "sensor_id": "cam_back",
+            "timestamp_s": 40.0,
+            "quality_pass": false
+          }
+        ]
+      },
+      "expected": {
+        "schema_version": 1,
+        "batch_id": "ref04",
+        "contract_id": "HIST-05",
+        "start_s": 40.0,
+        "end_s": 42.0,
+        "storage_units": 5,
+        "saturated_dropped": 0,
+        "stop_reason": "None",
+        "sensor_ids": [
+          "cam_right",
+          "cam_left",
+          "cam_front",
+          "cam_back"
+        ],
+        "sample_ids": [
+          "f20",
+          "f21",
+          "f22",
+          "f23",
+          "f24"
+        ],
+        "footprint_count": 0,
+        "triangulated_feature_count": 0,
+        "checkpoint_count": 0,
+        "calendar_receipt_s": 40500
+      }
+    }
+  ]
+}

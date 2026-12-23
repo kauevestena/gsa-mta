@@ -406,6 +406,7 @@ jobs:
       - run: ${{ matrix.lua }} tests/hist02_drainage_calendar.lua resources/gsa
       - run: ${{ matrix.lua }} tests/hist02_live_clock.lua resources/gsa
       - run: ${{ matrix.lua }} tests/hist02_story_custody.lua resources/gsa
+      - run: ${{ matrix.lua }} tests/hist03_story_custody.lua resources/gsa
       - run: ${{ matrix.lua }} tests/hist02_capture_weather.lua resources/gsa
       - run: >-
           ${{ matrix.lua }} tests/hist02_delivery_boundaries.lua resources/gsa

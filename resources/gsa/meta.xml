@@ -49,6 +49,7 @@
     <script src="core/drainage_receipt.lua" type="server" />
     <script src="core/drainage_career.lua" type="server" />
     <script src="core/sidewalk.lua" type="server" />
+    <script src="core/sidewalk_story_custody.lua" type="server" />
     <script src="core/signs.lua" type="server" />
     <script src="core/tunnel_vertical.lua" type="server" />
     <script src="core/tunnel_coverage.lua" type="server" />

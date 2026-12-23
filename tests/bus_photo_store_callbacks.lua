@@ -130,3 +130,5 @@ fault='query_error'
 assert(not call(b.read,'batch'))
 assert(invocations>=19)
 print('GSA_MTA_BUS_PHOTO_STORE_CALLBACK_PASS')
+-- Tests may compose the actual adapter with this same disposable API double.
+return {flush=flush,bind=bind,set_fault=function(v) fault=v end,payloads=payloads,manifests=manifests}

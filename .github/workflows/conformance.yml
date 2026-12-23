@@ -517,6 +517,10 @@ jobs:
         run: |
           echo "0844976dfaf31d996ee303de3763de851c17bf210397b32bd7266f96f1a02793  tests/fixtures/proc-pavimento-handoff.json" | sha256sum --check
           ${{ matrix.lua }} tests/pavement_handoff_worksheet.lua resources/gsa tests/fixtures/proc-pavimento-handoff.json
+      - name: Original bilingual Serra field and Office cue archive
+        run: |
+          echo "513e515315ce666aebe5c06f500bc385b3e91bfc67e796b1b3c2b1ab6ed9c25a  tests/fixtures/hist09-original-field-cues.json" | sha256sum --check
+          ${{ matrix.lua }} tests/serra_field_cue_archive.lua resources/gsa tests/fixtures/hist09-original-field-cues.json
       - name: Original drainage two-pass reference and port replay
         run: |
           echo "34103cb1ffc57447b39b399ed7e4c9369b38fa8ccd98125831a0a1c423946a68  tests/fixtures/hist-02-two-pass.json" | sha256sum --check

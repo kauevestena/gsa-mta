@@ -36,7 +36,7 @@ function C.encode(v)
     for _, k in ipairs(keys) do parts[#parts+1] = quote(k)..':'..C.encode(v[k]) end
     return '{'..table.concat(parts, ',')..'}'
 end
-function C.decode(s)
+function C.decode(s, preserve_empty_objects)
     local i = 1
     local function ws() local _, e = s:find('^%s*', i); i=e+1 end
     local function take(c) ws(); assert(s:sub(i,i)==c, 'expected '..c); i=i+1 end
@@ -75,7 +75,7 @@ function C.decode(s)
         if c=='{' or c=='[' then
             local obj, close = c=='{', c=='{' and '}' or ']'
             i=i+1; ws(); local v={}
-            if s:sub(i,i)==close then i=i+1; return v end
+            if s:sub(i,i)==close then i=i+1; return obj and preserve_empty_objects==true and C.empty_object or v end
             while true do
                 if obj then local k=str(); take(':'); assert(v[k]==nil,'duplicate key'); v[k]=val()
                 else v[#v+1]=val() end

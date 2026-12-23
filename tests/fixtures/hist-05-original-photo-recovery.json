@@ -1,0 +1,414 @@
+{
+  "schema_version": "0.1.0",
+  "reference": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "scope": "original ordinary photo recovery and vehicle loss: reference projection, no current gameplay",
+  "cases": [
+    {
+      "case": "buffered_crash",
+      "input": {
+        "action": "recover",
+        "entry": {
+          "id": "batch-qa",
+          "contract": "HIST-05",
+          "stage": "Buffered",
+          "payload_text": "{\"camera\":\"São Datum\",\"quality\":false}",
+          "payload_sha256": "62f767e319bed152d1247bdb624a908327feffad3af29c09ea5706a46b029c49",
+          "staged_chunk_text": null,
+          "staged_chunk_sha256": null,
+          "offload_started_s": null,
+          "protected_at_s": null,
+          "lost_at_s": null
+        },
+        "manifest": null,
+        "event_time_s": 20
+      },
+      "expected": {
+        "stage": "Buffered",
+        "manifest_retained": false,
+        "protected_at_s": null,
+        "offload_started_s": null,
+        "lost_at_s": null,
+        "staged_chunk_present": false,
+        "lost_count": 0
+      }
+    },
+    {
+      "case": "staged_uncommitted_crash",
+      "input": {
+        "action": "recover",
+        "entry": {
+          "id": "batch-qa",
+          "contract": "HIST-05",
+          "stage": "Offloading",
+          "payload_text": "{\"camera\":\"São Datum\",\"quality\":false}",
+          "payload_sha256": "62f767e319bed152d1247bdb624a908327feffad3af29c09ea5706a46b029c49",
+          "staged_chunk_text": "{\"camera\":\"São Datum\",\"quality\":false}",
+          "staged_chunk_sha256": "62f767e319bed152d1247bdb624a908327feffad3af29c09ea5706a46b029c49",
+          "offload_started_s": 11,
+          "protected_at_s": null,
+          "lost_at_s": null
+        },
+        "manifest": null,
+        "event_time_s": 20
+      },
+      "expected": {
+        "stage": "Buffered",
+        "manifest_retained": false,
+        "protected_at_s": null,
+        "offload_started_s": null,
+        "lost_at_s": null,
+        "staged_chunk_present": false,
+        "lost_count": 0
+      }
+    },
+    {
+      "case": "claimed_protected_without_manifest",
+      "input": {
+        "action": "recover",
+        "entry": {
+          "id": "batch-qa",
+          "contract": "HIST-05",
+          "stage": "Protected",
+          "payload_text": "{\"camera\":\"São Datum\",\"quality\":false}",
+          "payload_sha256": "62f767e319bed152d1247bdb624a908327feffad3af29c09ea5706a46b029c49",
+          "staged_chunk_text": null,
+          "staged_chunk_sha256": null,
+          "offload_started_s": 11,
+          "protected_at_s": 12,
+          "lost_at_s": null
+        },
+        "manifest": null,
+        "event_time_s": 20
+      },
+      "expected": {
+        "stage": "Buffered",
+        "manifest_retained": false,
+        "protected_at_s": null,
+        "offload_started_s": null,
+        "lost_at_s": null,
+        "staged_chunk_present": false,
+        "lost_count": 0
+      }
+    },
+    {
+      "case": "committed_after_crash",
+      "input": {
+        "action": "recover",
+        "entry": {
+          "id": "batch-qa",
+          "contract": "HIST-05",
+          "stage": "Offloading",
+          "payload_text": "{\"camera\":\"São Datum\",\"quality\":false}",
+          "payload_sha256": "62f767e319bed152d1247bdb624a908327feffad3af29c09ea5706a46b029c49",
+          "staged_chunk_text": "{\"camera\":\"São Datum\",\"quality\":false}",
+          "staged_chunk_sha256": "62f767e319bed152d1247bdb624a908327feffad3af29c09ea5706a46b029c49",
+          "offload_started_s": 11,
+          "protected_at_s": null,
+          "lost_at_s": null
+        },
+        "manifest": {
+          "id": "batch-qa",
+          "contract": "HIST-05",
+          "sha256": "62f767e319bed152d1247bdb624a908327feffad3af29c09ea5706a46b029c49",
+          "committed_at_s": 13
+        },
+        "event_time_s": 20
+      },
+      "expected": {
+        "stage": "Protected",
+        "manifest_retained": true,
+        "protected_at_s": 13,
+        "offload_started_s": 11,
+        "lost_at_s": null,
+        "staged_chunk_present": false,
+        "lost_count": 0
+      }
+    },
+    {
+      "case": "retains_existing_protection_time",
+      "input": {
+        "action": "recover",
+        "entry": {
+          "id": "batch-qa",
+          "contract": "HIST-05",
+          "stage": "Protected",
+          "payload_text": "{\"camera\":\"São Datum\",\"quality\":false}",
+          "payload_sha256": "62f767e319bed152d1247bdb624a908327feffad3af29c09ea5706a46b029c49",
+          "staged_chunk_text": null,
+          "staged_chunk_sha256": null,
+          "offload_started_s": 11,
+          "protected_at_s": 12,
+          "lost_at_s": null
+        },
+        "manifest": {
+          "id": "batch-qa",
+          "contract": "HIST-05",
+          "sha256": "62f767e319bed152d1247bdb624a908327feffad3af29c09ea5706a46b029c49",
+          "committed_at_s": 13
+        },
+        "event_time_s": 20
+      },
+      "expected": {
+        "stage": "Protected",
+        "manifest_retained": true,
+        "protected_at_s": 12,
+        "offload_started_s": 11,
+        "lost_at_s": null,
+        "staged_chunk_present": false,
+        "lost_count": 0
+      }
+    },
+    {
+      "case": "manifest_digest_mismatch",
+      "input": {
+        "action": "recover",
+        "entry": {
+          "id": "batch-qa",
+          "contract": "HIST-05",
+          "stage": "Protected",
+          "payload_text": "{\"camera\":\"São Datum\",\"quality\":false}",
+          "payload_sha256": "62f767e319bed152d1247bdb624a908327feffad3af29c09ea5706a46b029c49",
+          "staged_chunk_text": null,
+          "staged_chunk_sha256": null,
+          "offload_started_s": 11,
+          "protected_at_s": 12,
+          "lost_at_s": null
+        },
+        "manifest": {
+          "id": "batch-qa",
+          "contract": "HIST-05",
+          "sha256": "8810ad581e59f2bc3928b261707a71308f7e139eb04820366dc4d5c18d980225",
+          "committed_at_s": 13
+        },
+        "event_time_s": 20
+      },
+      "expected": {
+        "stage": "Buffered",
+        "manifest_retained": false,
+        "protected_at_s": null,
+        "offload_started_s": null,
+        "lost_at_s": null,
+        "staged_chunk_present": false,
+        "lost_count": 0
+      }
+    },
+    {
+      "case": "payload_corrupted_after_commit",
+      "input": {
+        "action": "recover",
+        "entry": {
+          "id": "batch-qa",
+          "contract": "HIST-05",
+          "stage": "Protected",
+          "payload_text": "{\"camera\":\"São Datum\",\"quality\":false} ",
+          "payload_sha256": "62f767e319bed152d1247bdb624a908327feffad3af29c09ea5706a46b029c49",
+          "staged_chunk_text": null,
+          "staged_chunk_sha256": null,
+          "offload_started_s": 11,
+          "protected_at_s": 12,
+          "lost_at_s": null
+        },
+        "manifest": {
+          "id": "batch-qa",
+          "contract": "HIST-05",
+          "sha256": "62f767e319bed152d1247bdb624a908327feffad3af29c09ea5706a46b029c49",
+          "committed_at_s": 13
+        },
+        "event_time_s": 20
+      },
+      "expected": {
+        "stage": "Buffered",
+        "manifest_retained": false,
+        "protected_at_s": null,
+        "offload_started_s": null,
+        "lost_at_s": null,
+        "staged_chunk_present": false,
+        "lost_count": 0
+      }
+    },
+    {
+      "case": "lost_without_manifest",
+      "input": {
+        "action": "recover",
+        "entry": {
+          "id": "batch-qa",
+          "contract": "HIST-05",
+          "stage": "Lost",
+          "payload_text": "{\"camera\":\"São Datum\",\"quality\":false}",
+          "payload_sha256": "62f767e319bed152d1247bdb624a908327feffad3af29c09ea5706a46b029c49",
+          "staged_chunk_text": "{\"camera\":\"São Datum\",\"quality\":false}",
+          "staged_chunk_sha256": "62f767e319bed152d1247bdb624a908327feffad3af29c09ea5706a46b029c49",
+          "offload_started_s": 11,
+          "protected_at_s": null,
+          "lost_at_s": 12
+        },
+        "manifest": null,
+        "event_time_s": 20
+      },
+      "expected": {
+        "stage": "Lost",
+        "manifest_retained": false,
+        "protected_at_s": null,
+        "offload_started_s": 11,
+        "lost_at_s": 12,
+        "staged_chunk_present": false,
+        "lost_count": 0
+      }
+    },
+    {
+      "case": "lost_but_valid_manifest",
+      "input": {
+        "action": "recover",
+        "entry": {
+          "id": "batch-qa",
+          "contract": "HIST-05",
+          "stage": "Lost",
+          "payload_text": "{\"camera\":\"São Datum\",\"quality\":false}",
+          "payload_sha256": "62f767e319bed152d1247bdb624a908327feffad3af29c09ea5706a46b029c49",
+          "staged_chunk_text": "{\"camera\":\"São Datum\",\"quality\":false}",
+          "staged_chunk_sha256": "62f767e319bed152d1247bdb624a908327feffad3af29c09ea5706a46b029c49",
+          "offload_started_s": 11,
+          "protected_at_s": null,
+          "lost_at_s": 12
+        },
+        "manifest": {
+          "id": "batch-qa",
+          "contract": "HIST-05",
+          "sha256": "62f767e319bed152d1247bdb624a908327feffad3af29c09ea5706a46b029c49",
+          "committed_at_s": 13
+        },
+        "event_time_s": 20
+      },
+      "expected": {
+        "stage": "Protected",
+        "manifest_retained": true,
+        "protected_at_s": 13,
+        "offload_started_s": 11,
+        "lost_at_s": 12,
+        "staged_chunk_present": false,
+        "lost_count": 0
+      }
+    },
+    {
+      "case": "vehicle_loss_buffered",
+      "input": {
+        "action": "vehicle_loss",
+        "entry": {
+          "id": "batch-qa",
+          "contract": "HIST-05",
+          "stage": "Buffered",
+          "payload_text": "{\"camera\":\"São Datum\",\"quality\":false}",
+          "payload_sha256": "62f767e319bed152d1247bdb624a908327feffad3af29c09ea5706a46b029c49",
+          "staged_chunk_text": null,
+          "staged_chunk_sha256": null,
+          "offload_started_s": null,
+          "protected_at_s": null,
+          "lost_at_s": null
+        },
+        "manifest": null,
+        "event_time_s": 20
+      },
+      "expected": {
+        "stage": "Lost",
+        "manifest_retained": false,
+        "protected_at_s": null,
+        "offload_started_s": null,
+        "lost_at_s": 20,
+        "staged_chunk_present": false,
+        "lost_count": 1
+      }
+    },
+    {
+      "case": "vehicle_loss_staged",
+      "input": {
+        "action": "vehicle_loss",
+        "entry": {
+          "id": "batch-qa",
+          "contract": "HIST-05",
+          "stage": "Offloading",
+          "payload_text": "{\"camera\":\"São Datum\",\"quality\":false}",
+          "payload_sha256": "62f767e319bed152d1247bdb624a908327feffad3af29c09ea5706a46b029c49",
+          "staged_chunk_text": "{\"camera\":\"São Datum\",\"quality\":false}",
+          "staged_chunk_sha256": "62f767e319bed152d1247bdb624a908327feffad3af29c09ea5706a46b029c49",
+          "offload_started_s": 11,
+          "protected_at_s": null,
+          "lost_at_s": null
+        },
+        "manifest": null,
+        "event_time_s": 20
+      },
+      "expected": {
+        "stage": "Lost",
+        "manifest_retained": false,
+        "protected_at_s": null,
+        "offload_started_s": 11,
+        "lost_at_s": 20,
+        "staged_chunk_present": false,
+        "lost_count": 1
+      }
+    },
+    {
+      "case": "vehicle_loss_protected",
+      "input": {
+        "action": "vehicle_loss",
+        "entry": {
+          "id": "batch-qa",
+          "contract": "HIST-05",
+          "stage": "Protected",
+          "payload_text": "{\"camera\":\"São Datum\",\"quality\":false}",
+          "payload_sha256": "62f767e319bed152d1247bdb624a908327feffad3af29c09ea5706a46b029c49",
+          "staged_chunk_text": null,
+          "staged_chunk_sha256": null,
+          "offload_started_s": 11,
+          "protected_at_s": 13,
+          "lost_at_s": null
+        },
+        "manifest": {
+          "id": "batch-qa",
+          "contract": "HIST-05",
+          "sha256": "62f767e319bed152d1247bdb624a908327feffad3af29c09ea5706a46b029c49",
+          "committed_at_s": 13
+        },
+        "event_time_s": 20
+      },
+      "expected": {
+        "stage": "Protected",
+        "manifest_retained": true,
+        "protected_at_s": 13,
+        "offload_started_s": 11,
+        "lost_at_s": null,
+        "staged_chunk_present": false,
+        "lost_count": 0
+      }
+    },
+    {
+      "case": "vehicle_loss_already_lost",
+      "input": {
+        "action": "vehicle_loss",
+        "entry": {
+          "id": "batch-qa",
+          "contract": "HIST-05",
+          "stage": "Lost",
+          "payload_text": "{\"camera\":\"São Datum\",\"quality\":false}",
+          "payload_sha256": "62f767e319bed152d1247bdb624a908327feffad3af29c09ea5706a46b029c49",
+          "staged_chunk_text": null,
+          "staged_chunk_sha256": null,
+          "offload_started_s": 11,
+          "protected_at_s": null,
+          "lost_at_s": 12
+        },
+        "manifest": null,
+        "event_time_s": 20
+      },
+      "expected": {
+        "stage": "Lost",
+        "manifest_retained": false,
+        "protected_at_s": null,
+        "offload_started_s": 11,
+        "lost_at_s": 12,
+        "staged_chunk_present": false,
+        "lost_count": 0
+      }
+    }
+  ]
+}

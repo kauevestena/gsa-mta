@@ -467,6 +467,11 @@ jobs:
         run: |
           ${{ matrix.lua }} tests/bus_photo_buffer.lua
           ${{ matrix.lua }} tests/bus_photo_buffer_async.lua
+      - name: Original photo recovery and canonical prepared reopen
+        run: |
+          echo "4120ad0b165c5b37b4bc3971df066724cc5e57631c1a053436c93f1df2d17a88  tests/fixtures/hist-05-original-photo-recovery.json" | sha256sum --check
+          ${{ matrix.lua }} tests/bus_photo_recovery.lua
+          ${{ matrix.lua }} tests/bus_photo_reopen.lua
       - run: >-
           ${{ matrix.lua }} tests/bus_original_layout.lua resources/gsa
           shared-bus-original-layout/fixtures/hist-05-original-layout/0.1.0/layout.json

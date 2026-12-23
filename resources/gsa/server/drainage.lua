@@ -323,6 +323,7 @@ addCommandHandler('gsadraindeliver', function(player, _, language, recipe, extra
     elseif outcome == 'save_failed' then
         tell(player, 'Delivery save failed. The survey is kept. Retry delivery.')
     elseif qc then
+        if outcome == 'qc_failed' then Story.tellOriginalResponse(player, 'HIST-02', 'failure', lang) end
         if qc.reason == 'image_quality' then
             for _, frame in ipairs(office_frames) do
                 if frame.reason == 'rain_blur' then

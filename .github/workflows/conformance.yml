@@ -343,6 +343,8 @@ jobs:
       - run: ${{ matrix.lua }} tests/original_common_gnss.lua resources/gsa tests/fixtures/original-common-gnss-error.json
       - run: echo "1d77cbd0f21896e9fe7bb7dec02dfa071e68eb1d6d149e6622a97406fb0c27c6  tests/fixtures/original-cell-multipath.json" | sha256sum --check
       - run: ${{ matrix.lua }} tests/original_cell_multipath.lua resources/gsa tests/fixtures/original-cell-multipath.json
+      - run: echo "05b302f16af21dd90b4aa7293ea66d8bda98149694365f5538280f04f2247678  tests/fixtures/original-camera-scheduler.json" | sha256sum --check
+      - run: ${{ matrix.lua }} tests/original_camera_scheduler.lua resources/gsa tests/fixtures/original-camera-scheduler.json
       - uses: actions/checkout@v4
         with:
           repository: kauevestena/gsa-spec

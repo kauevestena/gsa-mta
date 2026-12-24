@@ -454,6 +454,7 @@ local unavailable_chapters = {
     }},
     ['HIST-07'] = {title = 'Viaduct Inspection', brief = {
         'Survey 100 m below the Port viaduct deck. The original job requires a Kombi or a higher compatible platform.',
+        'The University commissions the survey. Arnaldo leads the proposal and delivery. See /gsastory hist-07 commissioner [en|pt].',
         'Keep underside cloud check panels separate from the published height-form controls V01–V03. Report ellipsoidal h and orthometric H in separate fields.',
         'Calculate H = h - N_g using the supplied fictional geoid separation, not the northing. Each height has its own 0.02 m tolerance, even in Calm City.',
         'An accepted cloud with incorrect heights needs only a form correction against the same protected upload. A valid form cannot approve an incomplete cloud.',
@@ -795,9 +796,47 @@ local read_only_summaries = {
 
 local read_only_briefings = {["HIST-05"] = bus_original_brief, ["HIST-10"] = works_original_brief, ["HIST-11"] = final_original_brief}
 
+-- Original playable-city clients and authored speakers are distinct.
+-- Shared gsa-spec 22772f4b0b93be174cad020a7c0efe2be6624b76. Reference only.
+local commissioners = {
+    ['HIST-01'] = {'city_hall', 'dona_clara'},
+    ['HIST-02'] = {'city_hall', 'eng_arnaldo'},
+    ['HIST-03'] = {'university', 'inspetora_bia'},
+    ['HIST-04'] = {'city_hall', 'eng_arnaldo'},
+    ['HIST-05'] = {'city_hall', 'mestre_bastos'},
+    ['HIST-06'] = {'university', 'dona_clara'},
+    ['HIST-07'] = {'university', 'eng_arnaldo'},
+    ['HIST-08'] = {'city_hall', 'inspetora_bia'},
+    ['HIST-09'] = {'city_hall', 'mestre_bastos'},
+    ['HIST-10'] = {'city_hall', 'dona_clara'},
+    ['HIST-11'] = {'city_hall', 'eng_arnaldo'},
+}
+local client_names = {city_hall = {en='City Hall',pt='Prefeitura'}, university = {en='University',pt='Universidade'}}
+local lead_names = {dona_clara = {en='Dona Clara',pt='Dona Clara'},
+    eng_arnaldo = {en='Engineer Arnaldo',pt='Engenheiro Arnaldo'},
+    inspetora_bia = {en='Inspector Bia',pt='Inspetora Bia'},
+    mestre_bastos = {en='Mestre Bastos',pt='Mestre Bastos'}}
+local function showCommissioner(player, mission, language)
+    if not isElement(player) or getElementType(player) ~= 'player' then return end
+    local lang = language and language:lower() or 'en'
+    local role = commissioners[mission]
+    if not role or (lang ~= 'en' and lang ~= 'pt') then
+        tell(player, 'Usage: /gsastory hist-01..hist-11 commissioner [en|pt]')
+        return
+    end
+    tell(player, mission .. (lang == 'pt' and ' · Cliente: ' or ' · Client: ') .. client_names[role[1]][lang])
+    tell(player, (lang == 'pt' and 'Proposta e entrega: ' or 'Proposal and delivery: ') .. lead_names[role[2]][lang])
+    tell(player, lang == 'pt' and 'Referência original. A leitura não aceita missão, altera reputação ou paga recompensa.'
+        or 'Original reference. Reading does not accept a mission, change reputation or grant a reward.')
+end
+
 addCommandHandler('gsastory', function(player, _, argument, action, language)
     local mission = argument and argument:upper()
     local read_action = action and action:lower()
+    if read_action == 'commissioner' then
+        showCommissioner(player, mission, language)
+        return
+    end
     local localized = read_action == 'summary' and read_only_summaries[mission]
         or read_action == 'brief' and read_only_briefings[mission]
         or read_action == 'steps' and mission == 'HIST-01' and facade_original_steps

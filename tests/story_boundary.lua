@@ -50,6 +50,38 @@ dofile(resource .. '/server/story_shop.lua')
 local Story, P = GSA.story, GSA.progression
 local drainage_key = 'gsa.story.hist02.v1'
 
+-- Read-only commissioner query, exact original client and lead assignments.
+do
+    local raw = assert(io.open(resource .. '/../../tests/fixtures/original-campaign-commissioners.json','rb'))
+    local catalog = GSA.codec.decode(raw:read('*a')); raw:close()
+    assert(catalog.scope == 'original_playable_city_commissioner_and_authored_speaker_reference_only' and #catalog.missions == 11)
+    local clients = {city_hall={en='City Hall',pt='Prefeitura'},university={en='University',pt='Universidade'}}
+    local speakers = {dona_clara={en='Dona Clara',pt='Dona Clara'},eng_arnaldo={en='Engineer Arnaldo',pt='Engenheiro Arnaldo'},
+        inspetora_bia={en='Inspector Bia',pt='Inspetora Bia'},mestre_bastos={en='Mestre Bastos',pt='Mestre Bastos'}}
+    local original_get = getPlayerAccount
+    getPlayerAccount = function() error('Commissioner reading must not access the account') end
+    local before_writes = writes
+    for _, row in ipairs(catalog.missions) do
+        for _, lang in ipairs({'en','pt'}) do
+            chat = {}
+            local actor = lang == 'en' and player or guest
+            commands.gsastory(actor,'gsastory',row.mission_id,'commissioner',lang)
+            assert(#chat == 3)
+            for _, line in ipairs(chat) do assert(line.recipient == actor) end
+            assert(chat[1].message:find(clients[row.client_id][lang],1,true))
+            assert(chat[2].message:find(speakers[row.proposal_speaker_id][lang],1,true))
+            assert(chat[3].message:find(lang == 'en' and 'does not accept a mission' or 'não aceita missão',1,true))
+        end
+    end
+    chat = {}
+    commands.gsastory(player,'gsastory','hist-99','commissioner','en')
+    assert(#chat == 1 and chat[1].message:find('Usage:',1,true))
+    chat = {}
+    getPlayerAccount = original_get
+    assert(writes == before_writes)
+    print('GSA_MTA_ORIGINAL_CAMPAIGN_COMMISSIONERS_PASS 11 22')
+end
+
 -- The same authored recording preview is accessible without any campaign read or write.
 do
     local before_chat, old_writes=chat,writes
@@ -354,23 +386,24 @@ local before_viaduct_writes = writes
 local viaduct_account = GSA.codec.encode(player.account)
 local viaduct_guest = GSA.codec.encode(guest.account)
 commands.gsastory(player, 'gsastory', 'hist-07')
-assert(#chat == 8 and chat[1].message:find('Viaduct Inspection is not playable in MTA yet', 1, true)
+assert(#chat == 9 and chat[1].message:find('Viaduct Inspection is not playable in MTA yet', 1, true)
     and chat[2].message:find('100 m below the Port viaduct deck', 1, true) and chat[2].message:find('Kombi', 1, true)
-    and chat[3].message:find('cloud check panels separate', 1, true) and chat[3].message:find('V01–V03', 1, true)
-    and chat[4].message:find('H = h - N_g', 1, true) and chat[4].message:find('0.02 m', 1, true)
-    and chat[4].message:find('Calm City', 1, true)
-    and chat[5].message:find('same protected upload', 1, true) and chat[5].message:find('cannot approve an incomplete cloud', 1, true)
-    and chat[6].message:find('either viaduct pad', 1, true) and chat[6].message:find('8 m in 3D', 1, true)
-    and chat[6].message:find('Pending LiDAR does not count', 1, true)
-    and chat[6].message:find('does not mean approval', 1, true)
-    and chat[7].message:find('unlocks Serra and pickup purchase eligibility', 1, true)
-    and chat[7].message:find('40 global reputation', 1, true)
-    and chat[8].message:find('/gsaviaductpractice office', 1, true)
-    and chat[8].message:find('/gsaheightpractice', 1, true)
-    and chat[8].message:find('Neither starts the mission', 1, true))
+    and chat[3].message:find('The University commissions the survey. Arnaldo leads the proposal and delivery.', 1, true)
+    and chat[4].message:find('cloud check panels separate', 1, true) and chat[4].message:find('V01–V03', 1, true)
+    and chat[5].message:find('H = h - N_g', 1, true) and chat[5].message:find('0.02 m', 1, true)
+    and chat[5].message:find('Calm City', 1, true)
+    and chat[6].message:find('same protected upload', 1, true) and chat[6].message:find('cannot approve an incomplete cloud', 1, true)
+    and chat[7].message:find('either viaduct pad', 1, true) and chat[7].message:find('8 m in 3D', 1, true)
+    and chat[7].message:find('Pending LiDAR does not count', 1, true)
+    and chat[7].message:find('does not mean approval', 1, true)
+    and chat[8].message:find('unlocks Serra and pickup purchase eligibility', 1, true)
+    and chat[8].message:find('40 global reputation', 1, true)
+    and chat[9].message:find('/gsaviaductpractice office', 1, true)
+    and chat[9].message:find('/gsaheightpractice', 1, true)
+    and chat[9].message:find('Neither starts the mission', 1, true))
 for _, line in ipairs(chat) do assert(line.recipient == player and #line.message < 200) end
 commands.gsastorystart(guest, 'gsastorystart', 'HIST-07', 'calm')
-assert(#chat == 9 and chat[9].recipient == guest and chat[9].message == chat[1].message)
+assert(#chat == 10 and chat[10].recipient == guest and chat[10].message == chat[1].message)
 assert(writes == before_viaduct_writes and GSA.codec.encode(player.account) == viaduct_account
     and GSA.codec.encode(guest.account) == viaduct_guest)
 print('GSA_MTA_HIST07_REFERENCE_BRIEF_PASS original viaduct form recovery and no mission writes')

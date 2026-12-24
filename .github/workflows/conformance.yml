@@ -318,8 +318,10 @@ jobs:
       - run: ${{ matrix.lua }} tests/original_skill_tree.lua resources/gsa tests/fixtures/original-skill-tree.json
       - run: echo "e72c16e47dec3219b6af36edcafdbd23bffea93e975cdccff2c8769c6845cb13  tests/fixtures/original-sensor-quotes.json" | sha256sum --check
       - run: echo "9f566c613d0767eb8c109aa9f41d7fda12c2d564056ae562fa8bca3b6ebb2878  tests/fixtures/original-dgnss-base-rental.json" | sha256sum --check
+      - run: echo "441718f9110249a230e20fe1c788fa48001ee2d2f36550aee0dcc9e7b73082ad  tests/fixtures/original-dgnss-rover-gates.json" | sha256sum --check
       - run: ${{ matrix.lua }} tests/original_sensor_quotes.lua resources/gsa tests/fixtures/original-sensor-quotes.json
       - run: ${{ matrix.lua }} tests/original_dgnss_reference.lua resources/gsa tests/fixtures/original-dgnss-base-rental.json
+      - run: ${{ matrix.lua }} tests/original_dgnss_rover_gates.lua resources/gsa tests/fixtures/original-dgnss-rover-gates.json
       - uses: actions/checkout@v4
         with:
           repository: kauevestena/gsa-spec

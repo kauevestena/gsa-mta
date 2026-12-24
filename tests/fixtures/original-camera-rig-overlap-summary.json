@@ -1,0 +1,162 @@
+{
+  "version": "0.1.0",
+  "id": "original.camera_rig_overlap_summary",
+  "scope": "original_diagnostic_summary_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "rig_blob": "5adeca2ae4297e1dd49d76e14800991588aef541",
+    "overlap_blob": "22f827f1b8f83a20c715a4a4cd17d71c3cb36148",
+    "test_blob": "8e5f059fcc2688d2553f766f4b9b13d2bb0057f5"
+  },
+  "minimum_overlap": 0.6,
+  "cases": [
+    {
+      "id": "all_pairs_pass",
+      "footprints_enu_m": [
+        [
+          0,
+          0,
+          10,
+          10
+        ],
+        [
+          1,
+          0,
+          11,
+          10
+        ],
+        [
+          5,
+          0,
+          15,
+          10
+        ]
+      ],
+      "expected_pair_overlap": [
+        0.9,
+        0.6
+      ],
+      "expected_original_mean": 0.75,
+      "expected_original_summary_pass": true,
+      "expected_missing_pair_count": 0
+    },
+    {
+      "id": "mean_hides_bad_pair",
+      "footprints_enu_m": [
+        [
+          0,
+          0,
+          10,
+          10
+        ],
+        [
+          1,
+          0,
+          11,
+          10
+        ],
+        [
+          6,
+          0,
+          16,
+          10
+        ]
+      ],
+      "expected_pair_overlap": [
+        0.9,
+        0.5
+      ],
+      "expected_original_mean": 0.7,
+      "expected_original_summary_pass": false,
+      "expected_missing_pair_count": 0
+    },
+    {
+      "id": "partial_geometry_is_not_complete",
+      "footprints_enu_m": [
+        [
+          0,
+          0,
+          10,
+          10
+        ],
+        [
+          1,
+          0,
+          11,
+          10
+        ],
+        null
+      ],
+      "expected_pair_overlap": [
+        0.9,
+        null
+      ],
+      "expected_original_mean": 0.9,
+      "expected_original_summary_pass": true,
+      "expected_missing_pair_count": 1
+    },
+    {
+      "id": "no_measurable_pairs",
+      "footprints_enu_m": [
+        [
+          0,
+          0,
+          10,
+          10
+        ],
+        null,
+        [
+          5,
+          0,
+          15,
+          10
+        ]
+      ],
+      "expected_pair_overlap": [
+        null,
+        null
+      ],
+      "expected_original_mean": 0,
+      "expected_original_summary_pass": false,
+      "expected_missing_pair_count": 2
+    },
+    {
+      "id": "one_sample",
+      "footprints_enu_m": [
+        [
+          0,
+          0,
+          10,
+          10
+        ]
+      ],
+      "expected_pair_overlap": [],
+      "expected_original_mean": 0,
+      "expected_original_summary_pass": false,
+      "expected_missing_pair_count": 0
+    },
+    {
+      "id": "disjoint_geometry",
+      "footprints_enu_m": [
+        [
+          0,
+          0,
+          10,
+          10
+        ],
+        [
+          20,
+          0,
+          30,
+          10
+        ]
+      ],
+      "expected_pair_overlap": [
+        0
+      ],
+      "expected_original_mean": 0,
+      "expected_original_summary_pass": false,
+      "expected_missing_pair_count": 0
+    }
+  ]
+}

@@ -357,6 +357,7 @@ jobs:
       - run: ${{ matrix.lua }} tests/original_auto_camera_stereo.lua resources/gsa tests/fixtures/original-auto-camera-stereo.json
       - run: echo "81beb0649d2cbab1284e5c3c70ac126e01cd868ca91ae23cd08c673c8d1e5d27  tests/fixtures/original-entry-platform-camera-rigs.json" | sha256sum --check
       - run: ${{ matrix.lua }} tests/original_entry_camera_rig.lua resources/gsa tests/fixtures/original-entry-platform-camera-rigs.json
+      - run: ${{ matrix.lua }} tests/original_rig_overlap_reference.lua resources/gsa tests/fixtures/original-camera-rig-overlap-summary.json
       - uses: actions/checkout@v4
         with:
           repository: kauevestena/gsa-spec

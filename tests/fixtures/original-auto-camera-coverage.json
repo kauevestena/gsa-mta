@@ -1,0 +1,564 @@
+{
+  "version": "0.1.0",
+  "id": "original.auto_camera_coverage",
+  "scope": "original_synthesis_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "implementation": "src/Gsa.Core/Sensors/Camera/AutoCameraTriggerController.cs",
+    "implementation_blob": "dfe6c3843297f13eecbed8ae7d44f122e8db542f",
+    "tests": "tests/Gsa.Core.Tests/AutoCameraTriggerTests.cs",
+    "tests_blob": "70326c21afd19e36511f51a3dd43b9547532e648"
+  },
+  "constants": {
+    "min_move_m": 1.75,
+    "min_turn_rad": 0.24,
+    "failure_cooldown_s": 2,
+    "max_lens_obstruction": 0.2
+  },
+  "sequences": [
+    {
+      "id": "default_toggle_and_reset",
+      "steps": [
+        {
+          "operation": "probe",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "heading_rad": 0,
+          "incomplete_target_in_view": true,
+          "current_lens_obstruction": 0,
+          "expected": {
+            "manual": false,
+            "has_last_shot": false,
+            "cooldown_s": 0,
+            "lens_blocked": false,
+            "trigger": true
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "heading_rad": 0,
+          "incomplete_target_in_view": false,
+          "current_lens_obstruction": 0,
+          "expected": {
+            "manual": false,
+            "has_last_shot": false,
+            "cooldown_s": 0,
+            "lens_blocked": false,
+            "trigger": false
+          }
+        },
+        {
+          "operation": "manual",
+          "manual": true,
+          "expected": {
+            "manual": true,
+            "has_last_shot": false,
+            "cooldown_s": 0,
+            "lens_blocked": false,
+            "trigger": null
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "heading_rad": 0,
+          "incomplete_target_in_view": true,
+          "current_lens_obstruction": 0,
+          "expected": {
+            "manual": true,
+            "has_last_shot": false,
+            "cooldown_s": 0,
+            "lens_blocked": false,
+            "trigger": false
+          }
+        },
+        {
+          "operation": "reset",
+          "expected": {
+            "manual": true,
+            "has_last_shot": false,
+            "cooldown_s": 0,
+            "lens_blocked": false,
+            "trigger": null
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "heading_rad": 0,
+          "incomplete_target_in_view": true,
+          "current_lens_obstruction": 0,
+          "expected": {
+            "manual": true,
+            "has_last_shot": false,
+            "cooldown_s": 0,
+            "lens_blocked": false,
+            "trigger": false
+          }
+        },
+        {
+          "operation": "manual",
+          "manual": false,
+          "expected": {
+            "manual": false,
+            "has_last_shot": false,
+            "cooldown_s": 0,
+            "lens_blocked": false,
+            "trigger": null
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "heading_rad": 0,
+          "incomplete_target_in_view": true,
+          "current_lens_obstruction": 0.35,
+          "expected": {
+            "manual": false,
+            "has_last_shot": false,
+            "cooldown_s": 0,
+            "lens_blocked": false,
+            "trigger": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "movement_and_heading",
+      "steps": [
+        {
+          "operation": "record",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "heading_rad": 0,
+          "passed": true,
+          "lens_exceeded": false,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 0,
+            "lens_blocked": false,
+            "trigger": null
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            1.74,
+            0,
+            0
+          ],
+          "heading_rad": 0,
+          "incomplete_target_in_view": true,
+          "current_lens_obstruction": 0,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 0,
+            "lens_blocked": false,
+            "trigger": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            1.75,
+            0,
+            0
+          ],
+          "heading_rad": 0,
+          "incomplete_target_in_view": true,
+          "current_lens_obstruction": 0,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 0,
+            "lens_blocked": false,
+            "trigger": true
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            0,
+            0,
+            5
+          ],
+          "heading_rad": 0,
+          "incomplete_target_in_view": true,
+          "current_lens_obstruction": 0,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 0,
+            "lens_blocked": false,
+            "trigger": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "heading_rad": 0.239,
+          "incomplete_target_in_view": true,
+          "current_lens_obstruction": 0,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 0,
+            "lens_blocked": false,
+            "trigger": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "heading_rad": 0.241,
+          "incomplete_target_in_view": true,
+          "current_lens_obstruction": 0,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 0,
+            "lens_blocked": false,
+            "trigger": true
+          }
+        },
+        {
+          "operation": "record",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "heading_rad": 3.0915926535897933,
+          "passed": true,
+          "lens_exceeded": false,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 0,
+            "lens_blocked": false,
+            "trigger": null
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "heading_rad": -3.0915926535897933,
+          "incomplete_target_in_view": true,
+          "current_lens_obstruction": 0,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 0,
+            "lens_blocked": false,
+            "trigger": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "heading_rad": -2.891592653589793,
+          "incomplete_target_in_view": true,
+          "current_lens_obstruction": 0,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 0,
+            "lens_blocked": false,
+            "trigger": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "failed_capture_and_cooldown",
+      "steps": [
+        {
+          "operation": "record",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "heading_rad": 0,
+          "passed": false,
+          "lens_exceeded": false,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 2,
+            "lens_blocked": false,
+            "trigger": null
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            5,
+            0,
+            0
+          ],
+          "heading_rad": 0,
+          "incomplete_target_in_view": true,
+          "current_lens_obstruction": 0,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 2,
+            "lens_blocked": false,
+            "trigger": false
+          }
+        },
+        {
+          "operation": "step",
+          "dt_s": 1.5,
+          "lens_obstruction": 0,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 0.5,
+            "lens_blocked": false,
+            "trigger": null
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            5,
+            0,
+            0
+          ],
+          "heading_rad": 0,
+          "incomplete_target_in_view": true,
+          "current_lens_obstruction": 0,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 0.5,
+            "lens_blocked": false,
+            "trigger": false
+          }
+        },
+        {
+          "operation": "step",
+          "dt_s": 0.5,
+          "lens_obstruction": 0,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 0,
+            "lens_blocked": false,
+            "trigger": null
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "heading_rad": 0,
+          "incomplete_target_in_view": true,
+          "current_lens_obstruction": 0,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 0,
+            "lens_blocked": false,
+            "trigger": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            1.75,
+            0,
+            0
+          ],
+          "heading_rad": 0,
+          "incomplete_target_in_view": true,
+          "current_lens_obstruction": 0,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 0,
+            "lens_blocked": false,
+            "trigger": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "blocked_lens_until_clean_check",
+      "steps": [
+        {
+          "operation": "record",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "heading_rad": 0,
+          "passed": false,
+          "lens_exceeded": true,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 2,
+            "lens_blocked": true,
+            "trigger": null
+          }
+        },
+        {
+          "operation": "step",
+          "dt_s": 5,
+          "lens_obstruction": 0.35,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 0,
+            "lens_blocked": true,
+            "trigger": null
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            5,
+            0,
+            0
+          ],
+          "heading_rad": 0,
+          "incomplete_target_in_view": true,
+          "current_lens_obstruction": 0.35,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 0,
+            "lens_blocked": true,
+            "trigger": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            5,
+            0,
+            0
+          ],
+          "heading_rad": 0,
+          "incomplete_target_in_view": true,
+          "current_lens_obstruction": 0.1,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 0,
+            "lens_blocked": true,
+            "trigger": false
+          }
+        },
+        {
+          "operation": "step",
+          "dt_s": 0,
+          "lens_obstruction": 0.201,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 0,
+            "lens_blocked": true,
+            "trigger": null
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            5,
+            0,
+            0
+          ],
+          "heading_rad": 0,
+          "incomplete_target_in_view": true,
+          "current_lens_obstruction": 0.1,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 0,
+            "lens_blocked": true,
+            "trigger": false
+          }
+        },
+        {
+          "operation": "step",
+          "dt_s": 0,
+          "lens_obstruction": 0.2,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 0,
+            "lens_blocked": false,
+            "trigger": null
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            5,
+            0,
+            0
+          ],
+          "heading_rad": 0,
+          "incomplete_target_in_view": true,
+          "current_lens_obstruction": 0.2,
+          "expected": {
+            "manual": false,
+            "has_last_shot": true,
+            "cooldown_s": 0,
+            "lens_blocked": false,
+            "trigger": true
+          }
+        }
+      ]
+    }
+  ]
+}

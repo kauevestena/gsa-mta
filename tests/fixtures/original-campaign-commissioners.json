@@ -1,0 +1,122 @@
+{
+  "version": "0.1.0",
+  "scope": "original_playable_city_commissioner_and_authored_speaker_reference_only",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "clients": "src/Gsa.Engine/World/SaoDatumTablet.cs#L358-L373",
+    "catalog": "src/Gsa.Missions/Campaign/Act1ClosureAndFullCampaignScripts.cs#L245-L269",
+    "beats": "src/Gsa.Missions/Campaign/Act1ClosureAndFullCampaignScripts.cs#L291-L299"
+  },
+  "missions": [
+    {
+      "mission_id": "HIST-01",
+      "act": 1,
+      "client_id": "city_hall",
+      "proposal_speaker_id": "dona_clara",
+      "preparation_speaker_id": "dona_clara",
+      "technical_discovery_speaker_id": "eng_arnaldo",
+      "correction_speaker_id": "inspetora_bia",
+      "delivery_speaker_id": "dona_clara"
+    },
+    {
+      "mission_id": "HIST-02",
+      "act": 1,
+      "client_id": "city_hall",
+      "proposal_speaker_id": "eng_arnaldo",
+      "preparation_speaker_id": "dona_clara",
+      "technical_discovery_speaker_id": "eng_arnaldo",
+      "correction_speaker_id": "inspetora_bia",
+      "delivery_speaker_id": "eng_arnaldo"
+    },
+    {
+      "mission_id": "HIST-03",
+      "act": 1,
+      "client_id": "university",
+      "proposal_speaker_id": "inspetora_bia",
+      "preparation_speaker_id": "dona_clara",
+      "technical_discovery_speaker_id": "eng_arnaldo",
+      "correction_speaker_id": "inspetora_bia",
+      "delivery_speaker_id": "inspetora_bia"
+    },
+    {
+      "mission_id": "HIST-04",
+      "act": 1,
+      "client_id": "city_hall",
+      "proposal_speaker_id": "eng_arnaldo",
+      "preparation_speaker_id": "dona_clara",
+      "technical_discovery_speaker_id": "eng_arnaldo",
+      "correction_speaker_id": "inspetora_bia",
+      "delivery_speaker_id": "eng_arnaldo"
+    },
+    {
+      "mission_id": "HIST-05",
+      "act": 2,
+      "client_id": "city_hall",
+      "proposal_speaker_id": "mestre_bastos",
+      "preparation_speaker_id": "dona_clara",
+      "technical_discovery_speaker_id": "eng_arnaldo",
+      "correction_speaker_id": "inspetora_bia",
+      "delivery_speaker_id": "mestre_bastos"
+    },
+    {
+      "mission_id": "HIST-06",
+      "act": 2,
+      "client_id": "university",
+      "proposal_speaker_id": "dona_clara",
+      "preparation_speaker_id": "dona_clara",
+      "technical_discovery_speaker_id": "eng_arnaldo",
+      "correction_speaker_id": "inspetora_bia",
+      "delivery_speaker_id": "dona_clara"
+    },
+    {
+      "mission_id": "HIST-07",
+      "act": 2,
+      "client_id": "university",
+      "proposal_speaker_id": "eng_arnaldo",
+      "preparation_speaker_id": "dona_clara",
+      "technical_discovery_speaker_id": "eng_arnaldo",
+      "correction_speaker_id": "inspetora_bia",
+      "delivery_speaker_id": "eng_arnaldo"
+    },
+    {
+      "mission_id": "HIST-08",
+      "act": 2,
+      "client_id": "city_hall",
+      "proposal_speaker_id": "inspetora_bia",
+      "preparation_speaker_id": "dona_clara",
+      "technical_discovery_speaker_id": "eng_arnaldo",
+      "correction_speaker_id": "inspetora_bia",
+      "delivery_speaker_id": "inspetora_bia"
+    },
+    {
+      "mission_id": "HIST-09",
+      "act": 2,
+      "client_id": "city_hall",
+      "proposal_speaker_id": "mestre_bastos",
+      "preparation_speaker_id": "dona_clara",
+      "technical_discovery_speaker_id": "eng_arnaldo",
+      "correction_speaker_id": "inspetora_bia",
+      "delivery_speaker_id": "mestre_bastos"
+    },
+    {
+      "mission_id": "HIST-10",
+      "act": 3,
+      "client_id": "city_hall",
+      "proposal_speaker_id": "dona_clara",
+      "preparation_speaker_id": "dona_clara",
+      "technical_discovery_speaker_id": "eng_arnaldo",
+      "correction_speaker_id": "inspetora_bia",
+      "delivery_speaker_id": "dona_clara"
+    },
+    {
+      "mission_id": "HIST-11",
+      "act": 3,
+      "client_id": "city_hall",
+      "proposal_speaker_id": "eng_arnaldo",
+      "preparation_speaker_id": "dona_clara",
+      "technical_discovery_speaker_id": "eng_arnaldo",
+      "correction_speaker_id": "inspetora_bia",
+      "delivery_speaker_id": "eng_arnaldo"
+    }
+  ]
+}

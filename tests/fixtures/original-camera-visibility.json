@@ -1,0 +1,204 @@
+{
+  "version": "0.1.0",
+  "id": "original.camera_visibility",
+  "scope": "original_synthesis_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "implementation": "src/Gsa.Core/Sensors/Camera/CameraVisibilityEvaluator.cs",
+    "implementation_blob": "2ab490d49625c645aa7c3e0a3e42d9f53468df3a",
+    "profile": "src/Gsa.Core/Sensors/Camera/CameraSensorProfile.cs",
+    "profile_blob": "f784bedfdaca081644c11ba1ccf0de1f366a9b63",
+    "tests": "tests/Gsa.Core.Tests/CameraObservationTests.cs",
+    "tests_blob": "250d6e3f90e8a129593762bf9a21da707070a1ac"
+  },
+  "profile": {
+    "id": "camera-initial",
+    "range_m": 100,
+    "total_sample_rays": 5,
+    "required_unoccluded_rays": 3,
+    "min_projected_dimension_px": 16,
+    "min_corner_depth_exclusive_m": 0.05
+  },
+  "cases": [
+    {
+      "id": "minimum_pass",
+      "ground": false,
+      "center_camera_depth_m": 10,
+      "center_projection_visible": true,
+      "unoccluded_visible_rays": 3,
+      "all_corners_depth_gt_005": true,
+      "unclipped_width_px": 16,
+      "unclipped_height_px": 18,
+      "privacy_review": false,
+      "expected": {
+        "accepted": true,
+        "observed_feature": {
+          "visible_sample_rays": 3,
+          "total_sample_rays": 5,
+          "min_projected_dimension_px": 16,
+          "requires_privacy_review": false
+        }
+      }
+    },
+    {
+      "id": "privacy_pass",
+      "ground": false,
+      "center_camera_depth_m": 10,
+      "center_projection_visible": true,
+      "unoccluded_visible_rays": 3,
+      "all_corners_depth_gt_005": true,
+      "unclipped_width_px": 16,
+      "unclipped_height_px": 18,
+      "privacy_review": true,
+      "expected": {
+        "accepted": true,
+        "observed_feature": {
+          "visible_sample_rays": 3,
+          "total_sample_rays": 5,
+          "min_projected_dimension_px": 16,
+          "requires_privacy_review": true
+        }
+      }
+    },
+    {
+      "id": "two_rays",
+      "ground": false,
+      "center_camera_depth_m": 10,
+      "center_projection_visible": true,
+      "unoccluded_visible_rays": 2,
+      "all_corners_depth_gt_005": true,
+      "unclipped_width_px": 16,
+      "unclipped_height_px": 18,
+      "privacy_review": false,
+      "expected": {
+        "accepted": false,
+        "observed_feature": null
+      }
+    },
+    {
+      "id": "tiny_width",
+      "ground": false,
+      "center_camera_depth_m": 10,
+      "center_projection_visible": true,
+      "unoccluded_visible_rays": 3,
+      "all_corners_depth_gt_005": true,
+      "unclipped_width_px": 15.9,
+      "unclipped_height_px": 18,
+      "privacy_review": false,
+      "expected": {
+        "accepted": false,
+        "observed_feature": null
+      }
+    },
+    {
+      "id": "tiny_height",
+      "ground": false,
+      "center_camera_depth_m": 10,
+      "center_projection_visible": true,
+      "unoccluded_visible_rays": 3,
+      "all_corners_depth_gt_005": true,
+      "unclipped_width_px": 16,
+      "unclipped_height_px": 15.9,
+      "privacy_review": false,
+      "expected": {
+        "accepted": false,
+        "observed_feature": null
+      }
+    },
+    {
+      "id": "range_boundary",
+      "ground": false,
+      "center_camera_depth_m": 100,
+      "center_projection_visible": true,
+      "unoccluded_visible_rays": 5,
+      "all_corners_depth_gt_005": true,
+      "unclipped_width_px": 16,
+      "unclipped_height_px": 18,
+      "privacy_review": false,
+      "expected": {
+        "accepted": true,
+        "observed_feature": {
+          "visible_sample_rays": 5,
+          "total_sample_rays": 5,
+          "min_projected_dimension_px": 16,
+          "requires_privacy_review": false
+        }
+      }
+    },
+    {
+      "id": "range_outside",
+      "ground": false,
+      "center_camera_depth_m": 100.01,
+      "center_projection_visible": true,
+      "unoccluded_visible_rays": 5,
+      "all_corners_depth_gt_005": true,
+      "unclipped_width_px": 16,
+      "unclipped_height_px": 18,
+      "privacy_review": false,
+      "expected": {
+        "accepted": false,
+        "observed_feature": null
+      }
+    },
+    {
+      "id": "behind_center",
+      "ground": false,
+      "center_camera_depth_m": 0,
+      "center_projection_visible": true,
+      "unoccluded_visible_rays": 3,
+      "all_corners_depth_gt_005": true,
+      "unclipped_width_px": 16,
+      "unclipped_height_px": 18,
+      "privacy_review": false,
+      "expected": {
+        "accepted": false,
+        "observed_feature": null
+      }
+    },
+    {
+      "id": "center_out_of_view",
+      "ground": false,
+      "center_camera_depth_m": 10,
+      "center_projection_visible": false,
+      "unoccluded_visible_rays": 5,
+      "all_corners_depth_gt_005": true,
+      "unclipped_width_px": 16,
+      "unclipped_height_px": 18,
+      "privacy_review": false,
+      "expected": {
+        "accepted": false,
+        "observed_feature": null
+      }
+    },
+    {
+      "id": "near_corner",
+      "ground": false,
+      "center_camera_depth_m": 10,
+      "center_projection_visible": true,
+      "unoccluded_visible_rays": 5,
+      "all_corners_depth_gt_005": false,
+      "unclipped_width_px": 16,
+      "unclipped_height_px": 18,
+      "privacy_review": false,
+      "expected": {
+        "accepted": false,
+        "observed_feature": null
+      }
+    },
+    {
+      "id": "ground_tag",
+      "ground": true,
+      "center_camera_depth_m": 10,
+      "center_projection_visible": true,
+      "unoccluded_visible_rays": 5,
+      "all_corners_depth_gt_005": true,
+      "unclipped_width_px": 16,
+      "unclipped_height_px": 18,
+      "privacy_review": false,
+      "expected": {
+        "accepted": false,
+        "observed_feature": null
+      }
+    }
+  ]
+}

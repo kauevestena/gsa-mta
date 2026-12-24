@@ -1,0 +1,614 @@
+{
+  "version": "0.1.0",
+  "scope": "original_core_fleet_service_quote_reference_only",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "quote_path": "src/Gsa.Missions/Economy/FleetServicesAndInsurance.cs",
+    "negotiation_path": "src/Gsa.Missions/Economy/FleetShopAndProgression.cs",
+    "test_path": "tests/Gsa.Missions.Tests/M4EconomyServicesAndCosmeticsTests.cs"
+  },
+  "fixed_fees": {
+    "refuel_manual_or_bicycle": 10,
+    "refuel_motorized": 50,
+    "field_base_station_setup": 20,
+    "valet_parking_guard": 10,
+    "vehicle_disguise": 200
+  },
+  "rates": {
+    "maintenance_per_started_10_damage_points": 0.01,
+    "insurance_premium": 0.02,
+    "insurance_deductible": 0.1,
+    "temporary_custody_storage": 0.01,
+    "security_escort": 0.1,
+    "controlled_zone_authorization": 0.05,
+    "optional_negotiation_per_rank": 0.1
+  },
+  "insurance_custody_reference": {
+    "vehicle_restored": true,
+    "insured_sensors_restored": true,
+    "lost_pending_batches_restored": false,
+    "already_protected_batch_preserved": true
+  },
+  "cases": [
+    {
+      "id": "bicycle_corn",
+      "kind": "RefuelOrCorn",
+      "platform_level": 1,
+      "platform_price_coords": 400,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 0,
+      "damage_points": 0,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 10,
+        "discount_fraction": 0,
+        "final_fee_coords": 10
+      }
+    },
+    {
+      "id": "motorized_fuel",
+      "kind": "RefuelOrCorn",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 0,
+      "damage_points": 0,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 50,
+        "discount_fraction": 0,
+        "final_fee_coords": 50
+      }
+    },
+    {
+      "id": "maintenance_0",
+      "kind": "VehicleMaintenance",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 0,
+      "damage_points": 0,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 0,
+        "discount_fraction": 0,
+        "final_fee_coords": 0
+      }
+    },
+    {
+      "id": "maintenance_1",
+      "kind": "VehicleMaintenance",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 0,
+      "damage_points": 1,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 140,
+        "discount_fraction": 0,
+        "final_fee_coords": 140
+      }
+    },
+    {
+      "id": "maintenance_10",
+      "kind": "VehicleMaintenance",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 0,
+      "damage_points": 10,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 140,
+        "discount_fraction": 0,
+        "final_fee_coords": 140
+      }
+    },
+    {
+      "id": "maintenance_11",
+      "kind": "VehicleMaintenance",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 0,
+      "damage_points": 11,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 280,
+        "discount_fraction": 0,
+        "final_fee_coords": 280
+      }
+    },
+    {
+      "id": "maintenance_20",
+      "kind": "VehicleMaintenance",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 0,
+      "damage_points": 20,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 280,
+        "discount_fraction": 0,
+        "final_fee_coords": 280
+      }
+    },
+    {
+      "id": "maintenance_100",
+      "kind": "VehicleMaintenance",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 0,
+      "damage_points": 100,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 1400,
+        "discount_fraction": 0,
+        "final_fee_coords": 1400
+      }
+    },
+    {
+      "id": "maintenance_101",
+      "kind": "VehicleMaintenance",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 0,
+      "damage_points": 101,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 1400,
+        "discount_fraction": 0,
+        "final_fee_coords": 1400
+      }
+    },
+    {
+      "id": "handcart_maintenance",
+      "kind": "VehicleMaintenance",
+      "platform_level": 0,
+      "platform_price_coords": 0,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 0,
+      "damage_points": 20,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 0,
+        "discount_fraction": 0,
+        "final_fee_coords": 0
+      }
+    },
+    {
+      "id": "insured_19000",
+      "kind": "InsurancePolicy",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 5000,
+      "contract_value_coords": 0,
+      "damage_points": 0,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 380,
+        "discount_fraction": 0,
+        "final_fee_coords": 380
+      }
+    },
+    {
+      "id": "nothing_insurable",
+      "kind": "InsurancePolicy",
+      "platform_level": 0,
+      "platform_price_coords": 0,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 0,
+      "damage_points": 0,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": false,
+        "base_fee_coords": 0,
+        "discount_fraction": 0,
+        "final_fee_coords": 0
+      }
+    },
+    {
+      "id": "claim_inactive",
+      "kind": "InsuranceClaim",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 0,
+      "damage_points": 0,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": false,
+        "base_fee_coords": 0,
+        "discount_fraction": 0,
+        "final_fee_coords": 0
+      }
+    },
+    {
+      "id": "claim_wrong_platform",
+      "kind": "InsuranceClaim",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 0,
+      "damage_points": 0,
+      "insured_policy_active": true,
+      "insured_platform_matches": false,
+      "insured_value_coords": 19000,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": false,
+        "base_fee_coords": 0,
+        "discount_fraction": 0,
+        "final_fee_coords": 0
+      }
+    },
+    {
+      "id": "claim_discount_disallowed",
+      "kind": "InsuranceClaim",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 0,
+      "damage_points": 0,
+      "insured_policy_active": true,
+      "insured_platform_matches": true,
+      "insured_value_coords": 19000,
+      "apply_negotiation_discount": true,
+      "negotiation_rank": 3,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 1900,
+        "discount_fraction": 0,
+        "final_fee_coords": 1900
+      }
+    },
+    {
+      "id": "base_station",
+      "kind": "FieldBaseStationSetup",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 0,
+      "damage_points": 0,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 20,
+        "discount_fraction": 0,
+        "final_fee_coords": 20
+      }
+    },
+    {
+      "id": "storage_1000",
+      "kind": "TemporaryCustodyStorage",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 1000,
+      "damage_points": 0,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 10,
+        "discount_fraction": 0,
+        "final_fee_coords": 10
+      }
+    },
+    {
+      "id": "storage_zero",
+      "kind": "TemporaryCustodyStorage",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 0,
+      "damage_points": 0,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 0,
+        "discount_fraction": 0,
+        "final_fee_coords": 0
+      }
+    },
+    {
+      "id": "storage_minimum",
+      "kind": "TemporaryCustodyStorage",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 1,
+      "damage_points": 0,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 1,
+        "discount_fraction": 0,
+        "final_fee_coords": 1
+      }
+    },
+    {
+      "id": "storage_half_boundary",
+      "kind": "TemporaryCustodyStorage",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 150,
+      "damage_points": 0,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 2,
+        "discount_fraction": 0,
+        "final_fee_coords": 2
+      }
+    },
+    {
+      "id": "valet",
+      "kind": "ValetParkingGuard",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 0,
+      "damage_points": 0,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 10,
+        "discount_fraction": 0,
+        "final_fee_coords": 10
+      }
+    },
+    {
+      "id": "escort_1000",
+      "kind": "SecurityEscort",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 1000,
+      "damage_points": 0,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 100,
+        "discount_fraction": 0,
+        "final_fee_coords": 100
+      }
+    },
+    {
+      "id": "escort_missing_contract",
+      "kind": "SecurityEscort",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 0,
+      "damage_points": 0,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": false,
+        "base_fee_coords": 0,
+        "discount_fraction": 0,
+        "final_fee_coords": 0
+      }
+    },
+    {
+      "id": "disguise",
+      "kind": "VehicleDisguise",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 0,
+      "damage_points": 0,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 200,
+        "discount_fraction": 0,
+        "final_fee_coords": 200
+      }
+    },
+    {
+      "id": "authorization_1000",
+      "kind": "ControlledZoneAuthorization",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 1000,
+      "damage_points": 0,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 50,
+        "discount_fraction": 0,
+        "final_fee_coords": 50
+      }
+    },
+    {
+      "id": "authorization_missing_contract",
+      "kind": "ControlledZoneAuthorization",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 0,
+      "damage_points": 0,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 0,
+      "expected": {
+        "eligible": false,
+        "base_fee_coords": 0,
+        "discount_fraction": 0,
+        "final_fee_coords": 0
+      }
+    },
+    {
+      "id": "negotiation_not_requested",
+      "kind": "RefuelOrCorn",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 0,
+      "damage_points": 0,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": false,
+      "negotiation_rank": 2,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 50,
+        "discount_fraction": 0,
+        "final_fee_coords": 50
+      }
+    },
+    {
+      "id": "negotiation_requested",
+      "kind": "RefuelOrCorn",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 0,
+      "damage_points": 0,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": true,
+      "negotiation_rank": 2,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 50,
+        "discount_fraction": 0.2,
+        "final_fee_coords": 40
+      }
+    },
+    {
+      "id": "negotiation_half",
+      "kind": "FieldBaseStationSetup",
+      "platform_level": 4,
+      "platform_price_coords": 14000,
+      "sensors_value_coords": 0,
+      "contract_value_coords": 0,
+      "damage_points": 0,
+      "insured_policy_active": false,
+      "insured_platform_matches": false,
+      "insured_value_coords": 0,
+      "apply_negotiation_discount": true,
+      "negotiation_rank": 3,
+      "expected": {
+        "eligible": true,
+        "base_fee_coords": 20,
+        "discount_fraction": 0.30000000000000004,
+        "final_fee_coords": 14
+      }
+    }
+  ]
+}

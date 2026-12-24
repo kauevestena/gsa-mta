@@ -1,0 +1,160 @@
+{
+  "version": "0.1.0",
+  "id": "original.lidar_material_response",
+  "scope": "original_simulation_parameters_not_empirical_material_measurements_or_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "material_blob": "67fd9502f88c1a3b7433382be22a6539604d7a76",
+    "bench_blob": "c9b956a886dee8a1e22055440586d75a6ea78b35",
+    "test_blob": "61185cf938563fb5c190a327743ce4cb4c21cd72"
+  },
+  "constants": {
+    "incidence_cosine_floor": 0.1,
+    "rain_range_factor": 0.8,
+    "rain_spurious_rate": 0.02,
+    "minimum_residual_energy": 0.1,
+    "max_returns_per_pulse": 3,
+    "advance_m": 0.01
+  },
+  "materials": [
+    {
+      "id": "asphalt",
+      "normal_return_probability": 0.8,
+      "transmission_factor": 0
+    },
+    {
+      "id": "concrete",
+      "normal_return_probability": 0.9,
+      "transmission_factor": 0
+    },
+    {
+      "id": "metal",
+      "normal_return_probability": 0.7,
+      "transmission_factor": 0
+    },
+    {
+      "id": "glass",
+      "normal_return_probability": 0.1,
+      "transmission_factor": 0.7
+    },
+    {
+      "id": "water",
+      "normal_return_probability": 0.05,
+      "transmission_factor": 0
+    },
+    {
+      "id": "vegetation",
+      "normal_return_probability": 0.6,
+      "transmission_factor": 0.4
+    }
+  ],
+  "probability_cases": [
+    {
+      "id": "concrete_normal",
+      "material": "concrete",
+      "cos_incidence": 1,
+      "residual_energy": 1,
+      "expected_probability": 0.9
+    },
+    {
+      "id": "concrete_grazing",
+      "material": "concrete",
+      "cos_incidence": 0,
+      "residual_energy": 1,
+      "expected_probability": 0.09
+    },
+    {
+      "id": "water_normal",
+      "material": "water",
+      "cos_incidence": 1,
+      "residual_energy": 1,
+      "expected_probability": 0.05
+    },
+    {
+      "id": "glass_normal",
+      "material": "glass",
+      "cos_incidence": 1,
+      "residual_energy": 1,
+      "expected_probability": 0.1
+    },
+    {
+      "id": "asphalt_oblique",
+      "material": "asphalt",
+      "cos_incidence": 0.5,
+      "residual_energy": 1,
+      "expected_probability": 0.4
+    },
+    {
+      "id": "asphalt_reverse_normal",
+      "material": "asphalt",
+      "cos_incidence": -0.5,
+      "residual_energy": 1,
+      "expected_probability": 0.4
+    },
+    {
+      "id": "metal_cosine_high",
+      "material": "metal",
+      "cos_incidence": 1.2,
+      "residual_energy": 1,
+      "expected_probability": 0.7
+    },
+    {
+      "id": "vegetation_second",
+      "material": "vegetation",
+      "cos_incidence": 1,
+      "residual_energy": 0.4,
+      "expected_probability": 0.24
+    },
+    {
+      "id": "vegetation_third",
+      "material": "vegetation",
+      "cos_incidence": 1,
+      "residual_energy": 0.16,
+      "expected_probability": 0.096
+    },
+    {
+      "id": "concrete_energy_high",
+      "material": "concrete",
+      "cos_incidence": 1,
+      "residual_energy": 1.2,
+      "expected_probability": 0.9
+    },
+    {
+      "id": "concrete_energy_negative",
+      "material": "concrete",
+      "cos_incidence": 1,
+      "residual_energy": -0.1,
+      "expected_probability": 0
+    }
+  ],
+  "ranges": [
+    {
+      "nominal_m": 50,
+      "is_raining": false,
+      "expected_m": 50
+    },
+    {
+      "nominal_m": 50,
+      "is_raining": true,
+      "expected_m": 40
+    }
+  ],
+  "vegetation_trace": {
+    "initial_energy": 1,
+    "expected_after_transmissions": [
+      0.4,
+      0.16,
+      0.064
+    ],
+    "expected_stop_before_fourth": true
+  },
+  "invalid_material_ids": [
+    "",
+    "unknown",
+    "Concrete"
+  ],
+  "invalid_nominal_ranges_m": [
+    0,
+    -1
+  ]
+}

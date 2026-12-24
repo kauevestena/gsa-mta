@@ -9,25 +9,29 @@ local stations = {
 local station, volume = 0, 45
 local vehicle, sound
 
+local function live(element)
+    return element and isElement(element)
+end
+
 local function stop()
     local previous = sound
     sound = nil
-    if isElement(previous) then stopSound(previous) end
+    if live(previous) then stopSound(previous) end
 end
 
 local function update()
-    if not isElement(vehicle) or station == 0 or volume == 0 then
+    if not live(vehicle) or station == 0 or volume == 0 then
         stop()
         return
     end
-    if isElement(sound) then
+    if live(sound) then
         if not setSoundVolume(sound, volume/100) then stop() end
         return
     end
     local path = stations[station].path
     if not fileExists(path) then return end
     local started = playSound(path, true)
-    if not isElement(started) then return end
+    if not live(started) then return end
     sound = started
     if not setSoundVolume(sound, volume/100) then stop() end
 end
@@ -35,8 +39,8 @@ end
 local function report()
     local status = 'silent'
     if station ~= 0 and volume ~= 0 then
-        if not isElement(vehicle) then status = 'waiting for vehicle'
-        elseif isElement(sound) then status = 'local track active'
+        if not live(vehicle) then status = 'waiting for vehicle'
+        elseif live(sound) then status = 'local track active'
         else status = 'local track unavailable; silent' end
     end
     outputChatBox(('GSA radio: %s | Music %d%% | %s'):format(stations[station].label, volume, status))

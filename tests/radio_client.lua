@@ -15,7 +15,10 @@ local playbackFails, volumeFails = false,false
 function addCommandHandler(name,fn) commands[name] = fn end
 function addEventHandler(name,target,fn) events[name] = {target=target,fn=fn} end
 function outputChatBox(line) messages[#messages+1]=line end
-function isElement(element) return type(element)=='table' and element.alive==true end
+function isElement(element)
+    assert(type(element)=='table', 'MTA isElement must only receive a candidate element')
+    return element.alive==true
+end
 function getPedOccupiedVehicle(player) assert(player==localPlayer); return occupied end
 function isPedDead(player) assert(player==localPlayer); return dead end
 function fileExists(path)

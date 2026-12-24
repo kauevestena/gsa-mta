@@ -11,8 +11,10 @@ L.profiles = {
         channels = 1,
         lines_per_s = 10,
         samples_per_line = 100,
-        fov_min_rad = math.rad(-60),
-        fov_max_rad = math.rad(60),
+        -- D-14: original numeric façade-facing fan, not a nadir ground profile.
+        azimuth_min_rad = -math.pi / 2,
+        azimuth_max_rad = math.pi / 2,
+        elevation_rad = -0.15,
         max_range_m = 50,
         range_sigma_m = 0.02
     },
@@ -65,12 +67,13 @@ function L.schedule(profile_or_name, t_start_s, t_end_s)
         if p.kind == 'profiler' then
             local sample = k % p.samples_per_line
             local f = p.samples_per_line == 1 and 0.5 or sample / (p.samples_per_line - 1)
-            local theta = p.fov_min_rad + f * (p.fov_max_rad - p.fov_min_rad)
+            local az = (f - .5) * (p.azimuth_max_rad - p.azimuth_min_rad) + (p.azimuth_min_rad + p.azimuth_max_rad) * .5
+            local ce = math.cos(p.elevation_rad)
             rays[#rays + 1] = {
                 id = string.format('p-%d-1', k),
                 time_s = t,
                 channel = 1,
-                direction_sensor = {math.sin(theta), 0, -math.cos(theta)}
+                direction_sensor = unit3({ce * math.cos(az), ce * math.sin(az), math.sin(p.elevation_rad)})
             }
         else
             local azIdx = k % p.azimuths_per_rev

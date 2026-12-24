@@ -45,7 +45,12 @@ local function slerp(a,b,t)
     return unit({w*a[1]+z*b[1],w*a[2]+z*b[2],w*a[3]+z*b[3],w*a[4]+z*b[4]})
 end
 function S.transform(input,sensor_time)
-    local t=sensor_time+input.estimated_time_offset_s
+    local offset=input.estimated_time_offset_s
+    if type(sensor_time)~='number' or type(offset)~='number' then return nil,'outside_trajectory' end
+    local t=sensor_time+offset
+    -- A NaN defeats both range comparisons and otherwise selects the final pose.
+    -- Reject invalid corrected time before interpolation, as in the original ray georeferencer.
+    if t~=t or t==math.huge or t==-math.huge then return nil,'outside_trajectory' end
     local tr=input.trajectory
     if t<tr[1].time_s or t>tr[#tr].time_s then return nil,'outside_trajectory' end
     local a,b=tr[1],tr[1]

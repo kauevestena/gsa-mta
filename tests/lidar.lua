@@ -27,6 +27,32 @@ near(ptsNadir[1].enu_m[2], 0.0, 1e-9)
 near(ptsNadir[1].enu_m[3], 0.0, 1e-9)
 print('PASS lidar analytical plane range, raw return isolation and georeferencing')
 
+-- Invalid corrected timestamps must never select a pose or create a point.
+for _,bad_time in ipairs({0/0,math.huge,-math.huge}) do
+    local points=L.georeference({{id='invalid',time_s=bad_time,direction_sensor={0,0,-1},
+        range_m=1.5,intensity=.4,return_number=1}},traj,mount)
+    assert(#points==1 and not points[1].valid and points[1].enu_m==nil
+        and points[1].reason=='outside_trajectory')
+    local dropped=L.acquire('profiler_l4',traj,mount,ground,
+        {{id='bad-ray',time_s=bad_time,channel=1,direction_sensor={0,0,-1}}})
+    assert(#dropped==1 and dropped[1].dropped and dropped[1].range_m==nil
+        and dropped[1].reason=='pose_unavailable')
+end
+local malformed=L.georeference({{id='missing-time',direction_sensor={0,0,-1},
+    range_m=1.5,intensity=.4,return_number=1}},traj,mount)
+assert(#malformed==1 and not malformed[1].valid and malformed[1].enu_m==nil)
+local bad_mount=K.mount_params({0,0,1.5},{0,0,0},0,{0,0,0,1})
+bad_mount.time_offset_s=0/0
+local bad_offset=L.georeference(rawNadir,traj,bad_mount)
+assert(#bad_offset==1 and not bad_offset[1].valid and bad_offset[1].enu_m==nil)
+-- Both finite trajectory endpoints remain inclusive and the original point is unchanged.
+local edges=L.georeference({{id='start',time_s=0,direction_sensor={0,0,-1},range_m=1.5},
+    {id='end',time_s=2,direction_sensor={0,0,-1},range_m=1.5}},traj,mount)
+assert(edges[1].valid and edges[2].valid)
+near(edges[1].enu_m[1],0,1e-9);near(edges[2].enu_m[1],12,1e-9)
+print('GSA_MTA_LIDAR_INVALID_TIME_PASS 5')
+
+
 -- FPS-independent scheduling: 60 Hz vs 12 Hz vs single chunk produce identical rays.
 local whole = L.schedule('profiler_l4', 0, 1.0)
 assert(#whole == 1000)

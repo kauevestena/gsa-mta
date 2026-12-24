@@ -27,6 +27,7 @@
     <script src="core/original_wheel_dmi_reference.lua" type="server" />
     <script src="core/original_heading_reference.lua" type="server" />
     <script src="core/original_gnss_observation_reference.lua" type="server" />
+    <script src="core/original_attitude_gate_reference.lua" type="server" />
     <script src="core/progression.lua" type="server" />
     <script src="core/story_images.lua" type="server" />
     <script src="core/story_survey.lua" type="server" />
@@ -164,6 +165,7 @@
     <script src="server/wheel_dmi_reference.lua" type="server" />
     <script src="server/heading_reference.lua" type="server" />
     <script src="server/gnss_observation_reference.lua" type="server" />
+    <script src="server/attitude_gate_reference.lua" type="server" />
     <script src="server/landmark_drill.lua" type="server" />
     <script src="server/landmark_walk.lua" type="server" />
     <script src="server/gimbalina_practice.lua" type="server" />

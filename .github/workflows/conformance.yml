@@ -326,6 +326,7 @@ jobs:
       - run: ${{ matrix.lua }} tests/original_dgnss_rover_gates.lua resources/gsa tests/fixtures/original-dgnss-rover-gates.json
       - run: ${{ matrix.lua }} tests/original_ppk_preflight.lua resources/gsa tests/fixtures/original-ppk-preflight.json
       - run: ${{ matrix.lua }} tests/original_ppk_control_gate.lua resources/gsa tests/fixtures/original-ppk-control-gate.json
+      - run: ${{ matrix.lua }} tests/differential_geopedia.lua resources/gsa tests/fixtures
       - uses: actions/checkout@v4
         with:
           repository: kauevestena/gsa-spec

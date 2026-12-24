@@ -333,6 +333,8 @@ jobs:
       - run: ${{ matrix.lua }} tests/original_zupt_sequence.lua resources/gsa tests/fixtures/original-zupt-sequence.json
       - run: echo "0ad029bec764181b55e676cf6b1175b86c3aa089ea44a409d942c62c4fd5522e  tests/fixtures/original-wheel-dmi-observation.json" | sha256sum --check
       - run: ${{ matrix.lua }} tests/original_wheel_dmi_observation.lua resources/gsa tests/fixtures/original-wheel-dmi-observation.json
+      - run: echo "722934d0701f6397d2a988ab51ba6b09f800fa9505ff601f0939763daa2bff76  tests/fixtures/original-heading-observation.json" | sha256sum --check
+      - run: ${{ matrix.lua }} tests/original_heading_observation.lua resources/gsa tests/fixtures/original-heading-observation.json
       - uses: actions/checkout@v4
         with:
           repository: kauevestena/gsa-spec

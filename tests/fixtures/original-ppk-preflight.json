@@ -1,0 +1,473 @@
+{
+  "version": "0.1.0",
+  "scope": "original_core_ppk_preflight_and_prepared_sigma_reference",
+  "source": {
+    "revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "core_path": "src/Gsa.Core/Sensors/Fusion/DmiKalmanAndPpkTrajectory.cs",
+    "test_path": "tests/Gsa.Core.Tests/M5KombiDmiKalmanPpkAndLidarOctreeTests.cs",
+    "gnss_profile_path": "src/Gsa.Core/Sensors/Gnss/GnssProfile.cs",
+    "rtk_state_path": "src/Gsa.Core/Sensors/Gnss/RtkAndBaseInstallation.cs"
+  },
+  "constants": {
+    "max_staleness_s": 2,
+    "max_baseline_m": 10000,
+    "minimum_available_openness": 0.1,
+    "phase_base_sigma_m": 0.03,
+    "code_base_sigma_m": 0.35,
+    "decorrelation_m_per_km": 0.005,
+    "sigma_openness_floor": 0.5
+  },
+  "interpolation_scope": "explicit_per_epoch_availability_not_an_interpolator",
+  "cases": [
+    {
+      "id": "missing_log",
+      "base_samples_s": null,
+      "rover_epochs": [
+        {
+          "timestamp_s": 10,
+          "live_solution_kind": "Autonomous",
+          "openness": 0.8,
+          "baseline_m": 5000,
+          "interpolation_available": true
+        }
+      ],
+      "expected": {
+        "diagnostic_code": "PPK_BASE_LOG_MISSING",
+        "succeeded": false,
+        "differential_base_applied": false,
+        "live_trajectory_retained_on_failure": true,
+        "available_epochs_before_preflight": 0,
+        "valid_base_matches_before_preflight": 0
+      }
+    },
+    {
+      "id": "empty_log_precedes_no_epochs",
+      "base_samples_s": [],
+      "rover_epochs": [],
+      "expected": {
+        "diagnostic_code": "PPK_BASE_LOG_MISSING",
+        "succeeded": false,
+        "differential_base_applied": false,
+        "live_trajectory_retained_on_failure": true,
+        "available_epochs_before_preflight": 0,
+        "valid_base_matches_before_preflight": 0
+      }
+    },
+    {
+      "id": "no_available",
+      "base_samples_s": [
+        0,
+        20
+      ],
+      "rover_epochs": [
+        {
+          "timestamp_s": 5,
+          "live_solution_kind": "Unavailable",
+          "openness": 0.8,
+          "baseline_m": 5000,
+          "interpolation_available": true
+        },
+        {
+          "timestamp_s": 10,
+          "live_solution_kind": "Autonomous",
+          "openness": 0.099,
+          "baseline_m": 5000,
+          "interpolation_available": true
+        }
+      ],
+      "expected": {
+        "diagnostic_code": "PPK_NO_AVAILABLE_ROVER_EPOCHS",
+        "succeeded": false,
+        "differential_base_applied": false,
+        "live_trajectory_retained_on_failure": true,
+        "available_epochs_before_preflight": 0,
+        "valid_base_matches_before_preflight": 0
+      }
+    },
+    {
+      "id": "no_match",
+      "base_samples_s": [
+        0,
+        20
+      ],
+      "rover_epochs": [
+        {
+          "timestamp_s": 5,
+          "live_solution_kind": "Autonomous",
+          "openness": 0.8,
+          "baseline_m": 5000,
+          "interpolation_available": false
+        },
+        {
+          "timestamp_s": 15,
+          "live_solution_kind": "Autonomous",
+          "openness": 0.8,
+          "baseline_m": 5000,
+          "interpolation_available": false
+        }
+      ],
+      "expected": {
+        "diagnostic_code": "PPK_BASE_WINDOW_INCOMPATIBLE",
+        "succeeded": false,
+        "differential_base_applied": false,
+        "live_trajectory_retained_on_failure": true,
+        "available_epochs_before_preflight": 2,
+        "valid_base_matches_before_preflight": 0
+      }
+    },
+    {
+      "id": "range_over",
+      "base_samples_s": [
+        0,
+        20
+      ],
+      "rover_epochs": [
+        {
+          "timestamp_s": 10,
+          "live_solution_kind": "Autonomous",
+          "openness": 0.8,
+          "baseline_m": 10000.001,
+          "interpolation_available": true
+        }
+      ],
+      "expected": {
+        "diagnostic_code": "PPK_BASE_WINDOW_INCOMPATIBLE",
+        "succeeded": false,
+        "differential_base_applied": false,
+        "live_trajectory_retained_on_failure": true,
+        "available_epochs_before_preflight": 1,
+        "valid_base_matches_before_preflight": 0
+      }
+    },
+    {
+      "id": "range_exact",
+      "base_samples_s": [
+        0,
+        20
+      ],
+      "rover_epochs": [
+        {
+          "timestamp_s": 10,
+          "live_solution_kind": "RtkFloat",
+          "openness": 0.8,
+          "baseline_m": 10000,
+          "interpolation_available": true
+        }
+      ],
+      "expected": {
+        "diagnostic_code": "PPK_RTS_COMPLETED",
+        "succeeded": true,
+        "differential_base_applied": true,
+        "live_trajectory_retained_on_failure": false,
+        "available_epochs_before_preflight": 1,
+        "valid_base_matches_before_preflight": 1
+      }
+    },
+    {
+      "id": "unknown_range",
+      "base_samples_s": [
+        0,
+        20
+      ],
+      "rover_epochs": [
+        {
+          "timestamp_s": 10,
+          "live_solution_kind": "Autonomous",
+          "openness": 0.8,
+          "baseline_m": -1,
+          "interpolation_available": true
+        }
+      ],
+      "expected": {
+        "diagnostic_code": "PPK_RTS_COMPLETED",
+        "succeeded": true,
+        "differential_base_applied": true,
+        "live_trajectory_retained_on_failure": false,
+        "available_epochs_before_preflight": 1,
+        "valid_base_matches_before_preflight": 1
+      }
+    },
+    {
+      "id": "openness_exact",
+      "base_samples_s": [
+        0,
+        20
+      ],
+      "rover_epochs": [
+        {
+          "timestamp_s": 10,
+          "live_solution_kind": "Dgnss",
+          "openness": 0.1,
+          "baseline_m": 5000,
+          "interpolation_available": true
+        }
+      ],
+      "expected": {
+        "diagnostic_code": "PPK_RTS_COMPLETED",
+        "succeeded": true,
+        "differential_base_applied": true,
+        "live_trajectory_retained_on_failure": false,
+        "available_epochs_before_preflight": 1,
+        "valid_base_matches_before_preflight": 1
+      }
+    },
+    {
+      "id": "endpoint_tolerance_exact",
+      "base_samples_s": [
+        2,
+        18
+      ],
+      "rover_epochs": [
+        {
+          "timestamp_s": 0,
+          "live_solution_kind": "Autonomous",
+          "openness": 0.8,
+          "baseline_m": 5000,
+          "interpolation_available": true
+        },
+        {
+          "timestamp_s": 20,
+          "live_solution_kind": "Autonomous",
+          "openness": 0.8,
+          "baseline_m": 5000,
+          "interpolation_available": true
+        }
+      ],
+      "expected": {
+        "diagnostic_code": "PPK_RTS_COMPLETED",
+        "succeeded": true,
+        "differential_base_applied": true,
+        "live_trajectory_retained_on_failure": false,
+        "available_epochs_before_preflight": 2,
+        "valid_base_matches_before_preflight": 2
+      }
+    },
+    {
+      "id": "late_start_beyond_tolerance",
+      "base_samples_s": [
+        2.001,
+        20
+      ],
+      "rover_epochs": [
+        {
+          "timestamp_s": 0,
+          "live_solution_kind": "Autonomous",
+          "openness": 0.8,
+          "baseline_m": 5000,
+          "interpolation_available": false
+        },
+        {
+          "timestamp_s": 10,
+          "live_solution_kind": "Autonomous",
+          "openness": 0.8,
+          "baseline_m": 5000,
+          "interpolation_available": true
+        }
+      ],
+      "expected": {
+        "diagnostic_code": "PPK_BASE_WINDOW_INCOMPATIBLE",
+        "succeeded": false,
+        "differential_base_applied": false,
+        "live_trajectory_retained_on_failure": true,
+        "available_epochs_before_preflight": 2,
+        "valid_base_matches_before_preflight": 1
+      }
+    },
+    {
+      "id": "early_end_beyond_tolerance",
+      "base_samples_s": [
+        0,
+        17.999
+      ],
+      "rover_epochs": [
+        {
+          "timestamp_s": 10,
+          "live_solution_kind": "Autonomous",
+          "openness": 0.8,
+          "baseline_m": 5000,
+          "interpolation_available": true
+        },
+        {
+          "timestamp_s": 20,
+          "live_solution_kind": "Autonomous",
+          "openness": 0.8,
+          "baseline_m": 5000,
+          "interpolation_available": false
+        }
+      ],
+      "expected": {
+        "diagnostic_code": "PPK_BASE_WINDOW_INCOMPATIBLE",
+        "succeeded": false,
+        "differential_base_applied": false,
+        "live_trajectory_retained_on_failure": true,
+        "available_epochs_before_preflight": 2,
+        "valid_base_matches_before_preflight": 1
+      }
+    },
+    {
+      "id": "interior_gap_not_all_epochs",
+      "base_samples_s": [
+        0,
+        20
+      ],
+      "rover_epochs": [
+        {
+          "timestamp_s": 0,
+          "live_solution_kind": "Autonomous",
+          "openness": 0.8,
+          "baseline_m": 5000,
+          "interpolation_available": true
+        },
+        {
+          "timestamp_s": 10,
+          "live_solution_kind": "Autonomous",
+          "openness": 0.8,
+          "baseline_m": 5000,
+          "interpolation_available": false
+        },
+        {
+          "timestamp_s": 20,
+          "live_solution_kind": "Autonomous",
+          "openness": 0.8,
+          "baseline_m": 5000,
+          "interpolation_available": true
+        }
+      ],
+      "expected": {
+        "diagnostic_code": "PPK_RTS_COMPLETED",
+        "succeeded": true,
+        "differential_base_applied": true,
+        "live_trajectory_retained_on_failure": false,
+        "available_epochs_before_preflight": 3,
+        "valid_base_matches_before_preflight": 2
+      }
+    },
+    {
+      "id": "unavailable_endpoints_excluded",
+      "base_samples_s": [
+        10,
+        20
+      ],
+      "rover_epochs": [
+        {
+          "timestamp_s": 0,
+          "live_solution_kind": "Unavailable",
+          "openness": 0.8,
+          "baseline_m": 5000,
+          "interpolation_available": true
+        },
+        {
+          "timestamp_s": 10,
+          "live_solution_kind": "Autonomous",
+          "openness": 0.8,
+          "baseline_m": 5000,
+          "interpolation_available": true
+        },
+        {
+          "timestamp_s": 20,
+          "live_solution_kind": "Autonomous",
+          "openness": 0.8,
+          "baseline_m": 5000,
+          "interpolation_available": true
+        },
+        {
+          "timestamp_s": 30,
+          "live_solution_kind": "Autonomous",
+          "openness": 0.099,
+          "baseline_m": 5000,
+          "interpolation_available": true
+        }
+      ],
+      "expected": {
+        "diagnostic_code": "PPK_RTS_COMPLETED",
+        "succeeded": true,
+        "differential_base_applied": true,
+        "live_trajectory_retained_on_failure": false,
+        "available_epochs_before_preflight": 2,
+        "valid_base_matches_before_preflight": 2
+      }
+    },
+    {
+      "id": "only_one_valid_match",
+      "base_samples_s": [
+        0,
+        20
+      ],
+      "rover_epochs": [
+        {
+          "timestamp_s": 0,
+          "live_solution_kind": "Autonomous",
+          "openness": 0.8,
+          "baseline_m": 10000.001,
+          "interpolation_available": true
+        },
+        {
+          "timestamp_s": 10,
+          "live_solution_kind": "Autonomous",
+          "openness": 0.8,
+          "baseline_m": 5000,
+          "interpolation_available": true
+        },
+        {
+          "timestamp_s": 20,
+          "live_solution_kind": "Autonomous",
+          "openness": 0.8,
+          "baseline_m": 5000,
+          "interpolation_available": false
+        }
+      ],
+      "expected": {
+        "diagnostic_code": "PPK_RTS_COMPLETED",
+        "succeeded": true,
+        "differential_base_applied": true,
+        "live_trajectory_retained_on_failure": false,
+        "available_epochs_before_preflight": 3,
+        "valid_base_matches_before_preflight": 1
+      }
+    }
+  ],
+  "sigma_cases": [
+    {
+      "id": "code_5km",
+      "profile_id": "gnss_navigation",
+      "baseline_m": 5000,
+      "openness": 0.8,
+      "expected_sigma_m": 0.46875
+    },
+    {
+      "id": "phase_5km",
+      "profile_id": "gnss_rtk_fix",
+      "baseline_m": 5000,
+      "openness": 0.8,
+      "expected_sigma_m": 0.06875
+    },
+    {
+      "id": "float_profile",
+      "profile_id": "gnss_rtk_float",
+      "baseline_m": 0,
+      "openness": 0.5,
+      "expected_sigma_m": 0.06
+    },
+    {
+      "id": "ppk_profile",
+      "profile_id": "gnss_ppk",
+      "baseline_m": 10000,
+      "openness": 0.1,
+      "expected_sigma_m": 0.16
+    },
+    {
+      "id": "unknown_baseline",
+      "profile_id": "gnss_navigation",
+      "baseline_m": -1,
+      "openness": 0.4,
+      "expected_sigma_m": 0.7
+    },
+    {
+      "id": "code_floor",
+      "profile_id": "gnss_dgnss",
+      "baseline_m": 10000,
+      "openness": 0.1,
+      "expected_sigma_m": 0.8
+    }
+  ]
+}

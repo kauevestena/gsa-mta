@@ -20,6 +20,7 @@
     <script src="core/original_sensor_quotes.lua" type="server" />
     <script src="core/original_dgnss_reference.lua" type="server" />
     <script src="core/original_dgnss_rover_gates.lua" type="server" />
+    <script src="core/original_ppk_preflight.lua" type="server" />
     <script src="core/progression.lua" type="server" />
     <script src="core/story_images.lua" type="server" />
     <script src="core/story_survey.lua" type="server" />

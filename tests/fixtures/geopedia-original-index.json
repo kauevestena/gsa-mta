@@ -1,0 +1,290 @@
+{
+  "version": "0.1.0",
+  "id": "geopedia.original_index",
+  "scope": "read_only_source_crosswalk_not_port_implementation",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "original_catalog": "src/Gsa.Missions/Presentation/GeopediaAndMvpLocalizationCatalog.cs",
+    "english": "game/localization/en_US.po",
+    "portuguese": "game/localization/pt_BR.po"
+  },
+  "entries": [
+    {
+      "concept": "coverage",
+      "original_title": {
+        "en-US": "Coverage & Field vs Official QC",
+        "pt-BR": "Cobertura de Campo vs CQ Oficial"
+      },
+      "status": "original_text_archived",
+      "catalog": "fixtures/geopedia-field-coverage/0.1.0/catalog.json"
+    },
+    {
+      "concept": "gnss_dgnss",
+      "original_title": {
+        "en-US": "GNSS Sky Visibility & DGNSS Corrections",
+        "pt-BR": "Visibilidade de Céu GNSS e Correção DGNSS"
+      },
+      "status": "original_text_archived",
+      "catalog": "fixtures/geopedia-sky-dgnss/0.1.0/catalog.json"
+    },
+    {
+      "concept": "overlap",
+      "original_title": {
+        "en-US": "Consecutive Frame Overlap",
+        "pt-BR": "Sobreposição Entre Quadros Consecutivos"
+      },
+      "status": "original_text_archived",
+      "catalog": "fixtures/geopedia-overlap/0.1.0/catalog.json"
+    },
+    {
+      "concept": "exposure_blur",
+      "original_title": {
+        "en-US": "Exposure, Motion Blur, Glare & Rolling Shutter",
+        "pt-BR": "Exposição, Arrasto, Ofuscamento e Rolling Shutter"
+      },
+      "status": "original_text_archived",
+      "catalog": "fixtures/geopedia-exposure/0.1.0/catalog.json"
+    },
+    {
+      "concept": "control_vs_check",
+      "original_title": {
+        "en-US": "Control Targets vs Independent Checkpoints",
+        "pt-BR": "Pontos de Controle vs Checkpoints Independentes"
+      },
+      "status": "original_text_archived",
+      "catalog": "fixtures/geopedia-control-check/0.1.0/catalog.json"
+    },
+    {
+      "concept": "privacy",
+      "original_title": {
+        "en-US": "Mandatory Privacy Redaction",
+        "pt-BR": "Mascaramento Obrigatório de Privacidade"
+      },
+      "status": "original_text_archived",
+      "catalog": "fixtures/geopedia-privacy/0.1.0/catalog.json"
+    },
+    {
+      "concept": "datum_projection",
+      "original_title": {
+        "en-US": "São Datum Local Frame & Map Projections",
+        "pt-BR": "Frame Local de São Datum e Projeções"
+      },
+      "status": "original_text_archived",
+      "catalog": "fixtures/geopedia-height-frame/0.1.0/catalog.json"
+    },
+    {
+      "concept": "heights",
+      "original_title": {
+        "en-US": "Ellipsoidal (h) vs Orthometric (H) Heights",
+        "pt-BR": "Altitudes Elipsoidal (h) e Ortométrica (H)"
+      },
+      "status": "original_text_archived",
+      "catalog": "fixtures/geopedia-height-frame/0.1.0/catalog.json"
+    },
+    {
+      "concept": "landmark_zero_stone",
+      "original_title": {
+        "en-US": "Historic Mark: Zero Stone of São Datum",
+        "pt-BR": "Marco Histórico: Marco Zero de São Datum"
+      },
+      "status": "related_collectible_not_article",
+      "catalog": "fixtures/survey-landmark-catalog/0.1.0/catalog.json",
+      "related_id": "landmark_old_center_zero_stone"
+    },
+    {
+      "concept": "landmark_clock_tower",
+      "original_title": {
+        "en-US": "Historic Mark: Old Commerce Clock Bench",
+        "pt-BR": "Marco Histórico: Referência do Relógio do Comércio"
+      },
+      "status": "related_collectible_not_article",
+      "catalog": "fixtures/survey-landmark-catalog/0.1.0/catalog.json",
+      "related_id": "landmark_old_center_clock_tower"
+    },
+    {
+      "concept": "card_mercator",
+      "original_title": {
+        "en-US": "Map Card: Mercator Conformal",
+        "pt-BR": "Carta de Projeção: Mercator Conforme"
+      },
+      "status": "related_collectible_not_article",
+      "catalog": "fixtures/projection-card-catalog/0.1.0/catalog.json",
+      "related_id": "card_mercator"
+    },
+    {
+      "concept": "card_robinson",
+      "original_title": {
+        "en-US": "Map Card: Robinson Compromise",
+        "pt-BR": "Carta de Projeção: Compromisso de Robinson"
+      },
+      "status": "related_collectible_not_article",
+      "catalog": "fixtures/projection-card-catalog/0.1.0/catalog.json",
+      "related_id": "card_robinson"
+    },
+    {
+      "concept": "card_gall_peters",
+      "original_title": {
+        "en-US": "Map Card: Gall-Peters Equal-Area",
+        "pt-BR": "Carta de Projeção: Gall-Peters Equivalente"
+      },
+      "status": "related_collectible_not_article",
+      "catalog": "fixtures/projection-card-catalog/0.1.0/catalog.json",
+      "related_id": "card_gall_peters"
+    },
+    {
+      "concept": "card_utm",
+      "original_title": {
+        "en-US": "Map Card: UTM Engineering Zones",
+        "pt-BR": "Carta de Projeção: Fusos UTM de Engenharia"
+      },
+      "status": "related_collectible_not_article",
+      "catalog": "fixtures/projection-card-catalog/0.1.0/catalog.json",
+      "related_id": "card_utm"
+    },
+    {
+      "concept": "card_lambert",
+      "original_title": {
+        "en-US": "Map Card: Lambert Conformal Conic",
+        "pt-BR": "Carta de Projeção: Cônica Conforme de Lambert"
+      },
+      "status": "related_collectible_not_article",
+      "catalog": "fixtures/projection-card-catalog/0.1.0/catalog.json",
+      "related_id": "card_lambert"
+    },
+    {
+      "concept": "card_stereographic",
+      "original_title": {
+        "en-US": "Map Card: Conformal Stereographic",
+        "pt-BR": "Carta de Projeção: Estereográfica Conforme"
+      },
+      "status": "related_collectible_not_article",
+      "catalog": "fixtures/projection-card-catalog/0.1.0/catalog.json",
+      "related_id": "card_stereographic"
+    },
+    {
+      "concept": "lever_arm",
+      "original_title": {
+        "en-US": "Lever arm",
+        "pt-BR": "Braço de alavanca (lever arm)"
+      },
+      "status": "original_text_archived",
+      "catalog": "fixtures/geopedia-lever-arm/0.1.0/catalog.json"
+    },
+    {
+      "concept": "boresight",
+      "original_title": {
+        "en-US": "Boresight: mounting orientation",
+        "pt-BR": "Boresight: orientação de montagem"
+      },
+      "status": "original_text_archived",
+      "catalog": "fixtures/geopedia-boresight/0.1.0/catalog.json"
+    },
+    {
+      "concept": "time_sync",
+      "original_title": {
+        "en-US": "Time synchronization",
+        "pt-BR": "Sincronização temporal"
+      },
+      "status": "original_text_archived",
+      "catalog": "fixtures/geopedia-time-sync/0.1.0/catalog.json"
+    },
+    {
+      "concept": "imu_ins",
+      "original_title": {
+        "en-US": "IMU and inertial navigation",
+        "pt-BR": "IMU e navegação inercial"
+      },
+      "status": "original_text_archived",
+      "catalog": "fixtures/geopedia-imu-ins/0.1.0/catalog.json"
+    },
+    {
+      "concept": "dmi_zupt",
+      "original_title": {
+        "en-US": "DMI and zero-velocity update",
+        "pt-BR": "DMI e atualização de velocidade zero"
+      },
+      "status": "original_text_archived",
+      "catalog": "fixtures/geopedia-dmi-zupt/0.1.0/catalog.json"
+    },
+    {
+      "concept": "base_rtk_ppk",
+      "original_title": {
+        "en-US": "Base, DGNSS, RTK and PPK",
+        "pt-BR": "Base, DGNSS, RTK e PPK"
+      },
+      "status": "original_text_archived",
+      "catalog": "fixtures/geopedia-base-rtk-ppk/0.1.0/catalog.json"
+    },
+    {
+      "concept": "lidar_density",
+      "original_title": {
+        "en-US": "LiDAR: density and coverage",
+        "pt-BR": "LiDAR: densidade e cobertura"
+      },
+      "status": "held_pending_grid_choice"
+    },
+    {
+      "concept": "lidar_occlusion",
+      "original_title": {
+        "en-US": "LiDAR: occlusion and passes",
+        "pt-BR": "LiDAR: oclusão e passadas"
+      },
+      "status": "original_text_archived",
+      "catalog": "fixtures/geopedia-lidar-occlusion/0.1.0/catalog.json"
+    },
+    {
+      "concept": "lidar_returns",
+      "original_title": {
+        "en-US": "LiDAR: multiple returns",
+        "pt-BR": "LiDAR: múltiplos retornos"
+      },
+      "status": "original_text_archived",
+      "catalog": "fixtures/geopedia-lidar-returns/0.1.0/catalog.json"
+    },
+    {
+      "concept": "rmse",
+      "original_title": {
+        "en-US": "RMSE and independent checks",
+        "pt-BR": "RMSE e checagem independente"
+      },
+      "status": "original_text_archived",
+      "catalog": "fixtures/geopedia-rmse/0.1.0/catalog.json"
+    },
+    {
+      "concept": "camera_calibration",
+      "original_title": {
+        "en-US": "Camera calibration",
+        "pt-BR": "Calibração de câmera"
+      },
+      "status": "original_text_archived",
+      "catalog": "fixtures/geopedia-camera-calibration/0.1.0/catalog.json"
+    },
+    {
+      "concept": "historical_geodesy",
+      "original_title": {
+        "en-US": "Survey marks and historical geodesy",
+        "pt-BR": "Marcos e geodésia histórica"
+      },
+      "status": "original_text_archived",
+      "catalog": "fixtures/historical-geodesy-reference/0.1.0/catalog.json"
+    },
+    {
+      "concept": "trajectory_drift",
+      "original_title": {
+        "en-US": "Trajectory drift and uncertainty",
+        "pt-BR": "Deriva e incerteza de trajetória"
+      },
+      "status": "original_text_archived",
+      "catalog": "fixtures/geopedia-trajectory-drift/0.1.0/catalog.json"
+    },
+    {
+      "concept": "territory_attention",
+      "original_title": {
+        "en-US": "Territory attention",
+        "pt-BR": "Atenção territorial"
+      },
+      "status": "original_text_archived",
+      "catalog": "fixtures/geopedia-territory-meter/0.1.0/catalog.json"
+    }
+  ]
+}

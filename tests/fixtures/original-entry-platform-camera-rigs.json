@@ -1,0 +1,174 @@
+{
+  "version": "0.1.0",
+  "id": "original.entry_platform_camera_rigs",
+  "scope": "original_core_agenda_reference_not_live_equipment_or_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "blobs": {
+      "src/Gsa.Core/Sensors/Camera/PlatformCameraRigs.cs": "5adeca2ae4297e1dd49d76e14800991588aef541",
+      "src/Gsa.Core/Sensors/Camera/CameraIntrinsics.cs": "4a7b5a48e47875762d21e7f3bbc9e2788f9625c1",
+      "src/Gsa.Core/Sensors/Camera/CameraMountEstimate.cs": "42df495f3b99358322a8f682d030cc9906b048ea",
+      "src/Gsa.Core/Sensors/Camera/CameraSensorProfile.cs": "f784bedfdaca081644c11ba1ccf0de1f366a9b63",
+      "src/Gsa.Core/Mobility/PlatformProfile.cs": "21a7c08832697e0a2ec4bd103938aab8cf8eb571",
+      "tests/Gsa.Core.Tests/CameraEnvironmentOverlapAndRigsTests.cs": "8e5f059fcc2688d2553f766f4b9b13d2bb0057f5"
+    }
+  },
+  "common": {
+    "rate_hz": 2,
+    "image_px": [
+      1280,
+      720
+    ],
+    "horizontal_fov_deg": 90,
+    "day_exposure_s": 0.002,
+    "night_exposure_s": 0.016666666666666666,
+    "readout_s": 0.01,
+    "storage_units_per_sample": 1
+  },
+  "cases": [
+    {
+      "mode": "on_foot",
+      "storage_capacity_units": 200,
+      "sensors": [
+        {
+          "sensor_id": "cam_front",
+          "profile_id": "camera-initial",
+          "range_m": 100,
+          "lever_arm_body_m": [
+            0,
+            0,
+            0
+          ],
+          "forward_body": [
+            1,
+            0,
+            0
+          ]
+        }
+      ],
+      "prepared_poll_times_s": [
+        0,
+        0.5,
+        1,
+        1.5
+      ],
+      "expected_samples": 4,
+      "expected_storage_units": 4,
+      "expected_sample_count_by_sensor": {
+        "cam_front": 4
+      }
+    },
+    {
+      "mode": "handcart",
+      "storage_capacity_units": 200,
+      "sensors": [
+        {
+          "sensor_id": "cam_front",
+          "profile_id": "camera-initial",
+          "range_m": 100,
+          "lever_arm_body_m": [
+            0,
+            0,
+            0
+          ],
+          "forward_body": [
+            1,
+            0,
+            0
+          ]
+        }
+      ],
+      "prepared_poll_times_s": [
+        0,
+        0.5,
+        1,
+        1.5
+      ],
+      "expected_samples": 4,
+      "expected_storage_units": 4,
+      "expected_sample_count_by_sensor": {
+        "cam_front": 4
+      }
+    },
+    {
+      "mode": "bicycle",
+      "storage_capacity_units": 400,
+      "sensors": [
+        {
+          "sensor_id": "cam_helmet",
+          "profile_id": "camera-bicycle-helmet",
+          "range_m": 90,
+          "lever_arm_body_m": [
+            0.05,
+            0,
+            1.55
+          ],
+          "forward_body": [
+            1,
+            0,
+            0
+          ]
+        }
+      ],
+      "prepared_poll_times_s": [
+        0,
+        0.5,
+        1,
+        1.5
+      ],
+      "expected_samples": 4,
+      "expected_storage_units": 4,
+      "expected_sample_count_by_sensor": {
+        "cam_helmet": 4
+      }
+    },
+    {
+      "mode": "scooter",
+      "storage_capacity_units": 800,
+      "sensors": [
+        {
+          "sensor_id": "cam_scooter_front",
+          "profile_id": "camera-scooter-front",
+          "range_m": 100,
+          "lever_arm_body_m": [
+            0.65,
+            0,
+            1.1
+          ],
+          "forward_body": [
+            1,
+            0,
+            0
+          ]
+        },
+        {
+          "sensor_id": "cam_scooter_rear",
+          "profile_id": "camera-scooter-rear",
+          "range_m": 100,
+          "lever_arm_body_m": [
+            -0.65,
+            0,
+            1.1
+          ],
+          "forward_body": [
+            -1,
+            0,
+            0
+          ]
+        }
+      ],
+      "prepared_poll_times_s": [
+        0,
+        0.5,
+        1,
+        1.5
+      ],
+      "expected_samples": 8,
+      "expected_storage_units": 8,
+      "expected_sample_count_by_sensor": {
+        "cam_scooter_front": 4,
+        "cam_scooter_rear": 4
+      }
+    }
+  ]
+}

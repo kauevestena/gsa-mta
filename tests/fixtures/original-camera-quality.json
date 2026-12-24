@@ -1,0 +1,260 @@
+{
+  "version": "0.1.0",
+  "id": "original.camera_quality",
+  "scope": "original_synthesis_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "implementation": "src/Gsa.Core/Sensors/Camera/CameraExposureMetrics.cs",
+    "implementation_blob": "c640507953599f75001fc6b872a81d23f2bc0f90",
+    "profile": "src/Gsa.Core/Sensors/Camera/CameraSensorProfile.cs",
+    "profile_blob": "f784bedfdaca081644c11ba1ccf0de1f366a9b63",
+    "tests": "tests/Gsa.Core.Tests/CameraEnvironmentOverlapAndRigsTests.cs",
+    "tests_blob": "8e5f059fcc2688d2553f766f4b9b13d2bb0057f5"
+  },
+  "profile": {
+    "id": "camera-initial",
+    "day_exposure_s": 0.002,
+    "night_exposure_s": 0.016666666666666666,
+    "readout_s": 0.01,
+    "max_blur_px": 3,
+    "max_clipping_fraction": 0.2,
+    "max_lens_obstruction_fraction": 0.2,
+    "glare_threshold_deg": 10,
+    "glare_max_penalty": 0.45,
+    "day_noise_sigma_px": 0.5,
+    "night_noise_sigma_px": 1.5
+  },
+  "cases": [
+    {
+      "id": "all_limits_inclusive",
+      "is_night": false,
+      "sun_angle_deg": 10,
+      "base_clipping_fraction": 0.2,
+      "lens_obstruction_fraction": 0.2,
+      "prepared_max_blur_px": 3,
+      "visible_feature_count": 1,
+      "expected": {
+        "exposure_s": 0.002,
+        "motion_blur_px": 3,
+        "clipping_fraction": 0.2,
+        "lens_obstruction_fraction": 0.2,
+        "noise_sigma_px": 0.5,
+        "blur_exceeded": false,
+        "clipping_exceeded": false,
+        "lens_obstruction_exceeded": false,
+        "insufficient_visible_features": false,
+        "passed": true
+      }
+    },
+    {
+      "id": "blur_exceeded",
+      "is_night": false,
+      "sun_angle_deg": 10,
+      "base_clipping_fraction": 0.02,
+      "lens_obstruction_fraction": 0,
+      "prepared_max_blur_px": 3.01,
+      "visible_feature_count": 1,
+      "expected": {
+        "exposure_s": 0.002,
+        "motion_blur_px": 3.01,
+        "clipping_fraction": 0.02,
+        "lens_obstruction_fraction": 0,
+        "noise_sigma_px": 0.5,
+        "blur_exceeded": true,
+        "clipping_exceeded": false,
+        "lens_obstruction_exceeded": false,
+        "insufficient_visible_features": false,
+        "passed": false
+      }
+    },
+    {
+      "id": "clipping_exceeded",
+      "is_night": false,
+      "sun_angle_deg": 10,
+      "base_clipping_fraction": 0.201,
+      "lens_obstruction_fraction": 0,
+      "prepared_max_blur_px": 0,
+      "visible_feature_count": 1,
+      "expected": {
+        "exposure_s": 0.002,
+        "motion_blur_px": 0,
+        "clipping_fraction": 0.201,
+        "lens_obstruction_fraction": 0,
+        "noise_sigma_px": 0.5,
+        "blur_exceeded": false,
+        "clipping_exceeded": true,
+        "lens_obstruction_exceeded": false,
+        "insufficient_visible_features": false,
+        "passed": false
+      }
+    },
+    {
+      "id": "lens_exceeded",
+      "is_night": false,
+      "sun_angle_deg": 10,
+      "base_clipping_fraction": 0.02,
+      "lens_obstruction_fraction": 0.201,
+      "prepared_max_blur_px": 0,
+      "visible_feature_count": 1,
+      "expected": {
+        "exposure_s": 0.002,
+        "motion_blur_px": 0,
+        "clipping_fraction": 0.02,
+        "lens_obstruction_fraction": 0.201,
+        "noise_sigma_px": 0.5,
+        "blur_exceeded": false,
+        "clipping_exceeded": false,
+        "lens_obstruction_exceeded": true,
+        "insufficient_visible_features": false,
+        "passed": false
+      }
+    },
+    {
+      "id": "no_visible_features",
+      "is_night": false,
+      "sun_angle_deg": 10,
+      "base_clipping_fraction": 0.02,
+      "lens_obstruction_fraction": 0,
+      "prepared_max_blur_px": 0,
+      "visible_feature_count": 0,
+      "expected": {
+        "exposure_s": 0.002,
+        "motion_blur_px": 0,
+        "clipping_fraction": 0.02,
+        "lens_obstruction_fraction": 0,
+        "noise_sigma_px": 0.5,
+        "blur_exceeded": false,
+        "clipping_exceeded": false,
+        "lens_obstruction_exceeded": false,
+        "insufficient_visible_features": true,
+        "passed": false
+      }
+    },
+    {
+      "id": "night_same_quality",
+      "is_night": true,
+      "sun_angle_deg": 15,
+      "base_clipping_fraction": 0.02,
+      "lens_obstruction_fraction": 0,
+      "prepared_max_blur_px": 2,
+      "visible_feature_count": 1,
+      "expected": {
+        "exposure_s": 0.016666666666666666,
+        "motion_blur_px": 2,
+        "clipping_fraction": 0.02,
+        "lens_obstruction_fraction": 0,
+        "noise_sigma_px": 1.5,
+        "blur_exceeded": false,
+        "clipping_exceeded": false,
+        "lens_obstruction_exceeded": false,
+        "insufficient_visible_features": false,
+        "passed": true
+      }
+    },
+    {
+      "id": "night_glare",
+      "is_night": true,
+      "sun_angle_deg": 5,
+      "base_clipping_fraction": 0.02,
+      "lens_obstruction_fraction": 0.05,
+      "prepared_max_blur_px": 4,
+      "visible_feature_count": 1,
+      "expected": {
+        "exposure_s": 0.016666666666666666,
+        "motion_blur_px": 4,
+        "clipping_fraction": 0.245,
+        "lens_obstruction_fraction": 0.05,
+        "noise_sigma_px": 1.5,
+        "blur_exceeded": true,
+        "clipping_exceeded": true,
+        "lens_obstruction_exceeded": false,
+        "insufficient_visible_features": false,
+        "passed": false
+      }
+    },
+    {
+      "id": "glare_zero_angle",
+      "is_night": false,
+      "sun_angle_deg": 0,
+      "base_clipping_fraction": 0.02,
+      "lens_obstruction_fraction": 0,
+      "prepared_max_blur_px": 0,
+      "visible_feature_count": 1,
+      "expected": {
+        "exposure_s": 0.002,
+        "motion_blur_px": 0,
+        "clipping_fraction": 0.47,
+        "lens_obstruction_fraction": 0,
+        "noise_sigma_px": 0.5,
+        "blur_exceeded": false,
+        "clipping_exceeded": true,
+        "lens_obstruction_exceeded": false,
+        "insufficient_visible_features": false,
+        "passed": false
+      }
+    },
+    {
+      "id": "glare_clamp",
+      "is_night": false,
+      "sun_angle_deg": 0,
+      "base_clipping_fraction": 0.9,
+      "lens_obstruction_fraction": 0,
+      "prepared_max_blur_px": 0,
+      "visible_feature_count": 1,
+      "expected": {
+        "exposure_s": 0.002,
+        "motion_blur_px": 0,
+        "clipping_fraction": 1,
+        "lens_obstruction_fraction": 0,
+        "noise_sigma_px": 0.5,
+        "blur_exceeded": false,
+        "clipping_exceeded": true,
+        "lens_obstruction_exceeded": false,
+        "insufficient_visible_features": false,
+        "passed": false
+      }
+    },
+    {
+      "id": "strict_feature_count",
+      "is_night": false,
+      "sun_angle_deg": 10,
+      "base_clipping_fraction": 0.02,
+      "lens_obstruction_fraction": 0,
+      "prepared_max_blur_px": 0,
+      "visible_feature_count": -1,
+      "expected": {
+        "exposure_s": 0.002,
+        "motion_blur_px": 0,
+        "clipping_fraction": 0.02,
+        "lens_obstruction_fraction": 0,
+        "noise_sigma_px": 0.5,
+        "blur_exceeded": false,
+        "clipping_exceeded": false,
+        "lens_obstruction_exceeded": false,
+        "insufficient_visible_features": true,
+        "passed": false
+      }
+    },
+    {
+      "id": "glare_just_outside",
+      "is_night": false,
+      "sun_angle_deg": 10.1,
+      "base_clipping_fraction": 0.02,
+      "lens_obstruction_fraction": 0,
+      "prepared_max_blur_px": 0,
+      "visible_feature_count": 1,
+      "expected": {
+        "exposure_s": 0.002,
+        "motion_blur_px": 0,
+        "clipping_fraction": 0.02,
+        "lens_obstruction_fraction": 0,
+        "noise_sigma_px": 0.5,
+        "blur_exceeded": false,
+        "clipping_exceeded": false,
+        "lens_obstruction_exceeded": false,
+        "insufficient_visible_features": false,
+        "passed": true
+      }
+    }
+  ]
+}

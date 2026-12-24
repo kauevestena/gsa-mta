@@ -33,6 +33,7 @@
     <script src="core/original_camera_scheduler_reference.lua" type="server" />
     <script src="core/original_camera_visibility_reference.lua" type="server" />
     <script src="core/original_lens_contamination_reference.lua" type="server" />
+    <script src="core/original_camera_quality_reference.lua" type="server" />
     <script src="core/progression.lua" type="server" />
     <script src="core/story_images.lua" type="server" />
     <script src="core/story_survey.lua" type="server" />
@@ -176,6 +177,7 @@
     <script src="server/camera_scheduler_reference.lua" type="server" />
     <script src="server/camera_visibility_reference.lua" type="server" />
     <script src="server/lens_contamination_reference.lua" type="server" />
+    <script src="server/camera_quality_reference.lua" type="server" />
     <script src="server/landmark_drill.lua" type="server" />
     <script src="server/landmark_walk.lua" type="server" />
     <script src="server/gimbalina_practice.lua" type="server" />

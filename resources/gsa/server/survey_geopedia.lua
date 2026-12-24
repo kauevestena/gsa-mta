@@ -820,6 +820,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         tell(player, 'Mount and navigation references: rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note|navigation-start [en|pt]')
         tell(player, 'Original localized station subtitles: radio-geodesy-short|radio-multipath|radio-carrier [en|pt]; park photo survey: parkphoto [en|pt]; display: sepia [en|pt]')
         tell(player, 'Original dialogue: field-dispatch|workshop-voices|test-track|port-foreman [en|pt]')
+        tell(player, 'Original faction palettes: /gsafactionidentity [id] [en|pt]')
         return
     end
     local lines = text[key][selected or 'en']

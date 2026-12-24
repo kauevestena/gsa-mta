@@ -1,0 +1,112 @@
+{
+  "version": "0.1.0",
+  "scope": "original_fictional_faction_visual_identity_reference_only",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "path": "src/Gsa.Core/Traffic/FactionsAndTerritoryAttention.cs",
+    "catalog": "FactionCatalog.AllFactions"
+  },
+  "factions": [
+    {
+      "id": "marco_torto",
+      "code": "sindicato_marco_torto",
+      "emblem": {
+        "primary_hex": "#B85D19",
+        "secondary_hex": "#F4D35E",
+        "key": "emblem.marco_torto.bent_pin",
+        "strictly_fictional": true,
+        "uses_real_world_symbols": false
+      },
+      "narrative_clue_keys": [
+        "clue.marco_torto.fresh_mortar",
+        "clue.marco_torto.shifted_brass_cap"
+      ],
+      "primary_region_ids": [
+        "old_center",
+        "waterfront",
+        "serra"
+      ]
+    },
+    {
+      "id": "cimento",
+      "code": "cartel_do_cimento",
+      "emblem": {
+        "primary_hex": "#4A5759",
+        "secondary_hex": "#EDAFB8",
+        "key": "emblem.cimento.mixer_cone",
+        "strictly_fictional": true,
+        "uses_real_world_symbols": false
+      },
+      "narrative_clue_keys": [
+        "clue.cimento.wet_curb_stamp",
+        "clue.cimento.unlisted_mixer_cone"
+      ],
+      "primary_region_ids": [
+        "port",
+        "hills",
+        "serra"
+      ]
+    },
+    {
+      "id": "mapa_velho",
+      "code": "mafia_do_mapa_velho",
+      "emblem": {
+        "primary_hex": "#5E503F",
+        "secondary_hex": "#EAE0D5",
+        "key": "emblem.mapa_velho.sepia_scroll",
+        "strictly_fictional": true,
+        "uses_real_world_symbols": false
+      },
+      "narrative_clue_keys": [
+        "clue.mapa_velho.1974_blueprint_scrap",
+        "clue.mapa_velho.padlocked_sauna_barrier"
+      ],
+      "primary_region_ids": [
+        "old_center",
+        "port",
+        "serra"
+      ]
+    },
+    {
+      "id": "terra_plana",
+      "code": "sociedade_terra_plana",
+      "emblem": {
+        "primary_hex": "#2B2D42",
+        "secondary_hex": "#8D99AE",
+        "key": "emblem.terra_plana.flat_disc",
+        "strictly_fictional": true,
+        "uses_real_world_symbols": false
+      },
+      "narrative_clue_keys": [
+        "clue.terra_plana.leaflet_on_lens",
+        "clue.terra_plana.portable_beacon_hum"
+      ],
+      "primary_region_ids": [
+        "waterfront",
+        "hills",
+        "serra"
+      ]
+    },
+    {
+      "id": "mapafacil",
+      "code": "mapafacil_sa",
+      "emblem": {
+        "primary_hex": "#1D3557",
+        "secondary_hex": "#A8DADC",
+        "key": "emblem.mapafacil.fast_pin",
+        "strictly_fictional": true,
+        "uses_real_world_symbols": false
+      },
+      "narrative_clue_keys": [
+        "clue.mapafacil.corporate_tire_strip",
+        "clue.mapafacil.underbid_memo"
+      ],
+      "primary_region_ids": [
+        "old_center",
+        "port",
+        "waterfront",
+        "serra"
+      ]
+    }
+  ]
+}

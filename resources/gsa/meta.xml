@@ -177,6 +177,7 @@
     <script src="server/drainage_commission.lua" type="server" />
     <script src="server/story_shop.lua" type="server" />
     <script src="server/story_vehicles.lua" type="server" />
+    <script src="server/geopedia_advanced_book.lua" type="server" />
     <script src="server/bus_lane_practice.lua" type="server" />
     <script src="server/signs.lua" type="server" />
     <script src="server/control_practice.lua" type="server" />

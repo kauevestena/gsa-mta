@@ -146,6 +146,7 @@
     <script src="server/landmark_walk.lua" type="server" />
     <script src="server/gimbalina_practice.lua" type="server" />
     <script src="server/gimbalina_lab.lua" type="server" />
+    <script src="server/calibration_lab.lua" type="server" />
     <script src="server/fleet_cosmetic_reference.lua" type="server" />
     <script src="server/city_detour_reference.lua" type="server" />
     <script src="server/golden_egg_practice.lua" type="server" />

@@ -1,0 +1,84 @@
+{
+  "version": "0.1.0",
+  "scope": "original_workshop_reference_not_port_certification",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "solver": "src/Gsa.Missions/Office/CalibrationWorkshopAndSolvers.cs",
+    "tests": "tests/Gsa.Missions.Tests/M4CalibrationWorkshopAndSolversTests.cs",
+    "feature": "specs/features/F13-calibracao/spec.md"
+  },
+  "original_limits": {
+    "minimum_intrinsics_training_poses": 3,
+    "minimum_intrinsics_validation_poses": 1,
+    "intrinsics_held_out_rmse_px": 1.5,
+    "minimum_distinct_extrinsics_planes": 3,
+    "extrinsics_held_out_rmse_m": 0.05,
+    "time_residual_rmse_m": 0.02
+  },
+  "original_rejections": [
+    {
+      "id": "parallel_planes",
+      "reason": "calibration.extrinsics.coplanar_or_parallel_normals"
+    },
+    {
+      "id": "constant_orientation_passes",
+      "reason": "calibration.extrinsics.unobservable_motion_or_geometry"
+    },
+    {
+      "id": "constant_velocity_time",
+      "reason": "calibration.timesync.constant_velocity_unobservable"
+    }
+  ],
+  "workshop_example": {
+    "starting_balance_coords": 500,
+    "minimum_owned_platform_level": 3,
+    "blocked_level": 2,
+    "blocked_fee_coords": 0,
+    "base_arcade_fee_coords": 100,
+    "calibration_rank": 1,
+    "discount_fraction": 0.1,
+    "arcade_fee_coords": 90,
+    "balance_after_arcade_coords": 410,
+    "technical_fee_coords": 0,
+    "balance_after_technical_coords": 410,
+    "technical_undo_restores_failed_residual": true
+  },
+  "illustration": {
+    "scope": "synthetic_signed_longitudinal_residual_m_not_full_solver",
+    "equation": "d = lever_m + speed_mps * offset_s",
+    "constant_speed_rows": [
+      {
+        "speed_mps": 10,
+        "residual_m": 0.3
+      },
+      {
+        "speed_mps": 10,
+        "residual_m": 0.3
+      }
+    ],
+    "indistinguishable_parameters": [
+      {
+        "lever_m": 0.1,
+        "offset_s": 0.02
+      },
+      {
+        "lever_m": 0.2,
+        "offset_s": 0.01
+      }
+    ],
+    "varied_training": [
+      {
+        "speed_mps": 4,
+        "residual_m": 0.18
+      },
+      {
+        "speed_mps": 12,
+        "residual_m": 0.34
+      }
+    ],
+    "held_out": {
+      "speed_mps": 8,
+      "residual_m": 0.26
+    }
+  }
+}

@@ -347,6 +347,8 @@ jobs:
       - run: ${{ matrix.lua }} tests/original_camera_scheduler.lua resources/gsa tests/fixtures/original-camera-scheduler.json
       - run: echo "c9353f0a22cf389d3eabdbb60cc8daf78915f53dae0afa12af76bc29f35476bf  tests/fixtures/original-camera-visibility.json" | sha256sum --check
       - run: ${{ matrix.lua }} tests/original_camera_visibility.lua resources/gsa tests/fixtures/original-camera-visibility.json
+      - run: echo "8e579604ec077f1d92b4ca8a9e357d1e56a80ba7a5feb0033823b2bb80ac59ad  tests/fixtures/original-lens-contamination.json" | sha256sum --check
+      - run: ${{ matrix.lua }} tests/original_lens_contamination.lua resources/gsa tests/fixtures/original-lens-contamination.json
       - uses: actions/checkout@v4
         with:
           repository: kauevestena/gsa-spec

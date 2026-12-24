@@ -335,6 +335,8 @@ jobs:
       - run: ${{ matrix.lua }} tests/original_wheel_dmi_observation.lua resources/gsa tests/fixtures/original-wheel-dmi-observation.json
       - run: echo "722934d0701f6397d2a988ab51ba6b09f800fa9505ff601f0939763daa2bff76  tests/fixtures/original-heading-observation.json" | sha256sum --check
       - run: ${{ matrix.lua }} tests/original_heading_observation.lua resources/gsa tests/fixtures/original-heading-observation.json
+      - run: echo "c39e08464ce9cb058135ed23bfb7dd2f85a1c5ae3d87af26bb94c6e8b969a971  tests/fixtures/original-gnss-observation.json" | sha256sum --check
+      - run: ${{ matrix.lua }} tests/original_gnss_observation.lua resources/gsa tests/fixtures/original-gnss-observation.json
       - uses: actions/checkout@v4
         with:
           repository: kauevestena/gsa-spec

@@ -1,0 +1,379 @@
+{
+  "version": "0.1.0",
+  "id": "original.gnss_observation",
+  "scope": "original_synthesis_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "simulator": "src/Gsa.Core/Sensors/Gnss/GnssSimulator.cs",
+    "simulator_blob": "1f2a84999c300791c37a78dac015f6d88119363a",
+    "profile": "src/Gsa.Core/Sensors/Gnss/GnssProfile.cs",
+    "profile_blob": "95e5240399a5d2bb70da7b6899684b911fd3c289",
+    "environment": "src/Gsa.Core/Sensors/Gnss/GnssEnvironment.cs",
+    "environment_blob": "2055d186f8618c9796f06a5cc9be35d371b1b1d6"
+  },
+  "profiles_m": {
+    "gnss_cellphone": 3,
+    "gnss_navigation": 1.5,
+    "gnss_dgnss": 0.5,
+    "gnss_rtk_float": 0.15,
+    "gnss_rtk_fix": 0.03
+  },
+  "cases": [
+    {
+      "id": "cellphone_open",
+      "profile": "gnss_cellphone",
+      "openness": 1,
+      "signal_available": true,
+      "dop_override": null,
+      "prepared_truth_enu_m": [
+        100,
+        200,
+        30
+      ],
+      "prepared_common_error_enu_m": [
+        0.4,
+        -0.2,
+        0.1
+      ],
+      "prepared_local_multipath_enu_m": [
+        0.3,
+        0.5,
+        0
+      ],
+      "prepared_independent_normal_draws": [
+        1,
+        -2,
+        0.5
+      ],
+      "expected": {
+        "kind": "autonomous",
+        "dop": 1,
+        "independent_sigma_m": 3,
+        "measured_enu_m": [
+          103.7,
+          194.3,
+          31.6
+        ],
+        "draws_consumed": 3
+      }
+    },
+    {
+      "id": "navigation_partial_sky",
+      "profile": "gnss_navigation",
+      "openness": 0.8,
+      "signal_available": true,
+      "dop_override": null,
+      "prepared_truth_enu_m": [
+        100,
+        200,
+        30
+      ],
+      "prepared_common_error_enu_m": [
+        0.4,
+        -0.2,
+        0.1
+      ],
+      "prepared_local_multipath_enu_m": [
+        0.3,
+        0.5,
+        0
+      ],
+      "prepared_independent_normal_draws": [
+        1,
+        -2,
+        0.5
+      ],
+      "expected": {
+        "kind": "autonomous",
+        "dop": 1.8,
+        "independent_sigma_m": 2.7,
+        "measured_enu_m": [
+          103.4,
+          194.9,
+          31.45
+        ],
+        "draws_consumed": 3
+      }
+    },
+    {
+      "id": "dgnss_profile_not_corrected_state",
+      "profile": "gnss_dgnss",
+      "openness": 0.5,
+      "signal_available": true,
+      "dop_override": null,
+      "prepared_truth_enu_m": [
+        100,
+        200,
+        30
+      ],
+      "prepared_common_error_enu_m": [
+        0.4,
+        -0.2,
+        0.1
+      ],
+      "prepared_local_multipath_enu_m": [
+        0.3,
+        0.5,
+        0
+      ],
+      "prepared_independent_normal_draws": [
+        1,
+        -2,
+        0.5
+      ],
+      "expected": {
+        "kind": "autonomous",
+        "dop": 3,
+        "independent_sigma_m": 1.5,
+        "measured_enu_m": [
+          102.2,
+          197.3,
+          30.85
+        ],
+        "draws_consumed": 3
+      }
+    },
+    {
+      "id": "exact_openness_cutoff",
+      "profile": "gnss_rtk_float",
+      "openness": 0.1,
+      "signal_available": true,
+      "dop_override": null,
+      "prepared_truth_enu_m": [
+        100,
+        200,
+        30
+      ],
+      "prepared_common_error_enu_m": [
+        0.4,
+        -0.2,
+        0.1
+      ],
+      "prepared_local_multipath_enu_m": [
+        0.3,
+        0.5,
+        0
+      ],
+      "prepared_independent_normal_draws": [
+        1,
+        -2,
+        0.5
+      ],
+      "expected": {
+        "kind": "autonomous",
+        "dop": 4.6,
+        "independent_sigma_m": 0.69,
+        "measured_enu_m": [
+          101.39,
+          198.92,
+          30.445
+        ],
+        "draws_consumed": 3
+      }
+    },
+    {
+      "id": "rtk_profile_not_a_fix",
+      "profile": "gnss_rtk_fix",
+      "openness": 1,
+      "signal_available": true,
+      "dop_override": null,
+      "prepared_truth_enu_m": [
+        100,
+        200,
+        30
+      ],
+      "prepared_common_error_enu_m": [
+        0.4,
+        -0.2,
+        0.1
+      ],
+      "prepared_local_multipath_enu_m": [
+        0.3,
+        0.5,
+        0
+      ],
+      "prepared_independent_normal_draws": [
+        1,
+        -2,
+        0.5
+      ],
+      "expected": {
+        "kind": "autonomous",
+        "dop": 1,
+        "independent_sigma_m": 0.03,
+        "measured_enu_m": [
+          100.73,
+          200.24,
+          30.115
+        ],
+        "draws_consumed": 3
+      }
+    },
+    {
+      "id": "override_dop",
+      "profile": "gnss_navigation",
+      "openness": 0.9,
+      "signal_available": true,
+      "dop_override": 2,
+      "prepared_truth_enu_m": [
+        100,
+        200,
+        30
+      ],
+      "prepared_common_error_enu_m": [
+        0.4,
+        -0.2,
+        0.1
+      ],
+      "prepared_local_multipath_enu_m": [
+        0.3,
+        0.5,
+        0
+      ],
+      "prepared_independent_normal_draws": [
+        1,
+        -2,
+        0.5
+      ],
+      "expected": {
+        "kind": "autonomous",
+        "dop": 2,
+        "independent_sigma_m": 3,
+        "measured_enu_m": [
+          103.7,
+          194.3,
+          31.6
+        ],
+        "draws_consumed": 3
+      }
+    },
+    {
+      "id": "openness_below_cutoff",
+      "profile": "gnss_navigation",
+      "openness": 0.099,
+      "signal_available": true,
+      "dop_override": null,
+      "prepared_truth_enu_m": [
+        100,
+        200,
+        30
+      ],
+      "prepared_common_error_enu_m": [
+        0.4,
+        -0.2,
+        0.1
+      ],
+      "prepared_local_multipath_enu_m": [
+        0.3,
+        0.5,
+        0
+      ],
+      "prepared_independent_normal_draws": null,
+      "expected": {
+        "kind": "unavailable",
+        "dop": 4.604,
+        "independent_sigma_m": null,
+        "measured_enu_m": null,
+        "draws_consumed": 0
+      }
+    },
+    {
+      "id": "signal_missing_despite_open_sky",
+      "profile": "gnss_cellphone",
+      "openness": 1,
+      "signal_available": false,
+      "dop_override": null,
+      "prepared_truth_enu_m": [
+        100,
+        200,
+        30
+      ],
+      "prepared_common_error_enu_m": [
+        0.4,
+        -0.2,
+        0.1
+      ],
+      "prepared_local_multipath_enu_m": [
+        0.3,
+        0.5,
+        0
+      ],
+      "prepared_independent_normal_draws": null,
+      "expected": {
+        "kind": "unavailable",
+        "dop": 1,
+        "independent_sigma_m": null,
+        "measured_enu_m": null,
+        "draws_consumed": 0
+      }
+    },
+    {
+      "id": "override_keeps_unavailable",
+      "profile": "gnss_navigation",
+      "openness": 0.05,
+      "signal_available": true,
+      "dop_override": 1,
+      "prepared_truth_enu_m": [
+        100,
+        200,
+        30
+      ],
+      "prepared_common_error_enu_m": [
+        0.4,
+        -0.2,
+        0.1
+      ],
+      "prepared_local_multipath_enu_m": [
+        0.3,
+        0.5,
+        0
+      ],
+      "prepared_independent_normal_draws": null,
+      "expected": {
+        "kind": "unavailable",
+        "dop": 1,
+        "independent_sigma_m": null,
+        "measured_enu_m": null,
+        "draws_consumed": 0
+      }
+    },
+    {
+      "id": "open_sky_high_dop_override",
+      "profile": "gnss_rtk_fix",
+      "openness": 1,
+      "signal_available": true,
+      "dop_override": 5,
+      "prepared_truth_enu_m": [
+        100,
+        200,
+        30
+      ],
+      "prepared_common_error_enu_m": [
+        0.4,
+        -0.2,
+        0.1
+      ],
+      "prepared_local_multipath_enu_m": [
+        0.3,
+        0.5,
+        0
+      ],
+      "prepared_independent_normal_draws": [
+        1,
+        -2,
+        0.5
+      ],
+      "expected": {
+        "kind": "autonomous",
+        "dop": 5,
+        "independent_sigma_m": 0.15,
+        "measured_enu_m": [
+          100.85,
+          200,
+          30.175
+        ],
+        "draws_consumed": 3
+      }
+    }
+  ]
+}

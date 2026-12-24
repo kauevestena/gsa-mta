@@ -1,0 +1,796 @@
+{
+  "version": "0.1.0",
+  "id": "original.auto_camera_stereo",
+  "scope": "original_synthesis_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "implementation": "src/Gsa.Core/Sensors/Camera/AutoCameraTriggerController.cs",
+    "implementation_blob": "dfe6c3843297f13eecbed8ae7d44f122e8db542f",
+    "tests": "tests/Gsa.Core.Tests/AutoCameraTriggerTests.cs",
+    "tests_blob": "70326c21afd19e36511f51a3dd43b9547532e648"
+  },
+  "constants": {
+    "default_required_views": 2,
+    "min_trigger_baseline_m": 2.2,
+    "recorded_view_spacing_factor": 0.75
+  },
+  "sequences": [
+    {
+      "id": "first_trigger_and_baseline",
+      "steps": [
+        {
+          "operation": "probe",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "visible_target_ids": [],
+          "required_views_per_target": 2,
+          "expected": {
+            "trigger": false,
+            "view_counts": {},
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "visible_target_ids": [
+            "manhole_01"
+          ],
+          "required_views_per_target": 2,
+          "expected": {
+            "trigger": true,
+            "view_counts": {},
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "record",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "observed_target_ids": [
+            "manhole_01"
+          ],
+          "passed": true,
+          "lens_exceeded": false,
+          "relevant_target_ids": null,
+          "expected": {
+            "trigger": null,
+            "view_counts": {
+              "manhole_01": 1
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            0,
+            0,
+            5
+          ],
+          "visible_target_ids": [
+            "manhole_01"
+          ],
+          "required_views_per_target": 2,
+          "expected": {
+            "trigger": false,
+            "view_counts": {
+              "manhole_01": 1
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            2.19,
+            0,
+            0
+          ],
+          "visible_target_ids": [
+            "manhole_01"
+          ],
+          "required_views_per_target": 2,
+          "expected": {
+            "trigger": false,
+            "view_counts": {
+              "manhole_01": 1
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            2.2,
+            0,
+            0
+          ],
+          "visible_target_ids": [
+            "manhole_01"
+          ],
+          "required_views_per_target": 2,
+          "expected": {
+            "trigger": true,
+            "view_counts": {
+              "manhole_01": 1
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "record",
+          "position_enu": [
+            2.2,
+            0,
+            0
+          ],
+          "observed_target_ids": [
+            "manhole_01"
+          ],
+          "passed": true,
+          "lens_exceeded": false,
+          "relevant_target_ids": null,
+          "expected": {
+            "trigger": null,
+            "view_counts": {
+              "manhole_01": 2
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            5,
+            0,
+            0
+          ],
+          "visible_target_ids": [
+            "manhole_01"
+          ],
+          "required_views_per_target": 2,
+          "expected": {
+            "trigger": false,
+            "view_counts": {
+              "manhole_01": 2
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            5,
+            0,
+            0
+          ],
+          "visible_target_ids": [
+            "manhole_01",
+            "manhole_02"
+          ],
+          "required_views_per_target": 2,
+          "expected": {
+            "trigger": true,
+            "view_counts": {
+              "manhole_01": 2
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "record_spacing_distinct_from_trigger",
+      "steps": [
+        {
+          "operation": "record",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "observed_target_ids": [
+            "target"
+          ],
+          "passed": true,
+          "lens_exceeded": false,
+          "relevant_target_ids": null,
+          "expected": {
+            "trigger": null,
+            "view_counts": {
+              "target": 1
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "record",
+          "position_enu": [
+            1.64,
+            0,
+            0
+          ],
+          "observed_target_ids": [
+            "target"
+          ],
+          "passed": true,
+          "lens_exceeded": false,
+          "relevant_target_ids": null,
+          "expected": {
+            "trigger": null,
+            "view_counts": {
+              "target": 1
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            1.66,
+            0,
+            0
+          ],
+          "visible_target_ids": [
+            "target"
+          ],
+          "required_views_per_target": 2,
+          "expected": {
+            "trigger": false,
+            "view_counts": {
+              "target": 1
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "record",
+          "position_enu": [
+            1.66,
+            0,
+            0
+          ],
+          "observed_target_ids": [
+            "target"
+          ],
+          "passed": true,
+          "lens_exceeded": false,
+          "relevant_target_ids": null,
+          "expected": {
+            "trigger": null,
+            "view_counts": {
+              "target": 2
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            5,
+            0,
+            0
+          ],
+          "visible_target_ids": [
+            "target"
+          ],
+          "required_views_per_target": 2,
+          "expected": {
+            "trigger": false,
+            "view_counts": {
+              "target": 2
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            5,
+            0,
+            0
+          ],
+          "visible_target_ids": [
+            "target"
+          ],
+          "required_views_per_target": 3,
+          "expected": {
+            "trigger": true,
+            "view_counts": {
+              "target": 2
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "record",
+          "position_enu": [
+            3.35,
+            0,
+            0
+          ],
+          "observed_target_ids": [
+            "target"
+          ],
+          "passed": true,
+          "lens_exceeded": false,
+          "relevant_target_ids": null,
+          "expected": {
+            "trigger": null,
+            "view_counts": {
+              "target": 3
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            8,
+            0,
+            0
+          ],
+          "visible_target_ids": [
+            "target"
+          ],
+          "required_views_per_target": 3,
+          "expected": {
+            "trigger": false,
+            "view_counts": {
+              "target": 3
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "filter_and_coverage_prefix",
+      "steps": [
+        {
+          "operation": "record",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "observed_target_ids": [
+            "coverage/cell01",
+            "facade",
+            "manhole"
+          ],
+          "passed": true,
+          "lens_exceeded": false,
+          "relevant_target_ids": [
+            "coverage/cell01",
+            "manhole"
+          ],
+          "expected": {
+            "trigger": null,
+            "view_counts": {
+              "manhole": 1
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "visible_target_ids": [
+            "facade"
+          ],
+          "required_views_per_target": 2,
+          "expected": {
+            "trigger": true,
+            "view_counts": {
+              "manhole": 1
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "visible_target_ids": [
+            "manhole"
+          ],
+          "required_views_per_target": 2,
+          "expected": {
+            "trigger": false,
+            "view_counts": {
+              "manhole": 1
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "record",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "observed_target_ids": [
+            "coverage/cell02",
+            "facade"
+          ],
+          "passed": false,
+          "lens_exceeded": false,
+          "relevant_target_ids": null,
+          "expected": {
+            "trigger": null,
+            "view_counts": {
+              "manhole": 1
+            },
+            "manual": false,
+            "cooldown_s": 2,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            5,
+            0,
+            0
+          ],
+          "visible_target_ids": [
+            "facade"
+          ],
+          "required_views_per_target": 2,
+          "expected": {
+            "trigger": false,
+            "view_counts": {
+              "manhole": 1
+            },
+            "manual": false,
+            "cooldown_s": 2,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "step",
+          "dt_s": 2,
+          "lens_obstruction": 0,
+          "expected": {
+            "trigger": null,
+            "view_counts": {
+              "manhole": 1
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            5,
+            0,
+            0
+          ],
+          "visible_target_ids": [
+            "facade"
+          ],
+          "required_views_per_target": 2,
+          "expected": {
+            "trigger": true,
+            "view_counts": {
+              "manhole": 1
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "manual_latch_and_rebuild",
+      "steps": [
+        {
+          "operation": "manual",
+          "manual": true,
+          "expected": {
+            "trigger": null,
+            "view_counts": {},
+            "manual": true,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "visible_target_ids": [
+            "target"
+          ],
+          "required_views_per_target": 2,
+          "expected": {
+            "trigger": false,
+            "view_counts": {},
+            "manual": true,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "record",
+          "position_enu": [
+            0,
+            0,
+            0
+          ],
+          "observed_target_ids": [
+            "target"
+          ],
+          "passed": false,
+          "lens_exceeded": true,
+          "relevant_target_ids": null,
+          "expected": {
+            "trigger": null,
+            "view_counts": {},
+            "manual": true,
+            "cooldown_s": 2,
+            "lens_blocked": true
+          }
+        },
+        {
+          "operation": "rebuild",
+          "samples": [
+            {
+              "estimated_position_enu": [
+                0,
+                0,
+                0
+              ],
+              "observed_target_ids": [
+                "target",
+                "coverage/cell01"
+              ],
+              "passed": true
+            },
+            {
+              "estimated_position_enu": [
+                1,
+                0,
+                0
+              ],
+              "observed_target_ids": [
+                "target"
+              ],
+              "passed": true
+            },
+            {
+              "estimated_position_enu": [
+                2.2,
+                0,
+                0
+              ],
+              "observed_target_ids": [
+                "target"
+              ],
+              "passed": true
+            },
+            {
+              "estimated_position_enu": [
+                6,
+                0,
+                0
+              ],
+              "observed_target_ids": [
+                "other"
+              ],
+              "passed": false
+            }
+          ],
+          "expected": {
+            "trigger": null,
+            "view_counts": {
+              "target": 2
+            },
+            "manual": true,
+            "cooldown_s": 2,
+            "lens_blocked": true
+          }
+        },
+        {
+          "operation": "manual",
+          "manual": false,
+          "expected": {
+            "trigger": null,
+            "view_counts": {
+              "target": 2
+            },
+            "manual": false,
+            "cooldown_s": 2,
+            "lens_blocked": true
+          }
+        },
+        {
+          "operation": "step",
+          "dt_s": 5,
+          "lens_obstruction": 0.4,
+          "expected": {
+            "trigger": null,
+            "view_counts": {
+              "target": 2
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": true
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            5,
+            0,
+            0
+          ],
+          "visible_target_ids": [
+            "other"
+          ],
+          "required_views_per_target": 2,
+          "expected": {
+            "trigger": false,
+            "view_counts": {
+              "target": 2
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": true
+          }
+        },
+        {
+          "operation": "step",
+          "dt_s": 0,
+          "lens_obstruction": 0.2,
+          "expected": {
+            "trigger": null,
+            "view_counts": {
+              "target": 2
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            5,
+            0,
+            0
+          ],
+          "visible_target_ids": [
+            "other"
+          ],
+          "required_views_per_target": 2,
+          "expected": {
+            "trigger": true,
+            "view_counts": {
+              "target": 2
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            5,
+            0,
+            0
+          ],
+          "visible_target_ids": [
+            "target"
+          ],
+          "required_views_per_target": 2,
+          "expected": {
+            "trigger": false,
+            "view_counts": {
+              "target": 2
+            },
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "reset",
+          "expected": {
+            "trigger": null,
+            "view_counts": {},
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        },
+        {
+          "operation": "probe",
+          "position_enu": [
+            5,
+            0,
+            0
+          ],
+          "visible_target_ids": [
+            "target"
+          ],
+          "required_views_per_target": 2,
+          "expected": {
+            "trigger": true,
+            "view_counts": {},
+            "manual": false,
+            "cooldown_s": 0,
+            "lens_blocked": false
+          }
+        }
+      ]
+    }
+  ]
+}

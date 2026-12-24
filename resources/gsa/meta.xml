@@ -152,6 +152,7 @@
     <script src="core/blooper_album.lua" type="server" />
     <script src="server/projection_cards.lua" type="server" />
     <script src="server/survey_geopedia.lua" type="server" />
+    <script src="server/differential_geopedia.lua" type="server" />
     <script src="server/faction_identity_reference.lua" type="server" />
     <script src="server/landmark_drill.lua" type="server" />
     <script src="server/landmark_walk.lua" type="server" />

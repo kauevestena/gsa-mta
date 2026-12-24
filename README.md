@@ -155,6 +155,8 @@ Use `/gsacalibrationlab constant en`, `parallel pt`, or `diverse en` for the [or
 
 Use `/gsaexportreference en` or `pt` to practice the [original planned F20 scientific export reference](https://github.com/kauevestena/gsa-spec/blob/345985f0ef32489c90cf7bcfc3971aaa68eba4d1/specs/original-export-reference.md). It computes the fictional optional ENU anchor and inverse example with no file output, live survey, reward or campaign change; the export expansion remains unimplemented.
 
+Use `/gsageobook en` or `pt` to inspect the four original M2 Geopédia article entitlements for your signed-in campaign. It derives the state from the committed HIST-01 delivery receipt (the prerequisite for the present story chain), following the [original settlement boundary](https://github.com/kauevestena/gsa-spec/blob/0349db1185f7a0b11ce68836c48cd690b573004a/specs/geopedia-original-unlocks.md). Preview pages stay read-only and available; a preview, training, failed QC or failed save never unlocks the book. Other article unlock paths are not implemented by this command.
+
 
 Use `/gsageopedia mentors en` or `pt` to read the [three original campaign mentor lines](https://github.com/kauevestena/gsa-spec/blob/aae5800592fcef0e177ef2c4913d257b55d716ca/specs/gameplay.md#campaign-voices), from Dona Clara, Arnaldo and Inspector Bia. This archive does not accept a contract, run calibration or disclose checkpoints.
 

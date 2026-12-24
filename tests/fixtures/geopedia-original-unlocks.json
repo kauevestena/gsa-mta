@@ -1,0 +1,339 @@
+{
+  "version": "0.1.0",
+  "scope": "original_geopedia_unlock_reference_not_port_awards",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "catalog": "src/Gsa.Missions/Presentation/GeopediaAndMvpLocalizationCatalog.cs",
+    "tests": "tests/Gsa.Missions.Tests/M3MvpClosureAndGateTests.cs",
+    "switch_platform": "src/Gsa.Engine/World/SaoDatumCityScene.cs",
+    "accepted_delivery": "src/Gsa.Engine/World/CityContractDelivery.cs"
+  },
+  "entries": [
+    {
+      "id": "geopedia_coverage",
+      "concept": "coverage",
+      "milestone": "M2",
+      "collectible": false
+    },
+    {
+      "id": "geopedia_gnss_dgnss",
+      "concept": "gnss_dgnss",
+      "milestone": "M3",
+      "collectible": false
+    },
+    {
+      "id": "geopedia_overlap",
+      "concept": "overlap",
+      "milestone": "M3",
+      "collectible": false
+    },
+    {
+      "id": "geopedia_exposure_blur",
+      "concept": "exposure_blur",
+      "milestone": "M2",
+      "collectible": false
+    },
+    {
+      "id": "geopedia_control_vs_check",
+      "concept": "control_vs_check",
+      "milestone": "M2",
+      "collectible": false
+    },
+    {
+      "id": "geopedia_privacy",
+      "concept": "privacy",
+      "milestone": "M2",
+      "collectible": false
+    },
+    {
+      "id": "geopedia_datum_projection",
+      "concept": "datum_projection",
+      "milestone": "M1",
+      "collectible": false
+    },
+    {
+      "id": "geopedia_heights",
+      "concept": "heights",
+      "milestone": "M1",
+      "collectible": false
+    },
+    {
+      "id": "geopedia_landmark_zero_stone",
+      "concept": "landmark_zero_stone",
+      "milestone": "M3",
+      "collectible": true
+    },
+    {
+      "id": "geopedia_landmark_clock_tower",
+      "concept": "landmark_clock_tower",
+      "milestone": "M3",
+      "collectible": true
+    },
+    {
+      "id": "geopedia_card_mercator",
+      "concept": "card_mercator",
+      "milestone": "M3",
+      "collectible": true
+    },
+    {
+      "id": "geopedia_card_robinson",
+      "concept": "card_robinson",
+      "milestone": "M3",
+      "collectible": true
+    },
+    {
+      "id": "geopedia_card_gall_peters",
+      "concept": "card_gall_peters",
+      "milestone": "M3",
+      "collectible": true
+    },
+    {
+      "id": "geopedia_card_utm",
+      "concept": "card_utm",
+      "milestone": "M3",
+      "collectible": true
+    },
+    {
+      "id": "geopedia_card_lambert",
+      "concept": "card_lambert",
+      "milestone": "M3",
+      "collectible": true
+    },
+    {
+      "id": "geopedia_card_stereographic",
+      "concept": "card_stereographic",
+      "milestone": "M3",
+      "collectible": true
+    },
+    {
+      "id": "geopedia_lever_arm",
+      "concept": "lever_arm",
+      "milestone": "M4",
+      "minimum_platform_level": 3,
+      "collectible": false
+    },
+    {
+      "id": "geopedia_boresight",
+      "concept": "boresight",
+      "milestone": "M4",
+      "minimum_platform_level": 3,
+      "collectible": false
+    },
+    {
+      "id": "geopedia_time_sync",
+      "concept": "time_sync",
+      "milestone": "M4",
+      "minimum_platform_level": 3,
+      "collectible": false
+    },
+    {
+      "id": "geopedia_imu_ins",
+      "concept": "imu_ins",
+      "milestone": "M4",
+      "minimum_platform_level": 3,
+      "collectible": false
+    },
+    {
+      "id": "geopedia_dmi_zupt",
+      "concept": "dmi_zupt",
+      "milestone": "M5",
+      "minimum_platform_level": 4,
+      "collectible": false
+    },
+    {
+      "id": "geopedia_base_rtk_ppk",
+      "concept": "base_rtk_ppk",
+      "milestone": "M4",
+      "minimum_platform_level": 3,
+      "collectible": false
+    },
+    {
+      "id": "geopedia_lidar_density",
+      "concept": "lidar_density",
+      "milestone": "M5",
+      "minimum_platform_level": 4,
+      "collectible": false
+    },
+    {
+      "id": "geopedia_lidar_occlusion",
+      "concept": "lidar_occlusion",
+      "milestone": "M5",
+      "minimum_platform_level": 4,
+      "collectible": false
+    },
+    {
+      "id": "geopedia_lidar_returns",
+      "concept": "lidar_returns",
+      "milestone": "M6",
+      "minimum_platform_level": 5,
+      "collectible": false
+    },
+    {
+      "id": "geopedia_rmse",
+      "concept": "rmse",
+      "milestone": "M4",
+      "minimum_platform_level": 3,
+      "collectible": false
+    },
+    {
+      "id": "geopedia_camera_calibration",
+      "concept": "camera_calibration",
+      "milestone": "M4",
+      "minimum_platform_level": 3,
+      "collectible": false
+    },
+    {
+      "id": "geopedia_historical_geodesy",
+      "concept": "historical_geodesy",
+      "milestone": "M4",
+      "minimum_platform_level": 3,
+      "collectible": false
+    },
+    {
+      "id": "geopedia_trajectory_drift",
+      "concept": "trajectory_drift",
+      "milestone": "M5",
+      "minimum_platform_level": 4,
+      "collectible": false
+    },
+    {
+      "id": "geopedia_territory_attention",
+      "concept": "territory_attention",
+      "milestone": "M4",
+      "minimum_platform_level": 3,
+      "collectible": false
+    }
+  ],
+  "prepared_replay": [
+    {
+      "action": "milestone",
+      "value": "M1",
+      "added_ids": [
+        "geopedia_datum_projection",
+        "geopedia_heights"
+      ],
+      "unlocked_count": 2
+    },
+    {
+      "action": "milestone",
+      "value": "M2",
+      "added_ids": [
+        "geopedia_control_vs_check",
+        "geopedia_coverage",
+        "geopedia_exposure_blur",
+        "geopedia_privacy"
+      ],
+      "unlocked_count": 6
+    },
+    {
+      "action": "milestone",
+      "value": "M2",
+      "added_ids": [],
+      "unlocked_count": 6
+    },
+    {
+      "action": "milestone",
+      "value": "M3",
+      "added_ids": [
+        "geopedia_gnss_dgnss",
+        "geopedia_overlap"
+      ],
+      "unlocked_count": 8
+    },
+    {
+      "action": "platform",
+      "value": 2,
+      "added_ids": [],
+      "unlocked_count": 8
+    },
+    {
+      "action": "platform",
+      "value": 3,
+      "added_ids": [
+        "geopedia_base_rtk_ppk",
+        "geopedia_boresight",
+        "geopedia_camera_calibration",
+        "geopedia_historical_geodesy",
+        "geopedia_imu_ins",
+        "geopedia_lever_arm",
+        "geopedia_rmse",
+        "geopedia_territory_attention",
+        "geopedia_time_sync"
+      ],
+      "unlocked_count": 17
+    },
+    {
+      "action": "platform",
+      "value": 3,
+      "added_ids": [],
+      "unlocked_count": 17
+    },
+    {
+      "action": "restore",
+      "value": null,
+      "added_ids": [],
+      "unlocked_count": 17
+    },
+    {
+      "action": "platform",
+      "value": 4,
+      "added_ids": [
+        "geopedia_dmi_zupt",
+        "geopedia_lidar_density",
+        "geopedia_lidar_occlusion",
+        "geopedia_trajectory_drift"
+      ],
+      "unlocked_count": 21
+    },
+    {
+      "action": "platform",
+      "value": 1,
+      "added_ids": [],
+      "unlocked_count": 21
+    },
+    {
+      "action": "platform",
+      "value": 5,
+      "added_ids": [
+        "geopedia_lidar_returns"
+      ],
+      "unlocked_count": 22
+    },
+    {
+      "action": "platform",
+      "value": 6,
+      "added_ids": [],
+      "unlocked_count": 22
+    },
+    {
+      "action": "milestone",
+      "value": "M5",
+      "added_ids": [],
+      "unlocked_count": 22
+    }
+  ],
+  "final_unlocked_ids": [
+    "geopedia_base_rtk_ppk",
+    "geopedia_boresight",
+    "geopedia_camera_calibration",
+    "geopedia_control_vs_check",
+    "geopedia_coverage",
+    "geopedia_datum_projection",
+    "geopedia_dmi_zupt",
+    "geopedia_exposure_blur",
+    "geopedia_gnss_dgnss",
+    "geopedia_heights",
+    "geopedia_historical_geodesy",
+    "geopedia_imu_ins",
+    "geopedia_lever_arm",
+    "geopedia_lidar_density",
+    "geopedia_lidar_occlusion",
+    "geopedia_lidar_returns",
+    "geopedia_overlap",
+    "geopedia_privacy",
+    "geopedia_rmse",
+    "geopedia_territory_attention",
+    "geopedia_time_sync",
+    "geopedia_trajectory_drift"
+  ]
+}

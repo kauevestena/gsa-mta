@@ -136,6 +136,7 @@
     <script src="server/main.lua" type="server" />
     <script src="server/facades.lua" type="server" />
     <script src="server/story.lua" type="server" />
+    <script src="server/geopedia_book.lua" type="server" />
     <script src="server/drainage_calendar.lua" type="server" />
     <script src="core/projection_card_claims.lua" type="server" />
     <script src="core/gimbalina_recovery.lua" type="server" />

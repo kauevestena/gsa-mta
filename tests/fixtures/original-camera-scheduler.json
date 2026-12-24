@@ -1,0 +1,243 @@
+{
+  "version": "0.1.0",
+  "id": "original.camera_scheduler",
+  "scope": "original_synthesis_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "implementation": "src/Gsa.Core/Sensors/Camera/CameraCaptureScheduler.cs",
+    "implementation_blob": "d45fcb03296c020d48495c1cc5d0efc5521e7e72",
+    "profile": "src/Gsa.Core/Sensors/Camera/CameraSensorProfile.cs",
+    "profile_blob": "f784bedfdaca081644c11ba1ccf0de1f366a9b63",
+    "tests": "tests/Gsa.Core.Tests/CameraObservationTests.cs",
+    "tests_blob": "250d6e3f90e8a129593762bf9a21da707070a1ac"
+  },
+  "profile": {
+    "id": "camera-initial",
+    "physics_ticks_per_second": 60,
+    "rate_hz": 2,
+    "max_backlog_seconds": 0.5,
+    "tick_interval": 30,
+    "max_pending_samples": 1
+  },
+  "sequences": [
+    {
+      "id": "original_backlog_test_and_off_cadence",
+      "initial_sequence": 0,
+      "steps": [
+        {
+          "operation": "capture",
+          "tick": -1,
+          "auto_drain": false,
+          "expected": {
+            "accepted": false,
+            "stop_reason": null,
+            "drained": null,
+            "capture_sequence": null,
+            "pending": 0,
+            "total_captured": 0,
+            "saturated_dropped": 0,
+            "next_sequence": 0
+          }
+        },
+        {
+          "operation": "capture",
+          "tick": 0,
+          "auto_drain": false,
+          "expected": {
+            "accepted": true,
+            "stop_reason": null,
+            "drained": null,
+            "capture_sequence": 0,
+            "pending": 1,
+            "total_captured": 1,
+            "saturated_dropped": 0,
+            "next_sequence": 1
+          }
+        },
+        {
+          "operation": "capture",
+          "tick": 1,
+          "auto_drain": false,
+          "expected": {
+            "accepted": false,
+            "stop_reason": null,
+            "drained": null,
+            "capture_sequence": null,
+            "pending": 1,
+            "total_captured": 1,
+            "saturated_dropped": 0,
+            "next_sequence": 1
+          }
+        },
+        {
+          "operation": "capture",
+          "tick": 29,
+          "auto_drain": false,
+          "expected": {
+            "accepted": false,
+            "stop_reason": null,
+            "drained": null,
+            "capture_sequence": null,
+            "pending": 1,
+            "total_captured": 1,
+            "saturated_dropped": 0,
+            "next_sequence": 1
+          }
+        },
+        {
+          "operation": "capture",
+          "tick": 30,
+          "auto_drain": false,
+          "expected": {
+            "accepted": false,
+            "stop_reason": "sensor_queue_saturated",
+            "drained": null,
+            "capture_sequence": null,
+            "pending": 1,
+            "total_captured": 1,
+            "saturated_dropped": 1,
+            "next_sequence": 1
+          }
+        },
+        {
+          "operation": "drain",
+          "max_to_drain": 0,
+          "expected": {
+            "accepted": null,
+            "stop_reason": null,
+            "drained": 0,
+            "capture_sequence": null,
+            "pending": 1,
+            "total_captured": 1,
+            "saturated_dropped": 1,
+            "next_sequence": 1
+          }
+        },
+        {
+          "operation": "drain",
+          "max_to_drain": 1,
+          "expected": {
+            "accepted": null,
+            "stop_reason": null,
+            "drained": 1,
+            "capture_sequence": null,
+            "pending": 0,
+            "total_captured": 1,
+            "saturated_dropped": 1,
+            "next_sequence": 1
+          }
+        },
+        {
+          "operation": "capture",
+          "tick": 60,
+          "auto_drain": true,
+          "expected": {
+            "accepted": true,
+            "stop_reason": null,
+            "drained": null,
+            "capture_sequence": 1,
+            "pending": 0,
+            "total_captured": 2,
+            "saturated_dropped": 1,
+            "next_sequence": 2
+          }
+        },
+        {
+          "operation": "drain",
+          "max_to_drain": 1,
+          "expected": {
+            "accepted": null,
+            "stop_reason": null,
+            "drained": 0,
+            "capture_sequence": null,
+            "pending": 0,
+            "total_captured": 2,
+            "saturated_dropped": 1,
+            "next_sequence": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "auto_drain_keeps_queue_empty",
+      "initial_sequence": 0,
+      "steps": [
+        {
+          "operation": "capture",
+          "tick": 0,
+          "auto_drain": true,
+          "expected": {
+            "accepted": true,
+            "stop_reason": null,
+            "drained": null,
+            "capture_sequence": 0,
+            "pending": 0,
+            "total_captured": 1,
+            "saturated_dropped": 0,
+            "next_sequence": 1
+          }
+        },
+        {
+          "operation": "capture",
+          "tick": 15,
+          "auto_drain": true,
+          "expected": {
+            "accepted": false,
+            "stop_reason": null,
+            "drained": null,
+            "capture_sequence": null,
+            "pending": 0,
+            "total_captured": 1,
+            "saturated_dropped": 0,
+            "next_sequence": 1
+          }
+        },
+        {
+          "operation": "capture",
+          "tick": 30,
+          "auto_drain": true,
+          "expected": {
+            "accepted": true,
+            "stop_reason": null,
+            "drained": null,
+            "capture_sequence": 1,
+            "pending": 0,
+            "total_captured": 2,
+            "saturated_dropped": 0,
+            "next_sequence": 2
+          }
+        },
+        {
+          "operation": "capture",
+          "tick": 60,
+          "auto_drain": true,
+          "expected": {
+            "accepted": true,
+            "stop_reason": null,
+            "drained": null,
+            "capture_sequence": 2,
+            "pending": 0,
+            "total_captured": 3,
+            "saturated_dropped": 0,
+            "next_sequence": 3
+          }
+        },
+        {
+          "operation": "capture",
+          "tick": 90,
+          "auto_drain": true,
+          "expected": {
+            "accepted": true,
+            "stop_reason": null,
+            "drained": null,
+            "capture_sequence": 3,
+            "pending": 0,
+            "total_captured": 4,
+            "saturated_dropped": 0,
+            "next_sequence": 4
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -331,6 +331,8 @@ jobs:
       - run: ${{ matrix.lua }} tests/original_f16_countermeasures.lua resources/gsa tests/fixtures/original-f16-countermeasures.json
       - run: echo "1ab681c61b2de9d5e160a9d5d6b8cd7cf5c9f5be17a7f622fb900c9ec1eb6eaf  tests/fixtures/original-zupt-sequence.json" | sha256sum --check
       - run: ${{ matrix.lua }} tests/original_zupt_sequence.lua resources/gsa tests/fixtures/original-zupt-sequence.json
+      - run: echo "0ad029bec764181b55e676cf6b1175b86c3aa089ea44a409d942c62c4fd5522e  tests/fixtures/original-wheel-dmi-observation.json" | sha256sum --check
+      - run: ${{ matrix.lua }} tests/original_wheel_dmi_observation.lua resources/gsa tests/fixtures/original-wheel-dmi-observation.json
       - uses: actions/checkout@v4
         with:
           repository: kauevestena/gsa-spec

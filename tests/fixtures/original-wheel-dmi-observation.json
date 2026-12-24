@@ -1,0 +1,199 @@
+{
+  "version": "0.1.0",
+  "id": "original.wheel_dmi_observation",
+  "scope": "original_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "implementation": "src/Gsa.Core/Sensors/Fusion/DmiKalmanAndPpkTrajectory.cs",
+    "implementation_blob": "a1588ced2bce8b69172292bd9436647ae5a01c56",
+    "requirements": "specs/features/F14-fusao/spec.md",
+    "parameters": "specs/parametros.md",
+    "model": "specs/modelos.md"
+  },
+  "constants": {
+    "rate_hz": 20,
+    "nominal_dt_s": 0.05,
+    "base_sigma_m_s": 0.02,
+    "nominal_initial_scale_error": 0.005,
+    "max_wet_slip_fraction": 0.2,
+    "wet_longitudinal_variance_multiplier": 25
+  },
+  "cases": [
+    {
+      "id": "dry_positive_scale",
+      "prepared_true_speed_m_s": 10,
+      "prepared_scale_error": 0.005,
+      "wet_road": false,
+      "requested_slip_fraction": 0,
+      "wet_lockup": false,
+      "prepared_standard_normal_draw": 0,
+      "expected": {
+        "measured_speed_m_s": 10.05,
+        "longitudinal_sigma_m_s": 0.02,
+        "longitudinal_variance_m2_s2": 0.0004,
+        "nominal_scale_factor": 1,
+        "wet_variance_inflated": false
+      }
+    },
+    {
+      "id": "dry_negative_scale",
+      "prepared_true_speed_m_s": 10,
+      "prepared_scale_error": -0.005,
+      "wet_road": false,
+      "requested_slip_fraction": 0,
+      "wet_lockup": false,
+      "prepared_standard_normal_draw": 0,
+      "expected": {
+        "measured_speed_m_s": 9.95,
+        "longitudinal_sigma_m_s": 0.02,
+        "longitudinal_variance_m2_s2": 0.0004,
+        "nominal_scale_factor": 1,
+        "wet_variance_inflated": false
+      }
+    },
+    {
+      "id": "dry_ignores_requested_slip",
+      "prepared_true_speed_m_s": 10,
+      "prepared_scale_error": 0.005,
+      "wet_road": false,
+      "requested_slip_fraction": 0.2,
+      "wet_lockup": false,
+      "prepared_standard_normal_draw": 1,
+      "expected": {
+        "measured_speed_m_s": 10.07,
+        "longitudinal_sigma_m_s": 0.02,
+        "longitudinal_variance_m2_s2": 0.0004,
+        "nominal_scale_factor": 1,
+        "wet_variance_inflated": false
+      }
+    },
+    {
+      "id": "wet_at_zero_slip_still_uncertain",
+      "prepared_true_speed_m_s": 10,
+      "prepared_scale_error": 0.005,
+      "wet_road": true,
+      "requested_slip_fraction": 0,
+      "wet_lockup": false,
+      "prepared_standard_normal_draw": 0,
+      "expected": {
+        "measured_speed_m_s": 10.05,
+        "longitudinal_sigma_m_s": 0.1,
+        "longitudinal_variance_m2_s2": 0.010000000000000002,
+        "nominal_scale_factor": 1,
+        "wet_variance_inflated": true
+      }
+    },
+    {
+      "id": "wet_ten_percent",
+      "prepared_true_speed_m_s": 10,
+      "prepared_scale_error": 0.005,
+      "wet_road": true,
+      "requested_slip_fraction": 0.1,
+      "wet_lockup": false,
+      "prepared_standard_normal_draw": 0,
+      "expected": {
+        "measured_speed_m_s": 9.045,
+        "longitudinal_sigma_m_s": 0.1,
+        "longitudinal_variance_m2_s2": 0.010000000000000002,
+        "nominal_scale_factor": 1,
+        "wet_variance_inflated": true
+      }
+    },
+    {
+      "id": "wet_twenty_percent",
+      "prepared_true_speed_m_s": 10,
+      "prepared_scale_error": 0.005,
+      "wet_road": true,
+      "requested_slip_fraction": 0.2,
+      "wet_lockup": false,
+      "prepared_standard_normal_draw": 0,
+      "expected": {
+        "measured_speed_m_s": 8.04,
+        "longitudinal_sigma_m_s": 0.1,
+        "longitudinal_variance_m2_s2": 0.010000000000000002,
+        "nominal_scale_factor": 1,
+        "wet_variance_inflated": true
+      }
+    },
+    {
+      "id": "slip_caps_at_twenty_percent",
+      "prepared_true_speed_m_s": 10,
+      "prepared_scale_error": 0.005,
+      "wet_road": true,
+      "requested_slip_fraction": 0.35,
+      "wet_lockup": false,
+      "prepared_standard_normal_draw": 0,
+      "expected": {
+        "measured_speed_m_s": 8.04,
+        "longitudinal_sigma_m_s": 0.1,
+        "longitudinal_variance_m2_s2": 0.010000000000000002,
+        "nominal_scale_factor": 1,
+        "wet_variance_inflated": true
+      }
+    },
+    {
+      "id": "reverse_signed",
+      "prepared_true_speed_m_s": -10,
+      "prepared_scale_error": 0.005,
+      "wet_road": true,
+      "requested_slip_fraction": 0.2,
+      "wet_lockup": false,
+      "prepared_standard_normal_draw": 0,
+      "expected": {
+        "measured_speed_m_s": -8.04,
+        "longitudinal_sigma_m_s": 0.1,
+        "longitudinal_variance_m2_s2": 0.010000000000000002,
+        "nominal_scale_factor": 1,
+        "wet_variance_inflated": true
+      }
+    },
+    {
+      "id": "wet_noise_draw_not_variance_multiplier",
+      "prepared_true_speed_m_s": 10,
+      "prepared_scale_error": 0.005,
+      "wet_road": true,
+      "requested_slip_fraction": 0.2,
+      "wet_lockup": false,
+      "prepared_standard_normal_draw": -1,
+      "expected": {
+        "measured_speed_m_s": 8.02,
+        "longitudinal_sigma_m_s": 0.1,
+        "longitudinal_variance_m2_s2": 0.010000000000000002,
+        "nominal_scale_factor": 1,
+        "wet_variance_inflated": true
+      }
+    },
+    {
+      "id": "wet_locked_wheel",
+      "prepared_true_speed_m_s": 8,
+      "prepared_scale_error": 0.005,
+      "wet_road": true,
+      "requested_slip_fraction": 0.2,
+      "wet_lockup": true,
+      "prepared_standard_normal_draw": 2,
+      "expected": {
+        "measured_speed_m_s": 0,
+        "longitudinal_sigma_m_s": 0.1,
+        "longitudinal_variance_m2_s2": 0.010000000000000002,
+        "nominal_scale_factor": 1,
+        "wet_variance_inflated": true
+      }
+    },
+    {
+      "id": "stationary_noise_is_not_proof_of_motion",
+      "prepared_true_speed_m_s": 0,
+      "prepared_scale_error": 0.005,
+      "wet_road": false,
+      "requested_slip_fraction": 0,
+      "wet_lockup": false,
+      "prepared_standard_normal_draw": -2,
+      "expected": {
+        "measured_speed_m_s": -0.04,
+        "longitudinal_sigma_m_s": 0.02,
+        "longitudinal_variance_m2_s2": 0.0004,
+        "nominal_scale_factor": 1,
+        "wet_variance_inflated": false
+      }
+    }
+  ]
+}

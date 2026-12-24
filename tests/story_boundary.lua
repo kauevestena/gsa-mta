@@ -2223,16 +2223,107 @@ local old_id=#vehicles
 commands.gsastorycar(guest)
 commands.gsastorycar({account={}})
 assert(#vehicles==old_id)
+;(function()
+dofile(resource .. '/server/geopedia_advanced_book.lua')
+local Advanced=GSA.geopedia_advanced_book
+local advanced_key='gsa.geopedia.platform.car.v1'
+local function read_fixture(file)
+    local h=assert(io.open(resource..'/../../tests/fixtures/'..file,'rb'))
+    local v=GSA.codec.decode(h:read('*a')); h:close(); return v
+end
+local shared=read_fixture('geopedia-original-unlocks.json')
+local index=read_fixture('geopedia-original-index.json')
+assert(shared.source.original_revision=='bb4b6fc15fde66c893e6b1059a47b3425388e0f4')
+local expected={}
+for _,row in ipairs(shared.entries) do
+    if row.milestone=='M4' and row.minimum_platform_level==3 and not row.collectible then
+        for _,title in ipairs(index.entries) do
+            if title.concept==row.concept then expected[#expected+1]={id=row.id,en=title.original_title['en-US'],pt=title.original_title['pt-BR']} end
+        end
+    end
+end
+assert(#expected==9)
+local function advanced_status(person, earned)
+    local count,before=writes,GSA.codec.encode(person.account)
+    local result=assert(Advanced.status(person))
+    assert(#result==9)
+    for i,row in ipairs(result) do
+        assert(row.id==expected[i].id and row.en==expected[i].en and row.pt==expected[i].pt and row.unlocked==earned, GSA.codec.encode({actual=row,expected=expected[i],earned=earned}))
+    end
+    assert(writes==count and GSA.codec.encode(person.account)==before)
+end
+local function advanced_message(person,lang,earned)
+    local prior,count,before=#chat,writes,GSA.codec.encode(person.account)
+    commands.gsageoadvanced(person,'gsageoadvanced',lang)
+    assert(#chat==prior+11 and writes==count and GSA.codec.encode(person.account)==before)
+    for i,row in ipairs(expected) do
+        local prefix=lang=='en' and (earned and 'Unlocked' or 'Pending') or (earned and 'Desbloqueado' or 'Pendente')
+        assert(chat[prior+i+1].recipient==person and chat[prior+i+1].message:find(prefix..' · '..row[lang],1,true))
+    end
+end
+advanced_status(avenue,false)
+advanced_message(avenue,'en',false)
+advanced_status({account={}},false)
+local _,guest_reason=Advanced.status(guest);assert(guest_reason=='login_required')
+local damaged_save={account={[advanced_key]='corrupt'}}
+local _,bad_reason=Advanced.status(damaged_save);assert(bad_reason=='invalid_receipt')
 local saved_driver={account=avenue.account,dimension=5,x=2}
 commands.gsastorycar(saved_driver)
 local deployed=vehicles[#vehicles]
 assert(#vehicles==old_id+1 and deployed.model==404 and deployed.dimension==5 and deployed.x==6)
+advanced_status(saved_driver,false) -- purchased and deployed, not yet active
+local oldtype=getElementType
+getElementType=function(e) return e.model and 'vehicle' or (e.ped and 'ped' or 'player') end
+local function actual_enter(vehicle,p,seat)
+    source=vehicle; handlers[root].onVehicleEnter(p,seat); source=nil
+end
+local car_story_snapshot=GSA.codec.encode(avenue.account)
+local book_writes=writes
+handlers[deployed].onVehicleStartEnter(saved_driver) -- not completed entry
+actual_enter(deployed,saved_driver,0) -- no authenticated driver in seat
 deployed.driver=saved_driver
+actual_enter(false,saved_driver,0)
+actual_enter(deployed,saved_driver,1) -- passenger
+actual_enter({model=404,driver=saved_driver},saved_driver,0) -- foreign vehicle
+actual_enter(deployed,guest,0)
+actual_enter(deployed,{ped=true,account=avenue.account},0)
+actual_enter(deployed,buyer,0)
+assert(writes==book_writes and GSA.codec.encode(avenue.account)==car_story_snapshot)
 assert(GSA.story_vehicles.riddenBy(saved_driver,'car')==deployed)
+local original_paid=avenue.account[car_key]
+avenue.account[car_key]='corrupt purchase receipt'
+actual_enter(deployed,saved_driver,0)
+assert(writes==book_writes and not avenue.account[advanced_key])
+avenue.account[car_key]=original_paid
+local saved_account=saved_driver.account
+saved_driver.account={}
+actual_enter(deployed,saved_driver,0)
+saved_driver.account=saved_account
+assert(writes==book_writes and not avenue.account[advanced_key])
+fail_write=true;actual_enter(deployed,saved_driver,0);fail_write=false
+assert(writes==book_writes and not avenue.account[advanced_key])
+advanced_status(saved_driver,false)
+actual_enter(deployed,saved_driver,0)
+assert(writes==book_writes+1 and avenue.account[advanced_key]=='car-driver-v1')
+advanced_status(saved_driver,true)
+advanced_message(saved_driver,'pt',true)
+advanced_status({account=avenue.account},true) -- reconnect/demotion retains book
+advanced_status({account={}},false)
+actual_enter(deployed,saved_driver,0)
+assert(writes==book_writes+1)
+local received=avenue.account[advanced_key]
+avenue.account[advanced_key]=nil
+assert(GSA.codec.encode(avenue.account)==car_story_snapshot)
+avenue.account[advanced_key]=received
+getElementType=oldtype
+print('GSA_MTA_GEOPEDIA_M4_DRIVER_BOOK_PASS 9')
 cancelled=false; handlers[deployed].onVehicleStartEnter(buyer); assert(cancelled)
 local switched={account={}}
 saved_driver.account=switched.account
 assert(not GSA.story_vehicles.riddenBy(saved_driver,'car'))
 source=saved_driver; handlers[root].onPlayerLogout(); source=nil
 assert(deployed.destroyed and avenue.account[car_key]==paid)
+advanced_status({account=avenue.account},true)
+advanced_status(saved_driver,false)
 print('GSA_MTA_STORY_CAR_SHOP_PASS canonical car price, one paid receipt, authenticated deployment and cleanup')
+end)()

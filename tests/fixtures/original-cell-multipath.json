@@ -1,0 +1,220 @@
+{
+  "version": "0.1.0",
+  "id": "original.cell_multipath",
+  "scope": "original_synthesis_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "implementation": "src/Gsa.Core/Sensors/Gnss/CellMultipathBias.cs",
+    "implementation_blob": "7d8c773a9888412af3609ba78936f4a4de440288",
+    "random": "src/Gsa.Core/Randomness/GaussianRandom.cs",
+    "random_blob": "d93faf5c924f00b008a252ec9de241e3e7fc59ac",
+    "tests": "tests/Gsa.Core.Tests/GnssCommonAndMultipathTests.cs",
+    "tests_blob": "e4aaed4f8755b10fb890606228ca045cbdf5ed0d"
+  },
+  "cases": [
+    {
+      "id": "normal",
+      "seed_hex": "000000000000c311",
+      "cell_id": "célula_01",
+      "amplitude_m": 2,
+      "facade_factor": 1,
+      "expected": {
+        "accepted": true,
+        "fnv1a_hex": "673821af71a2a4f4",
+        "splitmix_first_hex": "bb335f5b2c127545",
+        "prepared_open_uniform": 0.7312526319111131,
+        "angle_rad": 4.594595792660308,
+        "multipath_enu_m": [
+          -0.2350419505639409,
+          -1.9861408010196804,
+          0
+        ],
+        "horizontal_norm_m": 2
+      }
+    },
+    {
+      "id": "amplified",
+      "seed_hex": "000000000000c311",
+      "cell_id": "célula_01",
+      "amplitude_m": 2,
+      "facade_factor": 3,
+      "expected": {
+        "accepted": true,
+        "fnv1a_hex": "673821af71a2a4f4",
+        "splitmix_first_hex": "bb335f5b2c127545",
+        "prepared_open_uniform": 0.7312526319111131,
+        "angle_rad": 4.594595792660308,
+        "multipath_enu_m": [
+          -0.7051258516918226,
+          -5.958422403059041,
+          0
+        ],
+        "horizontal_norm_m": 6
+      }
+    },
+    {
+      "id": "different_cell",
+      "seed_hex": "000000000000c311",
+      "cell_id": "célula_02",
+      "amplitude_m": 2,
+      "facade_factor": 1,
+      "expected": {
+        "accepted": true,
+        "fnv1a_hex": "673824af71a2aa0d",
+        "splitmix_first_hex": "e2c2b7d832a85d32",
+        "prepared_open_uniform": 0.8857836630656107,
+        "angle_rad": 5.565542897113558,
+        "multipath_enu_m": [
+          1.5067163940246575,
+          -1.3152207829780265,
+          0
+        ],
+        "horizontal_norm_m": 2
+      }
+    },
+    {
+      "id": "different_seed",
+      "seed_hex": "000000000000c312",
+      "cell_id": "célula_01",
+      "amplitude_m": 2,
+      "facade_factor": 1,
+      "expected": {
+        "accepted": true,
+        "fnv1a_hex": "673821af71a2a4f4",
+        "splitmix_first_hex": "8154092779c21ba1",
+        "prepared_open_uniform": 0.5051885339141865,
+        "angle_rad": 3.1741931736452127,
+        "multipath_enu_m": [
+          -1.998937300216356,
+          -0.06518949151317538,
+          0
+        ],
+        "horizontal_norm_m": 2
+      }
+    },
+    {
+      "id": "unicode_first",
+      "seed_hex": "0000000000000004",
+      "cell_id": "São Datum/水",
+      "amplitude_m": 1.25,
+      "facade_factor": 2,
+      "expected": {
+        "accepted": true,
+        "fnv1a_hex": "af1a6de6460b779f",
+        "splitmix_first_hex": "06a0ac70ebfb879f",
+        "prepared_open_uniform": 0.02588918454055833,
+        "angle_rad": 0.162666543920097,
+        "multipath_enu_m": [
+          2.4669973626690926,
+          0.4048753049813496,
+          0
+        ],
+        "horizontal_norm_m": 2.5
+      }
+    },
+    {
+      "id": "unrelated",
+      "seed_hex": "0000000000000004",
+      "cell_id": "unrelated_cell",
+      "amplitude_m": 5,
+      "facade_factor": 8,
+      "expected": {
+        "accepted": true,
+        "fnv1a_hex": "f05979cdda6f065e",
+        "splitmix_first_hex": "d32dd2a5fc74f874",
+        "prepared_open_uniform": 0.8249179511298798,
+        "angle_rad": 5.183112350167948,
+        "multipath_enu_m": [
+          18.141244015708452,
+          -35.64961802828359,
+          0
+        ],
+        "horizontal_norm_m": 40
+      }
+    },
+    {
+      "id": "unicode_repeat",
+      "seed_hex": "0000000000000004",
+      "cell_id": "São Datum/水",
+      "amplitude_m": 1.25,
+      "facade_factor": 2,
+      "expected": {
+        "accepted": true,
+        "fnv1a_hex": "af1a6de6460b779f",
+        "splitmix_first_hex": "06a0ac70ebfb879f",
+        "prepared_open_uniform": 0.02588918454055833,
+        "angle_rad": 0.162666543920097,
+        "multipath_enu_m": [
+          2.4669973626690926,
+          0.4048753049813496,
+          0
+        ],
+        "horizontal_norm_m": 2.5
+      }
+    },
+    {
+      "id": "zero",
+      "seed_hex": "0000000000000004",
+      "cell_id": "São Datum/水",
+      "amplitude_m": 0,
+      "facade_factor": 1,
+      "expected": {
+        "accepted": true,
+        "fnv1a_hex": null,
+        "splitmix_first_hex": null,
+        "prepared_open_uniform": null,
+        "angle_rad": null,
+        "multipath_enu_m": [
+          0,
+          0,
+          0
+        ],
+        "horizontal_norm_m": 0
+      }
+    },
+    {
+      "id": "empty_id",
+      "seed_hex": "0000000000000000",
+      "cell_id": " ",
+      "amplitude_m": 1,
+      "facade_factor": 1,
+      "expected": {
+        "accepted": false,
+        "multipath_enu_m": null
+      }
+    },
+    {
+      "id": "negative_amplitude",
+      "seed_hex": "0000000000000000",
+      "cell_id": "cell",
+      "amplitude_m": -1,
+      "facade_factor": 1,
+      "expected": {
+        "accepted": false,
+        "multipath_enu_m": null
+      }
+    },
+    {
+      "id": "reducing_factor",
+      "seed_hex": "0000000000000000",
+      "cell_id": "cell",
+      "amplitude_m": 1,
+      "facade_factor": 0.9,
+      "expected": {
+        "accepted": false,
+        "multipath_enu_m": null
+      }
+    },
+    {
+      "id": "amplitude_overflow",
+      "seed_hex": "0000000000000000",
+      "cell_id": "cell",
+      "amplitude_m": 1.7976931348623157e+308,
+      "facade_factor": 2,
+      "expected": {
+        "accepted": false,
+        "multipath_enu_m": null
+      }
+    }
+  ]
+}

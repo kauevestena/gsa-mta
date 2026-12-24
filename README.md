@@ -202,6 +202,35 @@ Use `/gsageopedia news en` or `/gsageopedia news pt` for anchor Lucas’s three 
 
 Use `/gsageopedia waterfront en` or `pt` for DJ Sol’s three [original Orla Trópica FM transcripts](https://github.com/kauevestena/gsa-spec/blob/d55e69a762606776a8aab8288791c716dc52a6f5/specs/orla-tropica-radio.md). This is a fictional archival program, not music playback or live weather.
 
+### Optional vehicle music
+
+The client-local GSA radio is separate from the read-only Geopédia archives and the stock MTA/GTA radio (whose F3 control and volume are unchanged). It starts off, with GSA music at 45%. Use `/gsaradio next` or `prev` to cycle, `/gsaradio 0` (or `off`) to turn GSA music off, and `/gsaradiovolume 0–100` to change its independent volume. Running either command without an argument reports the current setting. If you use a GSA track, you can separately turn the stock radio off to avoid overlap.
+
+| Selection | Original station ID | Optional resource file |
+| --- | --- | --- |
+| 0 | `radio.station.off` | None |
+| 1 | `radio.station.geodesia` (Geodésia FM) | `audio/radio/geodesia.ogg` |
+| 2 | `radio.station.multicaminho` (Rádio Multicaminho) | `audio/radio/multicaminho.ogg` |
+| 3 | `radio.station.onda` (Onda Portadora) | `audio/radio/onda.ogg` |
+
+Only when entering a vehicle with a selected station and nonzero music volume, the corresponding local file is played in a loop. Exiting the vehicle, death, destruction, resource shutdown, switching station and muting stop the previous track. Selecting a station while on foot is allowed but silent until entering a vehicle. No file is bundled yet: absent or unreadable assets leave the selected station silent, and the archive text is not a voiced broadcast. Orla Trópica FM remains an archive, not an extra station.
+
+Resource maintainers may add separately supplied, redistribution-authorized OGG files at these exact paths within `resources/gsa` and register each included file explicitly with `<file src="audio/radio/geodesia.ogg" />` (substitute the correct file name) in `meta.xml`. Follow the [shared soundtrack contract](https://github.com/kauevestena/gsa-spec/blob/d0dea6667024da7c005250074af638b4ca84beaa/specs/radio-soundtrack.md): each released recording must have a manifest entry containing the following fields before publishing. No recordings are present, so the manifest has no track entries yet; do not invent them.
+
+| Field | Required value |
+| --- | --- |
+| `track_id` | Stable recording identifier |
+| `station_key` | One of the three active original station IDs |
+| `relative_path` | Exact resource-relative packaged file path, no traversal or URLs |
+| `title`, `creator` | Actual recording title and creator |
+| `rights_basis` | Verified license or redistribution permission, with required attribution |
+| `provenance` | Source and recording provenance |
+| `sha256` | SHA-256 of the released file |
+| `duration_s` | Measured recording duration in seconds |
+
+Do not add GTA soundtrack files. Do not register missing files or stream from external URLs. Music controls do not change campaigns, mission state, survey results, or any audio other than the local GSA track.
+
+
 Use `/gsageopedia marks en` or `/gsageopedia marks pt` for the [original entry on the Zero Stone and the Commerce Clock Bench](https://github.com/kauevestena/gsa-spec/blob/108dfc07cf90380d946938ae8b6670bd6fa4e185/specs/geopedia-survey-reference.md#survey-marks-and-historical-geodesy--marcos-e-geodésia-histórica). Reading it neither registers an occupation nor certifies a mark as control.
 
 [Story Dispatch](https://github.com/kauevestena/gsa-spec/blob/108dfc07cf90380d946938ae8b6670bd6fa4e185/specs/progression.md#L43-L46) will not accept a new story contract while paid University or City Hall work is open. Review or finish the paid job at its desk first. Starting the story again does not overwrite an existing assignment. This check does not change campaign saves, settlement, or practice.

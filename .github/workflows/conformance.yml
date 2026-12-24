@@ -316,6 +316,8 @@ jobs:
       - run: ${{ matrix.lua }} tests/original_fleet_service_quotes.lua resources/gsa tests/fixtures/original-fleet-service-quotes.json
       - run: echo "afbc2d001f44aa624beb31978afcdefe3e7f7f0d648be57db8dd1e38025dc39f  tests/fixtures/original-skill-tree.json" | sha256sum --check
       - run: ${{ matrix.lua }} tests/original_skill_tree.lua resources/gsa tests/fixtures/original-skill-tree.json
+      - run: echo "e72c16e47dec3219b6af36edcafdbd23bffea93e975cdccff2c8769c6845cb13  tests/fixtures/original-sensor-quotes.json" | sha256sum --check
+      - run: ${{ matrix.lua }} tests/original_sensor_quotes.lua resources/gsa tests/fixtures/original-sensor-quotes.json
       - uses: actions/checkout@v4
         with:
           repository: kauevestena/gsa-spec

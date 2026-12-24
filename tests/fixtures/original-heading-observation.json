@@ -1,0 +1,157 @@
+{
+  "version": "0.1.0",
+  "id": "original.heading_observation",
+  "scope": "original_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "implementation": "src/Gsa.Core/Sensors/Gnss/HeadingSimulator.cs",
+    "implementation_blob": "56d8869c85c1d3ed4771246a639577d233743e0c",
+    "tests": "tests/Gsa.Core.Tests/GnssObservationTests.cs",
+    "readme": "src/Gsa.Core/Sensors/Gnss/README.md",
+    "parameters": "specs/parametros.md"
+  },
+  "profiles_deg": {
+    "0": 3,
+    "1": 2,
+    "2": 1
+  },
+  "cases": [
+    {
+      "id": "positive_half_turn",
+      "level": 0,
+      "prepared_true_heading_deg": 180,
+      "reliable": true,
+      "prepared_standard_normal_draw": 0,
+      "expected": {
+        "available": true,
+        "measured_deg": -180,
+        "sigma_deg": 3,
+        "draws_consumed": 1
+      }
+    },
+    {
+      "id": "negative_half_turn",
+      "level": 0,
+      "prepared_true_heading_deg": -180,
+      "reliable": true,
+      "prepared_standard_normal_draw": 0,
+      "expected": {
+        "available": true,
+        "measured_deg": -180,
+        "sigma_deg": 3,
+        "draws_consumed": 1
+      }
+    },
+    {
+      "id": "wrap_positive",
+      "level": 0,
+      "prepared_true_heading_deg": 179,
+      "reliable": true,
+      "prepared_standard_normal_draw": 1,
+      "expected": {
+        "available": true,
+        "measured_deg": -178,
+        "sigma_deg": 3,
+        "draws_consumed": 1
+      }
+    },
+    {
+      "id": "wrap_negative",
+      "level": 1,
+      "prepared_true_heading_deg": -179,
+      "reliable": true,
+      "prepared_standard_normal_draw": -1,
+      "expected": {
+        "available": true,
+        "measured_deg": 179,
+        "sigma_deg": 2,
+        "draws_consumed": 1
+      }
+    },
+    {
+      "id": "level_two",
+      "level": 2,
+      "prepared_true_heading_deg": 30,
+      "reliable": true,
+      "prepared_standard_normal_draw": -2,
+      "expected": {
+        "available": true,
+        "measured_deg": 28,
+        "sigma_deg": 1,
+        "draws_consumed": 1
+      }
+    },
+    {
+      "id": "multiple_turns",
+      "level": 1,
+      "prepared_true_heading_deg": 751,
+      "reliable": true,
+      "prepared_standard_normal_draw": 0.5,
+      "expected": {
+        "available": true,
+        "measured_deg": 32,
+        "sigma_deg": 2,
+        "draws_consumed": 1
+      }
+    },
+    {
+      "id": "negative_multiple_turns",
+      "level": 2,
+      "prepared_true_heading_deg": -751,
+      "reliable": true,
+      "prepared_standard_normal_draw": -1,
+      "expected": {
+        "available": true,
+        "measured_deg": -32,
+        "sigma_deg": 1,
+        "draws_consumed": 1
+      }
+    },
+    {
+      "id": "unavailable_despite_prepared_heading",
+      "level": 0,
+      "prepared_true_heading_deg": 42,
+      "reliable": false,
+      "prepared_standard_normal_draw": null,
+      "expected": {
+        "available": false,
+        "measured_deg": null,
+        "sigma_deg": null,
+        "draws_consumed": 0
+      }
+    },
+    {
+      "id": "large_equivalent_input",
+      "level": 2,
+      "prepared_true_heading_deg": 360000030,
+      "reliable": true,
+      "prepared_standard_normal_draw": 2,
+      "expected": {
+        "available": true,
+        "measured_deg": 32,
+        "sigma_deg": 1,
+        "draws_consumed": 1
+      }
+    }
+  ],
+  "sequence": {
+    "initial_sequence": 0,
+    "reliable": [
+      true,
+      false,
+      false,
+      true,
+      false,
+      true
+    ],
+    "expected_sequence": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "expected_independent_draws": 3
+  }
+}

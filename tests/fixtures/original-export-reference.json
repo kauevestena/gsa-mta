@@ -1,0 +1,109 @@
+{
+  "version": "0.1.0",
+  "scope": "original_F20_planned_expansion_reference_not_export_implementation",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "feature": "specs/features/F20-exportacao/spec.md",
+    "status": "specified_not_implemented_E1_after_1.0"
+  },
+  "geojson": {
+    "synthetic_anchor_lon_lat_h": [
+      -30,
+      0,
+      0
+    ],
+    "ellipsoid": {
+      "a_m": 6378137,
+      "inverse_flattening": 298.257223563
+    },
+    "max_round_trip_error_m": 0.001,
+    "examples": [
+      {
+        "id": "synthetic-0",
+        "local_enu_m": [
+          0,
+          0,
+          0
+        ],
+        "synthetic_geojson_lon_lat_h": [
+          -30,
+          0,
+          0
+        ],
+        "local_orthometric_height_m": -1.75,
+        "synthetic_world": true
+      },
+      {
+        "id": "synthetic-1",
+        "local_enu_m": [
+          100,
+          200,
+          5
+        ],
+        "synthetic_geojson_lon_lat_h": [
+          -29.999101685420165,
+          0.0018087375257940747,
+          5.003940770402551
+        ],
+        "local_orthometric_height_m": 3.25,
+        "synthetic_world": true
+      },
+      {
+        "id": "synthetic-2",
+        "local_enu_m": [
+          -120.125,
+          80.5,
+          -2.25
+        ],
+        "synthetic_geojson_lon_lat_h": [
+          -30.00107910161559,
+          0.0007280176874078826,
+          -2.2483573611825705
+        ],
+        "local_orthometric_height_m": -4,
+        "synthetic_world": true
+      }
+    ]
+  },
+  "las": {
+    "version": "1.4",
+    "point_format": 6,
+    "xyz_scale_m": 0.001,
+    "gps_global_encoding_bit0": 0,
+    "seconds_per_week": 604800,
+    "quantization_max_axis_m": 0.0005,
+    "illustration": {
+      "local_offset_m": [
+        25,
+        -10,
+        3
+      ],
+      "estimated_point_m": [
+        25.0014,
+        -10.0026,
+        3.0031
+      ],
+      "stored_integer_xyz": [
+        1,
+        -3,
+        3
+      ],
+      "decoded_m": [
+        25.001,
+        -10.003,
+        3.003
+      ]
+    },
+    "week_time_examples": [
+      {
+        "synthetic_time_s": 604799.75,
+        "week_time_s": 604799.75
+      },
+      {
+        "synthetic_time_s": 604800.25,
+        "week_time_s": 0.25
+      }
+    ]
+  },
+  "csv_header": "time_s,e_m,n_m,h_m,H_m,qx,qy,qz,qw,solution"
+}

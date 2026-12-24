@@ -305,6 +305,8 @@ jobs:
       - run: ${{ matrix.lua }} tests/gimbalina_lab.lua resources/gsa
       - run: echo "4258bacfe6cc432cac5130aa62e7cf822cf4c380e85cebcedbc59bcc65dbe08f  tests/fixtures/original-workshop-reference.json" | sha256sum --check
       - run: ${{ matrix.lua }} tests/calibration_lab.lua resources/gsa tests/fixtures/original-workshop-reference.json
+      - run: echo "debf4c58e429b5d0defd2d22ae3495b53c331ff7cef3cf6b1970ce602d3b345d  tests/fixtures/original-export-reference.json" | sha256sum --check
+      - run: ${{ matrix.lua }} tests/export_reference.lua resources/gsa tests/fixtures/original-export-reference.json
       - run: >-
           ${{ matrix.lua }} tests/projection_card_command.lua resources/gsa
           shared-lore/fixtures/projection-card-catalog/0.1.0/catalog.json

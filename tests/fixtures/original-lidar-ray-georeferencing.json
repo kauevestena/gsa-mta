@@ -1,0 +1,355 @@
+{
+  "version": "0.1.0",
+  "id": "original.lidar_ray_georeferencing",
+  "scope": "original_per_ray_estimated_trajectory_reference_not_live_acquisition_or_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "georeferencer_blob": "036ab44fb853e454438577f054226fde1667d7a3",
+    "trajectory_blob": "9df910786ef2285adcf2dc2fa39f51e6801ef058",
+    "compose_blob": "c9b956a886dee8a1e22055440586d75a6ea78b35",
+    "test_blob": "dd9f0443adc6ef49dcbfeccdeda3e886adadeb14"
+  },
+  "trajectory": {
+    "poses": [
+      {
+        "time_s": 1,
+        "position_enu_m": [
+          10,
+          20,
+          5
+        ]
+      },
+      {
+        "time_s": 3,
+        "position_enu_m": [
+          18,
+          20,
+          5
+        ]
+      }
+    ],
+    "body_to_map_yaw_deg": 90
+  },
+  "mount": {
+    "lever_arm_body_m": [
+      1,
+      0,
+      0.5
+    ],
+    "sensor_to_body_yaw_deg": 90
+  },
+  "nominal_scan_line_rate_hz": 10,
+  "diagnostic_out_of_window": "RAY_TIMESTAMP_OUT_OF_TRAJECTORY_WINDOW",
+  "cases": [
+    {
+      "id": "out_of_order_and_both_window_edges",
+      "time_offset_s": 0.25,
+      "raw_rays": [
+        {
+          "ray_sequence": 31,
+          "raw_timestamp_s": 2.75,
+          "local_point_lidar_m": [
+            2,
+            0,
+            0
+          ],
+          "intensity": 0.7,
+          "return_number": 1,
+          "is_spurious_rain": false
+        },
+        {
+          "ray_sequence": 91,
+          "raw_timestamp_s": 0.5,
+          "local_point_lidar_m": [
+            2,
+            0,
+            0
+          ],
+          "intensity": 0.5,
+          "return_number": 1,
+          "is_spurious_rain": false
+        },
+        {
+          "ray_sequence": 11,
+          "raw_timestamp_s": 0.75,
+          "local_point_lidar_m": [
+            2,
+            0,
+            0
+          ],
+          "intensity": 0.4,
+          "return_number": 2,
+          "is_spurious_rain": false
+        },
+        {
+          "ray_sequence": 92,
+          "raw_timestamp_s": 3,
+          "local_point_lidar_m": [
+            2,
+            0,
+            0
+          ],
+          "intensity": 0.5,
+          "return_number": 1,
+          "is_spurious_rain": false
+        },
+        {
+          "ray_sequence": 21,
+          "raw_timestamp_s": 1.25,
+          "local_point_lidar_m": [
+            2,
+            0,
+            0
+          ],
+          "intensity": 0.9,
+          "return_number": 3,
+          "is_spurious_rain": true
+        }
+      ],
+      "expected_samples": [
+        {
+          "sample_id": 31,
+          "physical_timestamp_s": 3,
+          "map_position_enu_m": [
+            16,
+            21,
+            5.5
+          ],
+          "intensity": 0.7,
+          "return_number": 1,
+          "is_spurious_rain": false,
+          "classification_id": 0
+        },
+        {
+          "sample_id": 11,
+          "physical_timestamp_s": 1,
+          "map_position_enu_m": [
+            8,
+            21,
+            5.5
+          ],
+          "intensity": 0.4,
+          "return_number": 2,
+          "is_spurious_rain": false,
+          "classification_id": 0
+        },
+        {
+          "sample_id": 21,
+          "physical_timestamp_s": 1.5,
+          "map_position_enu_m": [
+            10,
+            21,
+            5.5
+          ],
+          "intensity": 0.9,
+          "return_number": 3,
+          "is_spurious_rain": true,
+          "classification_id": 0
+        }
+      ],
+      "expected_rejected": 2,
+      "expected_diagnostics": [
+        "RAY_TIMESTAMP_OUT_OF_TRAJECTORY_WINDOW"
+      ],
+      "expected_success": true,
+      "expected_spacing_m": 0.4
+    },
+    {
+      "id": "one_accepted_ray",
+      "time_offset_s": 0.25,
+      "raw_rays": [
+        {
+          "ray_sequence": 41,
+          "raw_timestamp_s": 1.25,
+          "local_point_lidar_m": [
+            0,
+            1,
+            0
+          ],
+          "intensity": 0.6,
+          "return_number": 1,
+          "is_spurious_rain": false
+        },
+        {
+          "ray_sequence": 92,
+          "raw_timestamp_s": 3,
+          "local_point_lidar_m": [
+            2,
+            0,
+            0
+          ],
+          "intensity": 0.5,
+          "return_number": 1,
+          "is_spurious_rain": false
+        }
+      ],
+      "expected_samples": [
+        {
+          "sample_id": 41,
+          "physical_timestamp_s": 1.5,
+          "map_position_enu_m": [
+            12,
+            20,
+            5.5
+          ],
+          "intensity": 0.6,
+          "return_number": 1,
+          "is_spurious_rain": false,
+          "classification_id": 0
+        }
+      ],
+      "expected_rejected": 1,
+      "expected_diagnostics": [
+        "RAY_TIMESTAMP_OUT_OF_TRAJECTORY_WINDOW"
+      ],
+      "expected_success": true,
+      "expected_spacing_m": 0
+    },
+    {
+      "id": "same_accepted_time",
+      "time_offset_s": 0.25,
+      "raw_rays": [
+        {
+          "ray_sequence": 41,
+          "raw_timestamp_s": 1.25,
+          "local_point_lidar_m": [
+            0,
+            1,
+            0
+          ],
+          "intensity": 0.6,
+          "return_number": 1,
+          "is_spurious_rain": false
+        },
+        {
+          "ray_sequence": 42,
+          "raw_timestamp_s": 1.25,
+          "local_point_lidar_m": [
+            0,
+            0,
+            1
+          ],
+          "intensity": 0.2,
+          "return_number": 1,
+          "is_spurious_rain": true
+        }
+      ],
+      "expected_samples": [
+        {
+          "sample_id": 41,
+          "physical_timestamp_s": 1.5,
+          "map_position_enu_m": [
+            12,
+            20,
+            5.5
+          ],
+          "intensity": 0.6,
+          "return_number": 1,
+          "is_spurious_rain": false,
+          "classification_id": 0
+        },
+        {
+          "sample_id": 42,
+          "physical_timestamp_s": 1.5,
+          "map_position_enu_m": [
+            12,
+            21,
+            6.5
+          ],
+          "intensity": 0.2,
+          "return_number": 1,
+          "is_spurious_rain": true,
+          "classification_id": 0
+        }
+      ],
+      "expected_rejected": 0,
+      "expected_diagnostics": [],
+      "expected_success": true,
+      "expected_spacing_m": 0
+    },
+    {
+      "id": "all_outside",
+      "time_offset_s": 0.25,
+      "raw_rays": [
+        {
+          "ray_sequence": 91,
+          "raw_timestamp_s": 0.5,
+          "local_point_lidar_m": [
+            2,
+            0,
+            0
+          ],
+          "intensity": 0.5,
+          "return_number": 1,
+          "is_spurious_rain": false
+        },
+        {
+          "ray_sequence": 92,
+          "raw_timestamp_s": 3,
+          "local_point_lidar_m": [
+            2,
+            0,
+            0
+          ],
+          "intensity": 0.5,
+          "return_number": 1,
+          "is_spurious_rain": false
+        }
+      ],
+      "expected_samples": [],
+      "expected_rejected": 2,
+      "expected_diagnostics": [
+        "RAY_TIMESTAMP_OUT_OF_TRAJECTORY_WINDOW"
+      ],
+      "expected_success": false,
+      "expected_spacing_m": 0
+    },
+    {
+      "id": "empty",
+      "time_offset_s": 0.25,
+      "raw_rays": [],
+      "expected_samples": [],
+      "expected_rejected": 0,
+      "expected_diagnostics": [],
+      "expected_success": false,
+      "expected_spacing_m": 0
+    },
+    {
+      "id": "negative_clock_offset",
+      "time_offset_s": -0.25,
+      "raw_rays": [
+        {
+          "ray_sequence": 51,
+          "raw_timestamp_s": 1.25,
+          "local_point_lidar_m": [
+            2,
+            0,
+            0
+          ],
+          "intensity": 0.8,
+          "return_number": 1,
+          "is_spurious_rain": false
+        }
+      ],
+      "expected_samples": [
+        {
+          "sample_id": 51,
+          "physical_timestamp_s": 1,
+          "map_position_enu_m": [
+            8,
+            21,
+            5.5
+          ],
+          "intensity": 0.8,
+          "return_number": 1,
+          "is_spurious_rain": false,
+          "classification_id": 0
+        }
+      ],
+      "expected_rejected": 0,
+      "expected_diagnostics": [],
+      "expected_success": true,
+      "expected_spacing_m": 0
+    }
+  ]
+}

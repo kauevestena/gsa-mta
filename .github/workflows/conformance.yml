@@ -360,6 +360,8 @@ jobs:
       - run: ${{ matrix.lua }} tests/original_rig_overlap_reference.lua resources/gsa tests/fixtures/original-camera-rig-overlap-summary.json
       - run: echo "52f1d17fd0ff9fc612a1a51400a4a93c3fcca9c19ae43033659dd9e84cc74299  tests/fixtures/original-lidar-material-response.json" | sha256sum --check
       - run: ${{ matrix.lua }} tests/original_lidar_material_reference.lua resources/gsa tests/fixtures/original-lidar-material-response.json
+      - run: echo "1efa1c2ed39fcf29cd48498b1084b17c33dfe13b0304954881edab4f1dadf9f2  tests/fixtures/original-lidar-ray-georeferencing.json" | sha256sum --check
+      - run: ${{ matrix.lua }} tests/original_lidar_ray_reference.lua resources/gsa tests/fixtures/original-lidar-ray-georeferencing.json
       - uses: actions/checkout@v4
         with:
           repository: kauevestena/gsa-spec

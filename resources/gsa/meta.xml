@@ -39,6 +39,7 @@
     <script src="core/original_entry_camera_rig_reference.lua" type="server" />
     <script src="core/original_rig_overlap_reference.lua" type="server" />
     <script src="core/original_lidar_material_reference.lua" type="server" />
+    <script src="core/original_lidar_ray_reference.lua" type="server" />
     <script src="core/progression.lua" type="server" />
     <script src="core/story_images.lua" type="server" />
     <script src="core/story_survey.lua" type="server" />
@@ -188,6 +189,7 @@
     <script src="server/entry_camera_rig_reference.lua" type="server" />
     <script src="server/rig_overlap_reference.lua" type="server" />
     <script src="server/lidar_material_reference.lua" type="server" />
+    <script src="server/lidar_ray_reference.lua" type="server" />
     <script src="server/landmark_drill.lua" type="server" />
     <script src="server/landmark_walk.lua" type="server" />
     <script src="server/gimbalina_practice.lua" type="server" />

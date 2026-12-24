@@ -1,0 +1,586 @@
+{
+  "schema_version": "0.1.0",
+  "scope": "original_fleet_quote_and_city_gate_not_port_purchase",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "platforms": "src/Gsa.Core/Mobility/PlatformProfile.cs",
+    "quote": "src/Gsa.Missions/Economy/FleetShopAndProgression.cs",
+    "city": "src/Gsa.Engine/World/SaoDatumTablet.cs"
+  },
+  "rules": {
+    "reputation_discount_divisor": 1000,
+    "max_discount_fraction": 0.15,
+    "discount_rounding": "midpoint_away_from_zero",
+    "initial_owned": [
+      "on_foot",
+      "handcart"
+    ],
+    "initial_active": "handcart",
+    "quote_not_purchase": true
+  },
+  "platforms": [
+    {
+      "id": "handcart",
+      "level": 0,
+      "base_price_coords": 0,
+      "core_story_requirement": null,
+      "city_story_requirement": null,
+      "global_reputation_required": 0,
+      "client_id": null,
+      "client_reputation_required": 0,
+      "initially_owned": true
+    },
+    {
+      "id": "bicycle",
+      "level": 1,
+      "base_price_coords": 400,
+      "core_story_requirement": "HIST-02",
+      "city_story_requirement": null,
+      "global_reputation_required": 0,
+      "client_id": null,
+      "client_reputation_required": 0,
+      "initially_owned": false
+    },
+    {
+      "id": "scooter",
+      "level": 2,
+      "base_price_coords": 1200,
+      "core_story_requirement": "HIST-03",
+      "city_story_requirement": null,
+      "global_reputation_required": 0,
+      "client_id": null,
+      "client_reputation_required": 0,
+      "initially_owned": false
+    },
+    {
+      "id": "car",
+      "level": 3,
+      "base_price_coords": 4500,
+      "core_story_requirement": null,
+      "city_story_requirement": "HIST-04",
+      "global_reputation_required": 10,
+      "client_id": null,
+      "client_reputation_required": 0,
+      "initially_owned": false
+    },
+    {
+      "id": "kombi",
+      "level": 4,
+      "base_price_coords": 14000,
+      "core_story_requirement": null,
+      "city_story_requirement": "HIST-05",
+      "global_reputation_required": 0,
+      "client_id": "city_hall",
+      "client_reputation_required": 20,
+      "initially_owned": false
+    },
+    {
+      "id": "pickup",
+      "level": 5,
+      "base_price_coords": 30000,
+      "core_story_requirement": null,
+      "city_story_requirement": "HIST-07",
+      "global_reputation_required": 40,
+      "client_id": null,
+      "client_reputation_required": 0,
+      "initially_owned": false
+    },
+    {
+      "id": "van",
+      "level": 6,
+      "base_price_coords": 60000,
+      "core_story_requirement": null,
+      "city_story_requirement": "HIST-10",
+      "global_reputation_required": 60,
+      "client_id": null,
+      "client_reputation_required": 0,
+      "initially_owned": false
+    }
+  ],
+  "cases": [
+    {
+      "id": "starter-owned",
+      "platform": "handcart",
+      "global_reputation": 0,
+      "completed_missions": [],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 0,
+      "sandbox": false,
+      "already_owned": true,
+      "expected": {
+        "core_unlocked": true,
+        "city_story_unlocked": true,
+        "core_lock_reason": null,
+        "discount_coords": 0,
+        "final_price_coords": 0,
+        "eligible_before_debit": false
+      }
+    },
+    {
+      "id": "bicycle-delivery-missing",
+      "platform": "bicycle",
+      "global_reputation": 0,
+      "completed_missions": [],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 0,
+      "sandbox": false,
+      "already_owned": false,
+      "expected": {
+        "core_unlocked": false,
+        "city_story_unlocked": true,
+        "core_lock_reason": "shop.error.story_prerequisite_missing",
+        "discount_coords": 0,
+        "final_price_coords": 400,
+        "eligible_before_debit": false
+      }
+    },
+    {
+      "id": "bicycle-completed",
+      "platform": "bicycle",
+      "global_reputation": 5,
+      "completed_missions": [
+        "HIST-02"
+      ],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 0,
+      "sandbox": false,
+      "already_owned": false,
+      "expected": {
+        "core_unlocked": true,
+        "city_story_unlocked": true,
+        "core_lock_reason": null,
+        "discount_coords": 2,
+        "final_price_coords": 398,
+        "eligible_before_debit": true
+      }
+    },
+    {
+      "id": "bicycle-story-token",
+      "platform": "bicycle",
+      "global_reputation": 5,
+      "completed_missions": [],
+      "progression_story_unlocks": [
+        "HIST-02"
+      ],
+      "city_hall_reputation": 0,
+      "sandbox": false,
+      "already_owned": false,
+      "expected": {
+        "core_unlocked": true,
+        "city_story_unlocked": true,
+        "core_lock_reason": null,
+        "discount_coords": 2,
+        "final_price_coords": 398,
+        "eligible_before_debit": true
+      }
+    },
+    {
+      "id": "scooter-needs-hist03",
+      "platform": "scooter",
+      "global_reputation": 0,
+      "completed_missions": [
+        "HIST-02"
+      ],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 0,
+      "sandbox": false,
+      "already_owned": false,
+      "expected": {
+        "core_unlocked": false,
+        "city_story_unlocked": true,
+        "core_lock_reason": "shop.error.story_prerequisite_missing",
+        "discount_coords": 0,
+        "final_price_coords": 1200,
+        "eligible_before_debit": false
+      }
+    },
+    {
+      "id": "scooter-hist03-rep3",
+      "platform": "scooter",
+      "global_reputation": 3,
+      "completed_missions": [
+        "HIST-03"
+      ],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 0,
+      "sandbox": false,
+      "already_owned": false,
+      "expected": {
+        "core_unlocked": true,
+        "city_story_unlocked": true,
+        "core_lock_reason": null,
+        "discount_coords": 4,
+        "final_price_coords": 1196,
+        "eligible_before_debit": true
+      }
+    },
+    {
+      "id": "car-core-quote-city-locked",
+      "platform": "car",
+      "global_reputation": 10,
+      "completed_missions": [],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 0,
+      "sandbox": false,
+      "already_owned": false,
+      "expected": {
+        "core_unlocked": true,
+        "city_story_unlocked": false,
+        "core_lock_reason": null,
+        "discount_coords": 45,
+        "final_price_coords": 4455,
+        "eligible_before_debit": false
+      }
+    },
+    {
+      "id": "car-act1-but-rep9",
+      "platform": "car",
+      "global_reputation": 9,
+      "completed_missions": [
+        "HIST-04"
+      ],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 0,
+      "sandbox": false,
+      "already_owned": false,
+      "expected": {
+        "core_unlocked": false,
+        "city_story_unlocked": true,
+        "core_lock_reason": "shop.error.reputation_prerequisite_missing",
+        "discount_coords": 41,
+        "final_price_coords": 4459,
+        "eligible_before_debit": false
+      }
+    },
+    {
+      "id": "car-act1-rep10",
+      "platform": "car",
+      "global_reputation": 10,
+      "completed_missions": [
+        "HIST-04"
+      ],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 0,
+      "sandbox": false,
+      "already_owned": false,
+      "expected": {
+        "core_unlocked": true,
+        "city_story_unlocked": true,
+        "core_lock_reason": null,
+        "discount_coords": 45,
+        "final_price_coords": 4455,
+        "eligible_before_debit": true
+      }
+    },
+    {
+      "id": "car-half-coord-rounding",
+      "platform": "car",
+      "global_reputation": 1,
+      "completed_missions": [],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 0,
+      "sandbox": true,
+      "already_owned": false,
+      "expected": {
+        "core_unlocked": false,
+        "city_story_unlocked": true,
+        "core_lock_reason": "shop.error.reputation_prerequisite_missing",
+        "discount_coords": 5,
+        "final_price_coords": 4495,
+        "eligible_before_debit": false
+      }
+    },
+    {
+      "id": "car-rep16-existing-price",
+      "platform": "car",
+      "global_reputation": 16,
+      "completed_missions": [
+        "HIST-04"
+      ],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 0,
+      "sandbox": false,
+      "already_owned": false,
+      "expected": {
+        "core_unlocked": true,
+        "city_story_unlocked": true,
+        "core_lock_reason": null,
+        "discount_coords": 72,
+        "final_price_coords": 4428,
+        "eligible_before_debit": true
+      }
+    },
+    {
+      "id": "car-owned-no-second-purchase",
+      "platform": "car",
+      "global_reputation": 16,
+      "completed_missions": [
+        "HIST-04"
+      ],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 0,
+      "sandbox": false,
+      "already_owned": true,
+      "expected": {
+        "core_unlocked": true,
+        "city_story_unlocked": true,
+        "core_lock_reason": null,
+        "discount_coords": 72,
+        "final_price_coords": 4428,
+        "eligible_before_debit": false
+      }
+    },
+    {
+      "id": "car-sandbox-not-rep-bypass",
+      "platform": "car",
+      "global_reputation": 9,
+      "completed_missions": [],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 0,
+      "sandbox": true,
+      "already_owned": false,
+      "expected": {
+        "core_unlocked": false,
+        "city_story_unlocked": true,
+        "core_lock_reason": "shop.error.reputation_prerequisite_missing",
+        "discount_coords": 41,
+        "final_price_coords": 4459,
+        "eligible_before_debit": false
+      }
+    },
+    {
+      "id": "kombi-city-hall19",
+      "platform": "kombi",
+      "global_reputation": 100,
+      "completed_missions": [
+        "HIST-05"
+      ],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 19,
+      "sandbox": false,
+      "already_owned": false,
+      "expected": {
+        "core_unlocked": false,
+        "city_story_unlocked": true,
+        "core_lock_reason": "shop.error.client_reputation_prerequisite_missing",
+        "discount_coords": 1400,
+        "final_price_coords": 12600,
+        "eligible_before_debit": false
+      }
+    },
+    {
+      "id": "kombi-client20-not-global-discount",
+      "platform": "kombi",
+      "global_reputation": 0,
+      "completed_missions": [
+        "HIST-05"
+      ],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 20,
+      "sandbox": false,
+      "already_owned": false,
+      "expected": {
+        "core_unlocked": true,
+        "city_story_unlocked": true,
+        "core_lock_reason": null,
+        "discount_coords": 0,
+        "final_price_coords": 14000,
+        "eligible_before_debit": true
+      }
+    },
+    {
+      "id": "kombi-city-contract-missing",
+      "platform": "kombi",
+      "global_reputation": 20,
+      "completed_missions": [],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 20,
+      "sandbox": false,
+      "already_owned": false,
+      "expected": {
+        "core_unlocked": true,
+        "city_story_unlocked": false,
+        "core_lock_reason": null,
+        "discount_coords": 280,
+        "final_price_coords": 13720,
+        "eligible_before_debit": false
+      }
+    },
+    {
+      "id": "pickup-rep39",
+      "platform": "pickup",
+      "global_reputation": 39,
+      "completed_missions": [
+        "HIST-07"
+      ],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 0,
+      "sandbox": false,
+      "already_owned": false,
+      "expected": {
+        "core_unlocked": false,
+        "city_story_unlocked": true,
+        "core_lock_reason": "shop.error.reputation_prerequisite_missing",
+        "discount_coords": 1170,
+        "final_price_coords": 28830,
+        "eligible_before_debit": false
+      }
+    },
+    {
+      "id": "pickup-rep40",
+      "platform": "pickup",
+      "global_reputation": 40,
+      "completed_missions": [
+        "HIST-07"
+      ],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 0,
+      "sandbox": false,
+      "already_owned": false,
+      "expected": {
+        "core_unlocked": true,
+        "city_story_unlocked": true,
+        "core_lock_reason": null,
+        "discount_coords": 1200,
+        "final_price_coords": 28800,
+        "eligible_before_debit": true
+      }
+    },
+    {
+      "id": "pickup-city-contract-missing",
+      "platform": "pickup",
+      "global_reputation": 40,
+      "completed_missions": [],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 0,
+      "sandbox": false,
+      "already_owned": false,
+      "expected": {
+        "core_unlocked": true,
+        "city_story_unlocked": false,
+        "core_lock_reason": null,
+        "discount_coords": 1200,
+        "final_price_coords": 28800,
+        "eligible_before_debit": false
+      }
+    },
+    {
+      "id": "van-rep59",
+      "platform": "van",
+      "global_reputation": 59,
+      "completed_missions": [
+        "HIST-10"
+      ],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 0,
+      "sandbox": false,
+      "already_owned": false,
+      "expected": {
+        "core_unlocked": false,
+        "city_story_unlocked": true,
+        "core_lock_reason": "shop.error.reputation_prerequisite_missing",
+        "discount_coords": 3540,
+        "final_price_coords": 56460,
+        "eligible_before_debit": false
+      }
+    },
+    {
+      "id": "van-rep60",
+      "platform": "van",
+      "global_reputation": 60,
+      "completed_missions": [
+        "HIST-10"
+      ],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 0,
+      "sandbox": false,
+      "already_owned": false,
+      "expected": {
+        "core_unlocked": true,
+        "city_story_unlocked": true,
+        "core_lock_reason": null,
+        "discount_coords": 3600,
+        "final_price_coords": 56400,
+        "eligible_before_debit": true
+      }
+    },
+    {
+      "id": "van-cap150",
+      "platform": "van",
+      "global_reputation": 150,
+      "completed_missions": [
+        "HIST-10"
+      ],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 0,
+      "sandbox": false,
+      "already_owned": false,
+      "expected": {
+        "core_unlocked": true,
+        "city_story_unlocked": true,
+        "core_lock_reason": null,
+        "discount_coords": 9000,
+        "final_price_coords": 51000,
+        "eligible_before_debit": true
+      }
+    },
+    {
+      "id": "van-cap-over150",
+      "platform": "van",
+      "global_reputation": 999,
+      "completed_missions": [
+        "HIST-10"
+      ],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 0,
+      "sandbox": false,
+      "already_owned": false,
+      "expected": {
+        "core_unlocked": true,
+        "city_story_unlocked": true,
+        "core_lock_reason": null,
+        "discount_coords": 9000,
+        "final_price_coords": 51000,
+        "eligible_before_debit": true
+      }
+    },
+    {
+      "id": "negative-reputation-no-discount",
+      "platform": "bicycle",
+      "global_reputation": -10,
+      "completed_missions": [
+        "HIST-02"
+      ],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 0,
+      "sandbox": false,
+      "already_owned": false,
+      "expected": {
+        "core_unlocked": true,
+        "city_story_unlocked": true,
+        "core_lock_reason": null,
+        "discount_coords": 0,
+        "final_price_coords": 400,
+        "eligible_before_debit": true
+      }
+    },
+    {
+      "id": "sandbox-does-not-bypass-core-story",
+      "platform": "bicycle",
+      "global_reputation": 100,
+      "completed_missions": [],
+      "progression_story_unlocks": [],
+      "city_hall_reputation": 0,
+      "sandbox": true,
+      "already_owned": false,
+      "expected": {
+        "core_unlocked": false,
+        "city_story_unlocked": true,
+        "core_lock_reason": "shop.error.story_prerequisite_missing",
+        "discount_coords": 40,
+        "final_price_coords": 360,
+        "eligible_before_debit": false
+      }
+    }
+  ]
+}

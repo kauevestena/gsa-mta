@@ -1,15 +1,16 @@
 -- Campaign purchases are receipts against committed story earnings.
 local Story, P, J = GSA.story, GSA.progression, GSA.codec
+local Quote = GSA.originalFleetQuote
 local Shop = {}
 GSA.story_shop = Shop
 
-local starter_coords, max_discount = 250, 0.15
+local starter_coords = 250
 local catalog = {
-    {id = 'bicycle', title = 'Bicycle', price = 400, mission = 'HIST-02', deploy = '/gsastorybike'},
-    {id = 'scooter', title = 'Scooter', price = 1200, mission = 'HIST-03', deploy = '/gsastoryscooter'},
+    {id = 'bicycle', title = 'Bicycle', price = Quote.basePrice('bicycle'), mission = 'HIST-02', deploy = '/gsastorybike'},
+    {id = 'scooter', title = 'Scooter', price = Quote.basePrice('scooter'), mission = 'HIST-03', deploy = '/gsastoryscooter'},
     -- Original GSA FleetShopAndProgression: completing Act 1 unlocks
     -- the car offer, while original price and global standing still apply.
-    {id = 'car', title = 'Survey car', price = 4500, mission = 'HIST-04', reputation = 10, deploy = '/gsastorycar'}
+    {id = 'car', title = 'Survey car', price = Quote.basePrice('car'), mission = 'HIST-04', reputation = 10, deploy = '/gsastorycar'}
 }
 
 local function receiptKey(platform)
@@ -22,7 +23,7 @@ local function readPrice(raw, entry)
         return nil
     end
     local paid = receipt.paid_coords
-    local min_price = entry.price - math.floor(entry.price * max_discount + 0.5)
+    local min_price = Quote.price(entry.id, 150)
     if type(paid) == 'number' and paid % 1 == 0 and paid >= min_price and paid <= entry.price then
         return paid
     end
@@ -61,9 +62,9 @@ local function loadPortfolio(player)
             if not paid or not eligible then return nil, nil, 'invalid_receipt' end
         end
         spent = spent + paid
-        local discount = math.floor(entry.price * math.min(reputation / 1000, max_discount) + 0.5)
+        local final_price = Quote.price(entry.id, reputation)
         offers[entry.id] = {eligible = eligible, unlocked = unlocked, reputation_met = reputation_met,
-            owned = paid > 0, price = entry.price - discount}
+            owned = paid > 0, price = final_price}
     end
     if spent > earned then return nil, nil, 'invalid_receipt' end
     return {offers = offers, balance = earned - spent}, account

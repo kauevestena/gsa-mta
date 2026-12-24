@@ -149,6 +149,7 @@ assert(account[key]~=commands_before and Hall.earned(account).coords==credit.coo
 GSA.story={load=function(_,id) if id=='HIST-01' then return {},account end return nil,nil,'mission_locked' end}
 GSA.progression={view=function() return {story_coords=12,story_reputation=5,vehicle_unlocks={}} end}
 GSA.university_commission={earned=function() return {coords=0} end}
+dofile(resource..'/core/original_fleet_quotes.lua')
 dofile(resource..'/server/story_shop.lua')
 local view=assert(GSA.story_shop.inspect(actor,'bicycle'))
 assert(view.balance==262+credit.coords and view.price==398 and not view.eligible)

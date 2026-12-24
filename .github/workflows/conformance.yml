@@ -312,6 +312,8 @@ jobs:
       - run: ${{ matrix.lua }} tests/geopedia_book.lua resources/gsa tests/fixtures/geopedia-original-unlocks.json tests/fixtures/geopedia-original-index.json
       - run: ${{ matrix.lua }} tests/collectible_coordinates.lua resources/gsa tests/fixtures/original-collectible-coordinates.json
       - run: ${{ matrix.lua }} tests/original_fleet_quotes.lua resources/gsa tests/fixtures/original-fleet-quotes.json
+      - run: echo "9287dda1af5b872d2e9831417f7909f577f6cb8ec693cc584c5ccb99bfdeafed  tests/fixtures/original-fleet-service-quotes.json" | sha256sum --check
+      - run: ${{ matrix.lua }} tests/original_fleet_service_quotes.lua resources/gsa tests/fixtures/original-fleet-service-quotes.json
       - uses: actions/checkout@v4
         with:
           repository: kauevestena/gsa-spec

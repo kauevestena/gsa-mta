@@ -153,6 +153,8 @@ Use `/gsageopedia parallax en` to compare single, repeated, and separated camera
 Use `/gsageopedia timing-note en` or `pt` to read the [original bilingual Geopédia article](https://github.com/kauevestena/gsa-spec/blob/a44aa26e330d5090b0a3e291a6d861ad05a7655a/specs/geopedia-survey-reference.md#time-synchronization--sincronização-temporal). It is separate from the existing two-speed exercise and does not calibrate equipment or change progress.
 Use `/gsacalibrationlab constant en`, `parallel pt`, or `diverse en` for the [original workshop reference](https://github.com/kauevestena/gsa-spec/blob/8256a9d6def120a0960ca63f84696745c12d55a2/specs/original-workshop-reference.md). The synthetic lab runs the existing MTA solver with separate training and held-out observations, without creating a live rig, charging a fee, or granting campaign progress. The residual and convergence flags are reported separately, not as certification.
 
+Use `/gsaexportreference en` or `pt` to practice the [original planned F20 scientific export reference](https://github.com/kauevestena/gsa-spec/blob/345985f0ef32489c90cf7bcfc3971aaa68eba4d1/specs/original-export-reference.md). It computes the fictional optional ENU anchor and inverse example with no file output, live survey, reward or campaign change; the export expansion remains unimplemented.
+
 
 Use `/gsageopedia mentors en` or `pt` to read the [three original campaign mentor lines](https://github.com/kauevestena/gsa-spec/blob/aae5800592fcef0e177ef2c4913d257b55d716ca/specs/gameplay.md#campaign-voices), from Dona Clara, Arnaldo and Inspector Bia. This archive does not accept a contract, run calibration or disclose checkpoints.
 

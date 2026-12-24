@@ -1,0 +1,288 @@
+{
+  "version": "0.1.0",
+  "id": "original.lens_contamination",
+  "scope": "original_synthesis_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "implementation": "src/Gsa.Core/Sensors/Camera/EnvironmentalCameraAndOverlap.cs",
+    "implementation_blob": "22f827f1b8f83a20c715a4a4cd17d71c3cb36148",
+    "tests": "tests/Gsa.Core.Tests/CameraEnvironmentOverlapAndRigsTests.cs",
+    "tests_blob": "8e5f059fcc2688d2553f766f4b9b13d2bb0057f5"
+  },
+  "constants": {
+    "rain_obstruction_per_second_at_full_intensity": 0.08,
+    "required_stopped_seconds": 3,
+    "max_stopped_speed_exclusive_mps": 0.1,
+    "cleaning_time_epsilon_s": 1e-9
+  },
+  "sequences": [
+    {
+      "id": "original_rain_clean",
+      "initial_obstruction": 0,
+      "steps": [
+        {
+          "operation": "rain",
+          "dt_s": 4,
+          "rain_intensity": 1,
+          "expected": {
+            "obstruction": 0.32,
+            "accumulated_cleaning_s": 0,
+            "cleaned": null
+          }
+        },
+        {
+          "operation": "clean",
+          "dt_s": 4,
+          "speed_mps": 1.5,
+          "expected": {
+            "obstruction": 0.32,
+            "accumulated_cleaning_s": 0,
+            "cleaned": false
+          }
+        },
+        {
+          "operation": "clean",
+          "dt_s": 2,
+          "speed_mps": 0,
+          "expected": {
+            "obstruction": 0.32,
+            "accumulated_cleaning_s": 2,
+            "cleaned": false
+          }
+        },
+        {
+          "operation": "clean",
+          "dt_s": 1,
+          "speed_mps": 0,
+          "expected": {
+            "obstruction": 0,
+            "accumulated_cleaning_s": 3,
+            "cleaned": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "strict_absolute_speed",
+      "initial_obstruction": 0.4,
+      "steps": [
+        {
+          "operation": "clean",
+          "dt_s": 2,
+          "speed_mps": 0.099,
+          "expected": {
+            "obstruction": 0.4,
+            "accumulated_cleaning_s": 2,
+            "cleaned": false
+          }
+        },
+        {
+          "operation": "clean",
+          "dt_s": 1,
+          "speed_mps": 0.1,
+          "expected": {
+            "obstruction": 0.4,
+            "accumulated_cleaning_s": 0,
+            "cleaned": false
+          }
+        },
+        {
+          "operation": "clean",
+          "dt_s": 2,
+          "speed_mps": -0.099,
+          "expected": {
+            "obstruction": 0.4,
+            "accumulated_cleaning_s": 2,
+            "cleaned": false
+          }
+        },
+        {
+          "operation": "clean",
+          "dt_s": 1,
+          "speed_mps": -0.1,
+          "expected": {
+            "obstruction": 0.4,
+            "accumulated_cleaning_s": 0,
+            "cleaned": false
+          }
+        },
+        {
+          "operation": "clean",
+          "dt_s": 3,
+          "speed_mps": 0,
+          "expected": {
+            "obstruction": 0,
+            "accumulated_cleaning_s": 3,
+            "cleaned": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "positive_rain_resets",
+      "initial_obstruction": 0.4,
+      "steps": [
+        {
+          "operation": "clean",
+          "dt_s": 2,
+          "speed_mps": 0,
+          "expected": {
+            "obstruction": 0.4,
+            "accumulated_cleaning_s": 2,
+            "cleaned": false
+          }
+        },
+        {
+          "operation": "rain",
+          "dt_s": 0,
+          "rain_intensity": 1,
+          "expected": {
+            "obstruction": 0.4,
+            "accumulated_cleaning_s": 2,
+            "cleaned": null
+          }
+        },
+        {
+          "operation": "rain",
+          "dt_s": 1,
+          "rain_intensity": 0,
+          "expected": {
+            "obstruction": 0.4,
+            "accumulated_cleaning_s": 2,
+            "cleaned": null
+          }
+        },
+        {
+          "operation": "rain",
+          "dt_s": 1,
+          "rain_intensity": 0.5,
+          "expected": {
+            "obstruction": 0.44,
+            "accumulated_cleaning_s": 0,
+            "cleaned": null
+          }
+        },
+        {
+          "operation": "clean",
+          "dt_s": 2,
+          "speed_mps": 0,
+          "expected": {
+            "obstruction": 0.44,
+            "accumulated_cleaning_s": 2,
+            "cleaned": false
+          }
+        },
+        {
+          "operation": "clean",
+          "dt_s": 1,
+          "speed_mps": 0,
+          "expected": {
+            "obstruction": 0,
+            "accumulated_cleaning_s": 3,
+            "cleaned": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "splatter_resets_and_clamps",
+      "initial_obstruction": 0.9,
+      "steps": [
+        {
+          "operation": "clean",
+          "dt_s": 2,
+          "speed_mps": 0,
+          "expected": {
+            "obstruction": 0.9,
+            "accumulated_cleaning_s": 2,
+            "cleaned": false
+          }
+        },
+        {
+          "operation": "splatter",
+          "obstruction_delta": 0.2,
+          "expected": {
+            "obstruction": 1,
+            "accumulated_cleaning_s": 0,
+            "cleaned": null
+          }
+        },
+        {
+          "operation": "clean",
+          "dt_s": 2,
+          "speed_mps": 0,
+          "expected": {
+            "obstruction": 1,
+            "accumulated_cleaning_s": 2,
+            "cleaned": false
+          }
+        },
+        {
+          "operation": "splatter",
+          "obstruction_delta": 0,
+          "expected": {
+            "obstruction": 1,
+            "accumulated_cleaning_s": 0,
+            "cleaned": null
+          }
+        },
+        {
+          "operation": "clean",
+          "dt_s": 3,
+          "speed_mps": 0,
+          "expected": {
+            "obstruction": 0,
+            "accumulated_cleaning_s": 3,
+            "cleaned": true
+          }
+        },
+        {
+          "operation": "rain",
+          "dt_s": 20,
+          "rain_intensity": 1,
+          "expected": {
+            "obstruction": 1,
+            "accumulated_cleaning_s": 0,
+            "cleaned": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "epsilon_and_clamped_cleaner",
+      "initial_obstruction": 0.5,
+      "steps": [
+        {
+          "operation": "clean",
+          "dt_s": 2.999999998,
+          "speed_mps": 0,
+          "expected": {
+            "obstruction": 0.5,
+            "accumulated_cleaning_s": 2.999999998,
+            "cleaned": false
+          }
+        },
+        {
+          "operation": "clean",
+          "dt_s": 1.5e-9,
+          "speed_mps": 0,
+          "expected": {
+            "obstruction": 0,
+            "accumulated_cleaning_s": 3,
+            "cleaned": true
+          }
+        },
+        {
+          "operation": "clean",
+          "dt_s": 5,
+          "speed_mps": 0,
+          "expected": {
+            "obstruction": 0,
+            "accumulated_cleaning_s": 3,
+            "cleaned": true
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -321,12 +321,14 @@ jobs:
       - run: echo "441718f9110249a230e20fe1c788fa48001ee2d2f36550aee0dcc9e7b73082ad  tests/fixtures/original-dgnss-rover-gates.json" | sha256sum --check
       - run: echo "b5f6238b3fef6e0337f34fa3ab360b3bb50f2e4b3572e91529a57a069c8164c8  tests/fixtures/original-ppk-preflight.json" | sha256sum --check
       - run: echo "36e9fb5ddbcfdf968e74a1a64716fffa9f142be499fbe50425206476f2a5df74  tests/fixtures/original-ppk-control-gate.json" | sha256sum --check
+      - run: echo "8362576c319ba0995fedd4b6824653321ccee11f5d96cbcec9a67e64289eb010  tests/fixtures/original-f16-countermeasures.json" | sha256sum --check
       - run: ${{ matrix.lua }} tests/original_sensor_quotes.lua resources/gsa tests/fixtures/original-sensor-quotes.json
       - run: ${{ matrix.lua }} tests/original_dgnss_reference.lua resources/gsa tests/fixtures/original-dgnss-base-rental.json
       - run: ${{ matrix.lua }} tests/original_dgnss_rover_gates.lua resources/gsa tests/fixtures/original-dgnss-rover-gates.json
       - run: ${{ matrix.lua }} tests/original_ppk_preflight.lua resources/gsa tests/fixtures/original-ppk-preflight.json
       - run: ${{ matrix.lua }} tests/original_ppk_control_gate.lua resources/gsa tests/fixtures/original-ppk-control-gate.json
       - run: ${{ matrix.lua }} tests/differential_geopedia.lua resources/gsa tests/fixtures
+      - run: ${{ matrix.lua }} tests/original_f16_countermeasures.lua resources/gsa tests/fixtures/original-f16-countermeasures.json
       - uses: actions/checkout@v4
         with:
           repository: kauevestena/gsa-spec

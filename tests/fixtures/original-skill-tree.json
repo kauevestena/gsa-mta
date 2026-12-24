@@ -1,0 +1,376 @@
+{
+  "version": "0.1.0",
+  "scope": "original_core_skill_budget_reference_only",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "code_path": "src/Gsa.Missions/Economy/FleetShopAndProgression.cs",
+    "test_path": "tests/Gsa.Missions.Tests/M4EconomyServicesAndCosmeticsTests.cs"
+  },
+  "xp_per_skill_point": 500,
+  "max_rank": 3,
+  "benefit_per_rank": 0.1,
+  "non_scientific_guarantee_key": "skill.guarantee.no_qc_mutation",
+  "tracks": [
+    {
+      "id": "DefensiveDriving",
+      "effect_key": "skill.defensive_driving.impact_fine_reduction"
+    },
+    {
+      "id": "Navigation",
+      "effect_key": "skill.navigation.autonomy_efficiency"
+    },
+    {
+      "id": "Calibration",
+      "effect_key": "skill.calibration.fee_reduction"
+    },
+    {
+      "id": "Processing",
+      "effect_key": "skill.processing.time_reduction"
+    },
+    {
+      "id": "Negotiation",
+      "effect_key": "skill.negotiation.service_discount"
+    },
+    {
+      "id": "NightShift",
+      "effect_key": "skill.night_shift.night_stamina_bonus"
+    }
+  ],
+  "cases": [
+    {
+      "id": "zero",
+      "total_xp": 0,
+      "ranks": {
+        "DefensiveDriving": 0,
+        "Navigation": 0,
+        "Calibration": 0,
+        "Processing": 0,
+        "Negotiation": 0,
+        "NightShift": 0
+      },
+      "request_track": "Navigation",
+      "expected": {
+        "earned": 0,
+        "spent": 0,
+        "available": 0,
+        "success": false,
+        "new_rank": 0,
+        "reason_key": "progression.error.insufficient_skill_points"
+      }
+    },
+    {
+      "id": "negative_xp",
+      "total_xp": -1,
+      "ranks": {
+        "DefensiveDriving": 0,
+        "Navigation": 0,
+        "Calibration": 0,
+        "Processing": 0,
+        "Negotiation": 0,
+        "NightShift": 0
+      },
+      "request_track": "Navigation",
+      "expected": {
+        "earned": 0,
+        "spent": 0,
+        "available": 0,
+        "success": false,
+        "new_rank": 0,
+        "reason_key": "progression.error.insufficient_skill_points"
+      }
+    },
+    {
+      "id": "before_first",
+      "total_xp": 499,
+      "ranks": {
+        "DefensiveDriving": 0,
+        "Navigation": 0,
+        "Calibration": 0,
+        "Processing": 0,
+        "Negotiation": 0,
+        "NightShift": 0
+      },
+      "request_track": "DefensiveDriving",
+      "expected": {
+        "earned": 0,
+        "spent": 0,
+        "available": 0,
+        "success": false,
+        "new_rank": 0,
+        "reason_key": "progression.error.insufficient_skill_points"
+      }
+    },
+    {
+      "id": "first",
+      "total_xp": 500,
+      "ranks": {
+        "DefensiveDriving": 0,
+        "Navigation": 0,
+        "Calibration": 0,
+        "Processing": 0,
+        "Negotiation": 0,
+        "NightShift": 0
+      },
+      "request_track": "DefensiveDriving",
+      "expected": {
+        "earned": 1,
+        "spent": 0,
+        "available": 1,
+        "success": true,
+        "new_rank": 1,
+        "reason_key": null
+      }
+    },
+    {
+      "id": "before_second",
+      "total_xp": 999,
+      "ranks": {
+        "DefensiveDriving": 1,
+        "Navigation": 0,
+        "Calibration": 0,
+        "Processing": 0,
+        "Negotiation": 0,
+        "NightShift": 0
+      },
+      "request_track": "Navigation",
+      "expected": {
+        "earned": 1,
+        "spent": 1,
+        "available": 0,
+        "success": false,
+        "new_rank": 0,
+        "reason_key": "progression.error.insufficient_skill_points"
+      }
+    },
+    {
+      "id": "second",
+      "total_xp": 1000,
+      "ranks": {
+        "DefensiveDriving": 1,
+        "Navigation": 0,
+        "Calibration": 0,
+        "Processing": 0,
+        "Negotiation": 0,
+        "NightShift": 0
+      },
+      "request_track": "Navigation",
+      "expected": {
+        "earned": 2,
+        "spent": 1,
+        "available": 1,
+        "success": true,
+        "new_rank": 1,
+        "reason_key": null
+      }
+    },
+    {
+      "id": "all_six",
+      "total_xp": 3500,
+      "ranks": {
+        "DefensiveDriving": 1,
+        "Navigation": 1,
+        "Calibration": 1,
+        "Processing": 1,
+        "Negotiation": 1,
+        "NightShift": 1
+      },
+      "request_track": "DefensiveDriving",
+      "expected": {
+        "earned": 7,
+        "spent": 6,
+        "available": 1,
+        "success": true,
+        "new_rank": 2,
+        "reason_key": null
+      }
+    },
+    {
+      "id": "last_point_spent",
+      "total_xp": 3500,
+      "ranks": {
+        "DefensiveDriving": 2,
+        "Navigation": 1,
+        "Calibration": 1,
+        "Processing": 1,
+        "Negotiation": 1,
+        "NightShift": 1
+      },
+      "request_track": "Calibration",
+      "expected": {
+        "earned": 7,
+        "spent": 7,
+        "available": 0,
+        "success": false,
+        "new_rank": 1,
+        "reason_key": "progression.error.insufficient_skill_points"
+      }
+    },
+    {
+      "id": "rank_three",
+      "total_xp": 1500,
+      "ranks": {
+        "DefensiveDriving": 2,
+        "Navigation": 0,
+        "Calibration": 0,
+        "Processing": 0,
+        "Negotiation": 0,
+        "NightShift": 0
+      },
+      "request_track": "DefensiveDriving",
+      "expected": {
+        "earned": 3,
+        "spent": 2,
+        "available": 1,
+        "success": true,
+        "new_rank": 3,
+        "reason_key": null
+      }
+    },
+    {
+      "id": "max_before_budget",
+      "total_xp": 1500,
+      "ranks": {
+        "DefensiveDriving": 3,
+        "Navigation": 0,
+        "Calibration": 0,
+        "Processing": 0,
+        "Negotiation": 0,
+        "NightShift": 0
+      },
+      "request_track": "DefensiveDriving",
+      "expected": {
+        "earned": 3,
+        "spent": 3,
+        "available": 0,
+        "success": false,
+        "new_rank": 3,
+        "reason_key": "progression.error.track_maxed"
+      }
+    },
+    {
+      "id": "max_with_budget",
+      "total_xp": 3000,
+      "ranks": {
+        "DefensiveDriving": 3,
+        "Navigation": 0,
+        "Calibration": 0,
+        "Processing": 0,
+        "Negotiation": 0,
+        "NightShift": 0
+      },
+      "request_track": "DefensiveDriving",
+      "expected": {
+        "earned": 6,
+        "spent": 3,
+        "available": 3,
+        "success": false,
+        "new_rank": 3,
+        "reason_key": "progression.error.track_maxed"
+      }
+    },
+    {
+      "id": "other_track_available",
+      "total_xp": 3000,
+      "ranks": {
+        "DefensiveDriving": 3,
+        "Navigation": 0,
+        "Calibration": 0,
+        "Processing": 0,
+        "Negotiation": 0,
+        "NightShift": 0
+      },
+      "request_track": "Negotiation",
+      "expected": {
+        "earned": 6,
+        "spent": 3,
+        "available": 3,
+        "success": true,
+        "new_rank": 1,
+        "reason_key": null
+      }
+    },
+    {
+      "id": "spent_exceeds_budget",
+      "total_xp": 500,
+      "ranks": {
+        "DefensiveDriving": 1,
+        "Navigation": 1,
+        "Calibration": 0,
+        "Processing": 0,
+        "Negotiation": 0,
+        "NightShift": 0
+      },
+      "request_track": "NightShift",
+      "expected": {
+        "earned": 1,
+        "spent": 2,
+        "available": 0,
+        "success": false,
+        "new_rank": 0,
+        "reason_key": "progression.error.insufficient_skill_points"
+      }
+    },
+    {
+      "id": "all_maxed",
+      "total_xp": 10000,
+      "ranks": {
+        "DefensiveDriving": 3,
+        "Navigation": 3,
+        "Calibration": 3,
+        "Processing": 3,
+        "Negotiation": 3,
+        "NightShift": 3
+      },
+      "request_track": "NightShift",
+      "expected": {
+        "earned": 20,
+        "spent": 18,
+        "available": 2,
+        "success": false,
+        "new_rank": 3,
+        "reason_key": "progression.error.track_maxed"
+      }
+    }
+  ],
+  "original_test_sequence": {
+    "total_xp": 3500,
+    "requests": [
+      "DefensiveDriving",
+      "Navigation",
+      "Calibration",
+      "Processing",
+      "Negotiation",
+      "NightShift",
+      "DefensiveDriving"
+    ],
+    "final_ranks": {
+      "DefensiveDriving": 2,
+      "Navigation": 1,
+      "Calibration": 1,
+      "Processing": 1,
+      "Negotiation": 1,
+      "NightShift": 1
+    },
+    "earned": 7,
+    "spent": 7,
+    "available": 0
+  },
+  "quality_comparison": {
+    "numeric_absolute_tolerance": 1e-12,
+    "ordered_metrics": true,
+    "compares": [
+      "passed",
+      "unique_sample_count",
+      "valid_sample_count",
+      "matched_feature_count",
+      "matched_checkpoint_count",
+      "metrics_count",
+      "metric_id",
+      "metric_status",
+      "metric_boolean_value",
+      "metric_numeric_presence",
+      "metric_numeric_value"
+    ],
+    "scope": "diagnostic_reference_not_changed_threshold_or_port_qc"
+  }
+}

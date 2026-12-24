@@ -16,6 +16,7 @@
     <script src="core/fleet.lua" type="server" />
     <script src="core/original_fleet_quotes.lua" type="server" />
     <script src="core/original_fleet_service_quotes.lua" type="server" />
+    <script src="core/original_skill_tree.lua" type="server" />
     <script src="core/progression.lua" type="server" />
     <script src="core/story_images.lua" type="server" />
     <script src="core/story_survey.lua" type="server" />

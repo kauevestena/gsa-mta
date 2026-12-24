@@ -1,0 +1,403 @@
+{
+  "version": "0.1.0",
+  "scope": "original_f16_nonviolent_attention_and_community_authorization_reference",
+  "source": {
+    "revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "coordinator_path": "src/Gsa.Missions/Economy/FactionSabotageAndCountermeasuresCoordinator.cs",
+    "feature_path": "specs/features/F16-faccoes/spec.md"
+  },
+  "constants": {
+    "escort_multiplier": 0.5,
+    "disguise_multiplier": 0.5,
+    "offpeak_multiplier": 0.5,
+    "cumulative_floor": 0.25,
+    "legitimate_community_id": "associacao_bairro"
+  },
+  "attention_cases": [
+    {
+      "id": "e0_d0_b0_o0",
+      "escort_active": false,
+      "disguise_active": false,
+      "disguise_broken": false,
+      "offpeak_active": false,
+      "community_authorization_active": false,
+      "calm_protection_active": false,
+      "expected": {
+        "attention_gain_multiplier": 1,
+        "suppress_threats": false
+      }
+    },
+    {
+      "id": "e0_d0_b0_o1",
+      "escort_active": false,
+      "disguise_active": false,
+      "disguise_broken": false,
+      "offpeak_active": true,
+      "community_authorization_active": false,
+      "calm_protection_active": false,
+      "expected": {
+        "attention_gain_multiplier": 0.5,
+        "suppress_threats": false
+      }
+    },
+    {
+      "id": "e0_d0_b1_o0",
+      "escort_active": false,
+      "disguise_active": false,
+      "disguise_broken": true,
+      "offpeak_active": false,
+      "community_authorization_active": false,
+      "calm_protection_active": false,
+      "expected": {
+        "attention_gain_multiplier": 1,
+        "suppress_threats": false
+      }
+    },
+    {
+      "id": "e0_d0_b1_o1",
+      "escort_active": false,
+      "disguise_active": false,
+      "disguise_broken": true,
+      "offpeak_active": true,
+      "community_authorization_active": false,
+      "calm_protection_active": false,
+      "expected": {
+        "attention_gain_multiplier": 0.5,
+        "suppress_threats": false
+      }
+    },
+    {
+      "id": "e0_d1_b0_o0",
+      "escort_active": false,
+      "disguise_active": true,
+      "disguise_broken": false,
+      "offpeak_active": false,
+      "community_authorization_active": false,
+      "calm_protection_active": false,
+      "expected": {
+        "attention_gain_multiplier": 0.5,
+        "suppress_threats": false
+      }
+    },
+    {
+      "id": "e0_d1_b0_o1",
+      "escort_active": false,
+      "disguise_active": true,
+      "disguise_broken": false,
+      "offpeak_active": true,
+      "community_authorization_active": false,
+      "calm_protection_active": false,
+      "expected": {
+        "attention_gain_multiplier": 0.25,
+        "suppress_threats": false
+      }
+    },
+    {
+      "id": "e0_d1_b1_o0",
+      "escort_active": false,
+      "disguise_active": true,
+      "disguise_broken": true,
+      "offpeak_active": false,
+      "community_authorization_active": false,
+      "calm_protection_active": false,
+      "expected": {
+        "attention_gain_multiplier": 1,
+        "suppress_threats": false
+      }
+    },
+    {
+      "id": "e0_d1_b1_o1",
+      "escort_active": false,
+      "disguise_active": true,
+      "disguise_broken": true,
+      "offpeak_active": true,
+      "community_authorization_active": false,
+      "calm_protection_active": false,
+      "expected": {
+        "attention_gain_multiplier": 0.5,
+        "suppress_threats": false
+      }
+    },
+    {
+      "id": "e1_d0_b0_o0",
+      "escort_active": true,
+      "disguise_active": false,
+      "disguise_broken": false,
+      "offpeak_active": false,
+      "community_authorization_active": false,
+      "calm_protection_active": false,
+      "expected": {
+        "attention_gain_multiplier": 0.5,
+        "suppress_threats": false
+      }
+    },
+    {
+      "id": "e1_d0_b0_o1",
+      "escort_active": true,
+      "disguise_active": false,
+      "disguise_broken": false,
+      "offpeak_active": true,
+      "community_authorization_active": false,
+      "calm_protection_active": false,
+      "expected": {
+        "attention_gain_multiplier": 0.25,
+        "suppress_threats": false
+      }
+    },
+    {
+      "id": "e1_d0_b1_o0",
+      "escort_active": true,
+      "disguise_active": false,
+      "disguise_broken": true,
+      "offpeak_active": false,
+      "community_authorization_active": false,
+      "calm_protection_active": false,
+      "expected": {
+        "attention_gain_multiplier": 0.5,
+        "suppress_threats": false
+      }
+    },
+    {
+      "id": "e1_d0_b1_o1",
+      "escort_active": true,
+      "disguise_active": false,
+      "disguise_broken": true,
+      "offpeak_active": true,
+      "community_authorization_active": false,
+      "calm_protection_active": false,
+      "expected": {
+        "attention_gain_multiplier": 0.25,
+        "suppress_threats": false
+      }
+    },
+    {
+      "id": "e1_d1_b0_o0",
+      "escort_active": true,
+      "disguise_active": true,
+      "disguise_broken": false,
+      "offpeak_active": false,
+      "community_authorization_active": false,
+      "calm_protection_active": false,
+      "expected": {
+        "attention_gain_multiplier": 0.25,
+        "suppress_threats": false
+      }
+    },
+    {
+      "id": "e1_d1_b0_o1",
+      "escort_active": true,
+      "disguise_active": true,
+      "disguise_broken": false,
+      "offpeak_active": true,
+      "community_authorization_active": false,
+      "calm_protection_active": false,
+      "expected": {
+        "attention_gain_multiplier": 0.25,
+        "suppress_threats": false
+      }
+    },
+    {
+      "id": "e1_d1_b1_o0",
+      "escort_active": true,
+      "disguise_active": true,
+      "disguise_broken": true,
+      "offpeak_active": false,
+      "community_authorization_active": false,
+      "calm_protection_active": false,
+      "expected": {
+        "attention_gain_multiplier": 0.5,
+        "suppress_threats": false
+      }
+    },
+    {
+      "id": "e1_d1_b1_o1",
+      "escort_active": true,
+      "disguise_active": true,
+      "disguise_broken": true,
+      "offpeak_active": true,
+      "community_authorization_active": false,
+      "calm_protection_active": false,
+      "expected": {
+        "attention_gain_multiplier": 0.25,
+        "suppress_threats": false
+      }
+    },
+    {
+      "id": "calm",
+      "escort_active": true,
+      "disguise_active": true,
+      "disguise_broken": true,
+      "offpeak_active": true,
+      "community_authorization_active": false,
+      "calm_protection_active": true,
+      "expected": {
+        "attention_gain_multiplier": 0,
+        "suppress_threats": true
+      }
+    },
+    {
+      "id": "authorization",
+      "escort_active": true,
+      "disguise_active": true,
+      "disguise_broken": true,
+      "offpeak_active": true,
+      "community_authorization_active": true,
+      "calm_protection_active": false,
+      "expected": {
+        "attention_gain_multiplier": 0,
+        "suppress_threats": true
+      }
+    },
+    {
+      "id": "both",
+      "escort_active": true,
+      "disguise_active": true,
+      "disguise_broken": true,
+      "offpeak_active": true,
+      "community_authorization_active": true,
+      "calm_protection_active": true,
+      "expected": {
+        "attention_gain_multiplier": 0,
+        "suppress_threats": true
+      }
+    }
+  ],
+  "authorization_cases": [
+    {
+      "id": "not_community_even_calm",
+      "counterpart_id": "sindicato_marco_torto",
+      "negotiation_rank": 5,
+      "required_hostility_rank": 2,
+      "calm_protection_active": true,
+      "prepared_service_succeeded": true,
+      "prepared_service_rejection_reason": null,
+      "expected": {
+        "succeeded": false,
+        "community_authorization_granted": false,
+        "reason_key": "authorization.error.bribery_not_allowed",
+        "service_consulted": false
+      }
+    },
+    {
+      "id": "case_sensitive",
+      "counterpart_id": "Associacao_bairro",
+      "negotiation_rank": 5,
+      "required_hostility_rank": 2,
+      "calm_protection_active": false,
+      "prepared_service_succeeded": true,
+      "prepared_service_rejection_reason": null,
+      "expected": {
+        "succeeded": false,
+        "community_authorization_granted": false,
+        "reason_key": "authorization.error.bribery_not_allowed",
+        "service_consulted": false
+      }
+    },
+    {
+      "id": "skill_below_calm",
+      "counterpart_id": "associacao_bairro",
+      "negotiation_rank": 1,
+      "required_hostility_rank": 2,
+      "calm_protection_active": true,
+      "prepared_service_succeeded": true,
+      "prepared_service_rejection_reason": null,
+      "expected": {
+        "succeeded": false,
+        "community_authorization_granted": false,
+        "reason_key": "authorization.error.negotiation_skill_insufficient",
+        "service_consulted": false
+      }
+    },
+    {
+      "id": "skill_below_ordinary",
+      "counterpart_id": "associacao_bairro",
+      "negotiation_rank": 1,
+      "required_hostility_rank": 2,
+      "calm_protection_active": false,
+      "prepared_service_succeeded": true,
+      "prepared_service_rejection_reason": null,
+      "expected": {
+        "succeeded": false,
+        "community_authorization_granted": false,
+        "reason_key": "authorization.error.negotiation_skill_insufficient",
+        "service_consulted": false
+      }
+    },
+    {
+      "id": "exact_skill_calm",
+      "counterpart_id": "associacao_bairro",
+      "negotiation_rank": 2,
+      "required_hostility_rank": 2,
+      "calm_protection_active": true,
+      "prepared_service_succeeded": false,
+      "prepared_service_rejection_reason": "ledger.error.insufficient_funds",
+      "expected": {
+        "succeeded": true,
+        "community_authorization_granted": true,
+        "reason_key": "calm.zero_fee",
+        "service_consulted": false
+      }
+    },
+    {
+      "id": "exact_skill_success",
+      "counterpart_id": "associacao_bairro",
+      "negotiation_rank": 2,
+      "required_hostility_rank": 2,
+      "calm_protection_active": false,
+      "prepared_service_succeeded": true,
+      "prepared_service_rejection_reason": null,
+      "expected": {
+        "succeeded": true,
+        "community_authorization_granted": true,
+        "reason_key": "authorization.community_granted",
+        "service_consulted": true
+      }
+    },
+    {
+      "id": "higher_skill_success",
+      "counterpart_id": "associacao_bairro",
+      "negotiation_rank": 5,
+      "required_hostility_rank": 2,
+      "calm_protection_active": false,
+      "prepared_service_succeeded": true,
+      "prepared_service_rejection_reason": null,
+      "expected": {
+        "succeeded": true,
+        "community_authorization_granted": true,
+        "reason_key": "authorization.community_granted",
+        "service_consulted": true
+      }
+    },
+    {
+      "id": "ordinary_service_failure",
+      "counterpart_id": "associacao_bairro",
+      "negotiation_rank": 2,
+      "required_hostility_rank": 2,
+      "calm_protection_active": false,
+      "prepared_service_succeeded": false,
+      "prepared_service_rejection_reason": "shop.error.example",
+      "expected": {
+        "succeeded": false,
+        "community_authorization_granted": false,
+        "reason_key": "shop.error.example",
+        "service_consulted": true
+      }
+    },
+    {
+      "id": "ordinary_missing_failure_reason",
+      "counterpart_id": "associacao_bairro",
+      "negotiation_rank": 2,
+      "required_hostility_rank": 2,
+      "calm_protection_active": false,
+      "prepared_service_succeeded": false,
+      "prepared_service_rejection_reason": null,
+      "expected": {
+        "succeeded": false,
+        "community_authorization_granted": false,
+        "reason_key": "ledger.error.insufficient_funds",
+        "service_consulted": true
+      }
+    }
+  ],
+  "authorization_scope": "prepared service result only; no purchase, negotiation rank award, territory change or actual authorization"
+}

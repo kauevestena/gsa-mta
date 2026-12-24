@@ -22,6 +22,7 @@
     <script src="core/original_dgnss_rover_gates.lua" type="server" />
     <script src="core/original_ppk_preflight.lua" type="server" />
     <script src="core/original_ppk_control_gate.lua" type="server" />
+    <script src="core/original_f16_countermeasures.lua" type="server" />
     <script src="core/progression.lua" type="server" />
     <script src="core/story_images.lua" type="server" />
     <script src="core/story_survey.lua" type="server" />
@@ -154,6 +155,7 @@
     <script src="server/survey_geopedia.lua" type="server" />
     <script src="server/differential_geopedia.lua" type="server" />
     <script src="server/faction_identity_reference.lua" type="server" />
+    <script src="server/f16_countermeasure_reference.lua" type="server" />
     <script src="server/landmark_drill.lua" type="server" />
     <script src="server/landmark_walk.lua" type="server" />
     <script src="server/gimbalina_practice.lua" type="server" />

@@ -1,0 +1,408 @@
+{
+  "version": "0.1.0",
+  "id": "original.zupt_sequence",
+  "scope": "original_reference_not_mission_gate",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "detector": "src/Gsa.Core/Sensors/Fusion/DmiKalmanAndPpkTrajectory.cs",
+    "detector_blob": "a1588ced2bce8b69172292bd9436647ae5a01c56",
+    "imu": "src/Gsa.Core/Sensors/Fusion/ImuAndAttitudeEstimator.cs",
+    "imu_blob": "a327e9613f5d6d77c60d5238cca6cb792d0cf718",
+    "tests": "tests/Gsa.Core.Tests/M5KombiDmiKalmanPpkAndLidarOctreeTests.cs",
+    "tests_blob": "dd9f0443adc6ef49dcbfeccdeda3e886adadeb14"
+  },
+  "constants": {
+    "gravity_m_s2": 9.80665,
+    "duration_s": 2,
+    "duration_tolerance_s": 1e-9,
+    "speed_limit_m_s": 0.05,
+    "gyro_limit_rad_s": 0.01,
+    "force_delta_limit_m_s2": 0.1,
+    "velocity_sigma_m_s": 0.01
+  },
+  "scenarios": [
+    {
+      "id": "39_then_40_then_41",
+      "steps": [
+        {
+          "count": 39,
+          "dt_s": 0.05,
+          "dmi_m_s": 0,
+          "gyro_rad_s": [
+            0,
+            0,
+            0
+          ],
+          "specific_force_m_s2": [
+            0,
+            0,
+            9.80665
+          ],
+          "expected": {
+            "triggered": false,
+            "duration_s": 1.95
+          }
+        },
+        {
+          "count": 1,
+          "dt_s": 0.05,
+          "dmi_m_s": 0,
+          "gyro_rad_s": [
+            0,
+            0,
+            0
+          ],
+          "specific_force_m_s2": [
+            0,
+            0,
+            9.80665
+          ],
+          "expected": {
+            "triggered": true,
+            "duration_s": 2
+          }
+        },
+        {
+          "count": 1,
+          "dt_s": 0.05,
+          "dmi_m_s": 0,
+          "gyro_rad_s": [
+            0,
+            0,
+            0
+          ],
+          "specific_force_m_s2": [
+            0,
+            0,
+            9.80665
+          ],
+          "expected": {
+            "triggered": true,
+            "duration_s": 2.05
+          }
+        }
+      ]
+    },
+    {
+      "id": "speed_positive_equal_rejected",
+      "steps": [
+        {
+          "count": 40,
+          "dt_s": 0.05,
+          "dmi_m_s": 0.05,
+          "gyro_rad_s": [
+            0,
+            0,
+            0
+          ],
+          "specific_force_m_s2": [
+            0,
+            0,
+            9.80665
+          ],
+          "expected": {
+            "triggered": false,
+            "duration_s": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "speed_negative_equal_rejected",
+      "steps": [
+        {
+          "count": 40,
+          "dt_s": 0.05,
+          "dmi_m_s": -0.05,
+          "gyro_rad_s": [
+            0,
+            0,
+            0
+          ],
+          "specific_force_m_s2": [
+            0,
+            0,
+            9.80665
+          ],
+          "expected": {
+            "triggered": false,
+            "duration_s": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "signed_speed_below_limit",
+      "steps": [
+        {
+          "count": 40,
+          "dt_s": 0.05,
+          "dmi_m_s": -0.049,
+          "gyro_rad_s": [
+            0,
+            0,
+            0
+          ],
+          "specific_force_m_s2": [
+            0,
+            0,
+            9.80665
+          ],
+          "expected": {
+            "triggered": true,
+            "duration_s": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "gyro_equal_rejected",
+      "steps": [
+        {
+          "count": 40,
+          "dt_s": 0.05,
+          "dmi_m_s": 0,
+          "gyro_rad_s": [
+            0.01,
+            0,
+            0
+          ],
+          "specific_force_m_s2": [
+            0,
+            0,
+            9.80665
+          ],
+          "expected": {
+            "triggered": false,
+            "duration_s": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "gyro_vector_norm_not_component",
+      "steps": [
+        {
+          "count": 40,
+          "dt_s": 0.05,
+          "dmi_m_s": 0,
+          "gyro_rad_s": [
+            0.008,
+            0.008,
+            0
+          ],
+          "specific_force_m_s2": [
+            0,
+            0,
+            9.80665
+          ],
+          "expected": {
+            "triggered": false,
+            "duration_s": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "force_difference_below",
+      "steps": [
+        {
+          "count": 40,
+          "dt_s": 0.05,
+          "dmi_m_s": 0,
+          "gyro_rad_s": [
+            0,
+            0,
+            0
+          ],
+          "specific_force_m_s2": [
+            0,
+            0,
+            9.90565
+          ],
+          "expected": {
+            "triggered": true,
+            "duration_s": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "force_difference_above",
+      "steps": [
+        {
+          "count": 40,
+          "dt_s": 0.05,
+          "dmi_m_s": 0,
+          "gyro_rad_s": [
+            0,
+            0,
+            0
+          ],
+          "specific_force_m_s2": [
+            0,
+            0,
+            9.90765
+          ],
+          "expected": {
+            "triggered": false,
+            "duration_s": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "interruption_restarts_full_duration",
+      "steps": [
+        {
+          "count": 39,
+          "dt_s": 0.05,
+          "dmi_m_s": 0,
+          "gyro_rad_s": [
+            0,
+            0,
+            0
+          ],
+          "specific_force_m_s2": [
+            0,
+            0,
+            9.80665
+          ],
+          "expected": {
+            "triggered": false,
+            "duration_s": 1.95
+          }
+        },
+        {
+          "count": 1,
+          "dt_s": 0.05,
+          "dmi_m_s": 0.051,
+          "gyro_rad_s": [
+            0,
+            0,
+            0
+          ],
+          "specific_force_m_s2": [
+            0,
+            0,
+            9.80665
+          ],
+          "expected": {
+            "triggered": false,
+            "duration_s": 0
+          }
+        },
+        {
+          "count": 39,
+          "dt_s": 0.05,
+          "dmi_m_s": 0,
+          "gyro_rad_s": [
+            0,
+            0,
+            0
+          ],
+          "specific_force_m_s2": [
+            0,
+            0,
+            9.80665
+          ],
+          "expected": {
+            "triggered": false,
+            "duration_s": 1.95
+          }
+        },
+        {
+          "count": 1,
+          "dt_s": 0.05,
+          "dmi_m_s": 0,
+          "gyro_rad_s": [
+            0,
+            0,
+            0
+          ],
+          "specific_force_m_s2": [
+            0,
+            0,
+            9.80665
+          ],
+          "expected": {
+            "triggered": true,
+            "duration_s": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "wheel_lock_is_not_by_itself_stationary",
+      "steps": [
+        {
+          "count": 40,
+          "dt_s": 0.05,
+          "dmi_m_s": 0,
+          "gyro_rad_s": [
+            0.02,
+            0,
+            0
+          ],
+          "specific_force_m_s2": [
+            0,
+            0,
+            9.80665
+          ],
+          "expected": {
+            "triggered": false,
+            "duration_s": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "low_force_rejected",
+      "steps": [
+        {
+          "count": 40,
+          "dt_s": 0.05,
+          "dmi_m_s": 0,
+          "gyro_rad_s": [
+            0,
+            0,
+            0
+          ],
+          "specific_force_m_s2": [
+            0,
+            0,
+            9.70565
+          ],
+          "expected": {
+            "triggered": false,
+            "duration_s": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "duration_not_sample_count",
+      "steps": [
+        {
+          "count": 10,
+          "dt_s": 0.2,
+          "dmi_m_s": 0,
+          "gyro_rad_s": [
+            0,
+            0,
+            0
+          ],
+          "specific_force_m_s2": [
+            0,
+            0,
+            9.80665
+          ],
+          "expected": {
+            "triggered": true,
+            "duration_s": 2
+          }
+        }
+      ]
+    }
+  ]
+}

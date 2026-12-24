@@ -1,0 +1,302 @@
+{
+  "version": "0.1.0",
+  "scope": "original_core_dgnss_rental_and_base_log_reference",
+  "source": {
+    "revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "rental_path": "src/Gsa.Missions/Office/DgnssRentalService.cs",
+    "log_path": "src/Gsa.Core/Sensors/Gnss/DgnssBaseStationAndCorrection.cs",
+    "ledger_path": "src/Gsa.Missions/Economy/LedgerAndWallet.cs",
+    "test_path": "tests/Gsa.Missions.Tests/FleetShopAndProgressionTests.cs"
+  },
+  "constants": {
+    "base_price_coords": 20,
+    "calm_subsidy_balance_strictly_below_coords": 50,
+    "required_base_minimum_openness": 0.8
+  },
+  "prepared_mark": {
+    "mark_id": "mark_m1",
+    "contract_id": "prepared_contract",
+    "known_position_enu": [
+      500100,
+      7400100,
+      100
+    ],
+    "window_start_s": 0,
+    "window_end_s": 600
+  },
+  "rental_scope": "fresh_transaction_only_no_actual_ledger_write",
+  "rental_cases": [
+    {
+      "id": "healthy_commercial",
+      "calm": false,
+      "balance_coords": 100,
+      "apply_calm_subsidy": true,
+      "minimum_openness": 0.8,
+      "expected": {
+        "effective_fee_coords": 20,
+        "succeeded": true,
+        "reason_key": null,
+        "balance_after_reference": 80,
+        "base_spec_returned": true
+      }
+    },
+    {
+      "id": "exact_fee",
+      "calm": false,
+      "balance_coords": 20,
+      "apply_calm_subsidy": true,
+      "minimum_openness": 0.8,
+      "expected": {
+        "effective_fee_coords": 20,
+        "succeeded": true,
+        "reason_key": null,
+        "balance_after_reference": 0,
+        "base_spec_returned": true
+      }
+    },
+    {
+      "id": "short_commercial",
+      "calm": false,
+      "balance_coords": 19,
+      "apply_calm_subsidy": true,
+      "minimum_openness": 0.8,
+      "expected": {
+        "effective_fee_coords": 20,
+        "succeeded": false,
+        "reason_key": "ledger.error.insufficient_funds",
+        "balance_after_reference": 19,
+        "base_spec_returned": false
+      }
+    },
+    {
+      "id": "calm_zero",
+      "calm": true,
+      "balance_coords": 0,
+      "apply_calm_subsidy": true,
+      "minimum_openness": 0.8,
+      "expected": {
+        "effective_fee_coords": 0,
+        "succeeded": true,
+        "reason_key": null,
+        "balance_after_reference": 0,
+        "base_spec_returned": true
+      }
+    },
+    {
+      "id": "calm_49",
+      "calm": true,
+      "balance_coords": 49,
+      "apply_calm_subsidy": true,
+      "minimum_openness": 0.8,
+      "expected": {
+        "effective_fee_coords": 0,
+        "succeeded": true,
+        "reason_key": null,
+        "balance_after_reference": 49,
+        "base_spec_returned": true
+      }
+    },
+    {
+      "id": "calm_50",
+      "calm": true,
+      "balance_coords": 50,
+      "apply_calm_subsidy": true,
+      "minimum_openness": 0.8,
+      "expected": {
+        "effective_fee_coords": 20,
+        "succeeded": true,
+        "reason_key": null,
+        "balance_after_reference": 30,
+        "base_spec_returned": true
+      }
+    },
+    {
+      "id": "calm_disabled_short",
+      "calm": true,
+      "balance_coords": 10,
+      "apply_calm_subsidy": false,
+      "minimum_openness": 0.8,
+      "expected": {
+        "effective_fee_coords": 20,
+        "succeeded": false,
+        "reason_key": "ledger.error.insufficient_funds",
+        "balance_after_reference": 10,
+        "base_spec_returned": false
+      }
+    },
+    {
+      "id": "calm_disabled_enough",
+      "calm": true,
+      "balance_coords": 49,
+      "apply_calm_subsidy": false,
+      "minimum_openness": 0.8,
+      "expected": {
+        "effective_fee_coords": 20,
+        "succeeded": true,
+        "reason_key": null,
+        "balance_after_reference": 29,
+        "base_spec_returned": true
+      }
+    },
+    {
+      "id": "poor_mark_before_payment",
+      "calm": false,
+      "balance_coords": 1,
+      "apply_calm_subsidy": true,
+      "minimum_openness": 0.799,
+      "expected": {
+        "effective_fee_coords": 20,
+        "succeeded": false,
+        "reason_key": "gnss.dgnss.base_unavailable",
+        "balance_after_reference": 1,
+        "base_spec_returned": false
+      }
+    },
+    {
+      "id": "poor_mark_free_quote",
+      "calm": true,
+      "balance_coords": 0,
+      "apply_calm_subsidy": true,
+      "minimum_openness": 0.799,
+      "expected": {
+        "effective_fee_coords": 0,
+        "succeeded": false,
+        "reason_key": "gnss.dgnss.base_unavailable",
+        "balance_after_reference": 0,
+        "base_spec_returned": false
+      }
+    },
+    {
+      "id": "stricter_mark_rentable",
+      "calm": false,
+      "balance_coords": 100,
+      "apply_calm_subsidy": true,
+      "minimum_openness": 0.9,
+      "expected": {
+        "effective_fee_coords": 20,
+        "succeeded": true,
+        "reason_key": null,
+        "balance_after_reference": 80,
+        "base_spec_returned": true
+      }
+    }
+  ],
+  "sample_cases": [
+    {
+      "id": "at_start",
+      "timestamp_s": 0,
+      "base_openness": 0.8,
+      "mark_minimum_openness": 0.8,
+      "observation_available": true,
+      "measured_position_present": true,
+      "expected_recorded": true
+    },
+    {
+      "id": "at_end",
+      "timestamp_s": 600,
+      "base_openness": 0.8,
+      "mark_minimum_openness": 0.8,
+      "observation_available": true,
+      "measured_position_present": true,
+      "expected_recorded": true
+    },
+    {
+      "id": "before_window",
+      "timestamp_s": -0.001,
+      "base_openness": 0.9,
+      "mark_minimum_openness": 0.8,
+      "observation_available": true,
+      "measured_position_present": true,
+      "expected_recorded": false
+    },
+    {
+      "id": "after_window",
+      "timestamp_s": 600.001,
+      "base_openness": 0.9,
+      "mark_minimum_openness": 0.8,
+      "observation_available": true,
+      "measured_position_present": true,
+      "expected_recorded": false
+    },
+    {
+      "id": "below_core_floor",
+      "timestamp_s": 300,
+      "base_openness": 0.799,
+      "mark_minimum_openness": 0.75,
+      "observation_available": true,
+      "measured_position_present": true,
+      "expected_recorded": false
+    },
+    {
+      "id": "exact_core_floor",
+      "timestamp_s": 300,
+      "base_openness": 0.8,
+      "mark_minimum_openness": 0.75,
+      "observation_available": true,
+      "measured_position_present": true,
+      "expected_recorded": true
+    },
+    {
+      "id": "below_mark_minimum",
+      "timestamp_s": 300,
+      "base_openness": 0.849,
+      "mark_minimum_openness": 0.85,
+      "observation_available": true,
+      "measured_position_present": true,
+      "expected_recorded": false
+    },
+    {
+      "id": "at_mark_minimum",
+      "timestamp_s": 300,
+      "base_openness": 0.85,
+      "mark_minimum_openness": 0.85,
+      "observation_available": true,
+      "measured_position_present": true,
+      "expected_recorded": true
+    },
+    {
+      "id": "no_signal",
+      "timestamp_s": 300,
+      "base_openness": 0.9,
+      "mark_minimum_openness": 0.8,
+      "observation_available": false,
+      "measured_position_present": false,
+      "expected_recorded": false
+    },
+    {
+      "id": "no_position",
+      "timestamp_s": 300,
+      "base_openness": 0.9,
+      "mark_minimum_openness": 0.8,
+      "observation_available": true,
+      "measured_position_present": false,
+      "expected_recorded": false
+    },
+    {
+      "id": "unavailable_position",
+      "timestamp_s": 300,
+      "base_openness": 0.9,
+      "mark_minimum_openness": 0.8,
+      "observation_available": false,
+      "measured_position_present": true,
+      "expected_recorded": false
+    }
+  ],
+  "correction_example": {
+    "known_position_enu": [
+      500100,
+      7400100,
+      100
+    ],
+    "measured_position_enu": [
+      500100.6,
+      7400099.6,
+      100.2
+    ],
+    "expected_correction_enu": [
+      -0.6,
+      0.4,
+      -0.2
+    ]
+  }
+}

@@ -357,7 +357,8 @@ def main():
     run(args.lua, str(ROOT / "tests/optional_drainage_paid.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/university_offload_boundary.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/signs.lua"), str(resource))
-    run(args.lua, str(ROOT / "tests/lidar.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/lidar.lua"), str(resource),
+        str(ROOT / "tests/fixtures/original-l4-facade-fan.json"))
     run(args.lua, str(ROOT / "tests/fleet.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/navigation.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/platform.lua"), str(resource))

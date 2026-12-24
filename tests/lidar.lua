@@ -70,10 +70,65 @@ assert(#r60 == #whole and #r12 == #whole)
 for i = 1, #whole do
     assert(r60[i].id == whole[i].id and r12[i].id == whole[i].id)
     near(r60[i].time_s, whole[i].time_s, 1e-12)
+    near(r12[i].time_s, whole[i].time_s, 1e-12)
+    for axis=1,3 do
+        near(r60[i].direction_sensor[axis],whole[i].direction_sensor[axis],1e-12)
+        near(r12[i].direction_sensor[axis],whole[i].direction_sensor[axis],1e-12)
+    end
 end
 local multi = L.schedule('multichannel_l5', 0, 0.2)
 assert(#multi == 800 and multi[1].channel == 1 and multi[8].channel == 8)
 print('PASS lidar scheduler: 60 Hz, 12 Hz, 1 s chunk partitions and multichannel L5 schedule')
+
+-- D-14 exact original L4 directions in X forward, Y left, Z up.
+local fixture = arg[2] or (root .. '/../../tests/fixtures/original-l4-facade-fan.json')
+local file=assert(io.open(fixture,'rb'));local fan=GSA.codec.decode(file:read('*a'));file:close()
+assert(fan.decision=='D-14' and fan.source.profile_blob=='0acb59d7b0e45d95814efaa17e9dd5bcb339aa32')
+local profile=L.profiles.profiler_l4
+assert(profile.channels==1 and profile.lines_per_s==10 and profile.samples_per_line==100)
+near(profile.max_range_m,fan.profile.range_m);near(profile.range_sigma_m,fan.profile.range_sigma_m)
+local oneLine=L.schedule('profiler_l4',0,.1)
+assert(#oneLine==100 and #fan.prepared_rays==6)
+for i,ray in ipairs(oneLine) do
+    local az=((i-1)/99-.5)*math.pi
+    local expected={math.cos(-.15)*math.cos(az),math.cos(-.15)*math.sin(az),math.sin(-.15)}
+    for j=1,3 do near(ray.direction_sensor[j],expected[j],1e-12) end
+    near(ray.time_s,(i-1)*.001,1e-12)
+end
+for _,r in ipairs(fan.prepared_rays) do
+    for j=1,3 do near(oneLine[r.sample_index+1].direction_sensor[j],r.direction_lidar[j],1e-12) end
+end
+local g=fan.sample_ground
+local gv=oneLine[g.sample_index+1].direction_sensor
+near(g.sensor_height_m/-gv[3],g.expected_range_m,1e-10)
+near(g.sensor_height_m/-gv[3]*gv[1],g.expected_forward_m,1e-10)
+local f=fan.sample_facade
+local fv=oneLine[f.sample_index+1].direction_sensor
+near((f.facade_y_m-f.sensor_y_m)/fv[2],f.expected_range_m,1e-10)
+-- The leftmost ray sees the closer side façade; the wall behind is occluded.
+local wall={{kind='box',min={0,3.5,-1.5},max={10,4.5,4.5},material='concrete'},
+            {kind='box',min={0,8.5,-1.5},max={10,9.5,4.5},material='concrete'}}
+local function facadePass(speed)
+    local t={{time_s=0,position_enu_m={0,0,0},body_to_map_xyzw={0,0,0,1}},
+             {time_s=1,position_enu_m={speed,0,0},body_to_map_xyzw={0,0,0,1}}}
+    local raised=K.mount_params({0,0,2},{0,0,0},0,{0,0,0,1})
+    local rows=L.georeference(L.acquire('profiler_l4',t,raised,wall,L.schedule('profiler_l4',0,.5)),t,raised)
+    local first,last=math.huge,-math.huge
+    local count=0
+    for _,row in ipairs(rows) do
+        if row.valid then
+            assert(row.enu_m[2]<7.5)
+            near(row.enu_m[2],3.5,1e-8)
+            first=math.min(first,row.time_s);last=math.max(last,row.time_s);count=count+1
+        end
+    end
+    assert(count>0 and last>first)
+    return math.abs(speed*last-speed*first)/(last-first)/10
+end
+local slow,fast=facadePass(5),facadePass(15)
+near(slow,.5,1e-9);near(fast,1.5,1e-9)
+print('GSA_MTA_CANONICAL_L4_FACADE_FAN_PASS 100 6')
+
 
 -- Faster traverse reduces support-cell density proportionally; duplicate returns do not inflate QC.
 local patch = {
@@ -86,7 +141,13 @@ local function runPass(speed_mps)
         {time_s = 0, position_enu_m = {0, 0, 0}, body_to_map_xyzw = {0, 0, 0, 1}},
         {time_s = duration, position_enu_m = {6, 0, 0}, body_to_map_xyzw = {0, 0, 0, 1}}
     }
+    -- Synthetic downward training sweep retained to test ground-cell density.
+    -- Its original nadir geometry is intentionally NOT the production L4 fan.
     local rays = L.schedule('profiler_l4', 0, duration)
+    for i,ray in ipairs(rays) do
+        local theta = math.rad(-60) + ((i-1)%100)/99*math.rad(120)
+        ray.direction_sensor = {math.sin(theta),0,-math.cos(theta)}
+    end
     local ret = L.acquire('profiler_l4', tr, mount, patch, rays)
     return L.georeference(ret, tr, mount)
 end

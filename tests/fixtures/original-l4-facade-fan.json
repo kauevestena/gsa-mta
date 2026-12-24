@@ -1,0 +1,104 @@
+{
+  "version": "0.1.0",
+  "id": "original.l4_facade_fan",
+  "scope": "canonical_original_l4_geometry_no_mission_threshold_change",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "profile_blob": "0acb59d7b0e45d95814efaa17e9dd5bcb339aa32",
+    "original_m5_test_blob": "dd9f0443adc6ef49dcbfeccdeda3e886adadeb14"
+  },
+  "decision": "D-14",
+  "profile": {
+    "id": "lidar-bench",
+    "grade": 4,
+    "sensor_units": 1,
+    "channels_per_sensor": 1,
+    "lines_per_s": 10,
+    "samples_per_line": 100,
+    "range_m": 50,
+    "range_sigma_m": 0.02
+  },
+  "frame": "X forward, Y left, Z up",
+  "azimuth_start_rad": -1.5707963267948966,
+  "azimuth_end_rad": 1.5707963267948966,
+  "elevation_rad": -0.15,
+  "prepared_rays": [
+    {
+      "sample_index": 0,
+      "azimuth_rad": -1.5707963267948966,
+      "elevation_rad": -0.15,
+      "direction_lidar": [
+        6.054476678419262e-17,
+        -0.9887710779360422,
+        -0.14943813247359922
+      ]
+    },
+    {
+      "sample_index": 1,
+      "azimuth_rad": -1.5390630676677268,
+      "elevation_rad": -0.15,
+      "direction_lidar": [
+        0.031371663005567575,
+        -0.988273273605569,
+        -0.14943813247359922
+      ]
+    },
+    {
+      "sample_index": 49,
+      "azimuth_rad": -0.01586662956358474,
+      "elevation_rad": -0.15,
+      "direction_lidar": [
+        0.9886466190204574,
+        -0.015687806163437224,
+        -0.14943813247359922
+      ]
+    },
+    {
+      "sample_index": 50,
+      "azimuth_rad": 0.015866629563584915,
+      "elevation_rad": -0.15,
+      "direction_lidar": [
+        0.9886466190204574,
+        0.015687806163437398,
+        -0.14943813247359922
+      ]
+    },
+    {
+      "sample_index": 98,
+      "azimuth_rad": 1.539063067667727,
+      "elevation_rad": -0.15,
+      "direction_lidar": [
+        0.03137166300556736,
+        0.988273273605569,
+        -0.14943813247359922
+      ]
+    },
+    {
+      "sample_index": 99,
+      "azimuth_rad": 1.5707963267948966,
+      "elevation_rad": -0.15,
+      "direction_lidar": [
+        6.054476678419262e-17,
+        0.9887710779360422,
+        -0.14943813247359922
+      ]
+    }
+  ],
+  "sample_ground": {
+    "sensor_height_m": 2,
+    "sample_index": 49,
+    "expected_range_m": 13.38346489543647,
+    "expected_forward_m": 13.231517319652244
+  },
+  "sample_facade": {
+    "sensor_y_m": 0,
+    "facade_y_m": 4,
+    "sample_index": 99,
+    "expected_range_m": 4.045425770694656,
+    "expected_hit_relative_m": [
+      2.4492935982947064e-16,
+      4,
+      -0.6045408722331803
+    ]
+  }
+}

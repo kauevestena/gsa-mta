@@ -72,6 +72,7 @@ dofile(root..'/server/university_commission.lua')
 dofile(root..'/server/story.lua')
 GSA.drainage_commission={earned=function() return {coords=0} end,
     active_paid=function() return false end}
+dofile(root..'/core/original_fleet_quotes.lua')
 dofile(root..'/server/story_shop.lua')
 local University, Shop = GSA.university_commission, GSA.story_shop
 local function action(actor,verb,found,option,seed)

@@ -45,6 +45,7 @@ dofile(resource .. '/server/drainage.lua')
 dofile(resource .. '/server/optional_sidewalk.lua')
 dofile(resource .. '/server/university_commission.lua')
 GSA.drainage_commission={earned=function() return {coords=0} end}
+dofile(resource .. '/core/original_fleet_quotes.lua')
 dofile(resource .. '/server/story_shop.lua')
 local Story, P = GSA.story, GSA.progression
 local drainage_key = 'gsa.story.hist02.v1'

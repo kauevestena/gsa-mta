@@ -312,6 +312,17 @@ jobs:
       - run: ${{ matrix.lua }} tests/geopedia_book.lua resources/gsa tests/fixtures/geopedia-original-unlocks.json tests/fixtures/geopedia-original-index.json
       - run: ${{ matrix.lua }} tests/collectible_coordinates.lua resources/gsa tests/fixtures/original-collectible-coordinates.json
       - run: ${{ matrix.lua }} tests/original_fleet_quotes.lua resources/gsa tests/fixtures/original-fleet-quotes.json
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: f5846e2845a5277d8fefc5d5a30c8db74f73bc8b
+          path: shared-original-faction-identity
+          sparse-checkout: fixtures/original-faction-visual-identity
+          sparse-checkout-cone-mode: false
+      - run: >
+          ${{ matrix.lua }} tests/faction_identity_reference.lua resources/gsa
+          tests/fixtures/original-faction-visual-identity.json
+          shared-original-faction-identity/fixtures/original-faction-visual-identity/0.1.0/catalog.json
       - run: >-
           ${{ matrix.lua }} tests/projection_card_command.lua resources/gsa
           shared-lore/fixtures/projection-card-catalog/0.1.0/catalog.json

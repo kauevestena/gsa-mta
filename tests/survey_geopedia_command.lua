@@ -859,12 +859,13 @@ end
 
 assert(observed.heights == 4 and observed.engine == 8 and camera_calls == 4)
 for _, args in ipairs({{}, {'drift', 'es'}, {'unknown', 'en'}}) do
-    command(args[1], args[2], 5)
+    command(args[1], args[2], 6)
     contains(1, 'frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note|coverage-note|checks-note|territory-meter')
     contains(2, 'timing-note|mentors|radio-original|dmi-zupt|drift|navigation-map|dispatch-phone|lidar-occlusion|lidar-returns|lidar-preview|gnss-base|dgnss-sky [en|pt]')
     contains(3, 'rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note|navigation-start [en|pt]')
     contains(4, 'radio-geodesy-short|radio-multipath|radio-carrier [en|pt]')
     contains(5, 'field-dispatch|workshop-voices|test-track|port-foreman [en|pt]')
+    contains(6, '/gsafactionidentity [id] [en|pt]')
 end
 chat = {}
 handler(false,'gsageopedia','frame')
@@ -908,7 +909,7 @@ chat = {}
 handler(parked, 'gsageopedia', 'parkphoto', 'pt')
 assert(#chat == 0)
 handler(player, 'gsageopedia', 'parkphoto', 'pt', 'accept')
-assert(#chat == 5 and chat[4]:find('parkphoto', 1, true))
+assert(#chat == 6 and chat[4]:find('parkphoto', 1, true) and chat[6]:find('/gsafactionidentity', 1, true))
 local sepia_file = assert(io.open(assert(arg[6]), 'rb'))
 local sepia = GSA.codec.decode(sepia_file:read('*a'))
 sepia_file:close()
@@ -937,7 +938,7 @@ chat = {}
 handler(parked, 'gsageopedia', 'sepia', 'pt')
 assert(#chat == 0)
 handler(player, 'gsageopedia', 'sepia', 'pt', 'apply')
-assert(#chat == 5 and chat[4]:find('sepia', 1, true))
+assert(#chat == 6 and chat[4]:find('sepia', 1, true) and chat[6]:find('/gsafactionidentity', 1, true))
 print('GSA_MTA_SHARED_DAGUERREOTYPE_REFERENCE_PASS 2')
 print('GSA_MTA_SHARED_PARK_PHOTO_REFERENCE_PASS 2')
 print('GSA_MTA_GEOPEDIA_HISTORICAL_MARKS_PASS 2')

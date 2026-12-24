@@ -1,0 +1,270 @@
+{
+  "version": "0.1.0",
+  "scope": "original_core_postprocessed_dgnss_rover_gate_reference",
+  "source": {
+    "revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "core_path": "src/Gsa.Core/Sensors/Gnss/DgnssBaseStationAndCorrection.cs",
+    "tests_path": "tests/Gsa.Core.Tests/DgnssCorrectionTests.cs"
+  },
+  "constants": {
+    "default_max_baseline_m": 10000,
+    "spatial_decorrelation_m_per_km": 0.02,
+    "default_max_staleness_s": 2
+  },
+  "prepared_mark": {
+    "known_enu": [
+      500100,
+      7400100,
+      100
+    ],
+    "window_start_s": 0,
+    "window_end_s": 120,
+    "mark_id": "mark_pracamatriz"
+  },
+  "base_interpolation_available_scope": "explicit_prepared_input_not_an_interpolation_algorithm",
+  "cases": [
+    {
+      "id": "coincident_horizontal",
+      "rover_available": true,
+      "rover_position_present": true,
+      "timestamp_s": 0,
+      "measured_offset_from_known_base_enu": [
+        0,
+        0,
+        12000
+      ],
+      "base_interpolation_available": true,
+      "expected": {
+        "baseline_m": 0,
+        "residual_sigma_m": 0,
+        "differential_applied": true,
+        "fallback_reason_key": null,
+        "original_observation_retained": false
+      }
+    },
+    {
+      "id": "five_km_3_4",
+      "rover_available": true,
+      "rover_position_present": true,
+      "timestamp_s": 60,
+      "measured_offset_from_known_base_enu": [
+        3000,
+        4000,
+        600
+      ],
+      "base_interpolation_available": true,
+      "expected": {
+        "baseline_m": 5000,
+        "residual_sigma_m": 0.1,
+        "differential_applied": true,
+        "fallback_reason_key": null,
+        "original_observation_retained": false
+      }
+    },
+    {
+      "id": "exact_10_km",
+      "rover_available": true,
+      "rover_position_present": true,
+      "timestamp_s": 120,
+      "measured_offset_from_known_base_enu": [
+        10000,
+        0,
+        1000
+      ],
+      "base_interpolation_available": true,
+      "expected": {
+        "baseline_m": 10000,
+        "residual_sigma_m": 0.2,
+        "differential_applied": true,
+        "fallback_reason_key": null,
+        "original_observation_retained": false
+      }
+    },
+    {
+      "id": "just_over_10_km",
+      "rover_available": true,
+      "rover_position_present": true,
+      "timestamp_s": 60,
+      "measured_offset_from_known_base_enu": [
+        10000.001,
+        0,
+        0
+      ],
+      "base_interpolation_available": true,
+      "expected": {
+        "baseline_m": 10000.001,
+        "residual_sigma_m": 0.20000002,
+        "differential_applied": false,
+        "fallback_reason_key": "gnss.dgnss.excessive_baseline_decorrelation",
+        "original_observation_retained": true
+      }
+    },
+    {
+      "id": "15_km",
+      "rover_available": true,
+      "rover_position_present": true,
+      "timestamp_s": 60,
+      "measured_offset_from_known_base_enu": [
+        9000,
+        12000,
+        0
+      ],
+      "base_interpolation_available": true,
+      "expected": {
+        "baseline_m": 15000,
+        "residual_sigma_m": 0.3,
+        "differential_applied": false,
+        "fallback_reason_key": "gnss.dgnss.excessive_baseline_decorrelation",
+        "original_observation_retained": true
+      }
+    },
+    {
+      "id": "outside_before",
+      "rover_available": true,
+      "rover_position_present": true,
+      "timestamp_s": -0.001,
+      "measured_offset_from_known_base_enu": [
+        3000,
+        4000,
+        0
+      ],
+      "base_interpolation_available": true,
+      "expected": {
+        "baseline_m": 5000,
+        "residual_sigma_m": 0.1,
+        "differential_applied": false,
+        "fallback_reason_key": "gnss.dgnss.outside_operating_window",
+        "original_observation_retained": true
+      }
+    },
+    {
+      "id": "outside_after_precedes_missing",
+      "rover_available": true,
+      "rover_position_present": true,
+      "timestamp_s": 120.001,
+      "measured_offset_from_known_base_enu": [
+        15000,
+        0,
+        0
+      ],
+      "base_interpolation_available": false,
+      "expected": {
+        "baseline_m": 15000,
+        "residual_sigma_m": 0.3,
+        "differential_applied": false,
+        "fallback_reason_key": "gnss.dgnss.outside_operating_window",
+        "original_observation_retained": true
+      }
+    },
+    {
+      "id": "missing_base_precedes_range",
+      "rover_available": true,
+      "rover_position_present": true,
+      "timestamp_s": 60,
+      "measured_offset_from_known_base_enu": [
+        15000,
+        0,
+        0
+      ],
+      "base_interpolation_available": false,
+      "expected": {
+        "baseline_m": 15000,
+        "residual_sigma_m": 0.3,
+        "differential_applied": false,
+        "fallback_reason_key": "gnss.dgnss.base_unavailable",
+        "original_observation_retained": true
+      }
+    },
+    {
+      "id": "missing_base",
+      "rover_available": true,
+      "rover_position_present": true,
+      "timestamp_s": 60,
+      "measured_offset_from_known_base_enu": [
+        3000,
+        4000,
+        0
+      ],
+      "base_interpolation_available": false,
+      "expected": {
+        "baseline_m": 5000,
+        "residual_sigma_m": 0.1,
+        "differential_applied": false,
+        "fallback_reason_key": "gnss.dgnss.base_unavailable",
+        "original_observation_retained": true
+      }
+    },
+    {
+      "id": "unavailable_rover",
+      "rover_available": false,
+      "rover_position_present": true,
+      "timestamp_s": 150,
+      "measured_offset_from_known_base_enu": [
+        15000,
+        0,
+        0
+      ],
+      "base_interpolation_available": false,
+      "expected": {
+        "baseline_m": 0,
+        "residual_sigma_m": 0,
+        "differential_applied": false,
+        "fallback_reason_key": "gnss.dgnss.rover_unavailable",
+        "original_observation_retained": true
+      }
+    },
+    {
+      "id": "unmeasured_rover",
+      "rover_available": true,
+      "rover_position_present": false,
+      "timestamp_s": 60,
+      "measured_offset_from_known_base_enu": null,
+      "base_interpolation_available": true,
+      "expected": {
+        "baseline_m": 0,
+        "residual_sigma_m": 0,
+        "differential_applied": false,
+        "fallback_reason_key": "gnss.dgnss.rover_unavailable",
+        "original_observation_retained": true
+      }
+    },
+    {
+      "id": "no_signal_no_position",
+      "rover_available": false,
+      "rover_position_present": false,
+      "timestamp_s": 60,
+      "measured_offset_from_known_base_enu": null,
+      "base_interpolation_available": false,
+      "expected": {
+        "baseline_m": 0,
+        "residual_sigma_m": 0,
+        "differential_applied": false,
+        "fallback_reason_key": "gnss.dgnss.rover_unavailable",
+        "original_observation_retained": true
+      }
+    }
+  ],
+  "zero_horizontal_correction": {
+    "measured_rover_enu": [
+      500100,
+      7400100,
+      110
+    ],
+    "base_correction_enu": [
+      -0.6,
+      0.4,
+      -0.2
+    ],
+    "expected_corrected_enu": [
+      500099.4,
+      7400100.4,
+      109.8
+    ],
+    "residual_sigma_m": 0
+  },
+  "mark_identity_mismatch": {
+    "spec_mark_id": "mark_pracamatriz",
+    "log_mark_id": "mark_other",
+    "expected": "ArgumentException_before_rover_availability"
+  }
+}

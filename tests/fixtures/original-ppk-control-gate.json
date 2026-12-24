@@ -1,0 +1,497 @@
+{
+  "version": "0.1.0",
+  "scope": "original_core_ppk_control_gate_reference_before_filter_update",
+  "source": {
+    "revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "core_path": "src/Gsa.Core/Sensors/Fusion/DmiKalmanAndPpkTrajectory.cs",
+    "test_path": "tests/Gsa.Core.Tests/M5KombiDmiKalmanPpkAndLidarOctreeTests.cs"
+  },
+  "constants": {
+    "axis_standardized_residual_limit": 3,
+    "mahalanobis_distance_limit": 3.76
+  },
+  "prepared_covariance_scope": "symmetric positive definite prior position covariance; add isotropic declared sigma squared to its diagonal; no Kalman update",
+  "cases": [
+    {
+      "id": "clean",
+      "point_id": "CTRL_A",
+      "residual_enu_m": [
+        1,
+        1,
+        1
+      ],
+      "prior_position_covariance_m2": [
+        [
+          0.75,
+          0,
+          0
+        ],
+        [
+          0,
+          0.75,
+          0
+        ],
+        [
+          0,
+          0,
+          0.75
+        ]
+      ],
+      "declared_sigma_m": 0.5,
+      "is_checkpoint": false,
+      "reserved_ids": [],
+      "expected": {
+        "applied": true,
+        "rejected_as_cq_checkpoint": false,
+        "flagged_as_outlier": false,
+        "mahalanobis_distance": 1.7320508075688772,
+        "reason_key": "CONTROL_APPLIED"
+      }
+    },
+    {
+      "id": "axis_exact",
+      "point_id": "CTRL_A",
+      "residual_enu_m": [
+        3,
+        0,
+        0
+      ],
+      "prior_position_covariance_m2": [
+        [
+          0.75,
+          0,
+          0
+        ],
+        [
+          0,
+          0.75,
+          0
+        ],
+        [
+          0,
+          0,
+          0.75
+        ]
+      ],
+      "declared_sigma_m": 0.5,
+      "is_checkpoint": false,
+      "reserved_ids": [],
+      "expected": {
+        "applied": true,
+        "rejected_as_cq_checkpoint": false,
+        "flagged_as_outlier": false,
+        "mahalanobis_distance": 3,
+        "reason_key": "CONTROL_APPLIED"
+      }
+    },
+    {
+      "id": "axis_over",
+      "point_id": "CTRL_A",
+      "residual_enu_m": [
+        3.001,
+        0,
+        0
+      ],
+      "prior_position_covariance_m2": [
+        [
+          0.75,
+          0,
+          0
+        ],
+        [
+          0,
+          0.75,
+          0
+        ],
+        [
+          0,
+          0,
+          0.75
+        ]
+      ],
+      "declared_sigma_m": 0.5,
+      "is_checkpoint": false,
+      "reserved_ids": [],
+      "expected": {
+        "applied": false,
+        "rejected_as_cq_checkpoint": false,
+        "flagged_as_outlier": true,
+        "mahalanobis_distance": 3.001,
+        "reason_key": "CONTROL_OUTLIER_3SIGMA"
+      }
+    },
+    {
+      "id": "joint_below",
+      "point_id": "CTRL_A",
+      "residual_enu_m": [
+        2.16,
+        2.16,
+        2.16
+      ],
+      "prior_position_covariance_m2": [
+        [
+          0.75,
+          0,
+          0
+        ],
+        [
+          0,
+          0.75,
+          0
+        ],
+        [
+          0,
+          0,
+          0.75
+        ]
+      ],
+      "declared_sigma_m": 0.5,
+      "is_checkpoint": false,
+      "reserved_ids": [],
+      "expected": {
+        "applied": true,
+        "rejected_as_cq_checkpoint": false,
+        "flagged_as_outlier": false,
+        "mahalanobis_distance": 3.741229744348775,
+        "reason_key": "CONTROL_APPLIED"
+      }
+    },
+    {
+      "id": "joint_over",
+      "point_id": "CTRL_A",
+      "residual_enu_m": [
+        2.18,
+        2.18,
+        2.18
+      ],
+      "prior_position_covariance_m2": [
+        [
+          0.75,
+          0,
+          0
+        ],
+        [
+          0,
+          0.75,
+          0
+        ],
+        [
+          0,
+          0,
+          0.75
+        ]
+      ],
+      "declared_sigma_m": 0.5,
+      "is_checkpoint": false,
+      "reserved_ids": [],
+      "expected": {
+        "applied": false,
+        "rejected_as_cq_checkpoint": false,
+        "flagged_as_outlier": true,
+        "mahalanobis_distance": 3.7758707605001525,
+        "reason_key": "CONTROL_OUTLIER_3SIGMA"
+      }
+    },
+    {
+      "id": "positive_correlation_disagreement",
+      "point_id": "CTRL_A",
+      "residual_enu_m": [
+        2,
+        -2,
+        0
+      ],
+      "prior_position_covariance_m2": [
+        [
+          0.96,
+          0.8,
+          0
+        ],
+        [
+          0.8,
+          0.96,
+          0
+        ],
+        [
+          0,
+          0,
+          0.96
+        ]
+      ],
+      "declared_sigma_m": 0.2,
+      "is_checkpoint": false,
+      "reserved_ids": [],
+      "expected": {
+        "applied": false,
+        "rejected_as_cq_checkpoint": false,
+        "flagged_as_outlier": true,
+        "mahalanobis_distance": 6.324555320336759,
+        "reason_key": "CONTROL_OUTLIER_3SIGMA"
+      }
+    },
+    {
+      "id": "positive_correlation_agreement",
+      "point_id": "CTRL_A",
+      "residual_enu_m": [
+        2,
+        2,
+        0
+      ],
+      "prior_position_covariance_m2": [
+        [
+          0.96,
+          0.8,
+          0
+        ],
+        [
+          0.8,
+          0.96,
+          0
+        ],
+        [
+          0,
+          0,
+          0.96
+        ]
+      ],
+      "declared_sigma_m": 0.2,
+      "is_checkpoint": false,
+      "reserved_ids": [],
+      "expected": {
+        "applied": true,
+        "rejected_as_cq_checkpoint": false,
+        "flagged_as_outlier": false,
+        "mahalanobis_distance": 2.1081851067789197,
+        "reason_key": "CONTROL_APPLIED"
+      }
+    },
+    {
+      "id": "larger_declared_sigma",
+      "point_id": "CTRL_A",
+      "residual_enu_m": [
+        4,
+        0,
+        0
+      ],
+      "prior_position_covariance_m2": [
+        [
+          0.75,
+          0,
+          0
+        ],
+        [
+          0,
+          0.75,
+          0
+        ],
+        [
+          0,
+          0,
+          0.75
+        ]
+      ],
+      "declared_sigma_m": 1.5,
+      "is_checkpoint": false,
+      "reserved_ids": [],
+      "expected": {
+        "applied": true,
+        "rejected_as_cq_checkpoint": false,
+        "flagged_as_outlier": false,
+        "mahalanobis_distance": 2.3094010767585034,
+        "reason_key": "CONTROL_APPLIED"
+      }
+    },
+    {
+      "id": "smaller_declared_sigma",
+      "point_id": "CTRL_A",
+      "residual_enu_m": [
+        4,
+        0,
+        0
+      ],
+      "prior_position_covariance_m2": [
+        [
+          0.75,
+          0,
+          0
+        ],
+        [
+          0,
+          0.75,
+          0
+        ],
+        [
+          0,
+          0,
+          0.75
+        ]
+      ],
+      "declared_sigma_m": 0.5,
+      "is_checkpoint": false,
+      "reserved_ids": [],
+      "expected": {
+        "applied": false,
+        "rejected_as_cq_checkpoint": false,
+        "flagged_as_outlier": true,
+        "mahalanobis_distance": 4,
+        "reason_key": "CONTROL_OUTLIER_3SIGMA"
+      }
+    },
+    {
+      "id": "checkpoint_flag",
+      "point_id": "CQ_A",
+      "residual_enu_m": [
+        1,
+        1,
+        1
+      ],
+      "prior_position_covariance_m2": [
+        [
+          0.75,
+          0,
+          0
+        ],
+        [
+          0,
+          0.75,
+          0
+        ],
+        [
+          0,
+          0,
+          0.75
+        ]
+      ],
+      "declared_sigma_m": 0.5,
+      "is_checkpoint": true,
+      "reserved_ids": [],
+      "expected": {
+        "applied": false,
+        "rejected_as_cq_checkpoint": true,
+        "flagged_as_outlier": false,
+        "mahalanobis_distance": 0,
+        "reason_key": "CQ_CHECKPOINT_FORBIDDEN_IN_ESTIMATION"
+      }
+    },
+    {
+      "id": "reserved_identifier",
+      "point_id": "CQ_B",
+      "residual_enu_m": [
+        1,
+        1,
+        1
+      ],
+      "prior_position_covariance_m2": [
+        [
+          0.75,
+          0,
+          0
+        ],
+        [
+          0,
+          0.75,
+          0
+        ],
+        [
+          0,
+          0,
+          0.75
+        ]
+      ],
+      "declared_sigma_m": 0.5,
+      "is_checkpoint": false,
+      "reserved_ids": [
+        "CQ_B"
+      ],
+      "expected": {
+        "applied": false,
+        "rejected_as_cq_checkpoint": true,
+        "flagged_as_outlier": false,
+        "mahalanobis_distance": 0,
+        "reason_key": "CQ_CHECKPOINT_FORBIDDEN_IN_ESTIMATION"
+      }
+    },
+    {
+      "id": "reserved_before_sigma_validation",
+      "point_id": "CQ_C",
+      "residual_enu_m": [
+        1,
+        1,
+        1
+      ],
+      "prior_position_covariance_m2": [
+        [
+          0.75,
+          0,
+          0
+        ],
+        [
+          0,
+          0.75,
+          0
+        ],
+        [
+          0,
+          0,
+          0.75
+        ]
+      ],
+      "declared_sigma_m": -1,
+      "is_checkpoint": false,
+      "reserved_ids": [
+        "CQ_C"
+      ],
+      "expected": {
+        "applied": false,
+        "rejected_as_cq_checkpoint": true,
+        "flagged_as_outlier": false,
+        "mahalanobis_distance": 0,
+        "reason_key": "CQ_CHECKPOINT_FORBIDDEN_IN_ESTIMATION"
+      }
+    },
+    {
+      "id": "unrelated_reserved",
+      "point_id": "CTRL_A",
+      "residual_enu_m": [
+        0,
+        0,
+        0
+      ],
+      "prior_position_covariance_m2": [
+        [
+          0.75,
+          0,
+          0
+        ],
+        [
+          0,
+          0.75,
+          0
+        ],
+        [
+          0,
+          0,
+          0.75
+        ]
+      ],
+      "declared_sigma_m": 0.5,
+      "is_checkpoint": false,
+      "reserved_ids": [
+        "CQ_B"
+      ],
+      "expected": {
+        "applied": true,
+        "rejected_as_cq_checkpoint": false,
+        "flagged_as_outlier": false,
+        "mahalanobis_distance": 0,
+        "reason_key": "CONTROL_APPLIED"
+      }
+    }
+  ],
+  "invalid_non_reserved_sigma": {
+    "point_id": "CTRL_BAD",
+    "is_checkpoint": false,
+    "reserved_ids": [],
+    "declared_sigma_m": 0,
+    "expected": "ArgumentOutOfRangeException_before_filter_update"
+  }
+}

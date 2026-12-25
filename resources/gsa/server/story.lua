@@ -434,11 +434,8 @@ addCommandHandler('gsastorydeliver', function(player)
     if not survey then tell(player, reason); return end
     local protected = protectedPhotos(player, survey)
     if not protected then return end
-    if #protected.exposures < #survey.exposures then
-        tell(player, string.format('%d field photos still pending offload.', #survey.exposures-#protected.exposures))
-        showUploadPoint(player, survey)
-        return
-    end
+    -- Like the original Office, evaluate the protected selection even when
+    -- an unused field buffer remains. Pending photos never enter QC.
     local result = Custody.review(survey, survey.protection, digest)
     if not result then
         tell(player, 'Protected photos could not be verified. Your field photos are kept.')
@@ -456,10 +453,20 @@ addCommandHandler('gsastorydeliver', function(player)
         tell(player, 'Delivery save failed. Your survey is kept. Retry delivery.')
     elseif qc and qc.reason == 'missing_features' then
         tell(player, 'Missing facades: ' .. table.concat(qc.missing, ', ') .. '.')
-        adviseFacade(player, survey, report)
+        if result.pending_count > 0 then
+            tell(player, string.format('%d field photos still pending offload.', result.pending_count))
+            showUploadPoint(player, survey)
+        else
+            adviseFacade(player, survey, report)
+        end
     elseif qc then
         tell(player, delivery_messages[qc.reason] or 'Image bundle failed quality checks.')
-        if qc.reason == 'coverage_limit' then adviseFacade(player, survey, report) end
+        if result.pending_count > 0 then
+            tell(player, string.format('%d field photos still pending offload.', result.pending_count))
+            showUploadPoint(player, survey)
+        elseif qc.reason == 'coverage_limit' then
+            adviseFacade(player, survey, report)
+        end
     else
         tell(player, messages[outcome] or 'HIST-01 could not be delivered.')
     end

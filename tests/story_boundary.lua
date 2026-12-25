@@ -957,8 +957,10 @@ local pending=GSA.codec.decode(returning.account[survey_key])
 assert(pending.redacted_through==21 and #pending.exposures==22)
 local protected=GSA.story_photo_custody.open(pending,pending.protection,function(bytes) return hash('sha256',bytes) end)
 assert(#protected.exposures==21)
-facadeNoFailureVoice(returning)
+facadeRejected(returning)
+assert(chat[#chat-2].message:find('Missing facades: facade_20',1,true))
 assert(chat[#chat-1].message:find('1 field photos still pending offload',1,true))
+assert(chat[#chat].message:find('Upload point',1,true))
 commands.gsastoryredact(returning)
 assert(GSA.codec.decode(returning.account[survey_key]).redacted_through==21)
 facadeOffload(returning)
@@ -1097,6 +1099,37 @@ commands.gsastorydeliver(legacy); assert(chat[#chat].message:find('could not be 
 assert(legacy.account[survey_key]==bad and P.restore(legacy.account[key]).state=='active')
 commands.gsastoryreset(legacy,'gsastoryreset','confirm')
 assert(GSA.codec.decode(legacy.account[survey_key]).protection==nil)
+-- The source Office can settle a valid selected protected batch even
+-- when the player has captured extra, unprotected photographs. In the
+-- original, only protected selected samples enter its processing recipe.
+do
+local selected={account={},x=0,y=0,z=0}
+assert(Story.start(selected)=='started')
+commands.gsastorysite(selected)
+for i=1,20 do selected.x=(i-1)*10;commands.gsastorycapture(selected) end
+facadeOffload(selected);commands.gsastoryredact(selected)
+local reviewed=GSA.codec.decode(selected.account[survey_key])
+local receipt=GSA.codec.encode(reviewed.protection)
+for i=1,8 do
+    selected.x=(i-1)*10; selected.vx=1
+    commands.gsastorycapture(selected)
+end
+local pending_field=GSA.codec.decode(selected.account[survey_key])
+assert(#pending_field.exposures==28 and pending_field.redacted_through==20)
+assert(GSA.codec.encode(pending_field.protection)==receipt)
+assert(GSA.story_survey.inspect(pending_field).valid_image_fraction<0.80)
+local proof=assert(GSA.story_photo_custody.review(pending_field,pending_field.protection,function(bytes)return hash('sha256',bytes) end))
+assert(proof.pending_count==8 and proof.report.images==20 and proof.report.valid_image_fraction==1)
+local field_bytes=selected.account[survey_key]
+commands.gsastorydeliver(selected)
+assert(chat[#chat].message:find('Delivered HIST-01',1,true) and selected.account[survey_key]==field_bytes)
+local earned=P.view(P.restore(selected.account[key]))
+assert(earned.story_coords==400 and earned.story_xp==100 and earned.story_reputation==2)
+local committed=selected.account[key]
+commands.gsastorydeliver(selected)
+assert(selected.account[key]==committed and chat[#chat].message:find('already been delivered',1,true))
+print('GSA_MTA_HIST01_PROTECTED_SELECTION_PASS 20 8')
+end
 print('GSA_MTA_HIST01_LIVE_PHOTO_CUSTODY_PASS')
 print('PASS MTA story route: capture, privacy mask, bundle validation, recollection and durable delivery')
 

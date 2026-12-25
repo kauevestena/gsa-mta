@@ -433,6 +433,38 @@ do
     assert(select(2,recovery())=='unresolved_photo_custody' and listed==2)
     field_store.list_assignment=real_list;harness.payloads[orphan]=nil
     assert(J.encode(assert(recovery()).protected_sample_ids)==J.encode(second.protected_sample_ids) and account.data[k]==ledger_bytes)
+    -- Per-face sequence watermarks derive from the exact protected photo
+    -- IDs, not batch counts. The first two sweeps had no right/back faces.
+    local fresh_seed=assert(recovery())
+    local expected_next={front=4,right=3,back=3,left=4,up=4,down=4}
+    assert(J.encode(fresh_seed.next_sequence)==J.encode(expected_next))
+    local recovered=assert(GSA.bus_field_admission.from_protected_seed(owner,fresh_seed))
+    assert(recovered.buffer.count()==0)
+    local wrong=J.decode(J.encode(fresh_seed),true)
+    wrong.next_sequence.front=0
+    assert(not GSA.bus_field_admission.from_protected_seed(owner,wrong))
+    assert(not GSA.bus_field_admission.from_protected_seed({career_id='other',assignment_id=owner.assignment_id},fresh_seed))
+    for tick=251,300 do assert(Clock.step(session,tick,{accel_body_mps2={0,0,N.gravity_mps2},gyro_body_rps={0,0,0}},nil)) end
+    local resumed_pose=J.decode(J.encode(newer));resumed_pose.time_s=3
+    assert(recovered:admit(session,'car',resumed_pose,122413,180,empty_units,queues,function()return false end,environment).sample_count==6)
+    local after_reconnect=recovered.buffer.pending_snapshot()
+    for _,photo in ipairs(after_reconnect) do
+        local face=photo.sensor_id:sub(12)
+        assert(photo.sequence==expected_next[face])
+        for _,id in ipairs(fresh_seed.protected_sample_ids) do assert(id~=photo.sample_id) end
+    end
+    assert(next.buffer.count()==0 and #adapter.inspect().protected_sample_ids==22 and account.data[k]==ledger_bytes)
+    local Seeds=GSA.bus_field_admission
+    local gaps=assert(Seeds.sequence_seed({'camera-360-front_000007','camera-360-right_000001','camera-360-front_000009'}))
+    assert(gaps.front==10 and gaps.right==2 and gaps.back==0)
+    assert(assert(Seeds.sequence_seed({'camera-360-up_9007199254740991'})).up==9007199254740992)
+    for _,bad in ipairs({{'camera-360-front_000001','camera-360-front_000001'},
+        {'camera-360-front_000002','camera-360-front_000001'},{'camera-360-front_1'},
+        {'camera-360-front_0000001'},{'camera-360-unknown_000001'},{'camera-360-right_9007199254740992'},
+        {id='camera-360-left_000001'}}) do assert(not Seeds.sequence_seed(bad)) end
+    assert(not Seeds.sequence_seed({'camera-360-front_000001'},{{sample_id='camera-360-front_000001',sensor_id='camera-360-right',sequence=1}}))
+    assert(not Seeds.sequence_seed({'camera-360-front_000001'},{{sample_id='camera-360-front_000001',sensor_id='camera-360-front',sequence=2}}))
+    print('GSA_MTA_BUS_PROTECTED_SEQUENCE_PASS 12')
     print('GSA_MTA_BUS_RECOVERY_SCOPE_PASS 10')
     print('GSA_MTA_BUS_ACCOUNT_OFFICE_GEOMETRY_PASS 5')
     account.data[k]=account.data[k]..' '

@@ -94,7 +94,7 @@ function M.bind(player,assignment,current_assignment)
     -- Office is read-only: every account-marked batch needs matching
     -- durable payload, separate manifest, receipt time and ordered samples.
     -- A changed account/assignment or ledger invalidates the entire request.
-    local function office_read(store,prune,done,resolve)
+    local function office_read(store,prune,done,resolve,with_sequences)
         if type(done)~='function' then return false end
         local finished=false
         local function finish(value,why)
@@ -115,13 +115,13 @@ function M.bind(player,assignment,current_assignment)
             return not finished and a and a.state_after_clock==state and a.revision==revision
                 and store.career_scope()==career and getAccountData(owner,storage_key)==bytes
         end
-        local rows,machine={},{}
+        local rows,machine,identities={},{},{}
         local function checksum(payload)return hash('sha256',payload) end
         local function step(i)
             if not unchanged() then return finish(nil,'office_scope_changed') end
             local entry=ledger.batches[i]
             if not entry then
-                local recipe,why=resolve(rows,machine,prune,checksum)
+                local recipe,why=resolve(rows,machine,prune,checksum,identities)
                 if not unchanged() then return finish(nil,'office_scope_changed') end
                 return finish(recipe,why)
             end
@@ -143,6 +143,9 @@ function M.bind(player,assignment,current_assignment)
                     end
                     for j,photo in ipairs(recovered.photos) do
                         if photo.sample_id~=entry.sample_ids[j] then return finish(nil,'unverified_office_batch') end
+                        if with_sequences then
+                            identities[#identities+1]={sample_id=photo.sample_id,sensor_id=photo.sensor_id,sequence=photo.sequence}
+                        end
                     end
                     rows[#rows+1]={row=row,manifest=manifest};machine[#machine+1]=entry.id
                     step(i+1)
@@ -212,10 +215,12 @@ function M.bind(player,assignment,current_assignment)
                     if before~=after then return finish(nil,'recovery_scope_changed') end
                     finish(result)
                 end)
-            end,function(_,machine)
+            end,function(_,machine,_,_,identities)
+                local sequences=GSA.bus_field_admission.sequence_seed(ledger.protected_sample_ids,identities)
+                if not sequences then return nil,'invalid_protected_sequence' end
                 return {assignment_id=assignment,career_id=career,batch_ids=machine,
-                    protected_sample_ids=J.decode(J.encode(ledger.protected_sample_ids),true)}
-            end)
+                    protected_sample_ids=J.decode(J.encode(ledger.protected_sample_ids),true),next_sequence=sequences}
+            end,true)
         end)
         return true
     end

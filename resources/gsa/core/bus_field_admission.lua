@@ -5,6 +5,42 @@ GSA.bus_field_admission=M
 local faces={'front','right','back','left','up','down'}
 local max_sequence=9007199254740991
 local function whole(n)return type(n)=='number' and n>=0 and n<=max_sequence and n%1==0 end
+-- Canonical recorded face identity. The decimal formatter is identical
+-- to the packet author, including six-digit padding and exact integer
+-- ceiling. Gaps are allowed after lost observations; backwards or repeated
+-- ordinals are not. An exhausted sensor is never wrapped back to zero.
+local function face_sequence(id)
+    if type(id)~='string' then return nil end
+    local face,digits=id:match('^camera%-360%-(%l+)_(%d+)$')
+    if not face or #digits<6 or #digits>16 then return nil end
+    local found=false
+    for _,known in ipairs(faces) do if known==face then found=true;break end end
+    local n=tonumber(digits)
+    if not found or not whole(n) or string.format('%06.0f',n)~=digits then return nil end
+    return face,n
+end
+local function array(v)
+    local J=GSA.codec
+    if type(v)~='table' or v==J.null or v==J.empty_object then return false end
+    for k in pairs(v) do if not whole(k) or k<1 or k>#v then return false end end
+    for i=1,#v do if v[i]==nil then return false end end
+    return true
+end
+function M.sequence_seed(ids,identities)
+    if not array(ids) or (identities~=nil and (not array(identities) or #ids~=#identities)) then return nil end
+    local next_sequence={}
+    for _,face in ipairs(faces) do next_sequence[face]=0 end
+    for i,id in ipairs(ids) do
+        local face,n=face_sequence(id)
+        if not face or n<next_sequence[face] then return nil end
+        if identities then
+            local row=identities[i]
+            if type(row)~='table' or row.sample_id~=id or row.sensor_id~='camera-360-'..face or row.sequence~=n then return nil end
+        end
+        next_sequence[face]=n+1
+    end
+    return next_sequence
+end
 -- Bind the owned session to a trusted server host for this transfer.
 -- The host supplies its current identity/contract snapshot, scoped native
 -- store, hash and independently verifiable campaign-registration callback.
@@ -85,14 +121,12 @@ local function transfer(buffer,owner,batch_id,calendar_s,host,done)
     return called and started==true
 end
 
-function M.new(owner)
+local function new_session(owner,next_sequence)
     if owner~=nil then
         if type(owner)~='table' or not key(owner.career_id) or not key(owner.assignment_id) then return nil end
         owner={career_id=owner.career_id,assignment_id=owner.assignment_id}
     end
     local buffer=GSA.bus_photo_buffer.new()
-    local next_sequence={}
-    for _,face in ipairs(faces) do next_sequence[face]=0 end
     local last_tick,last_time=-1,-1
     return {
         buffer=buffer,
@@ -132,5 +166,21 @@ function M.new(owner)
                 sample_count=#rows,storage_units_used=resources.used_storage_units+#rows}
         end,
     }
+end
+function M.new(owner)
+    return new_session(owner,M.sequence_seed({}))
+end
+-- Only a server host holding the exclusive assignment buffer may consume
+-- the verified recovery result. This fresh modeled coordinator cannot
+-- recover lost/unpersisted photos, revoke another session or start gameplay.
+-- It does not clear an existing buffer or authorize native collection.
+function M.from_protected_seed(owner,seed)
+    if type(owner)~='table' or type(seed)~='table' or owner.career_id~=seed.career_id
+        or owner.assignment_id~=seed.assignment_id or type(seed.next_sequence)~='table' then return nil end
+    local next_sequence=M.sequence_seed(seed.protected_sample_ids)
+    if not next_sequence then return nil end
+    for _,face in ipairs(faces) do if seed.next_sequence[face]~=next_sequence[face] then return nil end end
+    for face in pairs(seed.next_sequence) do if next_sequence[face]==nil then return nil end end
+    return new_session(owner,next_sequence)
 end
 return M

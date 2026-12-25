@@ -2786,6 +2786,21 @@ source=saved_driver; handlers[root].onPlayerLogout(); source=nil
 assert(deployed.destroyed and avenue.account[car_key]==paid)
 advanced_status({account=avenue.account},true)
 advanced_status(saved_driver,false)
+do
+    dofile(resource .. '/core/original_skill_tree.lua')
+    dofile(resource .. '/server/skill_budget_reference.lua')
+    local saved=GSA.codec.encode(avenue.account)
+    local before=writes
+    local u=assert(GSA.university_commission.earned(avenue.account)).xp
+    local h=assert(GSA.drainage_commission.earned(avenue.account)).xp
+    local total=505+u+h
+    local from=#chat
+    commands.gsaskillbook(avenue,'gsaskillbook','career','en')
+    assert(#chat==from+9 and chat[from+1].message:find(('story 505 + University %d + City Hall %d = %d'):format(u,h,total),1,true))
+    assert(chat[from+2].message:find(('earned %d'):format(math.floor(total/500)),1,true))
+    assert(GSA.codec.encode(avenue.account)==saved and writes==before)
+    print('GSA_MTA_SKILL_BUDGET_ACTUAL_RECEIPTS_PASS')
+end
 print('GSA_MTA_STORY_CAR_SHOP_PASS canonical car price, one paid receipt, authenticated deployment and cleanup')
 end)()
 

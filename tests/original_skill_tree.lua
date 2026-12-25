@@ -46,3 +46,50 @@ assert(not Q.reference(3500,rank,'unknown'))
 assert(GSA.ledger==nil and GSA.progression==nil and GSA.quality==nil)
 for key in pairs(Q) do assert(key=='reference' or key=='inspect') end
 print('GSA_MTA_ORIGINAL_SKILL_TREE_PASS 6 14 7')
+
+local commands,lines={},{}
+local player={account={}}
+function addCommandHandler(name,handler) commands[name]=handler end
+function isElement(p) return p==player end
+function getElementType(_) return 'player' end
+function getPlayerAccount(p) return p.account end
+function isGuestAccount(a) return a.guest==true end
+function outputChatBox(s,p) assert(p==player and #s<200);lines[#lines+1]=s end
+function setAccountData() error('Skill reference must not write campaign data') end
+GSA.story={load=function(p,id)
+    if p.account.broken then return nil,nil,'invalid_save' end
+    return {xp=id=='HIST-01' and 100 or id=='HIST-02' and 100 or id=='HIST-03' and 125 or 180},p.account
+end}
+GSA.progression={view=function(c) return {story_xp=c.xp} end}
+GSA.university_commission={earned=function(a) if a.bad_university then return nil end;return {xp=750} end}
+GSA.drainage_commission={earned=function(a) if a.corrupt then return nil end;return {xp=245} end}
+dofile(root..'/server/skill_budget_reference.lua')
+local cmd=assert(commands.gsaskillbook)
+local function invoke(...)
+    lines={};cmd(player,'gsaskillbook',...);return lines
+end
+local function has(rows,fragment)
+    for _,line in ipairs(rows) do if line:find(fragment,1,true) then return true end end
+    return false
+end
+for _,lang in ipairs({'en','pt'}) do
+    local rows=invoke('career',lang)
+    assert(#rows==9 and has(rows,'505') and has(rows,'750') and has(rows,'245') and has(rows,'1500') and has(rows,'3'))
+    for _,case in ipairs(data.cases) do
+        local values={}
+        for _,track in ipairs(data.tracks) do values[#values+1]=case.ranks[track.id] end
+        rows=invoke('example',lang,tostring(case.total_xp),table.concat(values,','),case.request_track)
+        assert(#rows==10)
+        if case.expected.success then assert(has(rows,lang=='pt' and ('Chegaria ao nível '..case.expected.new_rank) or ('Would reach rank '..case.expected.new_rank)))
+        elseif case.expected.reason_key=='progression.error.track_maxed' then assert(has(rows,lang=='pt' and 'limite verificado' or 'cap checked'))
+        else assert(has(rows,lang=='pt' and 'Não há ponto' or 'No available skill point')) end
+    end
+end
+player.account.corrupt=true;assert(#invoke('career','en')==1 and has(lines,'Could not verify'))
+player.account.corrupt=nil;player.account.bad_university=true;assert(#invoke('career','en')==1 and has(lines,'Could not verify'))
+player.account.bad_university=nil;player.account.broken=true;assert(#invoke('career','en')==1 and has(lines,'Could not verify'))
+player.account.broken=nil;player.account.guest=true;assert(#invoke('career','pt')==1 and has(lines,'Não foi possível'))
+player.account.guest=nil
+assert(#invoke('example','en','499','0,0,0,0,0,4','Navigation')==2 and has(lines,'Use /gsaskillbook'))
+assert(#invoke('example','en','499','0,0,0,0,0,0','invalid')==2 and has(lines,'Use /gsaskillbook'))
+print('GSA_MTA_SKILL_BUDGET_COMMAND_PASS 14 2')

@@ -338,6 +338,33 @@ do
     local failed=batch(player,'3',nil,'6 photos')
     assert(failed:find('All rejected: the original selection retains the full failed batch',1,true)
         and failed:find('Detached prune rejected: 6 selected; 0/1 stop-bearing faces technically valid (0.00%)',1,true))
+    local packet
+    GSA.bus_photo_batch.prepare=function(state,source)
+        packet=assert(original(state,source));return packet
+    end
+    local clean=batch(player,'1','4','Detached selected geometry: 1/6 stops')
+    assert(clean:find('bus_stop_port_02 detached estimate: E 500906.00 m / N 7401070.00 m / U 102.00 m',1,true)
+        and clean:find('camera-360-right_000001 + camera-360-right_000004',1,true))
+    local solved=assert(GSA.bus_photo_office_scope.from_detached(packet)).geometry[2]
+    assert(solved.target_id=='bus_stop_port_02' and solved.ray_separation_m<1e-6)
+    local decoded=GSA.codec.decode(packet.bytes,true)
+    for _,row in ipairs(decoded.photos) do
+        if row.sample_id=='camera-360-right_000004' then
+            for _,feature in ipairs(row.observed_features) do
+                if feature.target_id=='bus_stop_port_02' then feature.center_px[1]=feature.center_px[1]+2 end
+            end
+        end
+    end
+    packet.bytes=GSA.codec.encode(decoded)
+    local changed=assert(GSA.bus_photo_office_scope.from_detached(packet)).geometry[2]
+    assert(changed.estimate_enu_m and math.abs(changed.estimate_enu_m[1]-solved.estimate_enu_m[1])>0.001)
+    for _,row in ipairs(decoded.photos) do
+        if row.sample_id=='camera-360-right_000004' then row.camera_packet.estimated_pose.time_s=row.timestamp_s+1 end
+    end
+    packet.bytes=GSA.codec.encode(decoded)
+    assert(not assert(GSA.bus_photo_office_scope.from_detached(packet)).geometry[2].estimate_enu_m)
+    GSA.bus_photo_batch.prepare=original
+    print('GSA_MTA_BUS_DETACHED_GEOMETRY_PASS 3')
     print('GSA_MTA_BUS_DETACHED_OFFICE_SCOPE_PASS 3')
     local before_extra=#lines
     handlers.gsabuslane(player,'gsabuslane','review','batch','1','2','3')

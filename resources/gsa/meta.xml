@@ -215,6 +215,7 @@
     <script src="server/bus_assignment_clock.lua" type="server" />
     <script src="server/bus_assignment_host.lua" type="server" />
     <script src="server/bus_calendar_session.lua" type="server" />
+    <script src="server/bus_office_preview.lua" type="server" />
     <script src="server/bus_route_declaration.lua" type="server" />
     <script src="server/bus_field_host.lua" type="server" />
     <script src="server/bus_course_host.lua" type="server" />

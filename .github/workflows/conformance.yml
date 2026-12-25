@@ -575,6 +575,7 @@ jobs:
           # gsa-spec 53dc2cbd2de8d0df8a2760f321006df0cf6c1b07, HIST-05 stop-pair range
           echo "063b0ce281726e2407bde3de2c5e1f002f8ee561e98cdc4154f83cec3c17a550  tests/fixtures/hist-05-stop-ray-range.json" | sha256sum --check
           ${{ matrix.lua }} tests/bus_photo_office_scope.lua
+          ${{ matrix.lua }} tests/bus_office_preview.lua
       - name: Original non-sensitive daytime reference thumbnail
         run: |
           echo "503fd26c7e30d8360685b78e15a1898b0ba3377548530c59ed69ddea2d2f1495  tests/fixtures/hist-05-reference-thumbnail.json" | sha256sum --check

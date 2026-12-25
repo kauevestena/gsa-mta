@@ -15,6 +15,29 @@ local function array(t)
     for i=1,n do if t[i]==nil then return false end end
     return true
 end
+-- The original selection rule, independent of custody. Callers must
+-- supply the already-determined ordered samples. This constructs no
+-- protection record and never deletes, edits, or ranks an observation.
+function M.select_sample_ids(samples,prune_rejected)
+    if not array(samples) or type(prune_rejected)~='boolean' then
+        return nil,'invalid_photo_selection'
+    end
+    local any_passed=false
+    for _,row in ipairs(samples) do
+        if type(row)~='table' or not id(row.sample_id) or type(row.quality_pass)~='boolean' then
+            return nil,'invalid_photo'
+        end
+        any_passed=any_passed or row.quality_pass
+    end
+    local selected,chosen={},{}
+    for _,row in ipairs(samples) do
+        if (not prune_rejected or not any_passed or row.quality_pass) and not chosen[row.sample_id] then
+            chosen[row.sample_id]=true
+            selected[#selected+1]=row.sample_id
+        end
+    end
+    return selected,nil,prune_rejected and any_passed
+end
 function M.recipe(source)
     if type(source)~='table' or source.contract_id~='HIST-05' or type(source.prune_rejected)~='boolean'
         or not array(source.artifacts) then return nil,'invalid_office_snapshot' end
@@ -33,24 +56,12 @@ function M.recipe(source)
             (a.registered_at_s==b.registered_at_s and a.batch_id<b.batch_id)
     end)
     local samples,batches={},{}
-    local any_passed=false
     for _,batch in ipairs(eligible) do
         batches[#batches+1]=batch.batch_id
-        for _,row in ipairs(batch.samples) do
-            if type(row)~='table' or not id(row.sample_id) or type(row.quality_pass)~='boolean' then
-                return nil,'invalid_photo'
-            end
-            any_passed=any_passed or row.quality_pass
-            samples[#samples+1]=row
-        end
+        for _,row in ipairs(batch.samples) do samples[#samples+1]=row end
     end
-    local selected,chosen={},{}
-    for _,row in ipairs(samples) do
-        if (not source.prune_rejected or not any_passed or row.quality_pass) and not chosen[row.sample_id] then
-            chosen[row.sample_id]=true
-            selected[#selected+1]=row.sample_id
-        end
-    end
+    local selected,why=M.select_sample_ids(samples,source.prune_rejected)
+    if not selected then return nil,why end
     return {status=#samples==0 and 'upload_first' or 'ready_for_recipe',
         batch_ids=batches,selected_sample_ids=selected}
 end

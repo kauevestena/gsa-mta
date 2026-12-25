@@ -264,20 +264,42 @@ local function review_sweeps(player,plan,action)
         plan.practice_sweeps=nil
         tell(player,'Temporary sweep log cleared; modeled lane, marker and remembered framing unchanged.')
         return
-    elseif action~=nil and action~='geometry' then
-        tell(player,'Use review, review geometry or review clear.'); return
+    elseif action~=nil and action~='geometry' and action~='prune' then
+        tell(player,'Use review, review geometry, review prune or review clear.'); return
     end
     local sweeps=plan.practice_sweeps or {}
     if #sweeps==0 then tell(player,'No temporary modeled sweeps. Use record clean, glare or blocked inside the open lane.'); return end
-    local selected,seen,usable={},{},{}
+    local selected,seen,usable,samples={},{},{},{}
     for _,sweep in ipairs(sweeps) do
         for _,face in ipairs(sweep.observation.faces) do
-            selected[#selected+1]=sweep.id..'/'..face.sensor_id
+            local id=sweep.id..'/'..face.sensor_id
+            selected[#selected+1]=id
+            samples[#samples+1]={sample_id=id,quality_pass=face.technical_quality.passed}
             for _,feature in ipairs(face.features) do
                 seen[feature.target_id]=true
                 if face.technical_quality.passed then usable[feature.target_id]=true end
             end
         end
+    end
+    if action=='prune' then
+        local keep,_,applied=GSA.bus_photo_office_selection.select_sample_ids(samples,true)
+        local full=GSA.bus_inventory.scope_reference(sweeps,selected)
+        local pruned=keep and GSA.bus_inventory.scope_reference(sweeps,keep)
+        local rows=keep and GSA.bus_inventory.practice_geometry_summary(sweeps,keep)
+        if not full or not pruned or not rows then tell(player,'Temporary selection evidence unavailable.'); return end
+        local function fraction(label,review)
+            tell(player,string.format('%s: %d selected modeled faces; %d/%d stop-bearing faces technically valid (%.2f%%).',
+                label,#review.full_selected_sweep_ids,review.valid_face_count,#review.fraction_face_ids,
+                100*review.valid_image_fraction))
+        end
+        fraction('Keep all',full)
+        fraction('Preview prune rejected',pruned)
+        if not applied then tell(player,'No passing modeled faces: original rule retains the full failed selection.') end
+        local count=0
+        for _,row in ipairs(rows) do if row.example_face_ids then count=count+1 end end
+        tell(player,string.format('Pruned selection geometry: %d/6 stops with an eligible modeled pair. Removing rejected frames does not create another viewpoint.',count))
+        tell(player,'Original temporary log unchanged. Selection preview only, not privacy, format, independent checks, Office approval or credit.')
+        return
     end
     if action=='geometry' then
         local rows=GSA.bus_inventory.practice_geometry_summary(sweeps,selected)

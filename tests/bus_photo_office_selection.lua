@@ -12,4 +12,13 @@ end
 assert(select(2,M.recipe({contract_id='HIST-05',prune_rejected=false,artifacts=J.null}))=='invalid_office_snapshot')
 local bad=J.decode(J.encode(fixture.cases[1].input));bad.artifacts[1].samples=J.empty_object
 assert(select(2,M.recipe(bad))=='invalid_artifact')
+local rows={{sample_id='failed',quality_pass=false},{sample_id='good',quality_pass=true},
+    {sample_id='good',quality_pass=true}}
+assert(J.encode(assert(M.select_sample_ids(rows,false)))=='["failed","good"]')
+local selected,why,applied=M.select_sample_ids(rows,true)
+assert(why==nil and applied and J.encode(selected)=='["good"]')
+local fallback,_,pruned=M.select_sample_ids({rows[1],rows[1]},true)
+assert(not pruned and J.encode(fallback)=='["failed"]')
+assert(select(2,M.select_sample_ids({{sample_id='bad'}},true))=='invalid_photo')
+
 print('GSA_MTA_ORIGINAL_BUS_OFFICE_SELECTION_PASS 6')

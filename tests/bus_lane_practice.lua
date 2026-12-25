@@ -8,7 +8,7 @@ dofile(resource..'/core/bus_wagon_motion.lua')
 dofile(resource..'/core/bus_sky_replay.lua')
 dofile(resource..'/core/bus_gnss_observation.lua')
 dofile(resource..'/core/bus_signal_lesson.lua')
-for _,name in ipairs({'camera','panoramic_visibility','panoramic_quality','bus_reference_sweep','bus_inventory','bus_reconstruction_lesson'}) do
+for _,name in ipairs({'camera','panoramic_visibility','panoramic_quality','bus_reference_sweep','bus_inventory','bus_reconstruction_lesson','bus_photo_office_selection'}) do
     dofile(resource..'/core/'..name..'.lua')
 end
 local A=GSA.bus_lane_adapter
@@ -196,6 +196,8 @@ ask_command(player,'record','clean','Temporary modeled sweep 1/24')
 ask(player,'review','1/24 sweeps, 6 unique selected faces','1/1 stop-bearing','1/6; seen in technically valid faces: 1/6','90% threshold passes','No reconstructed')
 ask_command(player,'record','glare','Temporary modeled sweep 2/24')
 ask(player,'review','2/24 sweeps, 12 unique selected faces','1/2 stop-bearing','50.00%','90% threshold does not pass')
+ask_command(player,'review','prune','Keep all: 12 selected modeled faces; 1/2 stop-bearing faces technically valid (50.00%)','Preview prune rejected: 1 selected modeled faces; 1/1 stop-bearing faces technically valid (100.00%)','Pruned selection geometry: 0/6 stops','does not create another viewpoint')
+ask(player,'review','2/24 sweeps, 12 unique selected faces','1/2 stop-bearing')
 wagon.point=at(0,210)
 ask_command(player,'record','clean','Temporary modeled sweep 3/24')
 ask(player,'review','3/24 sweeps, 18 unique selected faces','2/3 stop-bearing','2/6; seen in technically valid faces: 2/6')
@@ -225,10 +227,18 @@ ask_command(player,'review','geometry','port-02: no acceptable modeled pair','0/
 ask_command(player,'record','clean','Temporary modeled sweep 4/24')
 hour,minute=16,0
 ask_command(player,'review','geometry','port-02: modeled pair','practice-1/','practice-4/','1/6 stops','90% face fraction','No confirmed features or credit')
+ask_command(player,'review','prune','Keep all: 24 selected modeled faces; 3/4 stop-bearing','Preview prune rejected: 3 selected modeled faces; 3/3 stop-bearing','Pruned selection geometry: 1/6 stops','Original temporary log unchanged')
+ask_command(visitor,'review','prune','wagon you own')
+ask(player,'review','4/24 sweeps')
+
 ask_command(visitor,'review','geometry','wagon you own')
 ask(player,'review','4/24 sweeps')
 ask_command(player,'review','clear','Temporary sweep log cleared')
 hour,minute=10,0
+ask_command(player,'record','glare','Temporary modeled sweep 1/24')
+ask_command(player,'review','prune','Keep all: 6 selected modeled faces; 0/1 stop-bearing','Preview prune rejected: 6 selected modeled faces; 0/1 stop-bearing','No passing modeled faces','Pruned selection geometry: 0/6 stops')
+ask_command(player,'review','clear','Temporary sweep log cleared')
+print('GSA_MTA_BUS_PRUNING_PREVIEW_PASS')
 ask_command(player,'snapshot','last','No reference snapshot yet')
 print('GSA_MTA_BUS_RECORDED_PAIR_GEOMETRY_PASS')
 assert(#blips==0 and player.account.race=='unchanged')

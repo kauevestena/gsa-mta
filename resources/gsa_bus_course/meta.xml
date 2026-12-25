@@ -1,0 +1,17 @@
+<meta>
+    <info name="GSA Bus Corridor asset kit" type="script" version="0.1.0"
+        description="Optional local original route geometry; no world or campaign changes on start." />
+    <min_mta_version client="1.6.0" />
+    <script src="client.lua" type="client" />
+    <file src="assets/gsa_bus_port.col" />
+    <file src="assets/gsa_bus_port.dff" />
+    <file src="assets/gsa_bus_waterfront.col" />
+    <file src="assets/gsa_bus_waterfront.dff" />
+    <file src="assets/gsa_bus_stop.col" />
+    <file src="assets/gsa_bus_stop.dff" />
+    <file src="assets/course-layout.json" />
+    <file src="assets/native-sha256.json" />
+    <export function="mountBusCourse" type="client" />
+    <export function="inspectBusCourse" type="client" />
+    <export function="unmountBusCourse" type="client" />
+</meta>

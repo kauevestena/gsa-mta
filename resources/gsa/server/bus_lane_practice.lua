@@ -368,13 +368,7 @@ end
 -- Preview one detached packet from the player's own temporary modeled
 -- shutters. The ordinal is a practice identifier, not an allocated camera
 -- sequence. Ideal reference pose is never observed GNSS/IMU evidence.
-local function review_packet(player,sweeps,index)
-    if type(index)~='string' or not index:match('^%d+$') then
-        tell(player,'Use review packet <sweep number from the temporary log>.'); return
-    end
-    local n=tonumber(index)
-    local sweep=n and sweeps[n]
-    if not sweep then tell(player,'That modeled sweep is not in the temporary log.'); return end
+local function prepare_packet(sweep,n)
     local obs=sweep.observation
     local attempts,sequences={},{}
     for _,face in ipairs(obs.faces) do
@@ -388,11 +382,24 @@ local function review_packet(player,sweeps,index)
     -- This is the prepared all-schedulers-ready branch, not a claim that
     -- navigation, storage or a real shutter scheduler has passed preflight.
     local outcomes=GSA.bus_sweep_outcomes.reduce(0,attempts)
-    if not outcomes then tell(player,'Modeled packet outcomes unavailable.'); return end
+    if not outcomes then return nil end
     local attempt={source=obs.source,second_of_day=obs.second_of_day,
         estimated_body_pose=obs.estimated_body_pose,faces=obs.faces,outcomes=outcomes}
     local rows=GSA.bus_reference_packet.prepare(attempt,obs.second_of_day,sequences)
-    if not rows or #rows~=6 then tell(player,'Modeled packet could not be prepared.');return end
+    if not rows or #rows~=6 then return nil end
+    return rows
+end
+
+local function review_packet(player,sweeps,index)
+    if type(index)~='string' or not index:match('^%d+$') then
+        tell(player,'Use review packet <sweep number from the temporary log>.'); return
+    end
+    local n=tonumber(index)
+    local sweep=n and sweeps[n]
+    if not sweep then tell(player,'That modeled sweep is not in the temporary log.'); return end
+    local obs=sweep.observation
+    local rows=prepare_packet(sweep,n)
+    if not rows then tell(player,'Modeled packet could not be prepared.');return end
     local raw_bytes,passing,feature_faces=0,0,0
     for _,row in ipairs(rows) do
         local thumbnail=row.camera_packet.thumbnail
@@ -412,18 +419,54 @@ local function review_packet(player,sweeps,index)
     tell(player,'Ideal modeled pose and prepared sequence IDs, not observed navigation or native photos. No upload, protection, privacy approval or credit.')
 end
 
+-- Practice-only detached batch at a hypothetical upload point placed at
+-- the modeled corner. Do not call the store or fabricate a custody receipt.
+local function review_batch(player,plan,sweeps,first,second)
+    local function ordinal(v)
+        return type(v)=='string' and v:match('^%d+$') and tonumber(v) or nil
+    end
+    local a,b=ordinal(first),ordinal(second)
+    if not a or not sweeps[a] or (second~=nil and (not b or not sweeps[b] or b<=a)) then
+        tell(player,'Use review batch <sweep> [later sweep] from the temporary log. At most two sweeps.');return
+    end
+    local ref=A.to_reference(plan.frame,position(plan.vehicle))
+    local anchor={{object_class='wifi_hotspot',object_id='practice_corner',position_enu={500900,7400900,100}}}
+    if not GSA.bus_photo_offload.near(ref,anchor) then
+        tell(player,'Return within 10 m horizontally of the modeled corner for the hypothetical upload rehearsal.');return
+    end
+    local hour,minute=getTime()
+    if not A.read(plan.frame,position(plan.vehicle),hour,minute) then tell(player,'Practice clock unavailable.');return end
+    local photos,ids={},{}
+    for _,n in ipairs(b and {a,b} or {a}) do
+        local rows=prepare_packet(sweeps[n],n)
+        if not rows then tell(player,'Modeled packet could not be prepared.');return end
+        for _,row in ipairs(rows) do photos[#photos+1]=row;ids[#ids+1]=row.sample_id end
+    end
+    local state={position_enu=ref,anchors=anchor,active_contract=true,pending_sample_ids=ids,protected_sample_ids={},
+        state_after_clock='Coletando',storage_units_used=#ids,remaining_autonomy_s=0,gimbalina_fled=false,gimbalina_has_fled_to_safety=false}
+    local prepared=GSA.bus_photo_batch.prepare(state,{batch_id='practice-'..a..'-'..(b or a),contract_id='HIST-05',
+        calendar_receipt_s=hour*3600+minute*60,pending_photos=photos})
+    if not prepared then tell(player,'Hypothetical modeled batch could not be prepared.');return end
+    tell(player,string.format('Detached practice batch: %d photos, %d serialized bytes, %d hypothetical storage units.',#photos,#prepared.bytes,#ids))
+    tell(player,'Prepared active-contract and WiFi example only. The original 10 m horizontal upload rule passes; no real contract, upload, protected receipt, cleared buffer, autonomy change or credit.')
+end
+
 local function review_sweeps(player,plan,action,stop,first,second)
     if action=='clear' then
         stop_timed(plan)
         plan.practice_sweeps=nil
         tell(player,'Temporary sweep log cleared; modeled lane, marker and remembered framing unchanged.')
         return
-    elseif action~=nil and action~='geometry' and action~='prune' and action~='pair' and action~='packet' then
-        tell(player,'Use review, review geometry, review prune, review pair, review packet or review clear.'); return
+    elseif action~=nil and action~='geometry' and action~='prune' and action~='pair' and action~='packet' and action~='batch' then
+        tell(player,'Use review, review geometry, review prune, review pair, review packet, review batch or review clear.'); return
     end
     local sweeps=plan.practice_sweeps or {}
     if #sweeps==0 then tell(player,'No temporary modeled sweeps. Use record clean, glare or blocked inside the open lane.'); return end
     if action=='packet' then review_packet(player,sweeps,stop); return end
+    if action=='batch' then
+        if second~=nil then tell(player,'Use review batch <sweep> [later sweep]. At most two sweeps.'); return end
+        review_batch(player,plan,sweeps,stop,first); return
+    end
     local selected,seen,usable,samples={},{},{},{}
     for _,sweep in ipairs(sweeps) do
         for _,face in ipairs(sweep.observation.faces) do

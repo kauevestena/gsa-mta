@@ -8,7 +8,7 @@ dofile(resource..'/core/bus_wagon_motion.lua')
 dofile(resource..'/core/bus_sky_replay.lua')
 dofile(resource..'/core/bus_gnss_observation.lua')
 dofile(resource..'/core/bus_signal_lesson.lua')
-for _,name in ipairs({'camera','panoramic_visibility','panoramic_quality','bus_reference_thumbnail','bus_reference_sweep','bus_sweep_outcomes','bus_reference_packet','bus_inventory','bus_reconstruction_lesson','bus_photo_office_selection'}) do
+for _,name in ipairs({'camera','panoramic_visibility','panoramic_quality','bus_reference_thumbnail','bus_reference_sweep','bus_sweep_outcomes','bus_reference_packet','bus_photo_offload','bus_photo_batch','bus_inventory','bus_reconstruction_lesson','bus_photo_office_selection'}) do
     dofile(resource..'/core/'..name..'.lua')
 end
 local A=GSA.bus_lane_adapter
@@ -274,6 +274,60 @@ end
 packet_denied(visitor,'3','wagon you own')
 packet_denied(player,'99','not in the temporary log')
 packet_denied(player,'wrong','Use review packet')
+-- Practice batch uses actual wagon distance to a hypothetical corner
+-- anchor, shares the original byte builder and never writes a store.
+do
+    local initial=wagon.point
+    local oldclock={hour,minute}
+    local previous_payload
+    local original=GSA.bus_photo_batch.prepare
+    local calls=0
+    GSA.bus_photo_batch.prepare=function(state,source)
+        calls=calls+1
+        assert(GSA.bus_photo_offload.preflight(state)==true and #state.pending_sample_ids==12
+            and #source.pending_photos==12 and state.storage_units_used==12 and #state.protected_sample_ids==0)
+        local result=assert(original(state,source))
+        local decoded=GSA.codec.decode(result.bytes)
+        assert(#decoded.photos==12 and #decoded.metadata.sample_ids==12 and decoded.metadata.storage_units==12
+            and #decoded.metadata.sensor_ids==6 and decoded.metadata.calendar_receipt_s==nil
+            and decoded.photos[1].sample_id=='camera-360-front_000001'
+            and decoded.photos[7].sample_id=='camera-360-front_000003'
+            and decoded.photos[7].quality_pass==false)
+        assert(GSA.codec.encode(decoded.photos)==GSA.codec.encode(source.pending_photos))
+        if previous_payload then assert(previous_payload==result.bytes) end
+        previous_payload=result.bytes
+        return result
+    end
+    local function batch(p,a,b,fragment)
+        local before=#lines
+        handlers.gsabuslane(p,'gsabuslane','review','batch',a,b)
+        local got=''
+        for j=before+1,#lines do assert(lines[j][1]==p);got=got..' '..lines[j][2] end
+        assert(got:find(fragment,1,true),got)
+        return got
+    end
+    wagon.point=at(0,10.01)
+    batch(player,'1','3','Return within 10 m')
+    assert(calls==0)
+    wagon.point=at(0,10)
+    batch(player,'3','1','At most two sweeps')
+    batch(visitor,'1','3','wagon you own')
+    assert(calls==0)
+    local a=batch(player,'1','3','12 photos')
+    assert(a:find('no real contract, upload, protected receipt',1,true))
+    hour,minute=17,0
+    batch(player,'1','3','12 photos')
+    assert(calls==2)
+    GSA.bus_photo_batch.prepare=original
+    batch(player,'3',nil,'6 photos')
+    local before_extra=#lines
+    handlers.gsabuslane(player,'gsabuslane','review','batch','1','2','3')
+    assert(#lines==before_extra+1 and lines[#lines][2]:find('At most two sweeps',1,true))
+    wagon.point=initial;hour,minute=oldclock[1],oldclock[2]
+    ask(player,'review','4/24 sweeps')
+    assert(player.account.race=='unchanged')
+    print('GSA_MTA_BUS_PLAYER_BATCH_PREVIEW_PASS 3')
+end
 local face1='practice-1/camera-360-right'
 local face2='practice-2/camera-360-right'
 local face3='practice-3/camera-360-right'

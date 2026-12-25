@@ -40,7 +40,7 @@ local keymap = {w=true,s=true,a=true,d=true,space=true,r=true,backspace=true}
 local status = {
     ready='Cross the start eastbound to begin.', riding='Keep both head angles within 5 degrees.',
     missed_gate='Missed a gate. Press R to retry.', left_course='Left the lane. Press R to retry.',
-    unsteady='Not steady enough. Press R to retry.', finished='Finished. Press R to retry.',
+    unsteady='Need 95% steady. Press R to retry.', finished='Finished. Press R to retry.',
 }
 local title, help = 'Gimbalina’s Park Sprint', 'W/S Pedal or reverse  |  A/D Steer  |  Space Brake  |  R Retry  |  Backspace Close'
 
@@ -91,8 +91,9 @@ local function draw()
     dxDrawRectangle(x,y,w,h,ink)
     local size = math.max(0.70,math.min(1.4,sw/1060))
     dxDrawText(title..'  |  Closed-course diagram',x+12,y+7,x+w-12,y+h*0.15,pale,size,'default-bold')
-    local steady = report.samples>0 and 100*report.stable/report.samples or 0
-    local running = ('%s   %d/%d lines   %.2f s   %.1f%% steady %s'):format(
+    -- Match the original HUD: round down, never turn a near miss into 95%.
+    local steady = report.samples>0 and math.floor(100*report.stable/report.samples+1e-9) or 0
+    local running = ('%s   %d/%d lines   %.2f s   %d%% steady (95%% needed) %s'):format(
         status[report.state] or 'Attempt ended.',report.gate,#layout.gates,report.seconds,steady,
         report.medal ~= 'none' and (' | '..report.medal:upper()) or '')
     dxDrawText(running,x+12,y+h*0.16,x+w-12,y+h*0.27,chalk,size,'default')

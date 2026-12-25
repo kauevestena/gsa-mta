@@ -662,7 +662,7 @@ Backspace to close. The arrow shows your heading, while the next-line readout
 shows how far along and to which side you are. Neither readout is a scored
 crossing. The clock starts only at the start line. Pass through the
 other four lines in order while keeping both residual head angles within 5°
-on at least 95% of the timed steps. The head readout shows the latest modeled
+on at least 95% of the timed steps. The running percentage is rounded down, as in the original HUD, so 94.95% cannot appear to meet the 95% threshold. The head readout shows the latest modeled
 angles separately from the running percentage. Body bank is displayed alongside
 compensated head roll so riders can see why a leaning bicycle can still keep
 the modeled head steady; body bank is not itself a score gate. After a missed gate, the

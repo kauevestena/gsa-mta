@@ -204,13 +204,18 @@ addCommandHandler('gsadraincapture', function(player)
 end)
 
 addCommandHandler('gsadrainreset', function(player, _, confirmation)
-    local survey, account = activeSurvey(player)
+    local survey, account, expected = activeSurvey(player)
     if not survey then return end
     if confirmation ~= 'confirm' then tell(player, 'Use /gsadrainreset confirm to clear saved exposures.'); return end
     if #survey.exposures == 0 then tell(player, 'No saved exposures to clear.'); return end
     survey.exposures, survey.redacted_through, survey.protection = {}, nil, nil
-    tell(player, setAccountData(account, survey_key, J.encode(survey))
-        and 'Exposures cleared. Survey site kept.' or 'Save failed. Exposures kept.')
+    -- A destructive reset must not discard a newer field snapshot or
+    -- report success when read-back cannot verify the same account.
+    local bytes=J.encode(survey)
+    local saved=getPlayerAccount(player)==account and getAccountData(account,survey_key)==expected
+        and getPlayerAccount(player)==account and setAccountData(account,survey_key,bytes)==true
+        and getAccountData(account,survey_key)==bytes and getPlayerAccount(player)==account
+    tell(player, saved and 'Exposures cleared. Survey site kept.' or 'Reset not verified. Check status before retrying.')
 end)
 
 addCommandHandler('gsadrainoffload', function(player)

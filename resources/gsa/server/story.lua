@@ -386,14 +386,19 @@ addCommandHandler('gsastoryreset', function(player, _, confirmation)
         tell(player, 'Use /gsastoryreset confirm to clear exposures and their protection and keep the site.')
         return
     end
-    local survey, reason = loadSurvey(account)
+    local survey, reason, expected = loadSurvey(account)
     if not survey then tell(player, reason); return end
     if #survey.exposures == 0 then tell(player, 'No exposures to clear.'); return end
     survey.exposures = {}
     survey.redacted_through = nil
     survey.protection = nil
-    tell(player, setAccountData(account, survey_key, J.encode(survey))
-        and 'Exposures cleared. Survey site kept.' or 'Save failed. Exposures kept.')
+    -- A destructive reset must not discard a newer field snapshot or
+    -- report success when read-back cannot verify the same account.
+    local bytes=J.encode(survey)
+    local saved=getPlayerAccount(player)==account and getAccountData(account,survey_key)==expected
+        and getPlayerAccount(player)==account and setAccountData(account,survey_key,bytes)==true
+        and getAccountData(account,survey_key)==bytes and getPlayerAccount(player)==account
+    tell(player, saved and 'Exposures cleared. Survey site kept.' or 'Reset not verified. Check status before retrying.')
 end)
 
 -- The setup anchor is the portable synthetic upload point, not a field

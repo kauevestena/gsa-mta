@@ -63,6 +63,59 @@ function GSA._verify_capture_commit(person,field_key,vehicle,handler,core,fragme
     assert(chat[#chat].message:find(fragment,1,true) and account[field_key]==prior and next(other)==nil and writes==count)
     person.account=account
 end
+function GSA._verify_reset_commit(person,field_key,handler)
+    local account=person.account
+    local prior=account[field_key]
+    local count=writes
+    local pending=GSA.codec.decode(prior)
+    assert(pending.protection and pending.redacted_through and #pending.exposures>0)
+    local anchor=GSA.codec.encode(pending.anchor)
+    local other={}
+    local full=GSA.codec.encode(account)
+    handler(person,'reset')
+    assert(account[field_key]==prior and writes==count)
+    false_ack={account=account,key=field_key}
+    handler(person,'reset','confirm')
+    false_ack=nil
+    assert(chat[#chat].message:find('Reset not verified',1,true) and account[field_key]==prior and writes==count,
+        'false reset acknowledgement: '..chat[#chat].message)
+    -- A valid newer exposure must never be erased by a stale reset.
+    pending.exposures[#pending.exposures+1]=GSA.codec.decode(GSA.codec.encode(pending.exposures[#pending.exposures]))
+    local newer=GSA.codec.encode(pending)
+    conflict={account=account,key=field_key,reads=0,replacement=newer}
+    handler(person,'reset','confirm')
+    conflict=nil
+    assert(chat[#chat].message:find('Reset not verified',1,true) and account[field_key]==newer and writes==count)
+    account[field_key]=prior
+    local read=getAccountData
+    for transition=1,2 do
+        local reads=0
+        getAccountData=function(a,k)
+            local value=read(a,k)
+            if a==account and k==field_key then
+                reads=reads+1
+                if reads==transition then person.account=other end
+            end
+            return value
+        end
+        handler(person,'reset','confirm')
+        getAccountData=read
+        assert(chat[#chat].message:find('Reset not verified',1,true) and account[field_key]==prior
+            and next(other)==nil and writes==count)
+        person.account=account
+    end
+    assert(GSA.codec.encode(account)==full)
+    -- Reset an independent copy only: exactly one write, same survey site,
+    -- no privacy receipt or raw exposure remains, other career keys unchanged.
+    local clone={account=GSA.codec.decode(full)}
+    handler(clone,'reset','confirm')
+    local cleared=GSA.codec.decode(clone.account[field_key])
+    assert(chat[#chat].message:find('Exposures cleared',1,true) and writes==count+1
+        and #cleared.exposures==0 and not cleared.protection and not cleared.redacted_through
+        and GSA.codec.encode(cleared.anchor)==anchor)
+    clone.account[field_key]=prior
+    assert(GSA.codec.encode(clone.account)==full and GSA.codec.encode(account)==full)
+end
 local function verify_mask_commit_failure(person,field_key,handler,fragment)
     local prior=person.account[field_key]
     local count=writes
@@ -1291,6 +1344,7 @@ local function practice_survey()
     return GSA.codec.decode(practice.account[survey_key])
 end
 assert(#practice_survey().exposures == 1 and practice_survey().redacted_through == 1)
+GSA._verify_reset_commit(practice,survey_key,commands.gsastoryreset)
 commands.gsastoryreset(practice, 'gsastoryreset', 'confirm')
 assert(#practice_survey().exposures == 0 and practice_survey().redacted_through == nil
     and practice_survey().protection == nil and practice_survey().anchor[1] == 30)
@@ -1435,6 +1489,7 @@ do
         commands.gsadrainredact(crew)
         local reviewed=GSA.codec.decode(crew.account[drainage_survey_key])
         assert(reviewed.redacted_through==1 and GSA.codec.encode(reviewed.protection)==GSA.codec.encode(raw.protection))
+        GSA._verify_reset_commit(crew,drainage_survey_key,commands.gsadrainreset)
     end
     before, saved = writes, crew.account[drainage_survey_key]
     offload(crew)
@@ -1934,6 +1989,7 @@ for pass = 1, 2 do
                 commands.gsasidewalkredact(rider)
                 local reviewed=GSA.codec.decode(rider.account[sidewalk_key])
                 assert(reviewed.redacted_through==#raw.exposures and GSA.codec.encode(reviewed.protection)==GSA.codec.encode(raw.protection))
+                GSA._verify_reset_commit(rider,sidewalk_key,commands.gsasidewalkreset)
             end
             before,saved=writes,rider.account[sidewalk_key]
             offloadSidewalk(rider,survey_bike)
@@ -2272,6 +2328,9 @@ do
         commands.gsasignsredact(avenue)
         local reviewed=GSA.codec.decode(avenue.account[signs_key])
         assert(reviewed.redacted_through==4 and GSA.codec.encode(reviewed.protection)==GSA.codec.encode(raw.protection))
+        GSA._verify_reset_commit(avenue,signs_key,commands.gsasignsreset)
+        print('GSA_MTA_STORY_RESET_SNAPSHOT_PASS 4 24')
+        GSA._verify_reset_commit=nil
     end
     local protected_save=avenue.account[signs_key]
     local old_campaign=avenue.account[hist04_key]

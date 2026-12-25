@@ -102,6 +102,9 @@ function M.open(player,handle,store,done)
         end,modeled_reference_sweep=function(tick,occluded,environment)
             if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
             return lease.modeled_reference_sweep(tick,occluded,environment)
+        end,modeled_reference_attempt=function(tick,resources,states,occluded,environment)
+            if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
+            return lease.modeled_reference_attempt(tick,resources,states,occluded,environment)
         end,close=function()return release(p,s)end})
     end,p.route)
     if not started and not finished then finished=true;release(p,s);done(nil,'field_host_failed') end

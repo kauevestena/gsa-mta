@@ -3524,7 +3524,7 @@ end
 do
     -- Native API double, genuine paid car deployment/accepted assignment.
     -- Only an empty reconciled store is needed to establish the guard.
-    for _,m in ipairs({'bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_wagon_motion','bus_inertial_truth','bus_truth_resampler','navigation','bus_sky_replay','original_common_gnss_reference','original_cell_multipath_reference','bus_gnss_observation','bus_observed_nav','bus_mems_observation','bus_modeled_nav_replay','panoramic_visibility','panoramic_quality','bus_reference_sweep'}) do dofile(resource..'/core/'..m..'.lua') end
+    for _,m in ipairs({'bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_wagon_motion','bus_inertial_truth','bus_truth_resampler','navigation','bus_sky_replay','original_common_gnss_reference','original_cell_multipath_reference','bus_gnss_observation','bus_observed_nav','bus_mems_observation','bus_modeled_nav_replay','bus_observation_clock','bus_capture_readiness','bus_sweep_outcomes','panoramic_visibility','panoramic_quality','bus_reference_sweep'}) do dofile(resource..'/core/'..m..'.lua') end
     dofile(resource..'/server/bus_route_declaration.lua')
     dofile(resource..'/server/bus_field_host.lua')
     local Host=GSA.bus_assignment_host
@@ -3916,6 +3916,47 @@ do
         and preview.reference.faces[1].technical_quality~=nil
         and preview.reference.faces[1].capture_id==nil and preview.reference.faces[1].true_start==nil
         and preview.reference.payout==nil and lease.sample().pending_count==0)
+    -- Prepared admission/outcome projection reuses the exact committed
+    -- 2 Hz estimate, not an arbitrary 60 Hz scheduler timestamp or actual buffer.
+    local budget={gimbalina_fled=false,remaining_autonomy_s=30,used_storage_units=1594}
+    local states={}
+    for _,face in ipairs({'front','right','back','left','up','down'}) do
+        states[face]={sequence_exhausted=false,pending_queue_count=0}
+    end
+    states.front.pending_queue_count=1
+    states.right.sequence_exhausted=true
+    local prepared=assert(lease.modeled_reference_attempt(50,budget,states,clear,env))
+    local outcome=prepared.reference.outcomes
+    assert(prepared.source=='committed_prepared_reference_attempt_not_shutter_or_receipt'
+        and prepared.virtual_tick==50 and prepared.scheduler_tick==30
+        and #prepared.reference.faces==4 and #outcome.captured_face_ids==4
+        and outcome.storage_units_used==4 and outcome.saturated_dropped_count==1
+        and outcome.reject_reasons.front=='sensor_queue_saturated'
+        and outcome.reject_reasons.right=='sensor_sequence_exhausted'
+        and GSA.codec.encode(prepared.reference.estimated_body_pose.position_enu_m)==exact
+        and prepared.reference.payout==nil and lease.sample().pending_count==0)
+    local before_budget=GSA.codec.encode(budget);local before_states=GSA.codec.encode(states)
+    local repeated_attempt=assert(lease.modeled_reference_attempt(50,budget,states,clear,env))
+    assert(GSA.codec.encode(repeated_attempt)==GSA.codec.encode(prepared)
+        and GSA.codec.encode(budget)==before_budget and GSA.codec.encode(states)==before_states)
+    budget.used_storage_units=1595
+    local _,full=lease.modeled_reference_attempt(50,budget,states,clear,env);assert(full=='virtual_storage_full')
+    budget.used_storage_units=1594;budget.gimbalina_fled=true
+    local _,fled=lease.modeled_reference_attempt(50,budget,states,clear,env);assert(fled=='gimbalina_fled')
+    budget.gimbalina_fled=false;budget.remaining_autonomy_s=0
+    local _,power=lease.modeled_reference_attempt(50,budget,states,clear,env);assert(power=='autonomy_exhausted')
+    budget.remaining_autonomy_s=30
+    local _,off_grid=lease.modeled_reference_attempt(49,budget,states,clear,env)
+    assert(off_grid=='missing_committed_reference_epoch')
+    local _,adapter=lease.modeled_reference_attempt(50,budget,states,function()
+        local _,busy=lease.modeled_navigation_sample(nil,prepare);assert(busy=='modeled_provider_busy')
+        error('prepared visibility failed')
+    end,env);assert(adapter=='prepared_visibility_adapter_failed')
+    for _,state in pairs(states) do state.sequence_exhausted=false;state.pending_queue_count=1 end
+    local saturated=assert(lease.modeled_reference_attempt(50,budget,states,clear,env))
+    assert(not saturated.reference.outcomes.shutter and saturated.reference.outcomes.storage_units_used==0
+        and saturated.reference.outcomes.saturated_dropped_count==6 and lease.sample().pending_count==0)
+    print('GSA_MTA_BUS_COURSE_MODELED_ATTEMPT_PASS 9')
     preview.reference.estimated_body_pose.position_enu_m[1]=0
     assert(GSA.codec.encode(assert(lease.modeled_reference_sweep(50,clear,env)).reference.estimated_body_pose.position_enu_m)==exact)
     assert(not lease.modeled_reference_sweep(49,clear,env) and not lease.modeled_reference_sweep(51,clear,env))
@@ -3929,7 +3970,8 @@ do
     for _,face in ipairs(blocked.reference.faces) do assert(#face.features==0 and not face.technical_quality.passed) end
     tick=tick+10
     local _,failed_draw=lease.modeled_navigation_sample(nil,function()error('unavailable')end)
-    assert(failed_draw=='prepared_draw_provider_failed' and not lease.modeled_reference_sweep(50,clear,env))
+    assert(failed_draw=='prepared_draw_provider_failed' and not lease.modeled_reference_sweep(50,clear,env)
+        and not lease.modeled_reference_attempt(50,budget,states,clear,env))
     assert(lease.modeled_navigation_sample(nil,prepare))
     assert(not lease.modeled_reference_sweep(50,clear,env) and lease.sample().pending_count==0)
     print('GSA_MTA_BUS_COURSE_MODELED_REFERENCE_PASS 11')
@@ -3957,6 +3999,8 @@ do
     tick=tick+6*60*getMinuteDuration()
     local _,closed_reference=lease.modeled_reference_sweep(50,clear,env)
     assert(closed_reference=='reference_calendar_not_open' and not lease.sample().lane_open)
+    local _,closed_attempt=lease.modeled_reference_attempt(50,budget,states,clear,env)
+    assert(closed_attempt=='reference_calendar_not_open')
     assert(lease.close() and Course.unconfigure(course))
     print('GSA_MTA_BUS_COURSE_MODELED_REFERENCE_CALENDAR_PASS')
     print('GSA_MTA_BUS_COURSE_MODELED_NAVIGATION_PASS 15')

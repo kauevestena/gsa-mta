@@ -60,11 +60,19 @@ end
 -- Explicit prepared scheduler/resource states, simulated visibility and
 -- quality only. Never create real photos, debit storage or settle a job.
 function C.reference_attempt(session,platform,physical,second_of_day,scheduler_tick,resources,states,occluded,environment)
-    local Readiness,Outcomes=GSA.bus_capture_readiness,GSA.bus_sweep_outcomes
-    if type(physical)~='table' or type(resources)~='table' then return nil,'invalid_reference_attempt' end
+    if type(physical)~='table' then return nil,'invalid_reference_attempt' end
     -- The availability flag comes exclusively from the recorded inertial
     -- epoch. A supplied location/time or a clear-sky model cannot set it.
     local estimate=C.at_shutter(session,physical.time_s)
+    return C._reference_attempt_from_estimate(platform,physical,estimate,second_of_day,scheduler_tick,
+        resources,states,occluded,environment)
+end
+
+-- Trusted callers supply the detached estimate from the exact committed
+-- inertial epoch. This still performs only a prepared reference attempt.
+function C._reference_attempt_from_estimate(platform,physical,estimate,second_of_day,scheduler_tick,resources,states,occluded,environment)
+    local Readiness,Outcomes=GSA.bus_capture_readiness,GSA.bus_sweep_outcomes
+    if type(physical)~='table' or type(resources)~='table' then return nil,'invalid_reference_attempt' end
     local ready,why=Readiness.check({platform=platform,position_enu=physical.position_enu_m,
         second_of_day=second_of_day,observed_navigation=estimate~=nil,gimbalina_fled=resources.gimbalina_fled,
         remaining_autonomy_s=resources.remaining_autonomy_s,used_storage_units=resources.used_storage_units})

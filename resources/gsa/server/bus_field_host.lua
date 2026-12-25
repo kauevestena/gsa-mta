@@ -262,7 +262,7 @@ function M.open(player,assignment,store,done,route)
         -- Read-only original-map preview, never a shutter admission.
         -- A batch spanning calendar closure/opening is ambiguous: do not
         -- interpolate a historical calendar stamp or borrow the live clock.
-        local function modeled_reference_sweep(tick,occluded,environment)
+        local function project_modeled_reference(tick,occluded,environment,attempt,resources,states)
             if modeled_busy then return nil,'modeled_provider_busy' end
             if not same() then return nil,'field_host_changed' end
             if timed_mode~='modeled' then return nil,'modeled_clock_mode_required' end
@@ -279,21 +279,40 @@ function M.open(player,assignment,store,done,route)
                 or not GSA.bus_lane.is_open(start%86400) or not GSA.bus_lane.is_open(finish%86400)
                 or not live.lane_open then return nil,'reference_calendar_not_open' end
             modeled_busy=true
-            local ok,projection,error=pcall(GSA.bus_reference_sweep.observe_at_calendar,'car',
-                ref.physical,ref.estimate,finish%86400,occluded,environment)
+            local ok,projection,error
+            local scheduler_tick
+            if attempt then
+                -- Original camera scheduler is 60 Hz, with panoramas
+                -- every 30 ticks; this pose is the exact 100 Hz tick 50n.
+                scheduler_tick=(ref.tick/50)*30
+                ok,projection,error=pcall(GSA.bus_observation_clock._reference_attempt_from_estimate,'car',
+                    ref.physical,ref.estimate,finish%86400,scheduler_tick,resources,states,occluded,environment)
+            else
+                ok,projection,error=pcall(GSA.bus_reference_sweep.observe_at_calendar,'car',
+                    ref.physical,ref.estimate,finish%86400,occluded,environment)
+            end
             modeled_busy=false
             live,why=sample()
             if not live then return nil,why end
             if not live.lane_open then return nil,'reference_calendar_not_open' end
             if not ok then return nil,'prepared_visibility_adapter_failed' end
             if not projection then return nil,error end
-            return {source='committed_modeled_reference_not_shutter_or_receipt',virtual_tick=tick,
+            local result={source=attempt and 'committed_prepared_reference_attempt_not_shutter_or_receipt'
+                    or 'committed_modeled_reference_not_shutter_or_receipt',virtual_tick=tick,
                 calendar_bracket_s={start,finish},reference=projection,
                 navigation_quality={position_sigma_m=ref.estimate.position_sigma_m,last_gnss_age_s=ref.estimate.last_gnss_age_s}}
+            if attempt then result.scheduler_tick=scheduler_tick end
+            return result
+        end
+        local function modeled_reference_sweep(tick,occluded,environment)
+            return project_modeled_reference(tick,occluded,environment,false)
+        end
+        local function modeled_reference_attempt(tick,resources,states,occluded,environment)
+            return project_modeled_reference(tick,occluded,environment,true,resources,states)
         end
         finish({sample=sample,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,
             virtual_truth_sample=virtual_truth_sample,modeled_navigation_sample=modeled_navigation_sample,
-            modeled_reference_sweep=modeled_reference_sweep,close=close})
+            modeled_reference_sweep=modeled_reference_sweep,modeled_reference_attempt=modeled_reference_attempt,close=close})
     end)
     if not started and not finished then finish(nil,'invalid_recovery_scope') end
     return started==true

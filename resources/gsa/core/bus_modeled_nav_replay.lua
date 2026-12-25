@@ -6,16 +6,21 @@ GSA.bus_modeled_nav_replay=M
 local function finite(n)return type(n)=='number' and n==n and math.abs(n)<math.huge end
 local function vector(v)return type(v)=='table' and #v==3 and finite(v[1]) and finite(v[2]) and finite(v[3]) end
 local function array(a)return type(a)=='table' and #a>0 end
-function M.run(epochs,initial,draws)
+local function clone(v)
+    if type(v)~='table' then return v end
+    local copy={}
+    for k,x in pairs(v) do copy[k]=clone(x) end
+    return copy
+end
+local function apply(epochs,draws,sensor,session,next_tick)
     if not array(epochs) or not array(draws) or #epochs~=#draws then return nil,'invalid_epoch_draw_count' end
-    local sensor,why=GSA.bus_mems_observation.new(initial)
-    if not sensor then return nil,why end
-    local session=GSA.bus_observed_nav.new()
+    local why
     local observations,estimates={},{}
     for index,row in ipairs(epochs) do
         local input=draws[index]
-        if type(row)~='table' or type(input)~='table' or row.tick~=index
-            or row.gnss_due~=(index%20==0) or row.dmi_due~=false
+        local tick=next_tick+index-1
+        if type(row)~='table' or type(input)~='table' or row.tick~=tick
+            or row.gnss_due~=(tick%20==0) or row.dmi_due~=false
             or not vector(row.position_enu_m) or not vector(row.velocity_enu_mps) or not finite(row.yaw_rad) then
             return nil,'invalid_virtual_epoch'
         end
@@ -45,5 +50,37 @@ function M.run(epochs,initial,draws)
     if #observations~=#epochs then return nil,'incomplete_epoch_sequence' end
     return {source='prepared_modeled_navigation_replay_not_native_sensor',observations=observations,
         estimates=estimates,status=session.status}
+end
+-- An optional bounded incremental consumer. Each candidate batch operates
+-- on detached latent state; rejected batches cannot consume an IMU draw,
+-- advance a GNSS fix, or expose a partial set of estimated poses.
+function M.stream(initial)
+    local sensor,why=GSA.bus_mems_observation.new(initial)
+    if not sensor then return nil,why end
+    local session=GSA.bus_observed_nav.new()
+    local next_tick=1
+    return {advance=function(epochs,draws)
+        if type(epochs)~='table' or type(draws)~='table' or #epochs~=#draws or #epochs>25 then
+            return nil,'invalid_bounded_epoch_draw_count'
+        end
+        if #epochs==0 then
+            return {source='prepared_modeled_navigation_replay_not_native_sensor',
+                observations={},estimates={},status=session.status}
+        end
+        local trial_sensor,trial_session=sensor.fork(),clone(session)
+        local result,why=apply(epochs,draws,trial_sensor,trial_session,next_tick)
+        if not result then return nil,why end
+        next_tick=next_tick+#epochs
+        sensor,session=trial_sensor,trial_session
+        return result
+    end}
+end
+
+-- The earlier whole replay remains a fresh local, isolated run.
+function M.run(epochs,initial,draws)
+    if not array(epochs) or not array(draws) or #epochs~=#draws then return nil,'invalid_epoch_draw_count' end
+    local sensor,why=GSA.bus_mems_observation.new(initial)
+    if not sensor then return nil,why end
+    return apply(epochs,draws,sensor,GSA.bus_observed_nav.new(),1)
 end
 return M

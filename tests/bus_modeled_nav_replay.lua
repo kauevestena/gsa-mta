@@ -54,3 +54,39 @@ assert(not G.bus_modeled_nav_replay.run(truth,initial(),draws(59)))
 local repeated=assert(G.bus_modeled_nav_replay.run(truth,initial(),draws(60)))
 near(repeated.estimates[1].position_enu_m[1],2)
 print('GSA_MTA_BUS_MODELED_NAV_REPLAY_PASS 9')
+-- Same explicit prepared draws, including nonzero random walk and noise,
+-- in one replay or bounded batches, with no state retained after failure.
+local inputs=draws(60)
+for i=1,60 do
+    inputs[i].imu.gyro_walk={i%5-2,1,0}
+    inputs[i].imu.accel_walk={0,1,i%7-3}
+    inputs[i].imu.gyro_white={0,0,.05}
+    inputs[i].imu.accel_white={.01,-.02,0}
+end
+local stream=assert(G.bus_modeled_nav_replay.stream(initial()))
+local combined=assert(G.bus_modeled_nav_replay.run(truth,initial(),inputs))
+local function slice(rows,a,b)
+    local out={};for i=a,b do out[#out+1]=rows[i] end;return out
+end
+assert(#assert(stream.advance({},{})).observations==0)
+assert(not stream.advance(slice(truth,1,26),slice(inputs,1,26)))
+local a=assert(stream.advance(slice(truth,1,17),slice(inputs,1,17)))
+local bad_rows=slice(inputs,18,42);local saved=bad_rows[25].imu.gyro_white
+bad_rows[25].imu.gyro_white={math.huge,0,0}
+assert(not stream.advance(slice(truth,18,42),bad_rows))
+bad_rows[25].imu.gyro_white=saved
+local b=assert(stream.advance(slice(truth,18,42),slice(inputs,18,42)))
+assert(not stream.advance(slice(truth,42,43),slice(inputs,42,43)))
+local c=assert(stream.advance(slice(truth,43,60),slice(inputs,43,60)))
+local obs,est={},{}
+for _,batch in ipairs({a,b,c}) do
+    for _,row in ipairs(batch.observations) do obs[#obs+1]=row end
+    for _,row in ipairs(batch.estimates) do est[#est+1]=row end
+end
+assert(G.codec.encode(obs)==G.codec.encode(combined.observations))
+assert(G.codec.encode(est)==G.codec.encode(combined.estimates))
+assert(c.status==combined.status)
+a.observations[1].gyro_body_rps[1]=999
+assert(b.observations[1].gyro_body_rps[1]~=999)
+print('GSA_MTA_BUS_MODELED_NAV_STREAM_PASS 8')
+

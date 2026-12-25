@@ -12,14 +12,12 @@ local function valid_draws(d,keys)
 end
 local initial_keys={'gyro_bias','accel_bias','gyro_scale','accel_scale'}
 local sample_keys={'gyro_walk','accel_walk','gyro_white','accel_white'}
-function M.new(initial)
-    if not valid_draws(initial,initial_keys) then return nil,'invalid_initial_mems_draws' end
-    local gb=scaled(initial.gyro_bias,.002)
-    local ab=scaled(initial.accel_bias,.05)
-    local gs=scaled(initial.gyro_scale,.001)
-    local as=scaled(initial.accel_scale,.001)
-    local tick=1
-    return {observe=function(ideal,draws)
+-- Fork a private sensor transaction without disclosing its latent error state.
+-- The old and trial closures each replace their bias arrays on success.
+local function build(gb,ab,gs,as,tick)
+    local sensor={}
+    sensor.fork=function()return build(gb,ab,gs,as,tick)end
+    sensor.observe=function(ideal,draws)
         if type(ideal)~='table' or ideal.source~='original_bounded_virtual_truth_interpolation_not_observation'
             or ideal.tick~=tick or ideal.time_s~=tick*.01 or ideal.dt_s~=.01
             or not vector(ideal.ideal_specific_force_body_mps2)
@@ -39,6 +37,13 @@ function M.new(initial)
             accel_body_mps2=accel,gyro_body_rps=gyro}
         gb,ab,tick=ng,na,tick+1
         return row
-    end}
+    end
+    return sensor
+end
+
+function M.new(initial)
+    if not valid_draws(initial,initial_keys) then return nil,'invalid_initial_mems_draws' end
+    return build(scaled(initial.gyro_bias,.002),scaled(initial.accel_bias,.05),
+        scaled(initial.gyro_scale,.001),scaled(initial.accel_scale,.001),1)
 end
 return M

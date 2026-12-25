@@ -45,13 +45,23 @@ end
 
 -- The persisted bytes are the authority for acceptance, settlement and
 -- the local forecast. A true API acknowledgement alone is not a receipt.
-local function saveCampaign(account, campaign, expected, player)
+local function currentEvidence(player, account, evidence)
+    return not evidence or (evidence.account == account
+        and getPlayerAccount(player) == account
+        and getAccountData(account, evidence.key) == evidence.raw
+        and getPlayerAccount(player) == account)
+end
+
+local function saveCampaign(account, campaign, expected, player, evidence)
     local key = keys[campaign.mission_id]
     local bytes = J.encode(campaign)
     return (not player or getPlayerAccount(player) == account)
         and getAccountData(account, key) == expected
+        and (not player or getPlayerAccount(player) == account)
+        and currentEvidence(player, account, evidence)
         and setAccountData(account, key, bytes) == true
         and getAccountData(account, key) == bytes
+        and (not player or getPlayerAccount(player) == account)
 end
 
 local function loadCampaign(player, variant)
@@ -128,15 +138,18 @@ function Story.storeDrainageCalendar(account, expected, value)
 end
 
 
-function Story.deliver(player, contract, report)
+function Story.deliver(player, contract, report, evidence)
+    -- A live Office report belongs to its exact protected field/account snapshot.
+    if evidence and getPlayerAccount(player) ~= evidence.account then return 'save_failed' end
     local product = products[contract]
     local campaign, account, reason, _, raw = Story.load(player, product and product.mission or 'HIST-01')
     if not campaign then return reason end
+    if not currentEvidence(player, account, evidence) then return 'save_failed' end
     local evaluate = product and product.evaluate or Q.evaluate
     local qc = evaluate(report)
     local outcome = P.deliver(campaign, contract, qc.status == 'approved')
     if outcome == 'qc_failed' then return outcome, qc end
-    if outcome == 'settled' and not saveCampaign(account, campaign, raw, player) then
+    if outcome == 'settled' and not saveCampaign(account, campaign, raw, player, evidence) then
         return 'save_failed'
     end
     return outcome
@@ -473,7 +486,7 @@ local delivery_messages = {
 addCommandHandler('gsastorydeliver', function(player)
     local account = activeAccount(player)
     if not account then return end
-    local survey, reason = loadSurvey(account)
+    local survey, reason, expected = loadSurvey(account)
     if not survey then tell(player, reason); return end
     local protected = protectedPhotos(player, survey)
     if not protected then return end
@@ -485,7 +498,8 @@ addCommandHandler('gsastorydeliver', function(player)
         return
     end
     local report = result.report
-    local outcome, qc = Story.deliver(player, B.contract_id, report)
+    local outcome, qc = Story.deliver(player, B.contract_id, report,
+        {account=account,key=survey_key,raw=expected})
     if outcome == 'qc_failed' and getElementDimension(player) == survey.dimension
         and getElementInterior(player) == survey.interior then
         Story.tellOriginalResponse(player, 'HIST-01', 'failure')

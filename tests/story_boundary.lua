@@ -13,6 +13,65 @@ local key = 'gsa.story.hist01.v1'
 local fail_write = false
 local writes = 0
 local false_ack, conflict = nil,nil
+-- Run each approved route with an independently cloned account. Faults may
+-- change the login/field after the first read or during campaign receipt IO.
+GSA._delivery_snapshot_failures=0
+function GSA._verify_delivery_snapshot(person,field_key,campaign_key,handler)
+    local read=getAccountData
+    local original=GSA.codec.encode(person.account)
+    for fault=1,4 do
+        local old=GSA.codec.decode(original)
+        local other=GSA.codec.decode(original)
+        other[field_key]=nil
+        local fresh={account=old,x=person.x,y=person.y,z=person.z,
+            dimension=person.dimension,interior=person.interior}
+        local other_before=GSA.codec.encode(other)
+        local prior_campaign=old[campaign_key]
+        local prior_field=old[field_key]
+        local changed=GSA.codec.decode(prior_field)
+        changed.redacted_through=0
+        local replacement=GSA.codec.encode(changed)
+        assert(replacement~=prior_field)
+        local field_reads,campaign_reads=0,0
+        local write_before=writes
+        getAccountData=function(a,k)
+            local value=read(a,k)
+            if a==old and k==field_key then
+                field_reads=field_reads+1
+                if field_reads==1 then
+                    if fault==1 then fresh.account=other
+                    elseif fault==2 then old[field_key]=replacement end
+                end
+            elseif a==old and k==campaign_key then
+                campaign_reads=campaign_reads+1
+                if (fault==3 and campaign_reads==3) or (fault==4 and campaign_reads==4) then
+                    fresh.account=other
+                end
+            end
+            return value
+        end
+        handler(fresh)
+        getAccountData=read
+        local message=chat[#chat].message
+        local ok=GSA.codec.encode(other)==other_before and message:find('Delivery save failed',1,true)
+        if fault==4 then
+            -- The old account's write really committed, but it is no longer
+            -- the current player's verified receipt. Never award the new one.
+            ok=ok and writes==write_before+1
+                and GSA.progression.restore(old[campaign_key]).state=='completed'
+                and old[field_key]==prior_field
+        else
+            ok=ok and writes==write_before and old[campaign_key]==prior_campaign
+                and old[field_key]==(fault==2 and replacement or prior_field)
+        end
+        if not ok then
+            GSA._delivery_snapshot_failures=GSA._delivery_snapshot_failures+1
+            print('DELIVERY_SNAPSHOT_FAIL '..campaign_key..' '..fault..' '..message)
+        end
+        writes=write_before
+    end
+    assert(GSA.codec.encode(person.account)==original)
+end
 function GSA._verify_capture_commit(person,field_key,vehicle,handler,core,fragment)
     fragment=fragment or "Capture save failed"
     local account=person.account
@@ -1423,6 +1482,7 @@ bundle = B.build(survey)
 bundle.images[1].exposure_index = bundle.images[2].exposure_index
 assert(not B.report(survey, bundle).format_valid)
 
+GSA._verify_delivery_snapshot(returning,survey_key,key,commands.gsastorydeliver)
 fail_write = true
 facadeNoFailureVoice(returning)
 assert(chat[#chat].message:find('Delivery save failed', 1, true))
@@ -1899,6 +1959,7 @@ commands.gsadraincapture(crew)
 commands.gsadrainredact(crew)
 offload(crew)
 commands.gsadrainredact(crew)
+GSA._verify_delivery_snapshot(crew,drainage_survey_key,drainage_key,commands.gsadraindeliver)
 fail_write = true
 local before_failed_commit_reply = #chat
 commands.gsadraindeliver(crew, 'gsadraindeliver', 'pt')
@@ -2309,6 +2370,7 @@ handlers[root].onPlayerQuit()
 source = nil
 assert(survey_bike.destroyed)
 local returned = {account = rider.account}
+GSA._verify_delivery_snapshot(returned,sidewalk_key,hist03_key,commands.gsasidewalkdeliver)
 fail_write = true
 commands.gsasidewalkdeliver(returned)
 assert(chat[#chat].message:find('Delivery save failed', 1, true))
@@ -2693,6 +2755,10 @@ handlers[root].onPlayerQuit()
 source = nil
 assert(campaign_scooter.destroyed)
 avenue = {account = avenue.account}
+GSA._verify_delivery_snapshot(avenue,signs_key,hist04_key,commands.gsasignsdeliver)
+assert(GSA._delivery_snapshot_failures==0,'Campaign delivery snapshot faults: '..GSA._delivery_snapshot_failures)
+print('GSA_MTA_STORY_DELIVERY_EVIDENCE_SNAPSHOT_PASS 4 16')
+GSA._verify_delivery_snapshot=nil; GSA._delivery_snapshot_failures=nil
 local before_completion_chat = #chat
 fail_write = true
 commands.gsasignsdeliver(avenue)

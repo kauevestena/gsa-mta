@@ -377,6 +377,27 @@ local function showSurvey(player, survey)
     end
 end
 
+-- Compare the current virtual four-column framing union without granting
+-- coverage, protected custody or Office credit. No write or account mutation.
+addCommandHandler('gsastoryframing', function(player, _, ...)
+    local account = activeAccount(player)
+    if not account then return end
+    if select('#', ...) ~= 0 then
+        tell(player, 'Use /gsastoryframing without arguments.')
+        return
+    end
+    local survey, reason, raw = loadSurvey(account)
+    if not survey then
+        if getPlayerAccount(player)==account then tell(player,reason) end
+        return
+    end
+    local framing = A.inspect_framing(survey)
+    if getPlayerAccount(player)~=account or getAccountData(account,survey_key)~=raw
+        or getPlayerAccount(player)~=account then return end
+    tell(player, ('Virtual framing: %d/%d distinct 2 m cells (%d/%d m²). Includes pending and protected field exposures; not Office coverage or mission acceptance.')
+        :format(framing.covered_cells,framing.total_cells,framing.covered_area_m2,framing.total_area_m2))
+end)
+
 addCommandHandler('gsastorysite', function(player, _, intent)
     local account = activeAccount(player)
     if not account then return end

@@ -48,15 +48,34 @@ function A.evaluate(exposure, include_framing_demo)
         if include_framing_demo == true then
             -- 8 x 2 m original face dimensions on the existing virtual target only.
             -- This receipt exists only for a new shutter, not the saved log or replay.
-            local projected = 0
+            local projected, cells = 0, {}
             for column = 0, 3 do
                 local center = S.add(target, {column * 2 - 3, 0, 0})
-                if Q.sample_cell(lens, pose, center, 2, exposure.velocity) then projected = projected + 1 end
+                if Q.sample_cell(lens, pose, center, 2, exposure.velocity) then
+                    projected = projected + 1
+                    cells[#cells+1] = string.format("coverage/%s/%d/0", ids[index], column)
+                end
             end
             result.framing_demo_columns = projected
+            result.framing_demo_cells = cells
         end
     end
     return result
+end
+
+
+-- Read-only recomputation of distinct virtual 2 m cells from the complete
+-- field log. It includes not-yet-protected exposures, is not Office evidence,
+-- and does not replace the legacy one-cell-per-facade delivery report.
+function A.inspect_framing(survey)
+    local seen, count = {}, 0
+    for _, exposure in ipairs(survey.exposures) do
+        local result = A.evaluate(exposure, true)
+        for _, cell in ipairs(result.framing_demo_cells or {}) do
+            if not seen[cell] then seen[cell], count = true, count + 1 end
+        end
+    end
+    return {covered_cells=count, total_cells=#ids*4, covered_area_m2=count*4, total_area_m2=#ids*16}
 end
 
 function A.inspect(survey)

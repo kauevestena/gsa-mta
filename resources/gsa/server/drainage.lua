@@ -166,7 +166,7 @@ local capture_messages = {
 }
 
 addCommandHandler('gsadraincapture', function(player)
-    local survey, account = activeSurvey(player)
+    local survey, account, expected = activeSurvey(player)
     if not survey then return end
     if not sameWorld(player, survey) or not onFoot(player) then
         tell(player, 'Use the camera on foot at the survey site.')
@@ -184,7 +184,12 @@ addCommandHandler('gsadraincapture', function(player)
     end
     local frame, reason = D.capture(survey, {getElementPosition(player)}, {vx * 50, vy * 50, vz * 50}, wet)
     if not frame then tell(player, capture_messages[reason]); return end
-    if not setAccountData(account, survey_key, J.encode(survey)) then
+    -- Only report a recorded exposure when the same account can read
+    -- exactly the new bytes derived from its still-current field snapshot.
+    local bytes=J.encode(survey)
+    if getPlayerAccount(player)~=account or getAccountData(account,survey_key)~=expected
+        or getPlayerAccount(player)~=account or not setAccountData(account,survey_key,bytes)
+        or getAccountData(account,survey_key)~=bytes or getPlayerAccount(player)~=account then
         tell(player, 'Capture save failed. Retry the exposure.')
         return
     end

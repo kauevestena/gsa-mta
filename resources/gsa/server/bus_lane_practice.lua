@@ -264,8 +264,8 @@ local function review_sweeps(player,plan,action)
         plan.practice_sweeps=nil
         tell(player,'Temporary sweep log cleared; modeled lane, marker and remembered framing unchanged.')
         return
-    elseif action~=nil then
-        tell(player,'Use review or review clear.'); return
+    elseif action~=nil and action~='geometry' then
+        tell(player,'Use review, review geometry or review clear.'); return
     end
     local sweeps=plan.practice_sweeps or {}
     if #sweeps==0 then tell(player,'No temporary modeled sweeps. Use record clean, glare or blocked inside the open lane.'); return end
@@ -278,6 +278,25 @@ local function review_sweeps(player,plan,action)
                 if face.technical_quality.passed then usable[feature.target_id]=true end
             end
         end
+    end
+    if action=='geometry' then
+        local rows=GSA.bus_inventory.practice_geometry_summary(sweeps,selected)
+        if not rows then tell(player,'Temporary geometry evidence unavailable.'); return end
+        local count=0
+        for _,row in ipairs(rows) do
+            local name=row.id:gsub('^bus_stop_',''):gsub('_','-')
+            if row.example_face_ids then
+                count=count+1
+                tell(player,string.format('%s: modeled pair %.2f° (%s, %s).',name,row.convergence_deg,
+                    row.example_face_ids[1],row.example_face_ids[2]))
+            elseif row.usable_shutters<2 then
+                tell(player,string.format('%s: %d distinct usable modeled shutters; recollect another view.',name,row.usable_shutters))
+            else
+                tell(player,name..': no acceptable modeled pair despite multiple usable shutters; move and reframe.')
+            end
+        end
+        tell(player,string.format('Reference pair geometry: %d/6 stops. Separate from the 90%% face fraction, independent check RMSE and Office approval. No confirmed features or credit.',count))
+        return
     end
     local review=GSA.bus_inventory.scope_reference(sweeps,selected)
     if not review then tell(player,'Temporary sweep evidence unavailable.'); return end

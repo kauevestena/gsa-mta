@@ -3,6 +3,7 @@
 GSA = GSA or {}
 local I={}
 GSA.bus_inventory=I
+local reference_range_m=250 -- original FeatureInventoryTriangulator bound
 local required=GSA.bus_lane.required_stop_ids()
 local required_set={}
 for _,id in ipairs(required) do required_set[id]=true end
@@ -168,12 +169,56 @@ function I.reconstruct_reference_pair(sweeps,selected,first_id,second_id,target_
     if not b then return nil,another,second_id end
     -- Original CitySurveyInventory's per-ray closest point bound. Do not
     -- infer range from the midpoint or use surveyed stop truth to fit.
-    local result,failure=GSA.camera.triangulate(a,b,250)
+    local result,failure=GSA.camera.triangulate(a,b,reference_range_m)
     if not result then return nil,failure end
     result.source='original_reference_simulation'
     result.target_id=target_id
     result.face_ids={first_id,second_id}
     return result
+end
+
+-- A bounded, read-only rehearsal of whether distinct recorded shutter
+-- events contain any acceptable pair. It does not rank pairs, confirm a
+-- feature or create an Office product; the user still makes selections.
+function I.practice_geometry_summary(sweeps,selected)
+    if type(sweeps)~='table' or #sweeps>24 then return nil,'invalid_practice_log' end
+    local scope,err=I.scope_reference(sweeps,selected)
+    if not scope then return nil,err end
+    local refs=assert(reference_index(sweeps))
+    local rows={}
+    for _,id in ipairs(required) do
+        local candidates,shutters={},{}
+        for _,face_id in ipairs(scope.fraction_face_ids) do
+            local face,ref,sensor=reference_face(refs,face_id)
+            if face.technical_quality.passed then
+                local ray=GSA.bus_reference_sweep.estimated_ray(ref.observation,sensor,id)
+                if ray then
+                    local shutter=face_id:match('^([^/]+)/')
+                    shutters[shutter]=true
+                    candidates[#candidates+1]={id=face_id,shutter=shutter,ray=ray}
+                end
+            end
+        end
+        local row={id=id,usable_shutters=0}
+        for _ in pairs(shutters) do row.usable_shutters=row.usable_shutters+1 end
+        for i=1,#candidates do
+            local a=candidates[i]
+            for j=i+1,#candidates do
+                local b=candidates[j]
+                if a.shutter~=b.shutter then
+                    local result=GSA.camera.triangulate(a.ray,b.ray,reference_range_m)
+                    if result then
+                        row.example_face_ids={a.id,b.id}
+                        row.convergence_deg=math.deg(result.convergence_rad)
+                        break
+                    end
+                end
+            end
+            if row.example_face_ids then break end
+        end
+        rows[#rows+1]=row
+    end
+    return rows
 end
 
 local function privacy_pass(face)

@@ -286,12 +286,27 @@ local function arrange(second_m,first_m)
     local desired=S.sub(meeting,S.scale(b.direction,second_m))
     second.estimated_body_pose.position_enu_m=S.add(navigation_before,S.sub(desired,b.origin))
 end
+local function practice_row(selected)
+    local before=GSA.codec.encode(pair)
+    local rows=assert(I.practice_geometry_summary(pair,selected))
+    assert(#rows==6 and GSA.codec.encode(pair)==before)
+    for _,row in ipairs(rows) do
+        assert(row.confirmed==nil and row.enu_m==nil and row.receipt==nil)
+        if row.id==target then return row end
+    end
+end
+assert(practice_row({f,f,g}).usable_shutters==1)
+assert(not practice_row({f,f,g}).example_face_ids)
+assert(practice_row({f,s,g}).usable_shutters==2 and practice_row({f,s,g}).example_face_ids)
+assert(not I.practice_geometry_summary(pair,{f,'unknown/camera-360-left'}))
 arrange(249,250.1)
 local long_b=assert(R.estimated_ray(second,'camera-360-left',target))
 assert(C.triangulate(a,long_b))
 rejected('reference_ray_range_exceeded',nil,{f,s},f,s)
+assert(practice_row({f,s}).usable_shutters==2 and not practice_row({f,s}).example_face_ids)
 arrange(249,249.9)
 assert(check({f,s},f,s))
+assert(practice_row({f,s}).example_face_ids)
 second.estimated_body_pose.position_enu_m=navigation_before
 assert(GSA.codec.encode(assert(check({f,s},f,s)))==GSA.codec.encode(projected))
 print('GSA_MTA_BUS_STOP_RAY_RANGE_PASS 6')

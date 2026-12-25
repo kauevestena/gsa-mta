@@ -82,8 +82,10 @@ function Story.start(player, variant, mission_id)
     if not campaign then return reason end
     local platform = required_platforms[campaign.mission_id]
     if platform then
-        local shop, _, shop_reason = GSA.story_shop.inspect(player, platform)
+        local shop, shop_account, shop_reason = GSA.story_shop.inspect(player, platform)
         if not shop then return shop_reason end
+        -- Ownership is valid only for the same account whose campaign is loaded.
+        if shop_account ~= account or getPlayerAccount(player) ~= account then return 'login_required' end
         if not shop.owned then return platform .. '_required' end
     end
     if campaign.state == 'available' then

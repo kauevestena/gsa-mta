@@ -2957,6 +2957,49 @@ do
     getAccountData=read
     print('GSA_MTA_CAREER_DASHBOARD_PASS 16')
 end
+do
+    -- Both accounts have the same completed prerequisites; only the alternate
+    -- account owns the required platform. The returned ownership is real:
+    -- exercise the existing Shop.inspect, not a forged receipt.
+    local cases={
+        {mission='HIST-03', platform='bicycle', fields={key,drainage_key}, purchase=shop_key,
+            next_key=hist03_key},
+        {mission='HIST-04', platform='scooter', fields={key,drainage_key,hist03_key,shop_key},
+            purchase=scooter_key, next_key='gsa.story.hist04.v1'}
+    }
+    for _,case in ipairs(cases) do
+        local prior,alternate={},{}
+        for _,field in ipairs(case.fields) do
+            prior[field]=assert(avenue.account[field])
+            alternate[field]=prior[field]
+        end
+        alternate[case.purchase]=assert(avenue.account[case.purchase])
+        local person={account=prior}
+        local a,b=GSA.codec.encode(prior),GSA.codec.encode(alternate)
+        local before=writes
+        assert(Story.start(person,'ordinary',case.mission)==case.platform..'_required')
+        local inspect=Shop.inspect
+        Shop.inspect=function(p,platform)
+            assert(p==person and platform==case.platform and p.account==prior)
+            p.account=alternate
+            local offer,owner,reason=inspect(p,platform)
+            assert(offer and offer.owned and owner==alternate)
+            p.account=prior
+            return offer,owner,reason
+        end
+        local outcome=Story.start(person,'ordinary',case.mission)
+        Shop.inspect=inspect
+        assert(outcome=='login_required', 'foreign '..case.platform..' ownership: '..outcome)
+        assert(not prior[case.next_key] and not alternate[case.next_key] and writes==before
+            and GSA.codec.encode(prior)==a and GSA.codec.encode(alternate)==b)
+        -- Legitimate same-account owner still accepts the same mission once.
+        local legitimate={account=alternate}
+        assert(Story.start(legitimate,'ordinary',case.mission)=='started')
+        assert(Story.start(legitimate,'ordinary',case.mission)=='already_started')
+        assert(writes==before+1 and GSA.codec.encode(prior)==a)
+    end
+    print('GSA_MTA_STORY_PLATFORM_OWNER_PASS 2')
+end
 print('GSA_MTA_STORY_CAR_SHOP_PASS canonical car price, one paid receipt, authenticated deployment and cleanup')
 end)()
 

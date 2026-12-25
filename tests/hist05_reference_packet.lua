@@ -157,17 +157,45 @@ do
         and rows[1].camera_packet.estimated_pose.position_enu_m[1]~=physical.position_enu_m[1])
     assert(not admission:admit(session,'car',physical,122400,30,resources,queues,function()return false end,environment))
     local committed=GSA.bus_field_admission.new()
+    local function owned()return true end
     local estimate=assert(Clock.at_shutter(session,physical.time_s))
     local wrong=J.decode(J.encode(estimate));wrong.time_s=physical.time_s+0.01
-    assert(select(2,committed:admit_committed(wrong,'car',physical,122400,30,resources,queues,function()return false end,environment))=='invalid_committed_reference_epoch')
-    assert(select(2,committed:admit_committed({time_s=physical.time_s},'car',physical,122400,30,resources,queues,function()return false end,environment))=='invalid_committed_reference_epoch')
+    assert(select(2,committed:admit_committed(wrong,'car',physical,122400,30,resources,queues,function()return false end,environment,owned))=='invalid_committed_reference_epoch')
+    assert(select(2,committed:admit_committed({time_s=physical.time_s},'car',physical,122400,30,resources,queues,function()return false end,environment,owned))=='invalid_committed_reference_epoch')
     assert(committed.buffer.count()==0)
-    assert(select(2,committed:admit_committed(nil,'car',physical,122400,30,resources,queues,function()return false end,environment))=='wait_navigation')
-    local exact=assert(committed:admit_committed(estimate,'car',physical,122400,30,resources,queues,function()return false end,environment))
+    assert(select(2,committed:admit_committed(nil,'car',physical,122400,30,resources,queues,function()return false end,environment,owned))=='wait_navigation')
+    local exact=assert(committed:admit_committed(estimate,'car',physical,122400,30,resources,queues,function()return false end,environment,owned))
     assert(J.encode(exact)==J.encode(r) and J.encode(committed.buffer.pending_snapshot())==J.encode(rows))
-    assert(not committed:admit_committed(estimate,'car',physical,122400,30,resources,queues,function()return false end,environment)
+    assert(not committed:admit_committed(estimate,'car',physical,122400,30,resources,queues,function()return false end,environment,owned)
         and committed.buffer.count()==4)
     print('GSA_MTA_BUS_COMMITTED_ADMISSION_EXACT_PASS 5')
+    -- A prepared visibility callback can revoke its server lease, throw, or
+    -- attempt a nested admission/offload. None may advance the shutter or
+    -- allocate a sample identity; the valid retry is byte-identical.
+    local scoped=GSA.bus_field_admission.new()
+    local alive=true
+    local function guard()return alive end
+    local function capture(visibility,check)
+        return scoped:admit_committed(estimate,'car',physical,122400,30,resources,queues,visibility,environment,check)
+    end
+    assert(select(2,capture(function()return false end,nil))=='field_host_changed')
+    assert(select(2,capture(function()return false end,function()error('revoked')end))=='field_host_changed')
+    local called=0
+    assert(select(2,capture(function()
+        called=called+1;alive=false
+        assert(select(2,capture(function()return false end,owned))=='field_admission_busy')
+        assert(select(2,scoped:admit(session,'car',physical,122400,30,resources,queues,function()return false end,environment))=='field_admission_busy')
+        assert(not scoped:offload('nested',122400,nil,function(value,why)
+            assert(not value and why=='field_admission_busy')
+        end))
+        return false
+    end,guard))=='field_host_changed' and called>0 and scoped.buffer.count()==0)
+    alive=true
+    assert(select(2,capture(function()error('visibility failed')end,guard))=='field_admission_failed')
+    assert(scoped.buffer.count()==0)
+    local accepted=assert(capture(function()return false end,guard))
+    assert(J.encode(accepted)==J.encode(r) and J.encode(scoped.buffer.pending_snapshot())==J.encode(rows))
+    print('GSA_MTA_BUS_COMMITTED_ADMISSION_GUARD_PASS 5')
     for tick=51,100 do assert(Clock.step(session,tick,{accel_body_mps2={0,0,N.gravity_mps2},gyro_body_rps={0,0,0}},nil)) end
     local later=J.decode(J.encode(physical));later.time_s=1
     local full={gimbalina_fled=false,remaining_autonomy_s=10,used_storage_units=1598}

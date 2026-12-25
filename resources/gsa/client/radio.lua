@@ -1,10 +1,10 @@
 -- Local GSA vehicle music only. No stock-radio, network, or career changes.
--- Files are optional, explicitly packaged by the resource owner (see README).
+-- Project-authored recordings are packaged locally; optional owner-supplied overrides remain separate.
 local stations = {
     [0] = {key='radio.station.off', label='Rádio Desligado'},
-    {key='radio.station.geodesia', label='Geodésia FM', path='audio/radio/geodesia.ogg'},
-    {key='radio.station.multicaminho', label='Rádio Multicaminho', path='audio/radio/multicaminho.ogg'},
-    {key='radio.station.onda', label='Onda Portadora', path='audio/radio/onda.ogg'}
+    {key='radio.station.geodesia', label='Geodésia FM', path='audio/radio/geodesia.ogg', packaged='audio/radio/packaged/geodesia.ogg'},
+    {key='radio.station.multicaminho', label='Rádio Multicaminho', path='audio/radio/multicaminho.ogg', packaged='audio/radio/packaged/multicaminho.ogg'},
+    {key='radio.station.onda', label='Onda Portadora', path='audio/radio/onda.ogg', packaged='audio/radio/packaged/onda.ogg'}
 }
 local station, volume = 0, 45
 local vehicle, sound
@@ -28,8 +28,14 @@ local function update()
         if not setSoundVolume(sound, volume/100) then stop() end
         return
     end
-    local path = stations[station].path
-    if not fileExists(path) then return end
+    local selected = stations[station]
+    -- An explicitly supplied override takes priority. If present but
+    -- invalid, stay silent rather than secretly substituting a recording.
+    local path = selected.path
+    if not fileExists(path) then
+        path = selected.packaged
+        if not fileExists(path) then return end
+    end
     local started = playSound(path, true)
     if not live(started) then return end
     sound = started

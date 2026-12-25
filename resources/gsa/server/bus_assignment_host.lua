@@ -5,6 +5,7 @@ local M={}
 GSA.bus_assignment_host=M
 local J,C=GSA.codec,GSA.bus_assignment_clock
 local KEY='gsa.story.hist05.assignment.v1'
+local handles=setmetatable({},{__mode='k'})
 local function key(v)return type(v)=='string' and #v>0 and #v<=48 and not not v:match('^[%w_-]+$') end
 local function account(player)
     if not isElement(player) or getElementType(player)~='player' then return nil end
@@ -98,6 +99,17 @@ function M.bind(player)
         if not record or raw~=expected or not same() then return nil end
         return witness(record)
     end
-    return {begin=begin,resume=resume,advance=advance,current_assignment=current}
+    local handle={begin=begin,resume=resume,advance=advance,current_assignment=current}
+    handles[handle]={player=player,owner=owner,name=name,begin=begin,resume=resume,advance=advance,current_assignment=current}
+    return handle
+end
+-- The field host may use only the already-running, authentic calendar
+-- handle for the same account. It does not reanchor time when a vehicle
+-- is entered or exited.
+function M.bound_to(player,handle)
+    local h=type(handle)=='table' and handles[handle]
+    return not not (h and h.player==player and account(player)==h.owner and getAccountName(h.owner)==h.name
+        and handle.begin==h.begin and handle.resume==h.resume and handle.advance==h.advance
+        and handle.current_assignment==h.current_assignment)
 end
 return M

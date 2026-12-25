@@ -84,3 +84,32 @@ source = nil
 assert(try(a, 1, 'reveal') == cold, 'leaving must clear the fitted state')
 assert(try(b, 1, 'reveal') == reveal, 'leaving may not remove another player\'s state')
 print('PASS private standalone control practice: Inspector Bia intro, control-only fit, separate signed reveal, player isolation and reset')
+
+-- The second withheld alternative flips the sign without changing the fit.
+excludes_check(try(a, 1, 'compare', 'pt'))
+local a_fit = try(a,1,'fit')
+local b_fit = try(b,1,'fit')
+local en = try(a,2,'compare','en')
+local pt = try(b,2,'compare','pt')
+for _,v in ipairs(example.withheld_variants) do
+    local signed = v.expected_signed_residual
+    if signed:sub(1,1) ~= '-' then signed = '+'..signed end
+    for _,msg in ipairs({en,pt}) do
+        includes(msg,v.synthetic_reference..' m')
+        includes(msg,signed..' m')
+        includes(msg,example.expected_check_prediction..' m')
+    end
+end
+includes(en,'opposite directions')
+includes(pt,'sentidos opostos')
+includes(en,'Control translation unchanged: +1.00 m')
+includes(pt,'Translação de controle inalterada: +1.00 m')
+assert(try(a,2,'compare')==en)
+assert(try(a,1,'fit')==a_fit and try(b,1,'fit')==b_fit)
+assert(try(a,1,'reveal')==reveal)
+excludes_check(try(a,1,'compare','invalid'))
+excludes_check(try(b,1,'compare','pt','extra'))
+source=b;handlers.onPlayerQuit();source=nil
+excludes_check(try(b,1,'compare'))
+assert(try(a,2,'compare')==en)
+print('GSA_MTA_CONTROL_WITHHELD_COMPARISON_PASS 2 2')

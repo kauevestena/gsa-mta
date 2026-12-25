@@ -8,7 +8,7 @@ dofile(resource..'/core/bus_wagon_motion.lua')
 dofile(resource..'/core/bus_sky_replay.lua')
 dofile(resource..'/core/bus_gnss_observation.lua')
 dofile(resource..'/core/bus_signal_lesson.lua')
-for _,name in ipairs({'camera','panoramic_visibility','panoramic_quality','bus_reference_sweep','bus_inventory','bus_reconstruction_lesson','bus_photo_office_selection'}) do
+for _,name in ipairs({'camera','panoramic_visibility','panoramic_quality','bus_reference_thumbnail','bus_reference_sweep','bus_sweep_outcomes','bus_reference_packet','bus_inventory','bus_reconstruction_lesson','bus_photo_office_selection'}) do
     dofile(resource..'/core/'..name..'.lua')
 end
 local A=GSA.bus_lane_adapter
@@ -236,6 +236,44 @@ local function pair(p,stop,first,second,...)
     for _,phrase in ipairs({...}) do assert(got:find(phrase,1,true),got..' lacked '..phrase) end
     return got
 end
+local function check_packet(p,index,expected_time,expected_clock,expected_pass,expected_mode)
+    local before=#lines
+    local original=GSA.bus_reference_packet.prepare
+    local seen=0
+    GSA.bus_reference_packet.prepare=function(attempt,calendar,sequences)
+        seen=seen+1
+        assert(attempt.estimated_body_pose.time_s==expected_time and calendar==expected_clock)
+        local rows=assert(original(attempt,calendar,sequences))
+        assert(#rows==6)
+        local good=0
+        for _,row in ipairs(rows) do
+            if row.quality_pass then good=good+1 end
+            assert(row.timestamp_s==expected_clock and row.navigation_source_time_s==expected_time
+                and row.camera_packet.estimated_pose.time_s==expected_clock
+                and row.sequence==tonumber(index) and #row.camera_packet.thumbnail_rgb_base64==147456
+                and row.camera_packet.thumbnail.full_texture_persisted==false
+                and row.confirmed==nil and row.protected==nil and row.privacy_approved==nil)
+        end
+        assert(good==expected_pass)
+        return rows
+    end
+    handlers.gsabuslane(p,'gsabuslane','review','packet',index)
+    GSA.bus_reference_packet.prepare=original
+    local got=''
+    for j=before+1,#lines do assert(lines[j][1]==p);got=got..' '..lines[j][2] end
+    assert(seen==1 and got:find('663552 raw bytes',1,true) and got:find(expected_mode,1,true)
+        and got:find('No upload, protection, privacy approval or credit',1,true),got)
+end
+-- A failed face remains in the detached packet, even after the lane closes.
+check_packet(player,'3',0,36000,0,'zero-relative physical epoch')
+local function packet_denied(p,index,fragment)
+    local before=#lines
+    handlers.gsabuslane(p,'gsabuslane','review','packet',index)
+    assert(#lines==before+1 and lines[#lines][1]==p and lines[#lines][2]:find(fragment,1,true))
+end
+packet_denied(visitor,'3','wagon you own')
+packet_denied(player,'99','not in the temporary log')
+packet_denied(player,'wrong','Use review packet')
 local face1='practice-1/camera-360-right'
 local face2='practice-2/camera-360-right'
 local face3='practice-3/camera-360-right'
@@ -721,6 +759,9 @@ do
     wagon.point=at(0,174)
     advance(2000)
     ask_command(player,'timed','status','running; 2/24')
+    check_packet(player,'1',.5,36000,1,'0.500 s; game clock is separate')
+    check_packet(player,'2',2.5,36060,1,'2.500 s; game clock is separate')
+    print('GSA_MTA_BUS_PLAYER_PACKET_PREVIEW_PASS 3')
     ask_command(player,'record','clean','Stop timed practice')
     ask_command(player,'review','geometry','port-02: modeled pair','1/6 stops')
     ask_command(player,'timed','stop','temporary sweeps remain')

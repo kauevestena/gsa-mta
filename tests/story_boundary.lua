@@ -2801,6 +2801,20 @@ do
     assert(GSA.codec.encode(avenue.account)==saved and writes==before)
     print('GSA_MTA_SKILL_BUDGET_ACTUAL_RECEIPTS_PASS')
 end
+do
+    dofile(resource .. '/core/original_sensor_quotes.lua')
+    dofile(resource .. '/server/sensor_quote_reference.lua')
+    local saved=GSA.codec.encode(avenue.account)
+    local before=writes
+    local from=#chat
+    commands.gsasensorquote(avenue,'gsasensorquote','career','en','car')
+    assert(#chat==from+5 and chat[from+2].message:find('global reputation 16',1,true))
+    assert(chat[from+3].message:find('180 → 177',1,true)
+        and chat[from+4].message:find('5000 → 4920',1,true)
+        and chat[from+4].message:find('Blocked',1,true))
+    assert(GSA.codec.encode(avenue.account)==saved and writes==before)
+    print('GSA_MTA_SENSOR_QUOTE_ACTUAL_RECEIPT_PASS')
+end
 print('GSA_MTA_STORY_CAR_SHOP_PASS canonical car price, one paid receipt, authenticated deployment and cleanup')
 end)()
 

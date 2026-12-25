@@ -167,7 +167,7 @@ local function draw()
     if report.gate>0 then
         local pitch,roll = rider.head()
         local level = math.abs(pitch)<=5 and math.abs(roll)<=5
-        local sample = ('Last head sample (pitch / roll): %+.1f° / %+.1f°'):format(pitch,roll)
+        local sample = ('Last head sample (pitch / roll): %+.1f° / %+.1f°  |  Body bank: %+.1f°'):format(pitch,roll,rider.body_bank())
         dxDrawText(sample,x+12,y+h*0.84,x+w-12,y+h*0.90,level and chalk or active,math.min(size,0.95),'default')
     end
     if known_best then

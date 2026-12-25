@@ -1346,6 +1346,9 @@ do
 local framing_before, framing_writes = surveyor.account[survey_key], writes
 commands.gsastoryframing(surveyor)
 assert(chat[#chat].recipient==surveyor and chat[#chat].message:find('0/80 distinct 2 m cells (0/320 m²)',1,true))
+commands.gsastoryframing(surveyor,'gsastoryframing','next')
+assert(chat[#chat].message:find('facade_01 missing west-to-east columns 1, 2, 3, 4',1,true))
+
 assert(surveyor.account[survey_key]==framing_before and writes==framing_writes)
 end
 
@@ -1363,6 +1366,9 @@ do
 local before_framing, before_writes=surveyor.account[survey_key],writes
 commands.gsastoryframing(surveyor)
 assert(chat[#chat].recipient==surveyor and chat[#chat].message:find('3/80 distinct 2 m cells (12/320 m²)',1,true))
+commands.gsastoryframing(surveyor,'gsastoryframing','next')
+assert(chat[#chat].message:find('facade_01 missing west-to-east columns 1 (1–4)',1,true),chat[#chat].message)
+
 assert(surveyor.account[survey_key]==before_framing and writes==before_writes)
 end
 
@@ -1376,6 +1382,15 @@ commands.gsastoryframing(surveyor)
 assert(chat[#chat].recipient==surveyor and chat[#chat].message:find('4/80 distinct 2 m cells (16/320 m²)',1,true)
     and chat[#chat].message:find('Includes pending and protected field exposures; not Office coverage',1,true))
 assert(#chat[#chat].message<=256 and surveyor.account[survey_key]==saved_framing and writes==framing_writes)
+commands.gsastoryframing(surveyor,'gsastoryframing','next')
+assert(chat[#chat].message:find('facade_02 missing west-to-east columns 1, 2, 3, 4',1,true))
+assert(chat[#chat].message:find('Not Office evidence',1,true))
+local modeled=GSA.story_survey.new({0,0,0},0,0)
+for i=0,19 do assert(GSA.story_survey.capture(modeled,{10*i,0,0},{0,0,0})) end
+local aggregate=GSA.story_survey.inspect_framing(modeled)
+assert(aggregate.covered_cells==80 and aggregate.total_cells==80 and not aggregate.first_incomplete and not aggregate.missing_columns)
+assert(GSA.story_survey.inspect(modeled).covered_cells==20)
+print('GSA_MTA_HIST01_FACADE_FRAMING_NEXT_PASS 4')
 commands.gsastoryframing(surveyor,'gsastoryframing','extra')
 assert(chat[#chat].message:find('without arguments',1,true))
 commands.gsastoryframing(another)

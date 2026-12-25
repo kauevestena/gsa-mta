@@ -62,3 +62,38 @@ commands.gsageobook(bad,'gsageobook','en');assert(#chat==14 and chat[14][1]:find
 commands.gsageobook(p,'gsageobook','es');assert(#chat==15 and chat[15][1]:find('/gsageobook',1,true))
 commands.gsageobook({vehicle=true},'gsageobook','en');assert(#chat==15 and writes==before)
 print('GSA_MTA_GEOPEDIA_M2_COMMITTED_BOOK_PASS 4')
+local state={}
+for _,step in ipairs(shared.prepared_replay) do
+    local prior=GSA.codec.encode(state)
+    local value=step.value
+    if value==GSA.codec.null then value=nil end
+    local next_state,added=Book.reference_step(state,step.action,value)
+    assert(next_state and #next_state==step.unlocked_count)
+    assert(GSA.codec.encode(added)==GSA.codec.encode(step.added_ids))
+    assert(GSA.codec.encode(state)==prior)
+    state=next_state
+end
+assert(GSA.codec.encode(state)==GSA.codec.encode(shared.final_unlocked_ids))
+for _,invalid in ipairs({-1,7,2.5,'3'}) do
+    assert(not Book.reference_step(state,'platform',invalid))
+end
+assert(not Book.reference_step({'geopedia_card_mercator'},'platform',6))
+assert(not Book.reference_step(state,'milestone','unknown'))
+local before_reference=#chat
+local original_read=getAccountData
+getAccountData=function() error('Reference chronology may not read account state') end
+commands.gsageobook(guest,'gsageobook','reference','en')
+assert(#chat==before_reference+10 and chat[before_reference+1][1]:find('not your campaign book',1,true))
+assert(chat[before_reference+2][1]:find('M1: +2, total 2.',1,true))
+assert(chat[before_reference+3][1]:find('M2: +4, total 6.',1,true))
+assert(chat[before_reference+6][1]:find('Level 3: +9, total 17.',1,true))
+assert(chat[before_reference+8][1]:find('Level 1: +0, total 21.',1,true))
+assert(chat[before_reference+9][1]:find('Level 5: +1, total 22.',1,true))
+assert(chat[before_reference+10][1]:find('8 collectible',1,true))
+for i=before_reference+1,#chat do assert(chat[i][2]==guest) end
+commands.gsageobook(other,'gsageobook','reference','pt')
+assert(chat[before_reference+16][1]:find('Nível 3: +9, total 17.',1,true))
+assert(chat[#chat][1]:find('nenhum item é concedido',1,true))
+assert(writes==before)
+getAccountData=original_read
+print('GSA_MTA_GEOPEDIA_REFERENCE_REPLAY_PASS 13 22')

@@ -1,5 +1,5 @@
 local p=assert(arg[1])
-for _,n in ipairs({'codec','science','navigation','bus_sky_replay','original_common_gnss_reference','bus_gnss_observation','bus_observed_nav','bus_truth_resampler','bus_mems_observation','bus_modeled_nav_replay'}) do
+for _,n in ipairs({'codec','science','navigation','bus_sky_replay','original_common_gnss_reference','original_cell_multipath_reference','bus_gnss_observation','bus_observed_nav','bus_truth_resampler','bus_mems_observation','bus_modeled_nav_replay'}) do
     dofile(p..'/core/'..n..'.lua')
 end
 local G=GSA
@@ -189,3 +189,66 @@ assert(not G.bus_modeled_nav_replay.run(truth,initial(),correlated))
 local malformed_init=initial();malformed_init.common_error_mode='unknown'
 assert(not G.bus_modeled_nav_replay.stream(malformed_init))
 print('GSA_MTA_BUS_MODELED_COMMON_ERROR_PASS 9')
+
+-- Exact original outdoor city cell bias, distinct from common error and
+-- independently generated unsigned-64 reference direction witnesses.
+local bias=G.originalCellMultipathReference.city_bias
+local cases={
+    {{0,0,0},false,.475988331789856,.15308529648503133},
+    {{9.999999,0,4},true,1.18997082947464,.3827132412125783},
+    {{10,0,0},false,.25582254224940654,.42959844841089756},
+    {{-.000001,0,0},false,.26475912798479845,.42414927106943034},
+    {{0,-10,0},false,.06411641545466985,.4958720452588996},
+    {{21474836470,-21474836480,0},false,-.2920926036030809,-.40581019075470914},
+}
+for _,row in ipairs(cases) do
+    local b=assert(bias(row[1],row[2]));near(b[1],row[3]);near(b[2],row[4]);near(b[3],0)
+end
+assert(not bias({21474836480,0,0},false) and not bias({0,0,math.huge},false))
+local ci=initial();ci.multipath_mode='original_outdoor_city_cell_bias'
+local cdraw=draws(60)
+for _,i in ipairs({20,40,60}) do
+    cdraw[i].gnss.sky=nil
+    cdraw[i].gnss.sky_rays=evidence(i==20 and 3 or 4)
+    cdraw[i].gnss.sky_rays.multipath_enu_m=nil
+end
+-- First modeled epoch is unavailable; second is reflective; third has
+-- the same city cell but a nonreflective (concrete) collision witness.
+for i=5,32 do cdraw[60].gnss.sky_rays.rays[i].material='concrete' end
+local cr=assert(G.bus_modeled_nav_replay.run(truth,ci,cdraw))
+assert(cr.multipath_source=='original_outdoor_cell_bias_not_measurement')
+assert(cr.observations[20].gnss.solution=='unavailable')
+near(cr.observations[40].gnss.position_enu_m[1],2+cases[2][3])
+near(cr.observations[60].gnss.position_enu_m[1],3+cases[1][3])
+near(cr.observations[40].gnss.position_enu_m[2],cases[2][4])
+near(cr.observations[60].gnss.position_enu_m[2],cases[1][4])
+assert(cr.observations[40].gnss.multipath_enu_m==nil and cr.observations[40].gnss.cell_id==nil)
+local cs=assert(G.bus_modeled_nav_replay.stream(ci))
+assert(assert(cs.advance({},{})).multipath_source==cr.multipath_source)
+local ca=assert(cs.advance(slice(truth,1,20),slice(cdraw,1,20)))
+cdraw[40].gnss.sky_rays.multipath_enu_m=zero()
+local _,ambig=cs.advance(slice(truth,21,40),slice(cdraw,21,40))
+assert(ambig=='ambiguous_city_multipath_input')
+cdraw[40].gnss.sky_rays.multipath_enu_m=nil
+local cb=assert(cs.advance(slice(truth,21,40),slice(cdraw,21,40)))
+local cc=assert(cs.advance(slice(truth,41,60),slice(cdraw,41,60)))
+local obs2,est2={},{}
+for _,batch in ipairs({ca,cb,cc}) do
+    for _,row in ipairs(batch.observations) do obs2[#obs2+1]=row end
+    for _,row in ipairs(batch.estimates) do est2[#est2+1]=row end
+end
+assert(G.codec.encode(obs2)==G.codec.encode(cr.observations)
+    and G.codec.encode(est2)==G.codec.encode(cr.estimates))
+local _,wrong_mode=G.bus_modeled_nav_replay.run(truth,ci,draws(60))
+assert(wrong_mode=='city_multipath_requires_complete_sky')
+ci.common_error_mode='original_correlated_prepared_draws'
+for _,i in ipairs({20,40,60}) do
+    cdraw[i].gnss.common_enu_m=nil
+    cdraw[i].gnss.common_unit_draw=i==20 and {1,0,0} or zero()
+end
+local both=assert(G.bus_modeled_nav_replay.run(truth,ci,cdraw))
+near(both.observations[40].gnss.position_enu_m[1],2+cases[2][3]+.5*alpha)
+assert(both.common_error_source==corr.common_error_source and both.multipath_source==cr.multipath_source)
+ci.multipath_mode='unknown'
+assert(not G.bus_modeled_nav_replay.stream(ci))
+print('GSA_MTA_BUS_MODELED_CITY_CELL_BIAS_PASS 13')

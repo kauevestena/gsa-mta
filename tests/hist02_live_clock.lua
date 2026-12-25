@@ -29,6 +29,7 @@ function isGuestAccount(a) return a.guest==true end
 function getAccountData(a,k) return a[k] or false end
 function setAccountData(a,k,v)
     if a.refuse then return false end
+    if a.false_ack then return true end
     a[k]=v
     writes=writes+1
     return true
@@ -66,6 +67,10 @@ assert(clock(user).accepted_game_seconds == 79200 and clock(user).elapsed.real_o
 assert(Story.start(calm,'calm','HIST-02')=='started' and not clock(calm))
 rejected.account.refuse=true
 assert(Story.start(rejected,'ordinary','HIST-02')=='save_failed' and not rejected.account[key])
+rejected.account.refuse=false
+rejected.account.false_ack=true
+assert(Story.start(rejected,'ordinary','HIST-02')=='save_failed' and not rejected.account[key])
+rejected.account.false_ack=false
 forecast(false)
 assert(#messages==0)
 forecast(guest)
@@ -138,6 +143,11 @@ local previous = timed.account[survey_key]
 commands.gsadraincapture(timed)
 assert(timed.account[survey_key]==previous and messages[#messages].msg:find('could not be verified',1,true))
 timed.account.refuse=false
+timed.account.false_ack=true
+local clock_prior=timed.account[key]
+commands.gsadraincapture(timed)
+assert(timed.account[survey_key]==previous and timed.account[key]==clock_prior and messages[#messages].msg:find('could not be verified',1,true))
+timed.account.false_ack=false
 commands.gsadraincapture(timed)
 assert(survey(timed).exposures[4].wet_at_capture==true and clock(timed).rain_started_online_ms==180000)
 assert(messages[#messages].msg:find('Rain blurred',1,true))
@@ -172,9 +182,32 @@ assert(survey(old_photos).weather_model==nil and survey(old_photos).exposures[3]
 assert(not clock(old_photos))
 commands.gsadrainsite(calm)
 assert(survey(calm).weather_model==nil and not clock(calm))
+do
+    local prior=timed.account[key]
+    local previous=P.restore(prior)
+    local next_clock=assert(Calendar.sample(previous.drainage_calendar,0,1))
+    local newer=P.restore(prior); newer.state='completed'
+    local replacement=J.encode(newer)
+    local read=getAccountData
+    local reads=0
+    getAccountData=function(account,name)
+        if account==timed.account and name==key then
+            reads=reads+1
+            if reads==2 then account[name]=replacement end
+        end
+        return read(account,name)
+    end
+    local before=writes
+    assert(not Story.storeDrainageCalendar(timed.account,previous.drainage_calendar,next_clock)
+        and timed.account[key]==replacement and writes==before)
+    getAccountData=read
+    timed.account[key]=prior
+end
 local active_timed=P.restore(timed.account[key])
 local old_timed=active_timed.drainage_calendar
 active_timed.state='completed'
 timed.account[key]=J.encode(active_timed)
 assert(not Story.storeDrainageCalendar(timed.account,old_timed,assert(Calendar.sample(old_timed,0,1))))
 print('GSA_MTA_HIST02_TIMED_CAPTURE_COMMAND_PASS')
+
+print('GSA_MTA_HIST02_CLOCK_COMMIT_PASS 3')

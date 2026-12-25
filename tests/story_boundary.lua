@@ -758,6 +758,28 @@ fail_write = true
 assert(Story.start(player, 'calm') == 'save_failed')
 assert(player.account[key] == nil)
 fail_write = false
+false_ack={account=player.account,key=key}
+assert(Story.start(player,'calm')=='save_failed' and player.account[key]==nil and writes==0)
+false_ack=nil
+local competing=P.new('ordinary','HIST-01')
+assert(P.start(competing)=='started')
+local competing_save=GSA.codec.encode(competing)
+conflict={account=player.account,key=key,reads=0,replacement=competing_save}
+assert(Story.start(player,'calm')=='save_failed' and player.account[key]==competing_save and writes==0)
+conflict=nil
+player.account[key]=nil
+do
+    local original,other=player.account,{}
+    local read=getAccountData
+    getAccountData=function(account,name)
+        local value=read(account,name)
+        if account==original and name==key then player.account=other end
+        return value
+    end
+    assert(Story.start(player,'calm')=='save_failed' and player.account==other and original[key]==nil and next(other)==nil and writes==0)
+    getAccountData=read
+    player.account=original
+end
 local accept_chat = #chat
 commands.gsastorystart(player, 'gsastorystart', 'calm')
 assert(#chat == accept_chat + 1)
@@ -803,6 +825,30 @@ fail_write = true
 assert(Story.deliver(reconnected, 'contract_hist_01', report) == 'save_failed')
 assert(P.restore(player.account[key]).state == 'active')
 fail_write = false
+do
+    local prior=player.account[key]
+    false_ack={account=player.account,key=key}
+    assert(Story.deliver(reconnected,'contract_hist_01',report)=='save_failed' and player.account[key]==prior and writes==1)
+    false_ack=nil
+    local settled=P.restore(prior)
+    assert(P.deliver(settled,'contract_hist_01',true)=='settled')
+    local newer=GSA.codec.encode(settled)
+    conflict={account=player.account,key=key,reads=0,replacement=newer}
+    assert(Story.deliver(reconnected,'contract_hist_01',report)=='save_failed' and player.account[key]==newer and writes==1)
+    conflict=nil
+    player.account[key]=prior
+    local original,other=reconnected.account,{}
+    local read=getAccountData
+    getAccountData=function(account,name)
+        local value=read(account,name)
+        if account==original and name==key then reconnected.account=other end
+        return value
+    end
+    assert(Story.deliver(reconnected,'contract_hist_01',report)=='save_failed' and reconnected.account==other
+        and original[key]==prior and next(other)==nil and writes==1)
+    getAccountData=read
+    reconnected.account=original
+end
 assert(Story.deliver(reconnected, 'contract_hist_01', report) == 'settled')
 assert(Story.deliver(player, 'contract_hist_01', report) == 'already_settled')
 local completed_chat = #chat
@@ -871,6 +917,21 @@ fail_write = true
 assert(Story.start(reconnected, 'calm', 'HIST-02') == 'save_failed' and not player.account[drainage_key])
 fail_write = false
 local hist01_save = player.account[key]
+do
+    local original,other=reconnected.account,{}
+    local get_account=getPlayerAccount
+    local calls=0
+    getPlayerAccount=function(person)
+        if person==reconnected then
+            calls=calls+1
+            if calls==1 then return other end
+        end
+        return get_account(person)
+    end
+    assert(Story.start(reconnected,'calm','HIST-02')=='login_required'
+        and original[drainage_key]==nil and next(other)==nil and original[key]==hist01_save)
+    getPlayerAccount=get_account
+end
 commands.gsastorystart(reconnected, 'gsastorystart', 'hist-02', 'calm')
 assert(chat[#chat].message:find('Accepted HIST-02', 1, true))
 local drainage = Story.load(player, 'HIST-02')
@@ -2659,3 +2720,5 @@ end)()
 
 print('GSA_MTA_STORY_PROTECTED_MASK_COMMIT_PASS 4 8')
 print('GSA_MTA_STORY_OFFLOAD_SNAPSHOT_PASS 4 16')
+
+print('GSA_MTA_STORY_CAMPAIGN_COMMIT_PASS 7')

@@ -252,3 +252,82 @@ assert(both.common_error_source==corr.common_error_source and both.multipath_sou
 ci.multipath_mode='unknown'
 assert(not G.bus_modeled_nav_replay.stream(ci))
 print('GSA_MTA_BUS_MODELED_CITY_CELL_BIAS_PASS 13')
+
+-- Original outdoor car sky cache is anchored at the last actual probe,
+-- not the last GNSS epoch. A cell boundary may change the deterministic
+-- multipath direction even while the reflection/sky result is reused.
+local cached_truth=source(80)
+for _,row in ipairs(cached_truth) do
+    row.position_enu_m={9.25+row.tick*.025,0,0}
+    row.velocity_enu_mps={2.5,0,0}
+end
+local cached_initial=initial()
+cached_initial.multipath_mode='original_outdoor_city_cell_bias'
+cached_initial.sky_mode='original_outdoor_city_cache'
+local cached_draws=draws(80)
+for _,i in ipairs({20,40,60,80}) do
+    local g=cached_draws[i].gnss
+    g.sky=nil
+    if i==20 or i==60 then
+        g.sky_rays=evidence(4)
+        g.sky_rays.ground_enu_m=cached_truth[i].position_enu_m
+        g.sky_rays.multipath_enu_m=nil
+        if i==60 then
+            for j=5,32 do g.sky_rays.rays[j].material='concrete' end
+        end
+    else g.reuse_cached_sky=true end
+end
+local cached=assert(G.bus_modeled_nav_replay.run(cached_truth,cached_initial,cached_draws))
+assert(cached.sky_cache_source=='original_outdoor_city_sky_cache_not_native_trace')
+for index,w in ipairs(cached.sky_witnesses) do
+    assert(w.original_cache_reused==(index%2==0) and w.near_reflective==(index<=2))
+    assert(w.open_rays==4 and w.unknown_rays==0)
+end
+near(cached.observations[20].gnss.position_enu_m[1],9.75+2.5*cases[1][3])
+near(cached.observations[40].gnss.position_enu_m[1],10.25+2.5*cases[3][3])
+near(cached.observations[60].gnss.position_enu_m[1],10.75+cases[3][3])
+near(cached.observations[80].gnss.position_enu_m[1],11.25+cases[3][3])
+local cache_stream=assert(G.bus_modeled_nav_replay.stream(cached_initial))
+assert(assert(cache_stream.advance({},{})).sky_cache_source==cached.sky_cache_source)
+local sa=assert(cache_stream.advance(slice(cached_truth,1,20),slice(cached_draws,1,20)))
+cached_draws[40].gnss.sky_rays=cached_draws[20].gnss.sky_rays
+local _,ambiguous_hit=cache_stream.advance(slice(cached_truth,21,40),slice(cached_draws,21,40))
+assert(ambiguous_hit=='original_sky_cache_hit_requires_reuse')
+cached_draws[40].gnss.sky_rays=nil
+local sb=assert(cache_stream.advance(slice(cached_truth,21,40),slice(cached_draws,21,40)))
+local fresh=cached_draws[60].gnss.sky_rays
+cached_draws[60].gnss.sky_rays=nil;cached_draws[60].gnss.reuse_cached_sky=true
+local _,miss=cache_stream.advance(slice(cached_truth,41,60),slice(cached_draws,41,60))
+assert(miss=='original_sky_cache_reuse_without_hit')
+cached_draws[60].gnss.reuse_cached_sky=nil;cached_draws[60].gnss.sky_rays=fresh
+local ground=fresh.ground_enu_m;fresh.ground_enu_m={0,0,0}
+local _,probe=cache_stream.advance(slice(cached_truth,41,60),slice(cached_draws,41,60))
+assert(probe=='original_sky_cache_probe_position_mismatch')
+fresh.ground_enu_m=ground
+local ray=fresh.rays[32];fresh.rays[32]={state='unknown'}
+local _,unknown=cache_stream.advance(slice(cached_truth,41,60),slice(cached_draws,41,60))
+assert(unknown=='incomplete_sky_replay')
+fresh.rays[32]=ray
+local old_imu=cached_draws[60].imu.gyro_white;cached_draws[60].imu.gyro_white={math.huge,0,0}
+assert(not cache_stream.advance(slice(cached_truth,41,60),slice(cached_draws,41,60)))
+cached_draws[60].imu.gyro_white=old_imu
+local sc=assert(cache_stream.advance(slice(cached_truth,41,60),slice(cached_draws,41,60)))
+local sd=assert(cache_stream.advance(slice(cached_truth,61,80),slice(cached_draws,61,80)))
+local co,ce,cw={},{},{}
+for _,batch in ipairs({sa,sb,sc,sd}) do
+    for _,row in ipairs(batch.observations) do co[#co+1]=row end
+    for _,row in ipairs(batch.estimates) do ce[#ce+1]=row end
+    for _,row in ipairs(batch.sky_witnesses) do cw[#cw+1]=row end
+end
+assert(G.codec.encode(co)==G.codec.encode(cached.observations)
+    and G.codec.encode(ce)==G.codec.encode(cached.estimates)
+    and G.codec.encode(cw)==G.codec.encode(cached.sky_witnesses))
+local cache_without_city=initial();cache_without_city.sky_mode='original_outdoor_city_cache'
+assert(not G.bus_modeled_nav_replay.stream(cache_without_city))
+cached_draws[20].gnss.sky_rays.rays[4]={state='blocked',distance_m=10,material='glass'}
+local outage_cache=assert(G.bus_modeled_nav_replay.run(cached_truth,cached_initial,cached_draws))
+assert(outage_cache.observations[20].gnss.solution=='unavailable'
+    and outage_cache.observations[40].gnss.solution=='unavailable'
+    and outage_cache.sky_witnesses[2].original_cache_reused
+    and outage_cache.observations[60].gnss.solution=='observed')
+print('GSA_MTA_BUS_ORIGINAL_SKY_CACHE_PASS 12')

@@ -3417,6 +3417,58 @@ do
     end
     print('GSA_MTA_STORY_PLATFORM_OWNER_PASS 2')
 end
+do
+    -- Actual completed Act 1 and paid car receipt, not a forged ownership
+    -- flag. Verify gate is read-only and invalidates a stale host grant.
+    local original=GSA.codec.encode(avenue.account)
+    local account=GSA.codec.decode(original)
+    local person={account=account}
+    local before=writes
+    assert(select(2,Story.busAcceptanceGate(guest))=='login_required')
+    assert(select(2,Story.busAcceptanceGate({account={}}))=='mission_locked')
+    local paid=account[car_key];account[car_key]=nil
+    assert(select(2,Story.busAcceptanceGate(person))=='car_required')
+    account[car_key]=paid
+    local gate=assert(Story.busAcceptanceGate(person))
+    assert(gate.validate())
+    local city,uni=GSA.drainage_commission,GSA.university_commission
+    local a,b=city.active_paid,uni.active_paid
+    city.active_paid=function()return true end
+    assert(select(2,gate.validate())=='paid_city_hall_active')
+    city.active_paid=a;uni.active_paid=function()return true end
+    assert(select(2,gate.validate())=='paid_university_active')
+    uni.active_paid=function()return nil end
+    assert(select(2,gate.validate())=='invalid_paid_university')
+    uni.active_paid=b
+    city.active_paid=nil
+    assert(select(2,gate.validate())=='invalid_paid_city_hall')
+    city.active_paid=a
+    -- Foreign receipt result from a switched login must not qualify.
+    local foreign=GSA.codec.decode(original);local inspect=Shop.inspect
+    Shop.inspect=function(p,platform)
+        p.account=foreign;local result,owner,reason=inspect(p,platform)
+        p.account=account;return result,owner,reason
+    end
+    assert(select(2,gate.validate())=='login_required')
+    Shop.inspect=inspect
+    person.account=foreign
+    assert(select(2,gate.validate())=='login_required')
+    person.account=account
+    local receipt=GSA.codec.decode(paid);receipt.paid_coords=receipt.paid_coords-1
+    account[car_key]=GSA.codec.encode(receipt)
+    assert(select(2,gate.validate())=='eligibility_changed')
+    account[car_key]=paid
+    -- Change persisted evidence while validating the paid slot.
+    local old_act=account[hist03_key]
+    city.active_paid=function()
+        local c=GSA.codec.decode(old_act);c.variant=c.variant=='calm' and 'ordinary' or 'calm'
+        account[hist03_key]=GSA.codec.encode(c);return false
+    end
+    assert(select(2,gate.validate())=='eligibility_changed')
+    city.active_paid=a;account[hist03_key]=old_act
+    assert(gate.validate() and GSA.codec.encode(account)==original and writes==before)
+    print('GSA_MTA_BUS_ACCEPTANCE_GATE_PASS 12')
+end
 print('GSA_MTA_STORY_CAR_SHOP_PASS canonical car price, one paid receipt, authenticated deployment and cleanup')
 end)()
 

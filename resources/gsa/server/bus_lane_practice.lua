@@ -448,6 +448,18 @@ local function review_batch(player,plan,sweeps,first,second)
         calendar_receipt_s=hour*3600+minute*60,pending_photos=photos})
     if not prepared then tell(player,'Hypothetical modeled batch could not be prepared.');return end
     tell(player,string.format('Detached practice batch: %d photos, %d serialized bytes, %d hypothetical storage units.',#photos,#prepared.bytes,#ids))
+    local review=GSA.bus_photo_office_scope.from_detached(prepared)
+    if not review then tell(player,'Detached selection review unavailable.');return end
+    local kept,pruned=review.keep_all,review.pruned
+    local function fraction(label,scope)
+        tell(player,string.format('%s: %d selected; %d/%d stop-bearing faces technically valid (%.2f%%).',
+            label,#scope.full_selected_sweep_ids,scope.valid_face_count,#scope.fraction_face_ids,
+            100*scope.valid_image_fraction))
+    end
+    fraction('Detached keep all',kept)
+    fraction('Detached prune rejected',pruned)
+    if not pruned.prune_applied then tell(player,'All rejected: the original selection retains the full failed batch.') end
+    tell(player,'Intermediate fraction only, not independent accuracy, reconstruction, privacy or Office approval.')
     tell(player,'Prepared active-contract and WiFi example only. The original 10 m horizontal upload rule passes; no real contract, upload, protected receipt, cleared buffer, autonomy change or credit.')
 end
 

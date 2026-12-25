@@ -8,7 +8,7 @@ dofile(resource..'/core/bus_wagon_motion.lua')
 dofile(resource..'/core/bus_sky_replay.lua')
 dofile(resource..'/core/bus_gnss_observation.lua')
 dofile(resource..'/core/bus_signal_lesson.lua')
-for _,name in ipairs({'camera','panoramic_visibility','panoramic_quality','bus_reference_thumbnail','bus_reference_sweep','bus_sweep_outcomes','bus_reference_packet','bus_photo_offload','bus_photo_batch','bus_inventory','bus_reconstruction_lesson','bus_photo_office_selection'}) do
+for _,name in ipairs({'camera','panoramic_visibility','panoramic_quality','bus_reference_thumbnail','bus_reference_sweep','bus_sweep_outcomes','bus_reference_packet','bus_photo_offload','bus_photo_batch','bus_inventory','bus_reconstruction_lesson','bus_photo_office_selection','bus_photo_office_scope'}) do
     dofile(resource..'/core/'..name..'.lua')
 end
 local A=GSA.bus_lane_adapter
@@ -294,6 +294,20 @@ do
             and decoded.photos[7].sample_id=='camera-360-front_000003'
             and decoded.photos[7].quality_pass==false)
         assert(GSA.codec.encode(decoded.photos)==GSA.codec.encode(source.pending_photos))
+        local scope=assert(GSA.bus_photo_office_scope.from_detached(result))
+        assert(scope.keep_all.source=='detached_reference_records' and scope.pruned.source=='detached_reference_records'
+            and #scope.keep_all.full_selected_sweep_ids==12 and scope.keep_all.valid_face_count==1
+            and #scope.keep_all.fraction_face_ids==2 and scope.keep_all.valid_image_fraction==.5
+            and not scope.keep_all.valid_image_fraction_passed
+            and #scope.pruned.full_selected_sweep_ids==1 and scope.pruned.valid_face_count==1
+            and #scope.pruned.fraction_face_ids==1 and scope.pruned.valid_image_fraction==1
+            and scope.pruned.prune_applied and scope.pruned.valid_image_fraction_passed)
+        local bad={id=result.id,contract=result.contract,calendar_time_s=result.calendar_time_s,bytes=result.bytes..' '}
+        assert(not GSA.bus_photo_office_scope.from_detached(bad))
+        local changed=GSA.codec.decode(result.bytes,true)
+        changed.metadata.storage_units=11
+        bad.bytes=GSA.codec.encode(changed)
+        assert(not GSA.bus_photo_office_scope.from_detached(bad))
         if previous_payload then assert(previous_payload==result.bytes) end
         previous_payload=result.bytes
         return result
@@ -314,12 +328,17 @@ do
     batch(visitor,'1','3','wagon you own')
     assert(calls==0)
     local a=batch(player,'1','3','12 photos')
-    assert(a:find('no real contract, upload, protected receipt',1,true))
+    assert(a:find('no real contract, upload, protected receipt',1,true)
+        and a:find('Detached keep all: 12 selected; 1/2 stop-bearing faces technically valid (50.00%)',1,true)
+        and a:find('Detached prune rejected: 1 selected; 1/1 stop-bearing faces technically valid (100.00%)',1,true))
     hour,minute=17,0
     batch(player,'1','3','12 photos')
     assert(calls==2)
     GSA.bus_photo_batch.prepare=original
-    batch(player,'3',nil,'6 photos')
+    local failed=batch(player,'3',nil,'6 photos')
+    assert(failed:find('All rejected: the original selection retains the full failed batch',1,true)
+        and failed:find('Detached prune rejected: 6 selected; 0/1 stop-bearing faces technically valid (0.00%)',1,true))
+    print('GSA_MTA_BUS_DETACHED_OFFICE_SCOPE_PASS 3')
     local before_extra=#lines
     handlers.gsabuslane(player,'gsabuslane','review','batch','1','2','3')
     assert(#lines==before_extra+1 and lines[#lines][2]:find('At most two sweeps',1,true))

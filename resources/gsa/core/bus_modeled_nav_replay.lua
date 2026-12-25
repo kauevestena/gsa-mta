@@ -12,10 +12,33 @@ local function clone(v)
     for k,x in pairs(v) do copy[k]=clone(x) end
     return copy
 end
+-- Explicit prepared 32-ray evidence is optional, but a missing or
+-- unknown collision result can never be reclassified as a clear ray or
+-- a modeled receiver outage. The ground probe and error draws remain
+-- independently supplied; no native trace or multipath is invented.
+local function gnss_fix(row,g)
+    if g.sky_rays==nil then
+        return GSA.bus_gnss_observation.synthesize(row.time_s,row.position_enu_m,g.sky,g.common_enu_m,g.unit_draw)
+    end
+    local evidence=g.sky_rays
+    if g.sky~=nil or type(evidence)~='table' or not vector(evidence.ground_enu_m)
+        or type(evidence.rays)~='table' or #evidence.rays~=32 then return nil,'invalid_prepared_sky_evidence' end
+    for k in pairs(evidence.rays) do
+        if type(k)~='number' or k%1~=0 or k<1 or k>32 then return nil,'invalid_prepared_sky_evidence' end
+    end
+    local fix,why,sky=GSA.bus_gnss_observation.synthesize_from_sky_replay(row.time_s,row.position_enu_m,
+        evidence.ground_enu_m,function(_,_,index)return evidence.rays[index] end,
+        {multipath_enu_m=evidence.multipath_enu_m,common_enu_m=g.common_enu_m,unit_draw=g.unit_draw})
+    if not fix then return nil,why end
+    return fix,nil,{source='prepared_32_ray_sky_witness_not_native_trace',tick=row.tick,
+        open_rays=sky.open_rays,blocked_rays=sky.blocked_rays,unknown_rays=sky.unknown_rays,
+        openness=sky.openness,signal_available=sky.signal_available,near_reflective=sky.near_reflective}
+end
+
 local function apply(epochs,draws,sensor,session,next_tick)
     if not array(epochs) or not array(draws) or #epochs~=#draws then return nil,'invalid_epoch_draw_count' end
     local why
-    local observations,estimates={},{}
+    local observations,estimates,sky_witnesses={},{},{}
     for index,row in ipairs(epochs) do
         local input=draws[index]
         local tick=next_tick+index-1
@@ -28,7 +51,9 @@ local function apply(epochs,draws,sensor,session,next_tick)
         if row.gnss_due then
             local g=input.gnss
             if type(g)~='table' then return nil,'missing_gnss_epoch_inputs' end
-            fix,why=GSA.bus_gnss_observation.synthesize(row.time_s,row.position_enu_m,g.sky,g.common_enu_m,g.unit_draw)
+            local witness
+            fix,why,witness=gnss_fix(row,g)
+            if witness then sky_witnesses[#sky_witnesses+1]=witness end
             if not fix then return nil,why end
             heading,why=GSA.bus_gnss_observation.synthesize_heading(row.time_s,math.pi/2-row.yaw_rad,
                 row.velocity_enu_mps,fix,g.unit_heading_draw)
@@ -48,8 +73,10 @@ local function apply(epochs,draws,sensor,session,next_tick)
         if estimate then estimates[#estimates+1]=estimate end
     end
     if #observations~=#epochs then return nil,'incomplete_epoch_sequence' end
-    return {source='prepared_modeled_navigation_replay_not_native_sensor',observations=observations,
+    local result={source='prepared_modeled_navigation_replay_not_native_sensor',observations=observations,
         estimates=estimates,status=session.status}
+    if #sky_witnesses>0 then result.sky_witnesses=sky_witnesses end
+    return result
 end
 -- An optional bounded incremental consumer. Each candidate batch operates
 -- on detached latent state; rejected batches cannot consume an IMU draw,

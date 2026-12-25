@@ -1,5 +1,5 @@
 local p=assert(arg[1])
-for _,n in ipairs({'codec','science','navigation','bus_gnss_observation','bus_observed_nav','bus_truth_resampler','bus_mems_observation','bus_modeled_nav_replay'}) do
+for _,n in ipairs({'codec','science','navigation','bus_sky_replay','bus_gnss_observation','bus_observed_nav','bus_truth_resampler','bus_mems_observation','bus_modeled_nav_replay'}) do
     dofile(p..'/core/'..n..'.lua')
 end
 local G=GSA
@@ -90,3 +90,49 @@ a.observations[1].gyro_body_rps[1]=999
 assert(b.observations[1].gyro_body_rps[1]~=999)
 print('GSA_MTA_BUS_MODELED_NAV_STREAM_PASS 8')
 
+
+-- Explicit complete hemisphere evidence preserves the difference between a
+-- genuine modeled outage and missing replay rays. It never enters the
+-- estimator as a truth observation.
+local function evidence(open)
+    local rays={}
+    for i=1,32 do
+        rays[i]=i<=open and {state='clear'} or {state='blocked',distance_m=10,material='glass'}
+    end
+    return {ground_enu_m={1,0,0},rays=rays,multipath_enu_m=zero()}
+end
+local ray_inputs=draws(60)
+for _,i in ipairs({20,40,60}) do
+    ray_inputs[i].gnss.sky=nil
+    ray_inputs[i].gnss.sky_rays=evidence(i==20 and 3 or 4)
+end
+local ray_replay=assert(G.bus_modeled_nav_replay.run(truth,initial(),ray_inputs))
+assert(#ray_replay.sky_witnesses==3 and ray_replay.sky_witnesses[1].source=='prepared_32_ray_sky_witness_not_native_trace')
+assert(ray_replay.observations[20].gnss.solution=='unavailable' and ray_replay.sky_witnesses[1].open_rays==3
+    and ray_replay.sky_witnesses[1].openness==3/32 and not ray_replay.sky_witnesses[1].signal_available
+    and ray_replay.sky_witnesses[2].near_reflective)
+assert(ray_replay.observations[40].gnss.solution=='observed' and ray_replay.observations[40].gnss.dop==4.5
+    and ray_replay.observations[40].gnss.sigma_m==6.75 and ray_replay.sky_witnesses[2].unknown_rays==0)
+assert(ray_replay.observations[40].sky_witnesses==nil and ray_replay.observations[40].position_enu_m==nil)
+local ray_stream=assert(G.bus_modeled_nav_replay.stream(initial()))
+local r1=assert(ray_stream.advance(slice(truth,1,20),slice(ray_inputs,1,20)))
+local bad_rays=ray_inputs[40].gnss.sky_rays.rays
+local saved_ray=bad_rays[32];bad_rays[32]={state='unknown'}
+local rejected,why=ray_stream.advance(slice(truth,21,40),slice(ray_inputs,21,40))
+assert(not rejected and why=='incomplete_sky_replay')
+bad_rays[32]=saved_ray
+ray_inputs[40].gnss.sky={openness=1,signal_available=true,multipath_enu_m=zero()}
+assert(not ray_stream.advance(slice(truth,21,40),slice(ray_inputs,21,40)))
+ray_inputs[40].gnss.sky=nil
+local r2=assert(ray_stream.advance(slice(truth,21,40),slice(ray_inputs,21,40)))
+local r3=assert(ray_stream.advance(slice(truth,41,60),slice(ray_inputs,41,60)))
+local robs,rest,rsky={},{},{}
+for _,batch in ipairs({r1,r2,r3}) do
+    for _,row in ipairs(batch.observations) do robs[#robs+1]=row end
+    for _,row in ipairs(batch.estimates) do rest[#rest+1]=row end
+    for _,row in ipairs(batch.sky_witnesses) do rsky[#rsky+1]=row end
+end
+assert(G.codec.encode(robs)==G.codec.encode(ray_replay.observations)
+    and G.codec.encode(rest)==G.codec.encode(ray_replay.estimates)
+    and G.codec.encode(rsky)==G.codec.encode(ray_replay.sky_witnesses))
+print('GSA_MTA_BUS_MODELED_SKY_WITNESS_PASS 8')

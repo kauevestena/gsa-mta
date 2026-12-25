@@ -3524,7 +3524,7 @@ end
 do
     -- Native API double, genuine paid car deployment/accepted assignment.
     -- Only an empty reconciled store is needed to establish the guard.
-    for _,m in ipairs({'bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_wagon_motion','bus_inertial_truth','bus_truth_resampler','navigation','bus_gnss_observation','bus_observed_nav','bus_mems_observation','bus_modeled_nav_replay','panoramic_visibility','panoramic_quality','bus_reference_sweep'}) do dofile(resource..'/core/'..m..'.lua') end
+    for _,m in ipairs({'bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_wagon_motion','bus_inertial_truth','bus_truth_resampler','navigation','bus_sky_replay','bus_gnss_observation','bus_observed_nav','bus_mems_observation','bus_modeled_nav_replay','panoramic_visibility','panoramic_quality','bus_reference_sweep'}) do dofile(resource..'/core/'..m..'.lua') end
     dofile(resource..'/server/bus_route_declaration.lua')
     dofile(resource..'/server/bus_field_host.lua')
     local Host=GSA.bus_assignment_host
@@ -3837,7 +3837,8 @@ do
             assert(row.position_enu_m==nil and row.ideal_specific_force_body_mps2==nil and row.time_s==row.tick*.01)
             draws[i]={imu={gyro_walk=z(),accel_walk=z(),gyro_white=z(),accel_white=z()}}
             if row.gnss_due then
-                draws[i].gnss={sky={openness=1,signal_available=true,multipath_enu_m=z()},
+                local rays={};for j=1,32 do rays[j]={state='clear'} end
+                draws[i].gnss={sky_rays={ground_enu_m={500900,7401030,100},rays=rays,multipath_enu_m=z()},
                     common_enu_m=z(),unit_draw=z(),unit_heading_draw=0}
             end
         end
@@ -3882,6 +3883,8 @@ do
     assert(mfix.retried_batch and #mfix.modeled_navigation.observations==16
         and mfix.modeled_navigation.observations[16].sequence==19
         and mfix.modeled_navigation.observations[16].gnss~=nil
+        and mfix.modeled_navigation.sky_witnesses[1].open_rays==32
+        and mfix.modeled_navigation.sky_witnesses[1].tick==20
         and #mfix.modeled_navigation.estimates==0)
     tick=tick+200
     local mest=assert(lease.modeled_navigation_sample(nil,prepare))

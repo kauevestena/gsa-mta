@@ -3524,7 +3524,7 @@ end
 do
     -- Native API double, genuine paid car deployment/accepted assignment.
     -- Only an empty reconciled store is needed to establish the guard.
-    for _,m in ipairs({'bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_wagon_motion','bus_inertial_truth','bus_truth_resampler','navigation','bus_sky_replay','bus_gnss_observation','bus_observed_nav','bus_mems_observation','bus_modeled_nav_replay','panoramic_visibility','panoramic_quality','bus_reference_sweep'}) do dofile(resource..'/core/'..m..'.lua') end
+    for _,m in ipairs({'bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_wagon_motion','bus_inertial_truth','bus_truth_resampler','navigation','bus_sky_replay','original_common_gnss_reference','bus_gnss_observation','bus_observed_nav','bus_mems_observation','bus_modeled_nav_replay','panoramic_visibility','panoramic_quality','bus_reference_sweep'}) do dofile(resource..'/core/'..m..'.lua') end
     dofile(resource..'/server/bus_route_declaration.lua')
     dofile(resource..'/server/bus_field_host.lua')
     local Host=GSA.bus_assignment_host
@@ -3828,7 +3828,7 @@ do
     -- one uncommitted batch. Callback failure must not consume epochs.
     opened()
     local function z()return {0,0,0} end
-    local initial={gyro_bias=z(),accel_bias=z(),gyro_scale=z(),accel_scale=z()}
+    local initial={gyro_bias=z(),accel_bias=z(),gyro_scale=z(),accel_scale=z(),common_error_mode='original_correlated_prepared_draws'}
     local provider_calls=0
     local function prepare(schedule)
         provider_calls=provider_calls+1
@@ -3839,7 +3839,7 @@ do
             if row.gnss_due then
                 local rays={};for j=1,32 do rays[j]={state='clear'} end
                 draws[i].gnss={sky_rays={ground_enu_m={500900,7401030,100},rays=rays,multipath_enu_m=z()},
-                    common_enu_m=z(),unit_draw=z(),unit_heading_draw=0}
+                    common_unit_draw=z(),unit_draw=z(),unit_heading_draw=0}
             end
         end
         return draws
@@ -3885,6 +3885,7 @@ do
         and mfix.modeled_navigation.observations[16].gnss~=nil
         and mfix.modeled_navigation.sky_witnesses[1].open_rays==32
         and mfix.modeled_navigation.sky_witnesses[1].tick==20
+        and mfix.modeled_navigation.common_error_source=='original_correlated_prepared_draws_not_measurement'
         and #mfix.modeled_navigation.estimates==0)
     tick=tick+200
     local mest=assert(lease.modeled_navigation_sample(nil,prepare))

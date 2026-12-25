@@ -16,9 +16,9 @@ end
 -- unknown collision result can never be reclassified as a clear ray or
 -- a modeled receiver outage. The ground probe and error draws remain
 -- independently supplied; no native trace or multipath is invented.
-local function gnss_fix(row,g)
+local function gnss_fix(row,g,common)
     if g.sky_rays==nil then
-        return GSA.bus_gnss_observation.synthesize(row.time_s,row.position_enu_m,g.sky,g.common_enu_m,g.unit_draw)
+        return GSA.bus_gnss_observation.synthesize(row.time_s,row.position_enu_m,g.sky,common,g.unit_draw)
     end
     local evidence=g.sky_rays
     if g.sky~=nil or type(evidence)~='table' or not vector(evidence.ground_enu_m)
@@ -28,14 +28,24 @@ local function gnss_fix(row,g)
     end
     local fix,why,sky=GSA.bus_gnss_observation.synthesize_from_sky_replay(row.time_s,row.position_enu_m,
         evidence.ground_enu_m,function(_,_,index)return evidence.rays[index] end,
-        {multipath_enu_m=evidence.multipath_enu_m,common_enu_m=g.common_enu_m,unit_draw=g.unit_draw})
+        {multipath_enu_m=evidence.multipath_enu_m,common_enu_m=common,unit_draw=g.unit_draw})
     if not fix then return nil,why end
     return fix,nil,{source='prepared_32_ray_sky_witness_not_native_trace',tick=row.tick,
         open_rays=sky.open_rays,blocked_rays=sky.blocked_rays,unknown_rays=sky.unknown_rays,
         openness=sky.openness,signal_available=sky.signal_available,near_reflective=sky.near_reflective}
 end
 
-local function apply(epochs,draws,sensor,session,next_tick)
+-- Original LiveNavigationRig's shared error process is queried for
+-- every GNSS epoch, even during a modeled outage. Explicit unit draws
+-- remain prepared simulation inputs; none are exposed to the estimator.
+local function common_process(initial)
+    if initial.common_error_mode==nil then return false end
+    if initial.common_error_mode~='original_correlated_prepared_draws' then
+        return nil,'invalid_common_error_mode'
+    end
+    return GSA.originalCommonGnssReference.new(.5,30)
+end
+local function apply(epochs,draws,sensor,session,next_tick,common)
     if not array(epochs) or not array(draws) or #epochs~=#draws then return nil,'invalid_epoch_draw_count' end
     local why
     local observations,estimates,sky_witnesses={},{},{}
@@ -51,8 +61,17 @@ local function apply(epochs,draws,sensor,session,next_tick)
         if row.gnss_due then
             local g=input.gnss
             if type(g)~='table' then return nil,'missing_gnss_epoch_inputs' end
+            local shared=g.common_enu_m
+            if common then
+                if shared~=nil then return nil,'ambiguous_common_error_input' end
+                local sample=common.sample(row.time_s,g.common_unit_draw)
+                if not sample or not sample.accepted then return nil,'invalid_prepared_common_draw' end
+                shared=sample.common_enu_m
+            elseif g.common_unit_draw~=nil then
+                return nil,'correlated_common_mode_required'
+            end
             local witness
-            fix,why,witness=gnss_fix(row,g)
+            fix,why,witness=gnss_fix(row,g,shared)
             if witness then sky_witnesses[#sky_witnesses+1]=witness end
             if not fix then return nil,why end
             heading,why=GSA.bus_gnss_observation.synthesize_heading(row.time_s,math.pi/2-row.yaw_rad,
@@ -76,6 +95,7 @@ local function apply(epochs,draws,sensor,session,next_tick)
     local result={source='prepared_modeled_navigation_replay_not_native_sensor',observations=observations,
         estimates=estimates,status=session.status}
     if #sky_witnesses>0 then result.sky_witnesses=sky_witnesses end
+    if common then result.common_error_source='original_correlated_prepared_draws_not_measurement' end
     return result
 end
 -- An optional bounded incremental consumer. Each candidate batch operates
@@ -84,6 +104,8 @@ end
 function M.stream(initial)
     local sensor,why=GSA.bus_mems_observation.new(initial)
     if not sensor then return nil,why end
+    local common,reason=common_process(initial)
+    if common==nil then return nil,reason end
     local session=GSA.bus_observed_nav.new()
     local next_tick=1
     return {advance=function(epochs,draws)
@@ -91,14 +113,17 @@ function M.stream(initial)
             return nil,'invalid_bounded_epoch_draw_count'
         end
         if #epochs==0 then
-            return {source='prepared_modeled_navigation_replay_not_native_sensor',
+            local result={source='prepared_modeled_navigation_replay_not_native_sensor',
                 observations={},estimates={},status=session.status}
+            if common then result.common_error_source='original_correlated_prepared_draws_not_measurement' end
+            return result
         end
         local trial_sensor,trial_session=sensor.fork(),clone(session)
-        local result,why=apply(epochs,draws,trial_sensor,trial_session,next_tick)
+        local trial_common=common and common.fork() or false
+        local result,why=apply(epochs,draws,trial_sensor,trial_session,next_tick,trial_common)
         if not result then return nil,why end
         next_tick=next_tick+#epochs
-        sensor,session=trial_sensor,trial_session
+        sensor,session,common=trial_sensor,trial_session,trial_common
         return result
     end}
 end
@@ -108,6 +133,8 @@ function M.run(epochs,initial,draws)
     if not array(epochs) or not array(draws) or #epochs~=#draws then return nil,'invalid_epoch_draw_count' end
     local sensor,why=GSA.bus_mems_observation.new(initial)
     if not sensor then return nil,why end
-    return apply(epochs,draws,sensor,GSA.bus_observed_nav.new(),1)
+    local common,reason=common_process(initial)
+    if common==nil then return nil,reason end
+    return apply(epochs,draws,sensor,GSA.bus_observed_nav.new(),1,common)
 end
 return M

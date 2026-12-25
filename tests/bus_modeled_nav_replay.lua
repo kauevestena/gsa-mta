@@ -1,5 +1,5 @@
 local p=assert(arg[1])
-for _,n in ipairs({'codec','science','navigation','bus_sky_replay','bus_gnss_observation','bus_observed_nav','bus_truth_resampler','bus_mems_observation','bus_modeled_nav_replay'}) do
+for _,n in ipairs({'codec','science','navigation','bus_sky_replay','original_common_gnss_reference','bus_gnss_observation','bus_observed_nav','bus_truth_resampler','bus_mems_observation','bus_modeled_nav_replay'}) do
     dofile(p..'/core/'..n..'.lua')
 end
 local G=GSA
@@ -136,3 +136,56 @@ assert(G.codec.encode(robs)==G.codec.encode(ray_replay.observations)
     and G.codec.encode(rest)==G.codec.encode(ray_replay.estimates)
     and G.codec.encode(rsky)==G.codec.encode(ray_replay.sky_witnesses))
 print('GSA_MTA_BUS_MODELED_SKY_WITNESS_PASS 8')
+
+-- Original .5 m / 30 s stationary shared error advances even at an
+-- unavailable GNSS epoch, and a failed staged batch cannot consume its draw.
+local init=initial();init.common_error_mode='original_correlated_prepared_draws'
+local correlated=draws(60)
+for _,i in ipairs({20,40,60}) do
+    correlated[i].gnss.common_enu_m=nil
+    correlated[i].gnss.common_unit_draw=i==20 and {1,-1,.5} or (i==60 and {1,0,-1} or zero())
+end
+correlated[20].gnss.sky.signal_available=false
+correlated[20].gnss.unit_draw=nil
+correlated[20].gnss.unit_heading_draw=nil
+local corr=assert(G.bus_modeled_nav_replay.run(truth,init,correlated))
+assert(corr.common_error_source=='original_correlated_prepared_draws_not_measurement'
+    and corr.observations[20].gnss.solution=='unavailable')
+local alpha=math.exp(-.2/30)
+local innov=.5*math.sqrt(1-alpha*alpha)
+local fix40=corr.observations[40].gnss
+near(fix40.position_enu_m[1],2+.5*alpha)
+near(fix40.position_enu_m[2],-.5*alpha)
+near(fix40.position_enu_m[3],.25*alpha)
+local fix60=corr.observations[60].gnss
+near(fix60.position_enu_m[1],3+.5*alpha*alpha+innov)
+near(fix60.position_enu_m[2],-.5*alpha*alpha)
+near(fix60.position_enu_m[3],.25*alpha*alpha-innov)
+assert(fix40.common_enu_m==nil and fix60.common_unit_draw==nil and corr.common_enu_m==nil)
+local cstream=assert(G.bus_modeled_nav_replay.stream(init))
+assert(assert(cstream.advance({},{})).common_error_source==corr.common_error_source)
+local c1=assert(cstream.advance(slice(truth,1,20),slice(correlated,1,20)))
+correlated[40].gnss.common_enu_m=zero()
+local _,ambiguous=cstream.advance(slice(truth,21,40),slice(correlated,21,40))
+assert(ambiguous=='ambiguous_common_error_input')
+correlated[40].gnss.common_enu_m=nil
+local save_draw=correlated[40].gnss.common_unit_draw;correlated[40].gnss.common_unit_draw=nil
+local _,missing=cstream.advance(slice(truth,21,40),slice(correlated,21,40))
+assert(missing=='invalid_prepared_common_draw')
+correlated[40].gnss.common_unit_draw=save_draw
+local saved_imu=correlated[40].imu.gyro_white
+correlated[40].imu.gyro_white={math.huge,0,0}
+assert(not cstream.advance(slice(truth,21,40),slice(correlated,21,40)))
+correlated[40].imu.gyro_white=saved_imu
+local c2=assert(cstream.advance(slice(truth,21,40),slice(correlated,21,40)))
+local c3=assert(cstream.advance(slice(truth,41,60),slice(correlated,41,60)))
+local cobs,cest={},{}
+for _,batch in ipairs({c1,c2,c3}) do
+    for _,row in ipairs(batch.observations) do cobs[#cobs+1]=row end
+    for _,row in ipairs(batch.estimates) do cest[#cest+1]=row end
+end
+assert(G.codec.encode(cobs)==G.codec.encode(corr.observations) and G.codec.encode(cest)==G.codec.encode(corr.estimates))
+assert(not G.bus_modeled_nav_replay.run(truth,initial(),correlated))
+local malformed_init=initial();malformed_init.common_error_mode='unknown'
+assert(not G.bus_modeled_nav_replay.stream(malformed_init))
+print('GSA_MTA_BUS_MODELED_COMMON_ERROR_PASS 9')

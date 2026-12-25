@@ -3524,7 +3524,7 @@ end
 do
     -- Native API double, genuine paid car deployment/accepted assignment.
     -- Only an empty reconciled store is needed to establish the guard.
-    for _,m in ipairs({'bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_wagon_motion','bus_inertial_truth','bus_truth_resampler','navigation','bus_sky_replay','original_common_gnss_reference','original_cell_multipath_reference','bus_gnss_observation','bus_observed_nav','bus_mems_observation','bus_modeled_nav_replay','bus_observation_clock','bus_capture_readiness','bus_sweep_outcomes','panoramic_visibility','panoramic_quality','bus_reference_sweep'}) do dofile(resource..'/core/'..m..'.lua') end
+    for _,m in ipairs({'bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_wagon_motion','bus_inertial_truth','bus_truth_resampler','navigation','bus_sky_replay','original_common_gnss_reference','original_cell_multipath_reference','bus_gnss_observation','bus_observed_nav','bus_mems_observation','bus_modeled_nav_replay','bus_observation_clock','bus_capture_readiness','bus_sweep_outcomes','panoramic_visibility','panoramic_quality','bus_reference_thumbnail','bus_reference_sweep','bus_reference_packet'}) do dofile(resource..'/core/'..m..'.lua') end
     dofile(resource..'/server/bus_route_declaration.lua')
     dofile(resource..'/server/bus_field_host.lua')
     local Host=GSA.bus_assignment_host
@@ -3935,6 +3935,28 @@ do
         and outcome.reject_reasons.right=='sensor_sequence_exhausted'
         and GSA.codec.encode(prepared.reference.estimated_body_pose.position_enu_m)==exact
         and prepared.reference.payout==nil and lease.sample().pending_count==0)
+    local packet_preview=assert(lease.modeled_packet_preview(50,budget,states,clear,env))
+    assert(packet_preview.source=='committed_modeled_packet_preview_not_photo_or_receipt'
+        and packet_preview.virtual_tick==50 and packet_preview.scheduler_tick==30)
+    local packet=packet_preview.packet
+    assert(packet.source=='prepared_packet_diagnostic_not_photo_or_receipt'
+        and packet.practice_ordinal==1 and packet.face_count==4
+        and packet.raw_rgb_bytes==4*256*144*3 and packet.encoded_rgb_bytes==4*256*144*4)
+    for i,face in ipairs(packet.faces) do
+        assert(face.sensor_id=='camera-360-'..outcome.captured_face_ids[i]
+            and face.calendar_time_s==packet_preview.calendar_bracket_s[2]
+            and face.navigation_source_time_s==.5 and face.width==256 and face.height==144
+            and face.format=='rgb8' and face.full_texture_persisted==false
+            and face.sample_id==nil and face.camera_packet==nil and face.timestamp_s==nil
+            and face.quality_pass==prepared.reference.faces[i].technical_quality.passed)
+    end
+    assert(packet.rows==nil and packet.sample_ids==nil and packet.thumbnail_rgb_base64==nil
+        and lease.sample().pending_count==0)
+    local separate_buffer=GSA.bus_photo_buffer.new()
+    assert(not separate_buffer:append_group(packet.faces,6) and separate_buffer.count()==0)
+    local encoded_packet=GSA.codec.encode(packet_preview)
+    packet.faces[1].feature_count=999
+    assert(GSA.codec.encode(assert(lease.modeled_packet_preview(50,budget,states,clear,env)))==encoded_packet)
     local before_budget=GSA.codec.encode(budget);local before_states=GSA.codec.encode(states)
     local repeated_attempt=assert(lease.modeled_reference_attempt(50,budget,states,clear,env))
     assert(GSA.codec.encode(repeated_attempt)==GSA.codec.encode(prepared)
@@ -3956,6 +3978,11 @@ do
     local saturated=assert(lease.modeled_reference_attempt(50,budget,states,clear,env))
     assert(not saturated.reference.outcomes.shutter and saturated.reference.outcomes.storage_units_used==0
         and saturated.reference.outcomes.saturated_dropped_count==6 and lease.sample().pending_count==0)
+    local empty_packet=assert(lease.modeled_packet_preview(50,budget,states,clear,env)).packet
+    assert(empty_packet.face_count==0 and empty_packet.raw_rgb_bytes==0 and empty_packet.encoded_rgb_bytes==0
+        and #empty_packet.faces==0 and lease.sample().pending_count==0)
+    assert(not lease.modeled_packet_preview(49,budget,states,clear,env))
+    print('GSA_MTA_BUS_COURSE_MODELED_PACKET_PREVIEW_PASS 7')
     print('GSA_MTA_BUS_COURSE_MODELED_ATTEMPT_PASS 9')
     preview.reference.estimated_body_pose.position_enu_m[1]=0
     assert(GSA.codec.encode(assert(lease.modeled_reference_sweep(50,clear,env)).reference.estimated_body_pose.position_enu_m)==exact)

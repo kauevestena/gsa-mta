@@ -162,4 +162,34 @@ function M.prepare(attempt,calendar_time_s,sequences)
     end
     return rows
 end
+
+-- Read-only packet diagnostic for an already committed prepared attempt.
+-- Use temporary ordinals to exercise the real packet author internally,
+-- but deliberately omit row IDs, payload bytes and custody fields from
+-- the returned summary: it cannot be passed as a field photo.
+function M.preview(attempt,calendar_time_s,practice_ordinal)
+    if not integer(practice_ordinal) then return nil,'invalid_practice_ordinal' end
+    local sequences={}
+    for face in pairs(order) do sequences[face]=practice_ordinal end
+    local rows,why=M.prepare(attempt,calendar_time_s,sequences)
+    if not rows then return nil,why end
+    local result={source='prepared_packet_diagnostic_not_photo_or_receipt',
+        practice_ordinal=practice_ordinal,face_count=#rows,raw_rgb_bytes=0,encoded_rgb_bytes=0,faces={}}
+    for _,row in ipairs(rows) do
+        local packet=row.camera_packet
+        local thumbnail=packet.thumbnail
+        local raw=thumbnail.width*thumbnail.height*3
+        local encoded=#packet.thumbnail_rgb_base64
+        if encoded~=4*math.ceil(raw/3) then return nil,'invalid_reference_thumbnail_length' end
+        result.raw_rgb_bytes=result.raw_rgb_bytes+raw
+        result.encoded_rgb_bytes=result.encoded_rgb_bytes+encoded
+        result.faces[#result.faces+1]={sensor_id=row.sensor_id,quality_pass=row.quality_pass,
+            feature_count=#row.observed_features,calendar_time_s=row.timestamp_s,
+            navigation_source_time_s=row.navigation_source_time_s,
+            width=thumbnail.width,height=thumbnail.height,format=thumbnail.format,
+            full_texture_persisted=thumbnail.full_texture_persisted}
+    end
+    return result
+end
+
 return M

@@ -4055,12 +4055,44 @@ do
     setTimer=function(fn,interval,loops)assert(interval==30000 and loops==0);periodic=fn;return {} end
     dofile(resource..'/server/bus_calendar_session.lua')
     local S=GSA.bus_calendar_session
+    local function readout(person,language,...)
+        local before=#chat
+        local written=writes
+        local raw=GSA.codec.encode(person.account)
+        commands.gsabusclock(person,'gsabusclock',language)
+        assert(writes==written and GSA.codec.encode(person.account)==raw)
+        local result=''
+        for i=before+1,#chat do
+            assert(chat[i].recipient==person)
+            result=result..' '..chat[i].message
+        end
+        for _,phrase in ipairs({...}) do assert(result:find(phrase,1,true),result..' missing '..phrase) end
+        return result
+    end
     assert(not S.resume(p) and not S.handle(p)) -- never accepts a new mission
+    local silent=#chat;commands.gsabusclock(nil,'gsabusclock','en');assert(#chat==silent)
+    readout(p,'en','No committed Bus Corridor assignment')
+    readout(guest,'en','Sign in')
+    readout(p,'es','Use /gsabusclock')
     local h=assert(host.bind(p));assert(h.begin('clock-a').calendar_s==36000)
+    readout(p,'en','day 1 10:00:00; on time','day 2 16:00:00','day 2 22:00:00','lane: open')
+    readout(p,'pt','dia 1 10:00:00; no prazo','dia 2 16:00:00','dia 2 22:00:00','coleta: aberta')
+    readout({account=b},'en','No committed Bus Corridor assignment')
     assert(S.attach(p,h)==h and S.handle(p)==h and S.resume(p)==h)
     assert(not S.attach(p,host.bind(p)))
     assert(not S.resume({account=a})) -- one career anchor, even if another player is present
-    tick=tick+1000;periodic();assert(h.current_assignment(p,a).calendar_s==36060)
+    tick=tick+1000
+    readout(p,'en','day 1 10:00:00; on time') -- read does not advance the still-running calendar
+    periodic();assert(h.current_assignment(p,a).calendar_s==36060)
+    readout(p,'en','day 1 10:01:00; on time')
+    local old_read=getAccountData
+    getAccountData=function(owner,key)
+        local result=old_read(owner,key)
+        if owner==a and key=='gsa.story.hist05.assignment.v1' then p.account=b end
+        return result
+    end
+    assert(not host.snapshot(p))
+    getAccountData=old_read;p.account=a
     tick=tick+2000
     local before=writes;false_ack={account=a,key='gsa.story.hist05.assignment.v1'}
     periodic();assert(writes==before and h.current_assignment(p,a).calendar_s==36060)
@@ -4089,6 +4121,19 @@ do
     local again=assert(S.resume(p));assert(again~=restored and again.current_assignment(p,a).calendar_s==36330)
     tick=tick+36*60*1000+1;periodic()
     assert(not S.handle(p) and not S.resume(p) and not host.active_for_account(a))
+    readout(p,'en','expired','Last eligible instant: day 2 22:00:00')
+    local valid=a[k]
+    local boundary=GSA.codec.decode(valid)
+    boundary.clock.elapsed.real_online_ms=36*60*1000
+    a[k]=GSA.codec.encode(boundary)
+    readout(p,'en','day 2 22:00:00; late','Last eligible instant: day 2 22:00:00')
+    boundary.clock.elapsed.real_online_ms=boundary.clock.elapsed.real_online_ms+1
+    a[k]=GSA.codec.encode(boundary)
+    readout(p,'en','day 2 22:00:00; expired','Last eligible instant: day 2 22:00:00')
+    a[k]='malformed'
+    readout(p,'pt','indisponível')
+    a[k]=valid
+    print('GSA_MTA_BUS_COMMITTED_CLOCK_READOUT_PASS 13')
     getAccountName,getTime,addEventHandler,setTimer=old_name,old_time,old_events,old_timer;tick=old_tick
     print('GSA_MTA_BUS_CONNECTED_CALENDAR_HOST_PASS 13')
 end

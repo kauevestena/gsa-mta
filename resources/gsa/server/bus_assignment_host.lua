@@ -33,6 +33,21 @@ function M.active_for_account(owner)
     if not r then if why=='missing' then return false end;return nil end
     return not C.view(r.clock).expired
 end
+-- A player-facing read-only view of the last committed account clock.
+-- Re-read the exact bytes and owner before publishing; never resume,
+-- checkpoint, accept or re-anchor a calendar from this query.
+function M.snapshot(player)
+    local owner=account(player)
+    local name=owner and getAccountName(owner)
+    if not key(name) then return nil,'login_required' end
+    local record,raw,why=read(owner)
+    if account(player)~=owner or getAccountName(owner)~=name or getAccountData(owner,KEY)~=raw
+        or account(player)~=owner or getAccountName(owner)~=name then return nil,'assignment_changed' end
+    if not record then return nil,why=='missing' and 'no_active_assignment' or 'invalid_assignment' end
+    local view=C.view(record.clock)
+    return {source='last_committed_assignment_clock',calendar_s=view.calendar_s,due_s=view.due_s,
+        expires_s=view.expires_s,status=view.status,lane_open=view.lane_open,expired=view.expired}
+end
 function M.bind(player)
     local owner=account(player)
     local name=owner and getAccountName(owner)

@@ -141,7 +141,12 @@ local function new_session(owner,next_sequence)
     end
     local buffer=GSA.bus_photo_buffer.new()
     local last_tick,last_time=-1,-1
-    local function admit(navigation,platform,physical,calendar_s,tick,resources,queues,occluded,environment,committed)
+    local admitting=false
+    local function still_owned(guard)
+        local ok,value=pcall(guard)
+        return ok and value==true
+    end
+    local function admit(navigation,platform,physical,calendar_s,tick,resources,queues,occluded,environment,committed,guard)
         if not whole(tick) or tick<=last_tick or type(physical)~='table'
             or type(physical.time_s)~='number' or physical.time_s~=physical.time_s
             or physical.time_s==math.huge or physical.time_s<=last_time
@@ -158,6 +163,7 @@ local function new_session(owner,next_sequence)
         for id in pairs(queues) do if not states[id] then return nil,'invalid_sensor_queue' end end
         local attempt,why
         if committed then
+            if type(guard)~='function' or not still_owned(guard) then return nil,'field_host_changed' end
             -- Only the trusted host's detached epoch may enter this
             -- path. A nonmatching timestamp is not an estimate for
             -- this shutter, even if the coordinates are plausible.
@@ -174,6 +180,9 @@ local function new_session(owner,next_sequence)
         local rows,reason=GSA.bus_reference_packet.prepare(attempt,calendar_s,next_sequence)
         if not rows then return nil,reason end
         if #rows~=attempt.outcomes.storage_units_used then return nil,'capture_packet_count_mismatch' end
+        -- Visibility/quality preparation can invoke external server callbacks.
+        -- The lease must still be valid immediately before any mutation.
+        if committed and not still_owned(guard) then return nil,'field_host_changed' end
         if #rows>0 then
             -- Original preflight already checked six free units; actual
             -- occupied units are the successfully admitted faces only.
@@ -187,16 +196,30 @@ local function new_session(owner,next_sequence)
         return {source='original_reference_simulation',outcomes=attempt.outcomes,
             sample_count=#rows,storage_units_used=resources.used_storage_units+#rows}
     end
+    local function guarded_admit(...)
+        if admitting then return nil,'field_admission_busy' end
+        admitting=true
+        local ok,result,reason=pcall(admit,...)
+        admitting=false
+        if not ok then return nil,'field_admission_failed' end
+        return result,reason
+    end
     return {
         buffer=buffer,
-        offload=function(_,batch_id,calendar_s,host,done)return transfer(buffer,owner,batch_id,calendar_s,host,done)end,
+        offload=function(_,batch_id,calendar_s,host,done)
+            if admitting then
+                if type(done)=='function' then done(nil,'field_admission_busy') end
+                return false
+            end
+            return transfer(buffer,owner,batch_id,calendar_s,host,done)
+        end,
         admit=function(_,navigation,platform,physical,calendar_s,tick,resources,queues,occluded,environment)
-            return admit(navigation,platform,physical,calendar_s,tick,resources,queues,occluded,environment,false)
+            return guarded_admit(navigation,platform,physical,calendar_s,tick,resources,queues,occluded,environment,false)
         end,
         -- Trusted server-side seam for a previously committed modeled
         -- pose/estimate pair. Not a client endpoint or native acquisition.
-        admit_committed=function(_,estimate,platform,physical,calendar_s,tick,resources,queues,occluded,environment)
-            return admit(estimate,platform,physical,calendar_s,tick,resources,queues,occluded,environment,true)
+        admit_committed=function(_,estimate,platform,physical,calendar_s,tick,resources,queues,occluded,environment,guard)
+            return guarded_admit(estimate,platform,physical,calendar_s,tick,resources,queues,occluded,environment,true,guard)
         end,
     }
 end

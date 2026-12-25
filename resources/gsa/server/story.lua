@@ -315,7 +315,8 @@ end
 addCommandHandler('gsastorysite', function(player, _, intent)
     local account = activeAccount(player)
     if not account then return end
-    if getAccountData(account, survey_key) and intent ~= 'relocate' then
+    local expected=getAccountData(account,survey_key)
+    if expected and intent ~= 'relocate' then
         tell(player, 'Site already set. Use /gsastorysite relocate to move it here and discard exposures and their protection.')
         return
     end
@@ -324,9 +325,13 @@ addCommandHandler('gsastorysite', function(player, _, intent)
         return
     end
     local survey = A.new({getElementPosition(player)}, getElementDimension(player), getElementInterior(player))
-    if not setAccountData(account, survey_key, J.encode(survey)) then
-        tell(player, 'Survey save failed. Retry setting up the site.')
-        return
+    -- A new site or explicit relocation must commit against exactly
+    -- the field state read before acquiring the replacement position.
+    local bytes=J.encode(survey)
+    if getPlayerAccount(player)~=account or getAccountData(account,survey_key)~=expected
+        or getPlayerAccount(player)~=account or setAccountData(account,survey_key,bytes)~=true
+        or getAccountData(account,survey_key)~=bytes or getPlayerAccount(player)~=account then
+        tell(player, 'Site save not verified. Check status before retrying.'); return
     end
     tell(player, 'Synthetic Commerce Street is set up. Capture here, then move east 10 m between stations.')
     showSurvey(player, survey)

@@ -116,6 +116,74 @@ function GSA._verify_reset_commit(person,field_key,handler)
     clone.account[field_key]=prior
     assert(GSA.codec.encode(clone.account)==full and GSA.codec.encode(account)==full)
 end
+function GSA._verify_site_commit(person,field_key,handler)
+    -- Use an independent account and a valid outdoor site so the actual
+    -- field log, career state and live vehicle are not displaced by this test.
+    local account=GSA.codec.decode(GSA.codec.encode(person.account))
+    local prior=account[field_key]
+    local raw=GSA.codec.decode(prior)
+    assert(raw.protection and raw.redacted_through and #raw.exposures>0)
+    local clone={account=account,x=raw.anchor[1]+11,y=raw.anchor[2],z=raw.anchor[3],dimension=raw.dimension,interior=raw.interior}
+    local count=writes
+    handler(clone,'site')
+    assert(chat[#chat].message:find('Site already set',1,true) and account[field_key]==prior and writes==count)
+    false_ack={account=account,key=field_key}
+    handler(clone,'site','relocate')
+    false_ack=nil
+    assert(chat[#chat].message:find('Site save not verified',1,true) and account[field_key]==prior and writes==count,
+        'false relocate acknowledgement: '..chat[#chat].message)
+    raw.exposures[#raw.exposures+1]=GSA.codec.decode(GSA.codec.encode(raw.exposures[#raw.exposures]))
+    local newer=GSA.codec.encode(raw)
+    conflict={account=account,key=field_key,reads=0,replacement=newer}
+    handler(clone,'site','relocate')
+    conflict=nil
+    assert(chat[#chat].message:find('Site save not verified',1,true) and account[field_key]==newer and writes==count)
+    account[field_key]=prior
+    local other={}
+    local position=getElementPosition
+    getElementPosition=function(element)
+        if element==clone then clone.account=other end
+        return position(element)
+    end
+    handler(clone,'site','relocate')
+    getElementPosition=position
+    assert(chat[#chat].message:find('Site save not verified',1,true) and account[field_key]==prior and next(other)==nil and writes==count)
+    clone.account=account
+    local read=getAccountData
+    local reads=0
+    getAccountData=function(a,k)
+        local value=read(a,k)
+        if a==account and k==field_key then
+            reads=reads+1
+            if reads==2 then clone.account=other end
+        end
+        return value
+    end
+    handler(clone,'site','relocate')
+    getAccountData=read
+    assert(chat[#chat].message:find('Site save not verified',1,true) and account[field_key]==prior and next(other)==nil and writes==count)
+    clone.account=account
+    local original=GSA.codec.encode(account)
+    handler(clone,'site','relocate')
+    local moved=GSA.codec.decode(account[field_key])
+    assert(writes==count+1 and moved.anchor[1]==clone.x and moved.anchor[2]==clone.y and moved.anchor[3]==clone.z
+        and #moved.exposures==0 and not moved.protection and not moved.redacted_through)
+    account[field_key]=prior
+    assert(GSA.codec.encode(account)==original)
+    -- An absent site may be initialized only after a verified write.
+    account[field_key]=nil
+    count=writes
+    false_ack={account=account,key=field_key}
+    handler(clone,'site')
+    false_ack=nil
+    assert(chat[#chat].message:find('Site save not verified',1,true) and not account[field_key] and writes==count,
+        'false initial site acknowledgement: '..chat[#chat].message)
+    handler(clone,'site')
+    local created=GSA.codec.decode(account[field_key])
+    assert(writes==count+1 and GSA.codec.encode(created)==GSA.codec.encode(moved))
+    account[field_key]=prior
+    assert(GSA.codec.encode(account)==original and person.account[field_key]==prior)
+end
 local function verify_mask_commit_failure(person,field_key,handler,fragment)
     local prior=person.account[field_key]
     local count=writes
@@ -1345,6 +1413,7 @@ local function practice_survey()
 end
 assert(#practice_survey().exposures == 1 and practice_survey().redacted_through == 1)
 GSA._verify_reset_commit(practice,survey_key,commands.gsastoryreset)
+GSA._verify_site_commit(practice,survey_key,commands.gsastorysite)
 commands.gsastoryreset(practice, 'gsastoryreset', 'confirm')
 assert(#practice_survey().exposures == 0 and practice_survey().redacted_through == nil
     and practice_survey().protection == nil and practice_survey().anchor[1] == 30)
@@ -1490,6 +1559,7 @@ do
         local reviewed=GSA.codec.decode(crew.account[drainage_survey_key])
         assert(reviewed.redacted_through==1 and GSA.codec.encode(reviewed.protection)==GSA.codec.encode(raw.protection))
         GSA._verify_reset_commit(crew,drainage_survey_key,commands.gsadrainreset)
+        GSA._verify_site_commit(crew,drainage_survey_key,commands.gsadrainsite)
     end
     before, saved = writes, crew.account[drainage_survey_key]
     offload(crew)
@@ -1990,6 +2060,7 @@ for pass = 1, 2 do
                 local reviewed=GSA.codec.decode(rider.account[sidewalk_key])
                 assert(reviewed.redacted_through==#raw.exposures and GSA.codec.encode(reviewed.protection)==GSA.codec.encode(raw.protection))
                 GSA._verify_reset_commit(rider,sidewalk_key,commands.gsasidewalkreset)
+                GSA._verify_site_commit(rider,sidewalk_key,commands.gsasidewalksite)
             end
             before,saved=writes,rider.account[sidewalk_key]
             offloadSidewalk(rider,survey_bike)
@@ -2329,6 +2400,9 @@ do
         local reviewed=GSA.codec.decode(avenue.account[signs_key])
         assert(reviewed.redacted_through==4 and GSA.codec.encode(reviewed.protection)==GSA.codec.encode(raw.protection))
         GSA._verify_reset_commit(avenue,signs_key,commands.gsasignsreset)
+        GSA._verify_site_commit(avenue,signs_key,commands.gsasignssite)
+        print('GSA_MTA_STORY_SITE_SNAPSHOT_PASS 4 32')
+        GSA._verify_site_commit=nil
         print('GSA_MTA_STORY_RESET_SNAPSHOT_PASS 4 24')
         GSA._verify_reset_commit=nil
     end

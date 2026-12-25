@@ -47,10 +47,6 @@ local function activeSurvey(player)
     return survey, account, raw
 end
 
-local function save(account, survey)
-    return setAccountData(account, key, J.encode(survey))
-end
-
 local function sameWorld(element, survey)
     return getElementDimension(element) == survey.dimension and getElementInterior(element) == survey.interior
 end
@@ -129,7 +125,8 @@ end
 addCommandHandler('gsasignssite', function(player, _, intent)
     local account = activeAccount(player)
     if not account then return end
-    if getAccountData(account, key) and intent ~= 'relocate' then
+    local expected=getAccountData(account,key)
+    if expected and intent ~= 'relocate' then
         tell(player, 'Site already set. /gsasignssite relocate moves it here and discards exposures.')
         return
     end
@@ -138,7 +135,14 @@ addCommandHandler('gsasignssite', function(player, _, intent)
         return
     end
     local survey = A.new({getElementPosition(player)}, getElementDimension(player), getElementInterior(player))
-    if not save(account, survey) then tell(player, 'Site save failed. Retry setting the route.'); return end
+    -- A new site or explicit relocation must commit against exactly
+    -- the field state read before acquiring the replacement position.
+    local bytes=J.encode(survey)
+    if getPlayerAccount(player)~=account or getAccountData(account,key)~=expected
+        or getPlayerAccount(player)~=account or setAccountData(account,key,bytes)~=true
+        or getAccountData(account,key)~=bytes or getPlayerAccount(player)~=account then
+        tell(player, 'Site save not verified. Check status before retrying.'); return
+    end
     Story.showSigns(player, nil, account)
 end)
 

@@ -128,7 +128,8 @@ end
 addCommandHandler('gsadrainsite', function(player, _, intent)
     local campaign, account = active(player)
     if not campaign then return end
-    if getAccountData(account, survey_key) and intent ~= 'relocate' then
+    local expected=getAccountData(account,survey_key)
+    if expected and intent ~= 'relocate' then
         tell(player, 'Site already set. Use /gsadrainsite relocate to move it here and discard exposures.')
         return
     end
@@ -137,9 +138,13 @@ addCommandHandler('gsadrainsite', function(player, _, intent)
     if model and timedWeather(player) == nil then tell(player, clock_unavailable); return end
     local survey = D.new({getElementPosition(player)}, getElementDimension(player),
         getElementInterior(player), campaign.variant, nil, model)
-    if not setAccountData(account, survey_key, J.encode(survey)) then
-        tell(player, 'Survey save failed. Retry setting the route.')
-        return
+    -- A new site or explicit relocation must commit against exactly
+    -- the field state read before acquiring the replacement position.
+    local bytes=J.encode(survey)
+    if getPlayerAccount(player)~=account or getAccountData(account,survey_key)~=expected
+        or getPlayerAccount(player)~=account or setAccountData(account,survey_key,bytes)~=true
+        or getAccountData(account,survey_key)~=bytes or getPlayerAccount(player)~=account then
+        tell(player, 'Site save not verified. Check status before retrying.'); return
     end
     Story.showDrainage(player, campaign, account)
 end)

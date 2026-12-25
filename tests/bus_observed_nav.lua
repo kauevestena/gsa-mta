@@ -385,3 +385,32 @@ for k=1,3 do near(ray.origin[k],v[k]) end
 assert(J.encode(ray.origin)~=J.encode(actual))
 print('GSA_MTA_BUS_SHUTTER_NAVIGATION_PROVENANCE_PASS')
 
+
+-- Original body X points along the observed heading, not ninety degrees
+-- from it. Verify the estimated front camera optical axis and both IMU
+-- horizontal components in all four cardinal orientations.
+local S,C=GSA.science,GSA.camera
+local function near3(a,b)
+    for i=1,3 do assert(math.abs(a[i]-b[i])<1e-8, J.encode({actual=a,expected=b})) end
+end
+local front=assert(C.panoramic_rig('car'))[1]
+for _,heading in ipairs({0,math.pi/2,math.pi,3*math.pi/2}) do
+    local state=B.new()
+    assert(B.update(state,row(.2,{solution='observed',position_enu_m={500900,7401030,100},sigma_m=1.4},heading)))
+    local pose=assert(B.at_shutter(state,.2))
+    local forward={math.sin(heading),math.cos(heading),0}
+    local left={-math.cos(heading),math.sin(heading),0}
+    near3(S.rotate(pose.body_to_map_xyzw,{1,0,0}),forward)
+    near3(S.rotate(pose.body_to_map_xyzw,{0,1,0}),left)
+    local ray=assert(C.map_ray(front.intrinsics,{front.intrinsics.cx,front.intrinsics.cy},{
+        trajectory={pose},estimated_time_offset_s=0,lever_arm_body_m=front.lever_arm_body_m,
+        sensor_to_body_xyzw=front.sensor_to_body_xyzw},.2))
+    near3(ray.direction,forward)
+    assert(B.update(state,{time_s=.3,accel_body_mps2={2,1,N.gravity_mps2},gyro_body_rps={0,0,0}}))
+    near3(state.nav.velocity_enu_mps,S.add(S.scale(forward,.2),S.scale(left,.1)))
+    assert(B.update(state,{time_s=.4,accel_body_mps2={0,0,N.gravity_mps2},gyro_body_rps={.1,0,0}}))
+    local rolled=assert(B.at_shutter(state,.4))
+    -- A pure original body-X roll leaves the forward direction fixed.
+    near3(S.rotate(rolled.body_to_map_xyzw,{1,0,0}),forward)
+end
+print('GSA_MTA_BUS_CANONICAL_NAVIGATION_AXES_PASS 4')

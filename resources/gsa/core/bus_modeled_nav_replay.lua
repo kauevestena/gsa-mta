@@ -16,24 +16,58 @@ end
 -- unknown collision result can never be reclassified as a clear ray or
 -- a modeled receiver outage. The ground probe and error draws remain
 -- independently supplied; no native trace or multipath is invented.
-local function gnss_fix(row,g,common,city_bias)
-    if g.sky_rays==nil then
-        if city_bias then return nil,'city_multipath_requires_complete_sky' end
-        return GSA.bus_gnss_observation.synthesize(row.time_s,row.position_enu_m,g.sky,common,g.unit_draw)
+local function cache_hit(cache,position)
+    if not cache or not cache.position then return false end
+    local x=position[1]-cache.position[1]
+    local y=position[2]-cache.position[2]
+    local z=position[3]-cache.position[3]
+    return x*x+y*y+z*z<1
+end
+local function gnss_fix(row,g,common,city_bias,cache)
+    local hit=cache_hit(cache,row.position_enu_m)
+    local errors={common_enu_m=common,unit_draw=g.unit_draw,original_city_cell_bias=city_bias or nil}
+    local fix,why,sky
+    if hit then
+        if g.reuse_cached_sky~=true or g.sky~=nil or g.sky_rays~=nil then
+            return nil,'original_sky_cache_hit_requires_reuse'
+        end
+        fix,why,sky=GSA.bus_gnss_observation._synthesize_from_modeled_sky(row.time_s,
+            row.position_enu_m,cache.sky,errors)
+    else
+        if g.reuse_cached_sky~=nil then return nil,'original_sky_cache_reuse_without_hit' end
+        if g.sky_rays==nil then
+            if city_bias then return nil,'city_multipath_requires_complete_sky' end
+            return GSA.bus_gnss_observation.synthesize(row.time_s,row.position_enu_m,g.sky,common,g.unit_draw)
+        end
+        local evidence=g.sky_rays
+        if g.sky~=nil or type(evidence)~='table' or not vector(evidence.ground_enu_m)
+            or type(evidence.rays)~='table' or #evidence.rays~=32 then return nil,'invalid_prepared_sky_evidence' end
+        for k in pairs(evidence.rays) do
+            if type(k)~='number' or k%1~=0 or k<1 or k>32 then return nil,'invalid_prepared_sky_evidence' end
+        end
+        -- Cached mode tracks the original vehicle position used as the
+        -- sky origin; a fresh witness cannot describe a different probe.
+        if cache then
+            for k=1,3 do
+                if evidence.ground_enu_m[k]~=row.position_enu_m[k] then
+                    return nil,'original_sky_cache_probe_position_mismatch'
+                end
+            end
+        end
+        errors.multipath_enu_m=evidence.multipath_enu_m
+        fix,why,sky=GSA.bus_gnss_observation.synthesize_from_sky_replay(row.time_s,row.position_enu_m,
+            evidence.ground_enu_m,function(_,_,index)return evidence.rays[index] end,errors)
+        if fix and cache then
+            cache.position=clone(row.position_enu_m)
+            cache.sky=clone(sky)
+        end
     end
-    local evidence=g.sky_rays
-    if g.sky~=nil or type(evidence)~='table' or not vector(evidence.ground_enu_m)
-        or type(evidence.rays)~='table' or #evidence.rays~=32 then return nil,'invalid_prepared_sky_evidence' end
-    for k in pairs(evidence.rays) do
-        if type(k)~='number' or k%1~=0 or k<1 or k>32 then return nil,'invalid_prepared_sky_evidence' end
-    end
-    local fix,why,sky=GSA.bus_gnss_observation.synthesize_from_sky_replay(row.time_s,row.position_enu_m,
-        evidence.ground_enu_m,function(_,_,index)return evidence.rays[index] end,
-        {multipath_enu_m=evidence.multipath_enu_m,common_enu_m=common,unit_draw=g.unit_draw,original_city_cell_bias=city_bias or nil})
     if not fix then return nil,why end
-    return fix,nil,{source='prepared_32_ray_sky_witness_not_native_trace',tick=row.tick,
+    local witness={source='prepared_32_ray_sky_witness_not_native_trace',tick=row.tick,
         open_rays=sky.open_rays,blocked_rays=sky.blocked_rays,unknown_rays=sky.unknown_rays,
         openness=sky.openness,signal_available=sky.signal_available,near_reflective=sky.near_reflective}
+    if cache then witness.original_cache_reused=hit end
+    return fix,nil,witness
 end
 
 -- Original LiveNavigationRig's shared error process is queried for
@@ -51,7 +85,14 @@ local function city_mode(initial)
     if initial.multipath_mode~='original_outdoor_city_cell_bias' then return nil,'invalid_multipath_mode' end
     return true
 end
-local function apply(epochs,draws,sensor,session,next_tick,common,city_bias)
+local function sky_cache(initial,city_bias)
+    if initial.sky_mode==nil then return false end
+    if initial.sky_mode~='original_outdoor_city_cache' or not city_bias then
+        return nil,'original_sky_cache_requires_city_bias'
+    end
+    return {}
+end
+local function apply(epochs,draws,sensor,session,next_tick,common,city_bias,cache)
     if not array(epochs) or not array(draws) or #epochs~=#draws then return nil,'invalid_epoch_draw_count' end
     local why
     local observations,estimates,sky_witnesses={},{},{}
@@ -77,7 +118,7 @@ local function apply(epochs,draws,sensor,session,next_tick,common,city_bias)
                 return nil,'correlated_common_mode_required'
             end
             local witness
-            fix,why,witness=gnss_fix(row,g,shared,city_bias)
+            fix,why,witness=gnss_fix(row,g,shared,city_bias,cache)
             if witness then sky_witnesses[#sky_witnesses+1]=witness end
             if not fix then return nil,why end
             heading,why=GSA.bus_gnss_observation.synthesize_heading(row.time_s,math.pi/2-row.yaw_rad,
@@ -103,6 +144,7 @@ local function apply(epochs,draws,sensor,session,next_tick,common,city_bias)
     if #sky_witnesses>0 then result.sky_witnesses=sky_witnesses end
     if common then result.common_error_source='original_correlated_prepared_draws_not_measurement' end
     if city_bias then result.multipath_source='original_outdoor_cell_bias_not_measurement' end
+    if cache then result.sky_cache_source='original_outdoor_city_sky_cache_not_native_trace' end
     return result
 end
 -- An optional bounded incremental consumer. Each candidate batch operates
@@ -115,6 +157,8 @@ function M.stream(initial)
     if common==nil then return nil,reason end
     local city_bias,mode_reason=city_mode(initial)
     if city_bias==nil then return nil,mode_reason end
+    local cache,cache_reason=sky_cache(initial,city_bias)
+    if cache==nil then return nil,cache_reason end
     local session=GSA.bus_observed_nav.new()
     local next_tick=1
     return {advance=function(epochs,draws)
@@ -126,14 +170,16 @@ function M.stream(initial)
                 observations={},estimates={},status=session.status}
             if common then result.common_error_source='original_correlated_prepared_draws_not_measurement' end
             if city_bias then result.multipath_source='original_outdoor_cell_bias_not_measurement' end
+            if cache then result.sky_cache_source='original_outdoor_city_sky_cache_not_native_trace' end
             return result
         end
         local trial_sensor,trial_session=sensor.fork(),clone(session)
         local trial_common=common and common.fork() or false
-        local result,why=apply(epochs,draws,trial_sensor,trial_session,next_tick,trial_common,city_bias)
+        local trial_cache=cache and clone(cache) or false
+        local result,why=apply(epochs,draws,trial_sensor,trial_session,next_tick,trial_common,city_bias,trial_cache)
         if not result then return nil,why end
         next_tick=next_tick+#epochs
-        sensor,session,common=trial_sensor,trial_session,trial_common
+        sensor,session,common,cache=trial_sensor,trial_session,trial_common,trial_cache
         return result
     end}
 end
@@ -147,6 +193,8 @@ function M.run(epochs,initial,draws)
     if common==nil then return nil,reason end
     local city_bias,mode_reason=city_mode(initial)
     if city_bias==nil then return nil,mode_reason end
-    return apply(epochs,draws,sensor,GSA.bus_observed_nav.new(),1,common,city_bias)
+    local cache,cache_reason=sky_cache(initial,city_bias)
+    if cache==nil then return nil,cache_reason end
+    return apply(epochs,draws,sensor,GSA.bus_observed_nav.new(),1,common,city_bias,cache)
 end
 return M

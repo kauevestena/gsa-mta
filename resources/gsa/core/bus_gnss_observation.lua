@@ -38,6 +38,12 @@ function G.synthesize_from_sky_replay(t,truth,ground,trace,errors)
     if not finite(t) or t<0 or not vector(truth) then return nil,'invalid_synthesis_inputs' end
     local sky,why=GSA.bus_sky_replay.sample(ground,trace)
     if not sky then return nil,why end
+    return G._synthesize_from_modeled_sky(t,truth,sky,errors)
+end
+
+-- Internal consumer of a complete sky reducer result, including a
+-- detached, previously validated original outdoor-city cache witness.
+function G._synthesize_from_modeled_sky(t,truth,sky,errors)
     if sky.status~='modeled' then return nil,'incomplete_sky_replay',sky end
     if errors~=nil and type(errors)~='table' then return nil,'invalid_synthesis_inputs',sky end
     errors=errors or {}
@@ -49,8 +55,7 @@ function G.synthesize_from_sky_replay(t,truth,ground,trace,errors)
         multipath=GSA.originalCellMultipathReference.city_bias(truth,sky.near_reflective)
         if not multipath then return nil,'invalid_city_multipath_cell',sky end
     end
-    local fix
-    fix,why=G.synthesize(t,truth,{openness=sky.openness,signal_available=sky.signal_available,
+    local fix,why=G.synthesize(t,truth,{openness=sky.openness,signal_available=sky.signal_available,
         multipath_enu_m=multipath},errors.common_enu_m,errors.unit_draw)
     return fix,why,sky
 end

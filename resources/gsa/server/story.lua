@@ -382,7 +382,7 @@ end)
 addCommandHandler('gsastoryoffload', function(player)
     local account = activeAccount(player)
     if not account then return end
-    local survey, reason = loadSurvey(account)
+    local survey, reason, expected = loadSurvey(account)
     if not survey then tell(player, reason); return end
     if not atUploadPoint(player, survey) then showUploadPoint(player, survey); return end
     local receipt, problem = Custody.seal(survey, digest)
@@ -392,13 +392,15 @@ addCommandHandler('gsastoryoffload', function(player)
         return
     end
     if survey.protection and survey.protection.bytes == receipt.bytes and survey.protection.digest == receipt.digest then
+        if getPlayerAccount(player) ~= account or getAccountData(account, survey_key) ~= expected then
+            tell(player, 'Offload save not verified. Check status before retrying.'); return
+        end
         tell(player, 'Current field photos already protected.')
         return
     end
-    local expected = getAccountData(account, survey_key)
     survey.protection = receipt
     local bytes = J.encode(survey)
-    if getAccountData(account, survey_key) ~= expected or not setAccountData(account, survey_key, bytes)
+    if getPlayerAccount(player) ~= account or getAccountData(account, survey_key) ~= expected or not setAccountData(account, survey_key, bytes)
         or getAccountData(account, survey_key) ~= bytes then
         tell(player, 'Offload save not verified. Check status before retrying.')
         return

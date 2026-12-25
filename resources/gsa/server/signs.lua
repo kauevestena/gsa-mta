@@ -206,7 +206,7 @@ addCommandHandler('gsasignsredact', function(player)
 end)
 
 addCommandHandler('gsasignsoffload', function(player)
-    local survey,account=activeSurvey(player)
+    local survey,account,expected=activeSurvey(player)
     if not survey then return end
     local x,y,z=uploadPosition(player,survey)
     if not x or (x-survey.anchor[1])^2+(y-survey.anchor[2])^2>2.5^2 or math.abs(z-survey.anchor[3])>1.5 then
@@ -218,12 +218,14 @@ addCommandHandler('gsasignsoffload', function(player)
         return
     end
     if survey.protection and survey.protection.bytes==protection.bytes and survey.protection.digest==protection.digest then
+        if getPlayerAccount(player) ~= account or getAccountData(account, key) ~= expected then
+            tell(player, 'Offload save not verified. Check status before retrying.'); return
+        end
         tell(player,'Current field photos already protected.');return
     end
-    local expected=getAccountData(account,key)
     survey.protection=protection
     local bytes=J.encode(survey)
-    if getAccountData(account,key)~=expected or not setAccountData(account,key,bytes) or getAccountData(account,key)~=bytes then
+    if getPlayerAccount(player)~=account or getAccountData(account,key)~=expected or not setAccountData(account,key,bytes) or getAccountData(account,key)~=bytes then
         tell(player,'Offload save not verified. Check status before retrying.');return
     end
     tell(player,string.format('Protected %d photos. Offload does not approve delivery.',#survey.exposures))

@@ -32,6 +32,49 @@ local function verify_mask_commit_failure(person,field_key,handler,fragment)
     assert(chat[#chat].message:find(fragment,1,true) and person.account[field_key]==newer and writes==count)
     person.account[field_key]=prior
 end
+local function verify_offload_commit_failure(person,field_key,handler)
+    local prior=person.account[field_key]
+    local count=writes
+    local pending=GSA.codec.decode(prior)
+    pending.exposures[#pending.exposures+1]=GSA.codec.decode(GSA.codec.encode(pending.exposures[#pending.exposures]))
+    local newer=GSA.codec.encode(pending)
+    -- The loaded field snapshot is older than the second read: a later
+    -- shutter must not be silently overwritten by the sealed older field.
+    conflict={account=person.account,key=field_key,reads=0,replacement=newer}
+    handler(person)
+    conflict=nil
+    assert(chat[#chat].message:find('Offload save not verified',1,true) and person.account[field_key]==newer and writes==count)
+    person.account[field_key]=prior
+    false_ack={account=person.account,key=field_key}
+    handler(person)
+    false_ack=nil
+    assert(chat[#chat].message:find('Offload save not verified',1,true) and person.account[field_key]==prior and writes==count)
+    local original_account,other = person.account,{}
+    local read_account = getAccountData
+    getAccountData = function(account,name)
+        local value=read_account(account,name)
+        if account==original_account and name==field_key then person.account=other end
+        return value
+    end
+    handler(person)
+    getAccountData=read_account
+    assert(chat[#chat].message:find('Offload save not verified',1,true) and person.account==other
+        and original_account[field_key]==prior and next(other)==nil and writes==count)
+    person.account=original_account
+end
+local function verify_idempotent_offload_snapshot(person,field_key,handler)
+    local prior=person.account[field_key]
+    local count=writes
+    local pending=GSA.codec.decode(prior)
+    assert(pending.protection)
+    pending.exposures[#pending.exposures+1]=GSA.codec.decode(GSA.codec.encode(pending.exposures[#pending.exposures]))
+    local newer=GSA.codec.encode(pending)
+    conflict={account=person.account,key=field_key,reads=0,replacement=newer}
+    handler(person)
+    conflict=nil
+    assert(chat[#chat].message:find('Offload save not verified',1,true) and person.account[field_key]==newer and writes==count)
+    person.account[field_key]=prior
+end
 local report = {
     delivery_format = 'gsa_bundle_v1', format_valid = true, privacy_redacted = true,
     cell_size_m = 2, area_coverage = 0.90, valid_image_fraction = 0.80, feature_ids = {}
@@ -920,8 +963,10 @@ end
 facadeOffload(surveyor)
 assert(chat[#chat].message:find('Offload save not verified',1,true) and surveyor.account[survey_key]==custody_before)
 setAccountData=write_account
+verify_offload_commit_failure(surveyor,survey_key,facadeOffload)
 facadeOffload(surveyor)
 assert(chat[#chat].message:find('Protected 3 photos',1,true))
+verify_idempotent_offload_snapshot(surveyor,survey_key,facadeOffload)
 local sealed=GSA.codec.decode(surveyor.account[survey_key]).protection
 local offload_saved=surveyor.account[survey_key]
 facadeOffload(surveyor)
@@ -1211,8 +1256,10 @@ do
     offload(crew)
     assert(chat[#chat].message:find('Offload save not verified',1,true) and crew.account[drainage_survey_key]==saved)
     fail_write=false
+    verify_offload_commit_failure(crew,drainage_survey_key,offload)
     offload(crew)
     assert(chat[#chat].message:find('Protected 1 photos',1,true))
+    verify_idempotent_offload_snapshot(crew,drainage_survey_key,offload)
     do
         local unreviewed=crew.account[drainage_survey_key]
         local raw=GSA.codec.decode(unreviewed)
@@ -1685,8 +1732,10 @@ for pass = 1, 2 do
             offloadSidewalk(rider,survey_bike)
             assert(chat[#chat].message:find('Offload save not verified',1,true) and rider.account[sidewalk_key]==saved)
             fail_write=false
+            verify_offload_commit_failure(rider,sidewalk_key,function(person) offloadSidewalk(person,survey_bike) end)
             offloadSidewalk(rider,survey_bike)
             assert(chat[#chat].message:find('Protected ',1,true))
+            verify_idempotent_offload_snapshot(rider,sidewalk_key,function(person) offloadSidewalk(person,survey_bike) end)
             do
                 local unreviewed=rider.account[sidewalk_key]
                 local raw=GSA.codec.decode(unreviewed)
@@ -1994,8 +2043,10 @@ do
     end
     local x,y,z=campaign_scooter.x,campaign_scooter.y,campaign_scooter.z
     campaign_scooter.x,campaign_scooter.y,campaign_scooter.z=0,0,0
+    verify_offload_commit_failure(avenue,signs_key,commands.gsasignsoffload)
     commands.gsasignsoffload(avenue)
     assert(chat[#chat].message:find('Protected 4 photos',1,true))
+    verify_idempotent_offload_snapshot(avenue,signs_key,commands.gsasignsoffload)
     do
         local unreviewed=avenue.account[signs_key]
         local raw=GSA.codec.decode(unreviewed)
@@ -2607,3 +2658,4 @@ print('GSA_MTA_STORY_CAR_SHOP_PASS canonical car price, one paid receipt, authen
 end)()
 
 print('GSA_MTA_STORY_PROTECTED_MASK_COMMIT_PASS 4 8')
+print('GSA_MTA_STORY_OFFLOAD_SNAPSHOT_PASS 4 16')

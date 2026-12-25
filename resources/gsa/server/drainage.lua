@@ -209,7 +209,7 @@ addCommandHandler('gsadrainreset', function(player, _, confirmation)
 end)
 
 addCommandHandler('gsadrainoffload', function(player)
-    local survey, account = activeSurvey(player)
+    local survey, account, expected = activeSurvey(player)
     if not survey then return end
     if not atUploadPoint(player, survey) then showUploadPoint(player, survey); return end
     local protection, reason = Custody.seal(survey,digest)
@@ -219,13 +219,15 @@ addCommandHandler('gsadrainoffload', function(player)
     end
     if survey.protection and survey.protection.bytes == protection.bytes
         and survey.protection.digest == protection.digest then
+        if getPlayerAccount(player) ~= account or getAccountData(account, survey_key) ~= expected then
+            tell(player, 'Offload save not verified. Check status before retrying.'); return
+        end
         tell(player,'Current field photos already protected.')
         return
     end
-    local expected=getAccountData(account,survey_key)
     survey.protection=protection
     local bytes=J.encode(survey)
-    if getAccountData(account,survey_key)~=expected or not setAccountData(account,survey_key,bytes)
+    if getPlayerAccount(player)~=account or getAccountData(account,survey_key)~=expected or not setAccountData(account,survey_key,bytes)
         or getAccountData(account,survey_key)~=bytes then
         tell(player,'Offload save not verified. Check status before retrying.')
         return

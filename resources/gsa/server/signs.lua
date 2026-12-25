@@ -255,14 +255,37 @@ addCommandHandler('gsasignsoffload', function(player)
     tell(player,string.format('Protected %d photos. Offload does not approve delivery.',#survey.exposures))
 end)
 
-addCommandHandler('gsasignsdeliver', function(player, _, language)
+addCommandHandler('gsasignsreview', function(player, _, ...)
+    local n,mode=select('#',...),...
+    local survey,account,expected=activeSurvey(player)
+    if not survey then return end
+    if n>1 or (n==1 and mode~='all' and mode~='prune-rejected') then
+        tell(player,'Use /gsasignsreview all or prune-rejected.');return
+    end
+    local result,why=Custody.review(survey,survey.protection,digest,mode=='prune-rejected')
+    if getPlayerAccount(player)~=account or getAccountData(account,key)~=expected
+        or getPlayerAccount(player)~=account then return end
+    if not result then
+        tell(player,why=='offload_first' and 'Offload first. No protected photos reviewed.' or 'Protected photos could not be verified. No review.')
+        return
+    end
+    local report=result.report
+    tell(player,('Modeled sign selection: %d/%d usable sign images, %d pruned, %d controls, %d pending photos. No delivery or reward.'):format(
+        report.usable_images,report.images,result.pruned_count,report.control_count,result.pending_count))
+end)
+
+addCommandHandler('gsasignsdeliver', function(player, _, ...)
+    local n,language,recipe=select('#',...),...
+    local lang=type(language)=='string' and language:lower() or 'en'
+    local prune=(n==1 and lang=='prune-rejected') or (n==2 and (lang=='en' or lang=='pt') and recipe=='prune-rejected')
+    if lang~='pt' then lang='en' end
     local survey, account, expected = activeSurvey(player)
     if not survey then return end
     local scooter=Vehicles.riddenBy(player,'scooter')
     if isPedDead(player) or not sameWorld(player,survey) or (scooter and not sameWorld(scooter,survey)) then
         tell(player,'Return to the dimension and interior where you set the route.');return
     end
-    local protected,reason=Custody.review(survey,survey.protection,digest)
+    local protected,reason=Custody.review(survey,survey.protection,digest,prune)
     if not protected then
         tell(player,reason=='offload_first' and 'Upload your photos at the site anchor before processing. /gsasignsoffload'
             or 'Protected photos could not be verified. Offload again; field photos are kept.')
@@ -276,7 +299,6 @@ addCommandHandler('gsasignsdeliver', function(player, _, language)
     elseif outcome == 'save_failed' then
         tell(player, 'Delivery save failed. The survey is kept. Retry delivery.')
     elseif qc then
-        local lang = language and language:lower() == 'pt' and 'pt' or 'en'
         if outcome == 'qc_failed' then Story.tellOriginalResponse(player, 'HIST-04', 'failure', lang) end
         tell(player, messages[qc.reason])
         if protected.pending_count>0 then

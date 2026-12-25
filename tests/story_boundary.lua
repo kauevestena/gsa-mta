@@ -3524,7 +3524,7 @@ end
 do
     -- Native API double, genuine paid car deployment/accepted assignment.
     -- Only an empty reconciled store is needed to establish the guard.
-    for _,m in ipairs({'bus_photo_buffer','bus_field_admission','bus_lane_adapter'}) do dofile(resource..'/core/'..m..'.lua') end
+    for _,m in ipairs({'bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_wagon_motion'}) do dofile(resource..'/core/'..m..'.lua') end
     dofile(resource..'/server/bus_route_declaration.lua')
     dofile(resource..'/server/bus_field_host.lua')
     local Host=GSA.bus_assignment_host
@@ -3708,8 +3708,46 @@ do
     calls=0;assert(Course.open(p,course,store,done))
     source=car;events.onElementInteriorChange();source=nil;flush()
     assert(calls==1 and not lease and reason=='field_host_changed')
-    opened();assert(lease.close() and Course.unconfigure(course))
+    opened()
     print('GSA_MTA_BUS_COURSE_NATIVE_LIFECYCLE_PASS 9')
+    -- A separate physical witness uses the same private owned route,
+    -- continuous calendar, and actual server matrix/velocity.
+    local old_matrix,old_velocity=getElementMatrix,getElementVelocity
+    local mode='valid'
+    getElementMatrix=function(element,legacy)
+        assert(element==car and legacy==false)
+        if mode=='absent' then return false end
+        if mode=='driver_changed' then p.seat=1 end
+        local x,y,z=getElementPosition(car)
+        if mode=='position_changed' then x=x+0.05 end
+        if mode=='lane_edge' then y=y-0.001 end
+        return {{1,0,0},{0,1,0},{0,0,mode=='mirrored' and -1 or 1},{x,y,z}}
+    end
+    getElementVelocity=function(element)
+        assert(element==car)
+        if mode=='invalid_velocity' then return 0,math.huge,0 end
+        return 0,0.1,0
+    end
+    local calendar=assert(lease.sample()).calendar_s
+    local witness=assert(lease.motion_sample())
+    assert(witness.mount_requested and witness.pending_count==0 and witness.calendar_s==calendar
+        and witness.pose_source=='native_game_vehicle_truth_not_navigation_or_shutter')
+    assert(witness.physical_pose.time_s==nil
+        and math.abs(witness.physical_pose.velocity_enu_mps[1]+5)<1e-8
+        and math.abs(witness.physical_pose.velocity_enu_mps[2])<1e-8
+        and math.abs(witness.physical_pose.heading_cw_from_north_rad-1.5*math.pi)<1e-8)
+    local rotation=GSA.science.rotate(witness.physical_pose.body_to_map_xyzw,{0,1,0})
+    assert(math.abs(rotation[1]+1)<1e-8 and math.abs(rotation[2])<1e-8)
+    for _,bad in ipairs({'absent','mirrored','position_changed','invalid_velocity'}) do
+        mode=bad;assert(not lease.motion_sample() and lease.sample())
+    end
+    car.y=197.75;mode='lane_edge';local edge,edge_reason=lease.motion_sample()
+    assert(not edge and edge_reason=='native_pose_crosses_route_gate' and lease.sample().route.in_lane)
+    car.y=200;mode='driver_changed';assert(not lease.motion_sample());p.seat=0;mode='valid'
+    assert(lease.motion_sample() and lease.close() and Course.unconfigure(course))
+    assert(not lease.motion_sample())
+    getElementMatrix,getElementVelocity=old_matrix,old_velocity
+    print('GSA_MTA_BUS_COURSE_PHYSICAL_POSE_PASS 10')
     triggerClientEvent=old_trigger
     calls=0;assert(Field.open(p,assignment,store,done));flush();assert(calls==1 and lease)
     tick=tick+36*60*1000+1

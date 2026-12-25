@@ -209,6 +209,7 @@
     <script src="server/bus_photo_store.lua" type="server" />
     <script src="server/bus_campaign_protection.lua" type="server" />
     <script src="server/bus_assignment_clock.lua" type="server" />
+    <script src="server/bus_assignment_host.lua" type="server" />
     <script src="server/viaduct_chunk_store.lua" type="server" />
     <script src="server/finale_chunk_staging.lua" type="server" />
     <script src="server/finale_campaign_protection.lua" type="server" />

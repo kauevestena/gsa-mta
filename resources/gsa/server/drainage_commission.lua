@@ -193,6 +193,11 @@ addCommandHandler(cmd,function(p,_,action,arg)
     local expected=getAccountData(a,key)
     local now=getTickCount()
     if action=='start' then
+        local bus=GSA.bus_assignment_host
+        if bus and bus.active_for_account(a)~=false then
+            tell(p,'Finish the active Bus Corridor assignment or verify its saved record before accepting paid work.')
+            return
+        end
         if state.active then tell(p,'You already have an active City Hall job.'); return end
         if not routes[arg] then tell(p,'Choose offer 7, 8, 21 or 22.'); return end
         if not on_ground(p) or getElementInterior(p)~=0 then
@@ -207,6 +212,9 @@ addCommandHandler(cmd,function(p,_,action,arg)
         end
         local assignment,reason=P.begin(state,routes[arg],{getElementPosition(p)},getElementDimension(p),0,getMinuteDuration())
         if not assignment then report_error(p,reason); return end
+        if getPlayerAccount(p)~=a or (bus and bus.active_for_account(a)~=false) then
+            tell(p,'Contract eligibility changed. No job was started.');return
+        end
         if save(p,a,state,expected,'Paid job accepted. Use status to find the first camera station.') then
             anchor(p,a,assignment,now)
         end

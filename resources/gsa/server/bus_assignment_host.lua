@@ -1,0 +1,103 @@
+-- Host-only accepted HIST-05 state and continuous calendar in ONE exact
+-- account record. No client event or command calls begin/advance yet.
+-- This is the safe integration seam before native route/camera/QC wiring.
+local M={}
+GSA.bus_assignment_host=M
+local J,C=GSA.codec,GSA.bus_assignment_clock
+local KEY='gsa.story.hist05.assignment.v1'
+local function key(v)return type(v)=='string' and #v>0 and #v<=48 and not not v:match('^[%w_-]+$') end
+local function account(player)
+    if not isElement(player) or getElementType(player)~='player' then return nil end
+    local a=getPlayerAccount(player)
+    return a and not isGuestAccount(a) and a or nil
+end
+local function read(owner)
+    local raw=getAccountData(owner,KEY)
+    if raw==nil or raw==false then return nil,raw,'missing' end
+    if type(raw)~='string' then return nil,raw,'invalid_assignment' end
+    local ok,r=pcall(J.decode,raw,true)
+    if not ok or type(r)~='table' or r.schema~=1 or r.career~=getAccountName(owner)
+        or not key(r.id) or r.contract~='HIST-05' or r.variant~='ordinary'
+        or r.phase~='Aceito' or r.revision~=1 or not C.valid(r.clock) or J.encode(r)~=raw then
+        return nil,raw,'invalid_assignment'
+    end
+    return r,raw
+end
+-- An existing active assignment occupies the original single-job slot.
+-- Corrupt data must not silently clear that slot; an expired record stays
+-- readable and is not overwritten by another Bus assignment.
+function M.active_for_account(owner)
+    if not owner or isGuestAccount(owner) then return nil end
+    local r,_,why=read(owner)
+    if not r then if why=='missing' then return false end;return nil end
+    return not C.view(r.clock).expired
+end
+function M.bind(player)
+    local owner=account(player)
+    local name=owner and getAccountName(owner)
+    if not key(name) then return nil,'login_required' end
+    local expected,tick
+    local function same()
+        return account(player)==owner and getAccountName(owner)==name
+    end
+    local function witness(record)
+        local clock=C.view(record.clock)
+        return {id=record.id,contract='HIST-05',variant='ordinary',state_after_clock=record.phase,
+            revision=record.revision,expired=clock.expired,calendar_s=clock.calendar_s,
+            due_s=clock.due_s,expires_s=clock.expires_s,status=clock.status,lane_open=clock.lane_open}
+    end
+    local function commit(record,before,gate)
+        local bytes=J.encode(record)
+        if not same() then return false end
+        if gate then local ok,who=gate.validate();if not ok or who~=owner then return false end end
+        if not same() or getAccountData(owner,KEY)~=before or not same() then return false end
+        pcall(setAccountData,owner,KEY,bytes)
+        return same() and getAccountData(owner,KEY)==bytes and same()
+    end
+    local function begin(id)
+        if not same() or not key(id) then return nil,'invalid_assignment' end
+        local existing,before,why=read(owner)
+        if existing or why~='missing' then return nil,'assignment_exists' end
+        local gate,reason=GSA.story.busAcceptanceGate(player)
+        if not gate then return nil,reason end
+        local h,m=getTime()
+        local now=getTickCount()
+        local calendar=C.new(h,m,getMinuteDuration())
+        if not calendar or not C.sample(calendar,now,now) then return nil,'invalid_clock' end
+        local record={schema=1,career=name,id=id,contract='HIST-05',variant='ordinary',
+            phase='Aceito',revision=1,clock=calendar}
+        if not commit(record,before,gate) then return nil,'unverified_assignment' end
+        tick,expected=now,J.encode(record)
+        return witness(record)
+    end
+    local function resume()
+        if not same() or expected then return nil,'invalid_session' end
+        local record,raw,why=read(owner)
+        if not record or not same() then return nil,why or 'login_required' end
+        local now=getTickCount()
+        if not C.sample(record.clock,now,now) then return nil,'invalid_clock' end
+        tick,expected=now,raw
+        return witness(record)
+    end
+    local function advance()
+        if not same() or not expected then return nil,'invalid_session' end
+        local record,raw=read(owner)
+        if not record or raw~=expected or not same() then return nil,'assignment_changed' end
+        local now=getTickCount()
+        local clock,why=C.sample(record.clock,tick,now)
+        if not clock then return nil,why end
+        if clock.elapsed.real_online_ms==record.clock.elapsed.real_online_ms then return witness(record) end
+        record.clock=clock
+        if not commit(record,raw) then return nil,'unverified_assignment' end
+        tick,expected=now,J.encode(record)
+        return witness(record)
+    end
+    local function current(p,a)
+        if p~=player or a~=owner or not same() or not expected then return nil end
+        local record,raw=read(owner)
+        if not record or raw~=expected or not same() then return nil end
+        return witness(record)
+    end
+    return {begin=begin,resume=resume,advance=advance,current_assignment=current}
+end
+return M

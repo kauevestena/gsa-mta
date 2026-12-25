@@ -219,6 +219,11 @@ addCommandHandler('gsauniversity', function(player, _, action, option, extra)
     if not account or isGuestAccount(account) then tell(player, 'Log in to save the commission.'); return end
     local raw = getAccountData(account, key)
     if action == 'accept' then
+        local bus=GSA.bus_assignment_host
+        if bus and bus.active_for_account(account)~=false then
+            tell(player,'Finish the active Bus Corridor assignment or verify its saved record before accepting paid work.')
+            return
+        end
         if raw then tell(player, 'This commission is already accepted. Use ' .. command .. ' status.'); return end
         -- The original city holds only one active contract. Keep that
         -- boundary between these optional offers without changing story state.
@@ -257,6 +262,9 @@ addCommandHandler('gsauniversity', function(player, _, action, option, extra)
         end
         local state = {version=1,
             field=W.new({getElementPosition(platform)}, dimension, interior, id)}
+        if getPlayerAccount(player)~=account or (bus and bus.active_for_account(account)~=false) then
+            tell(player,'Contract eligibility changed. No commission was started.');return
+        end
         if not encode(account, key, state) then tell(player, 'Commission save not verified. Check status before retrying.'); return end
         tell(player, 'Commission accepted. Collect both passes and offload the batch before Office review.')
         Field.status(player, state.field, command)

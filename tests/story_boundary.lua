@@ -1558,6 +1558,29 @@ assert(Story.start(another, 'ordinary', 'HIST-03') == 'invalid_save')
 fail_write = true
 assert(Shop.buy(crew) == 'save_failed' and not crew.account[shop_key] and Shop.inspect(crew).balance == 1050)
 fail_write = false
+do
+    local person,field=crew,shop_key
+    local prior,written=person.account,writes
+    local competing=GSA.codec.encode({schema_version=1,platform='bicycle',paid_coords=400})
+    conflict={account=prior,key=field,reads=0,replacement=competing}
+    assert(Shop.buy(person,'bicycle')=='save_failed' and prior[field]==competing and writes==written)
+    conflict=nil
+    prior[field]=nil
+    false_ack={account=prior,key=field}
+    assert(Shop.buy(person,'bicycle')=='save_failed' and prior[field]==nil and writes==written)
+    false_ack=nil
+    local other={}
+    local read=getAccountData
+    getAccountData=function(account,key)
+        local value=read(account,key)
+        if account==prior and key==field then person.account=other end
+        return value
+    end
+    assert(Shop.buy(person,'bicycle')=='login_required' and person.account==other and prior[field]==nil
+        and next(other)==nil and writes==written)
+    getAccountData=read
+    person.account=prior
+end
 commands.gsastorybuy(crew, 'gsastorybuy', 'bicycle', '0')
 assert(chat[#chat].message:find('purchased for 398 Coords', 1, true))
 local receipt = crew.account[shop_key]
@@ -1951,6 +1974,29 @@ fail_write = true
 assert(Shop.buy(returned, 'scooter') == 'save_failed' and not returned.account[scooter_key])
 assert(Shop.inspect(returned).balance == 1352)
 fail_write = false
+do
+    local person,field=returned,scooter_key
+    local prior,written=person.account,writes
+    local competing=GSA.codec.encode({schema_version=1,platform='scooter',paid_coords=1200})
+    conflict={account=prior,key=field,reads=0,replacement=competing}
+    assert(Shop.buy(person,'scooter')=='save_failed' and prior[field]==competing and writes==written)
+    conflict=nil
+    prior[field]=nil
+    false_ack={account=prior,key=field}
+    assert(Shop.buy(person,'scooter')=='save_failed' and prior[field]==nil and writes==written)
+    false_ack=nil
+    local other={}
+    local read=getAccountData
+    getAccountData=function(account,key)
+        local value=read(account,key)
+        if account==prior and key==field then person.account=other end
+        return value
+    end
+    assert(Shop.buy(person,'scooter')=='login_required' and person.account==other and prior[field]==nil
+        and next(other)==nil and writes==written)
+    getAccountData=read
+    person.account=prior
+end
 commands.gsastorybuy(returned, 'gsastorybuy', 'scooter', '0')
 assert(chat[#chat].message:find('Scooter purchased for 1193 Coords', 1, true))
 local scooter_receipt = returned.account[scooter_key]
@@ -2583,6 +2629,29 @@ fail_write=true
 assert(Shop.buy(avenue,'car')=='save_failed' and not avenue.account[car_key])
 assert(Shop.inspect(avenue,'car').balance==5301)
 fail_write=false
+do
+    local person,field=avenue,car_key
+    local prior,written=person.account,writes
+    local competing=GSA.codec.encode({schema_version=1,platform='car',paid_coords=4500})
+    conflict={account=prior,key=field,reads=0,replacement=competing}
+    assert(Shop.buy(person,'car')=='save_failed' and prior[field]==competing and writes==written)
+    conflict=nil
+    prior[field]=nil
+    false_ack={account=prior,key=field}
+    assert(Shop.buy(person,'car')=='save_failed' and prior[field]==nil and writes==written)
+    false_ack=nil
+    local other={}
+    local read=getAccountData
+    getAccountData=function(account,key)
+        local value=read(account,key)
+        if account==prior and key==field then person.account=other end
+        return value
+    end
+    assert(Shop.buy(person,'car')=='login_required' and person.account==other and prior[field]==nil
+        and next(other)==nil and writes==written)
+    getAccountData=read
+    person.account=prior
+end
 local read_ownership=getAccountData
 local exact_write=setAccountData
 local hide_once=false
@@ -2724,3 +2793,5 @@ print('GSA_MTA_STORY_PROTECTED_MASK_COMMIT_PASS 4 8')
 print('GSA_MTA_STORY_OFFLOAD_SNAPSHOT_PASS 4 16')
 
 print('GSA_MTA_STORY_CAMPAIGN_COMMIT_PASS 7')
+
+print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")

@@ -41,7 +41,10 @@ local function loadPortfolio(player)
     local earned, reputation = starter_coords + first.story_coords + optional.coords + hall.coords, first.story_reputation
     local unlocks = {}
     for _, mission in ipairs({'HIST-02', 'HIST-03', 'HIST-04'}) do
-        local campaign, _, why = Story.load(player, mission)
+        local campaign, owner, why = Story.load(player, mission)
+        if getPlayerAccount(player) ~= account or (campaign and owner ~= account) then
+            return nil, nil, 'login_required'
+        end
         if not campaign and why ~= 'mission_locked' then return nil, nil, why end
         if campaign then
             local view = P.view(campaign)
@@ -66,6 +69,7 @@ local function loadPortfolio(player)
         offers[entry.id] = {eligible = eligible, unlocked = unlocked, reputation_met = reputation_met,
             owned = paid > 0, price = final_price}
     end
+    if getPlayerAccount(player) ~= account then return nil, nil, 'login_required' end
     if spent > earned then return nil, nil, 'invalid_receipt' end
     return {offers = offers, balance = earned - spent}, account
 end
@@ -89,7 +93,10 @@ function Shop.buy(player, platform)
     if view.balance < view.price then return 'insufficient_funds' end
     local receipt = {schema_version = 1, platform = platform, paid_coords = view.price}
     local key, raw = receiptKey(platform), J.encode(receipt)
-    if not setAccountData(account, key, raw) or getAccountData(account, key) ~= raw then
+    -- The offer was unowned in the loaded portfolio. Do not overwrite a
+    -- newly created receipt (which can contain a different historical price).
+    if getPlayerAccount(player) ~= account or getAccountData(account, key)
+        or not setAccountData(account, key, raw) or getAccountData(account, key) ~= raw then
         return 'save_failed'
     end
     return 'purchased', view.price, view.balance - view.price

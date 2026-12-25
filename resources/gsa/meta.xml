@@ -70,6 +70,7 @@
     <script src="core/bus_gnss_observation.lua" type="server" />
     <script src="core/bus_signal_lesson.lua" type="server" />
     <script src="core/bus_observed_nav.lua" type="server" />
+    <script src="core/bus_modeled_nav_replay.lua" type="server" />
     <script src="core/bus_observation_clock.lua" type="server" />
     <script src="core/bus_reference_packet.lua" type="server" />
     <script src="core/bus_field_admission.lua" type="server" />

@@ -266,6 +266,11 @@ addCommandHandler('gsadrainredact', function(player)
             or 'Protected photos could not be verified. Your field photos are kept.')
         return
     end
+    local unverified='Privacy review save failed. Check status before retrying.'
+    -- Even an already-reviewed receipt must describe the same current
+    -- account and exact field bytes, including after the expected read.
+    if getPlayerAccount(player)~=account or getAccountData(account,survey_key)~=expected
+        or getPlayerAccount(player)~=account then tell(player,unverified); return end
     local count = #protected.exposures
     if (survey.redacted_through or 0) >= count then
         tell(player, 'Current protected views already reviewed.')
@@ -275,11 +280,9 @@ addCommandHandler('gsadrainredact', function(player)
     local bytes = J.encode(survey)
     -- The recipe may only update the exact verified field/protected receipt.
     -- A successful API return without matching committed bytes is not approval.
-    local saved = getPlayerAccount(player) == account
-        and getAccountData(account, survey_key) == expected
-        and setAccountData(account, survey_key, bytes)
-        and getAccountData(account, survey_key) == bytes
-    tell(player, saved and 'Privacy mask applied to the protected synthetic thumbnails.' or 'Privacy review save failed. Check status before retrying.')
+    local saved = setAccountData(account,survey_key,bytes)==true
+        and getAccountData(account,survey_key)==bytes and getPlayerAccount(player)==account
+    tell(player, saved and 'Privacy mask applied to the protected synthetic thumbnails.' or unverified)
 end)
 
 local delivery_messages = {

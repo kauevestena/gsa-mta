@@ -206,6 +206,11 @@ addCommandHandler('gsasignsredact', function(player)
             or 'Protected photos could not be verified. Your field photos are kept.')
         return
     end
+    local unverified='Review save failed. Check status before retrying.'
+    -- Even an already-reviewed receipt must describe the same current
+    -- account and exact field bytes, including after the expected read.
+    if getPlayerAccount(player)~=account or getAccountData(account,key)~=expected
+        or getPlayerAccount(player)~=account then tell(player,unverified); return end
     local count = #protected.exposures
     if (survey.redacted_through or 0) >= count then
         tell(player, 'Current protected images already reviewed.')
@@ -215,11 +220,9 @@ addCommandHandler('gsasignsredact', function(player)
     local bytes = J.encode(survey)
     -- The recipe may only update the exact verified field/protected receipt.
     -- A successful API return without matching committed bytes is not approval.
-    local saved = getPlayerAccount(player) == account
-        and getAccountData(account, key) == expected
-        and setAccountData(account, key, bytes)
-        and getAccountData(account, key) == bytes
-    tell(player, saved and 'Privacy mask applied to the protected synthetic images.' or 'Review save failed. Check status before retrying.')
+    local saved = setAccountData(account,key,bytes)==true
+        and getAccountData(account,key)==bytes and getPlayerAccount(player)==account
+    tell(player, saved and 'Privacy mask applied to the protected synthetic images.' or unverified)
 end)
 
 addCommandHandler('gsasignsoffload', function(player)

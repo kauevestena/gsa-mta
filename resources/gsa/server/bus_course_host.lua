@@ -113,6 +113,46 @@ function M.open(player,handle,store,done)
     if not started and not finished then finished=true;release(p,s);done(nil,'field_host_failed') end
     return started==true
 end
+-- Only the registry's active, already-dispatched owner session may
+-- supply this readout. It uses native position and committed time,
+-- neither a practice frame nor a new clock or sensor sample.
+function M.status(player)
+    local s=players[player]
+    if not s or s.cancelled or not s.requested or not s.field then return nil,'course_unavailable' end
+    local current,why=s.field.peek()
+    if not current or not current.route or players[player]~=s or s.cancelled or not s.requested then
+        return nil,why or 'course_unavailable'
+    end
+    local route=current.route
+    return {source='native_vehicle_position_last_committed_calendar',mount_requested=true,
+        reference_enu_m=copy(route.reference_enu_m),in_lane=route.in_lane,lane_open=current.lane_open,
+        place_and_time_pass=route.place_and_time_pass,pending_count=current.pending_count}
+end
+local labels={
+    en={unavailable='No verified active private course. /gsabuslane remains a separate practice.',
+        position='Native vehicle in reference ENU: E %.2f / N %.2f / U %.2f m.',
+        lane='Lane position: %s; last committed survey window: %s.',inside='inside',outside='outside',open='open',closed='closed',
+        gate='Place and time: %s. Mount requested, not client geometry proof.',pass='pass',fail='fail',
+        scope='Pending records: %d. No native capture or delivery approval.'},
+    pt={unavailable='Nenhum percurso privado ativo verificado. /gsabuslane é um exercício separado.',
+        position='Veículo nativo no ENU de referência: E %.2f / N %.2f / U %.2f m.',
+        lane='Posição na faixa: %s; janela registrada: %s.',inside='dentro',outside='fora',open='aberta',closed='fechada',
+        gate='Local e horário: %s. Montagem solicitada, sem prova da geometria no cliente.',pass='válidos',fail='inválidos',
+        scope='Registros pendentes: %d. Sem validação de coleta nativa ou entrega.'},
+}
+addCommandHandler('gsabuscourse',function(player,_,language,extra)
+    if not isElement(player) or getElementType(player)~='player' then return end
+    local function tell(message)outputChatBox('[GSA Bus] '..message,player,180,230,255)end
+    local t=labels[language or 'en']
+    if not t or extra~=nil then tell('Use /gsabuscourse [en|pt].');return end
+    local row=M.status(player)
+    if not row then tell(t.unavailable);return end
+    local p=row.reference_enu_m
+    tell(string.format(t.position,p[1],p[2],p[3]))
+    tell(string.format(t.lane,row.in_lane and t.inside or t.outside,row.lane_open and t.open or t.closed))
+    tell(string.format(t.gate,row.place_and_time_pass and t.pass or t.fail))
+    tell(string.format(t.scope,row.pending_count))
+end)
 cancel=function(player)
     local s=players[player]
     if not s then return end

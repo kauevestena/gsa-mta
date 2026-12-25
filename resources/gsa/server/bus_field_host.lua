@@ -81,9 +81,11 @@ function M.open(player,assignment,store,done,route)
         if not field then return finish(nil,'invalid_protected_sequence') end
         -- Field coordinator remains private. Later native camera
         -- integration must use this lease, not issue a second buffer.
-        local function sample()
+        local function read_sample(advance)
             if not same() then return nil,'field_host_changed' end
-            local current,why=assignment.advance()
+            local current,why
+            if advance then current,why=assignment.advance()
+            else current=assignment.current_assignment(player,owner) end
             if not current or current.expired or current.id~=id or not same() then
                 return nil,why or 'field_host_changed'
             end
@@ -95,6 +97,10 @@ function M.open(player,assignment,store,done,route)
             return {career_id=career,assignment_id=id,calendar_s=current.calendar_s,
                 lane_open=current.lane_open,status=current.status,pending_count=field.buffer.count(),route=location}
         end
+        local function sample()return read_sample(true)end
+        -- Read the owned native route against the last committed clock.
+        -- A status view must not checkpoint or advance physical epochs.
+        local function peek()return read_sample(false)end
         local function close()
             -- Never erase a nonempty buffer; a future host must reconcile
             -- it before releasing the lease, even if vehicle/account changed.
@@ -322,7 +328,7 @@ function M.open(player,assignment,store,done,route)
                 calendar_bracket_s=committed.calendar_bracket_s,
                 navigation_quality=committed.navigation_quality,packet=packet}
         end
-        finish({sample=sample,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,
+        finish({sample=sample,peek=peek,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,
             virtual_truth_sample=virtual_truth_sample,modeled_navigation_sample=modeled_navigation_sample,
             modeled_reference_sweep=modeled_reference_sweep,modeled_reference_attempt=modeled_reference_attempt,modeled_packet_preview=modeled_packet_preview,close=close})
     end)

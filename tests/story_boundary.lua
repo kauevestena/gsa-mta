@@ -3668,13 +3668,43 @@ do
     p.dimension=5;car.dimension=5
     calls=0;assert(Course.open(p,course,store,done) and calls==0)
     assert(not Course.unconfigure(course))
+    assert(not Course.status(p)) -- mount still pending
     assert(not Course.open(p,course,store,function(v,e)assert(not v and e=='invalid_private_course')end))
     flush();assert(calls==1 and lease and #dispatch==1)
     local mount=dispatch[1]
     assert(mount[1]=='gsa:busCourseMount' and mount[2][1]==100 and mount[3][1]==330 and mount[4][2]==-30 and mount[5]==5)
     local sample=assert(lease.sample())
     assert(sample.mount_requested and sample.route.in_lane and sample.route.place_and_time_pass)
+    local written,clock_before=writes,a['gsa.story.hist05.assignment.v1']
+    local function course_readout(person,language,...)
+        local before=#chat
+        commands.gsabuscourse(person,'gsabuscourse',language)
+        local result=''
+        for i=before+1,#chat do assert(chat[i].recipient==person);result=result..' '..chat[i].message end
+        for _,phrase in ipairs({...}) do assert(result:find(phrase,1,true),result..' missing '..phrase) end
+        assert(writes==written and a['gsa.story.hist05.assignment.v1']==clock_before)
+    end
+    local peek=assert(Course.status(p))
+    assert(peek.source=='native_vehicle_position_last_committed_calendar' and peek.in_lane and peek.lane_open
+        and peek.reference_enu_m[1]==500900 and peek.reference_enu_m[2]==7401030 and peek.pending_count==0)
+    peek.reference_enu_m[1]=0;assert(Course.status(p).reference_enu_m[1]==500900)
+    tick=tick+500
+    course_readout(p,'en','E 500900.00 / N 7401030.00 / U 101.00','inside','window: open','Place and time: pass','not client geometry proof','Pending records: 0')
+    course_readout(p,'pt','dentro','janela registrada: aberta','Local e horário: válidos')
+    course_readout({account=other},'en','No verified active private course')
+    car.y=197.749
+    course_readout(p,'en','outside','Place and time: fail')
+    car.y=200;p.seat=1
+    course_readout(p,'en','No verified active private course')
+    p.seat=0;assert(Course.status(p).in_lane)
+    p.dimension=6;car.dimension=6;assert(not Course.status(p));p.dimension=5;car.dimension=5
+    local old_position=getElementPosition
+    getElementPosition=function(element)if element==car then p.account=other end;return old_position(element)end
+    assert(not Course.status(p));getElementPosition=old_position;p.account=a
+    assert(writes==written and a['gsa.story.hist05.assignment.v1']==clock_before)
     assert(lease.close() and dispatch[2][1]=='gsa:busCourseUnmount' and not lease.sample())
+    course_readout(p,'en','No verified active private course')
+    local silent=#chat;commands.gsabuscourse(nil,'gsabuscourse','en');assert(#chat==silent)
     fail_dispatch=true;calls=0
     assert(Course.open(p,course,store,done));flush();assert(calls==1 and not lease and reason=='mount_dispatch_failed')
     fail_dispatch=false;calls=0
@@ -4026,6 +4056,9 @@ do
     tick=tick+6*60*getMinuteDuration()
     local _,closed_reference=lease.modeled_reference_sweep(50,clear,env)
     assert(closed_reference=='reference_calendar_not_open' and not lease.sample().lane_open)
+    written,clock_before=writes,a['gsa.story.hist05.assignment.v1']
+    course_readout(p,'en','window: closed','Place and time: fail','No native capture or delivery approval')
+    print('GSA_MTA_BUS_COURSE_COMMITTED_ROUTE_READOUT_PASS 12')
     local _,closed_attempt=lease.modeled_reference_attempt(50,budget,states,clear,env)
     assert(closed_attempt=='reference_calendar_not_open')
     assert(lease.close() and Course.unconfigure(course))

@@ -109,17 +109,32 @@ for _,direction in ipairs({1,-1}) do
     assert(math.abs(run.missed_gate().offset-3.3*direction)<1e-9)
 end
 local misses,qualified,best=0,0,nil
+local bank_witnesses=0
 for i, trace in ipairs(fixture.traces) do
     press('r',true)
+    local expected_bank=0
+    assert(active.body_bank()==0)
     for _, control in ipairs(trace.inputs) do
         press('w',control[2]==1); press('s',control[2]==-1)
         press('space',control[3]==1); press('a',control[4]==1); press('d',control[4]==-1)
-        for _=1,control[1] do tick(dt) end
+        for _=1,control[1] do
+            local state=active.score().state
+            local prior=active.pose()
+            tick(dt)
+            if state=='ready' or state=='riding' then
+                local after=active.pose()
+                expected_bank=GSA.park_sprint.body_roll('bicycle',state=='riding',
+                    prior[3],after[3],1/60,after[4],control[4],expected_bank)
+            end
+            assert(math.abs(active.body_bank()-math.deg(expected_bank))<1e-8)
+            if state=='riding' and math.abs(expected_bank)>0.05 then bank_witnesses=bank_witnesses+1 end
+        end
     end
     text={}
     paint()
     local pitch,roll=active.head()
-    local expected=('Last head sample (pitch / roll): %+.1f° / %+.1f°'):format(pitch,roll)
+    local expected=('Last head sample (pitch / roll): %+.1f° / %+.1f°  |  Body bank: %+.1f°')
+        :format(pitch,roll,math.deg(expected_bank))
     assert(table.concat(text,'|'):find(expected,1,true))
     assert(active.score().state==trace.outcome.state)
     assert(math.abs(active.score().seconds-trace.outcome.seconds)<1e-9)
@@ -130,8 +145,9 @@ for i, trace in ipairs(fixture.traces) do
         assert(table.concat(text,'|'):find(('Practice best: %.2f s'):format(best),1,true))
     end
     local after=writes
+    local terminal_bank=active.body_bank()
     for _=1,12 do tick(dt); paint() end
-    assert(writes==after)
+    assert(writes==after and active.body_bank()==terminal_bank)
     local miss = active.missed_gate()
     if trace.outcome.state=='missed_gate' then
         local offset = math.abs(miss.offset)-miss.half_width
@@ -159,5 +175,7 @@ print('GSA_MTA_PARK_PREVIEW_PERSISTED_BEST_PASS')
 dead=true; listeners.onClientPreRender(dt)
 listeners.onClientKey('w',true); assert(blocked==before)
 text={}; listeners.onClientRender(); assert(#text==0)
+assert(bank_witnesses>0)
+print('GSA_MTA_PARK_PREVIEW_BODY_BANK_DISPLAY_PASS 2')
 print('GSA_MTA_PARK_PREVIEW_HEAD_DISPLAY_PASS')
 print('GSA_MTA_PARK_CLIENT_PREVIEW_PASS 2')

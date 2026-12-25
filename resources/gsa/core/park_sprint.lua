@@ -235,6 +235,8 @@ function Park.new_bicycle_preview()
     function rider.head()
         return pitch_deg, roll_deg
     end
+    -- Latest modeled body bank is separate from compensated head roll.
+    function rider.body_bank() return math.deg(bank) end
     rider.score = score.summary
     rider.missed_gate = score.missed_gate
     return rider

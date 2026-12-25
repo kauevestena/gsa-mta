@@ -85,6 +85,58 @@ local function paidDeskBlock(account)
     end
 end
 
+-- Future HIST-05 acceptance authority. Capture the genuine Act 1 and
+-- purchase receipts, not a client assertion or a practice result. The
+-- trusted host must validate again immediately before creating an
+-- assignment. Nothing here creates a mission or affects the paid desks.
+function Story.busAcceptanceGate(player)
+    if not isElement(player) or getElementType(player)~='player' then return nil,'player_required' end
+    local account=getPlayerAccount(player)
+    if not account or isGuestAccount(account) then return nil,'login_required' end
+    local receipt_keys={keys['HIST-01'],keys['HIST-02'],keys['HIST-03'],keys['HIST-04'],
+        'gsa.story.bicycle.v1','gsa.story.scooter.v1','gsa.story.car.v1'}
+    local function snapshot()
+        if getPlayerAccount(player)~=account then return nil end
+        local raw={}
+        for i,key in ipairs(receipt_keys) do
+            local value=getAccountData(account,key)
+            if getPlayerAccount(player)~=account then return nil end
+            if value==nil then value=false end
+            raw[i]=value
+        end
+        return J.encode(raw)
+    end
+    local function eligibility()
+        local before=snapshot()
+        if not before then return nil,'login_required' end
+        local act,owner,reason=Story.load(player,'HIST-04')
+        if getPlayerAccount(player)~=account or (act and owner~=account) then return nil,'login_required' end
+        if not act then return nil,reason end
+        if act.state~='completed' then return nil,'mission_locked' end
+        local shop,shop_owner,shop_reason=GSA.story_shop.inspect(player,'car')
+        if getPlayerAccount(player)~=account or (shop and shop_owner~=account) then return nil,'login_required' end
+        if not shop then return nil,shop_reason end
+        if not shop.owned or not shop.eligible then return nil,'car_required' end
+        -- Missing desk readers must not authorize a second contract.
+        local city,university=GSA.drainage_commission,GSA.university_commission
+        if not city or type(city.active_paid)~='function' then return nil,'invalid_paid_city_hall' end
+        if not university or type(university.active_paid)~='function' then return nil,'invalid_paid_university' end
+        local busy=paidDeskBlock(account)
+        if getPlayerAccount(player)~=account then return nil,'login_required' end
+        if busy then return nil,busy end
+        if snapshot()~=before or getPlayerAccount(player)~=account then return nil,'eligibility_changed' end
+        return before
+    end
+    local evidence,why=eligibility()
+    if not evidence then return nil,why end
+    return {validate=function()
+        local current,reason=eligibility()
+        if not current then return false,reason end
+        if current~=evidence then return false,'eligibility_changed' end
+        return true,account
+    end}
+end
+
 function Story.start(player, variant, mission_id)
     variant = variant or 'ordinary'
     if variant ~= 'ordinary' and variant ~= 'calm' then return 'invalid_variant' end

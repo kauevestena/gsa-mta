@@ -53,7 +53,7 @@ addCommandHandler('gsabusoffice',function(player,_,recipe,language,extra)
         if db and isElement(db) then destroyElement(db) end
         if not live then return end
         if not result then tell(why=='upload_first' and t.empty or t.fail);return end
-        local s=result.scope
+        local s=result
         tell(string.format(t.report,recipe,#s.full_selected_sweep_ids,s.valid_face_count,
             #s.fraction_face_ids,100*s.valid_image_fraction))
         tell(t.limit)
@@ -62,7 +62,7 @@ addCommandHandler('gsabusoffice',function(player,_,recipe,language,extra)
         if not ok or not same() then finish(db,nil);return end
         local store=bind(career)
         if not store then finish(db,nil);return end
-        protection.office_review(store,recipe=='prune-rejected',function(result,why)
+        protection.office_fraction(store,recipe=='prune-rejected',function(result,why)
             finish(db,result,why)
         end)
     end)

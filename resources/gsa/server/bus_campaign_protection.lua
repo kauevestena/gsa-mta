@@ -228,6 +228,12 @@ function M.bind(player,assignment,current_assignment)
         return office_read(store,prune,done,GSA.bus_photo_office_selection.from_prepared)
     end,office_review=function(store,prune,done)
         return office_read(store,prune,done,GSA.bus_photo_office_scope.review_prepared)
+    end,office_fraction=function(store,prune,done)
+        -- A selected-face count does not need detached ray reconstruction.
+        -- Keep the same verified custody read and original recipe resolver.
+        return office_read(store,prune,done,function(rows,machine,selection,checksum)
+            return GSA.bus_photo_office_scope.from_prepared(rows,machine,selection,'Technical',false,checksum)
+        end)
     end,inspect=function()
         if not active() then return nil end
         local value=read()

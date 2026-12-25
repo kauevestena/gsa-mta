@@ -382,10 +382,31 @@ do
         and reviewed.scope.intermediate_inventory_passed==nil and reviewed.reward==nil)
     local reviewed_pruned=assert(review(true))
     assert(J.encode(reviewed_pruned.product.selected_sample_ids)==J.encode(pruned.selected_sample_ids))
+    -- The private count-only view must use the exact same protected scope
+    -- while avoiding unnecessary ray reconstruction for an aggregate.
+    local function fraction(prune,change,store)
+        local calls,value,why=0,nil,nil
+        adapter.office_fraction(store or field_store,prune,function(r,e)calls=calls+1;value,why=r,e end)
+        if change then change() end
+        harness.flush();assert(calls==1)
+        return value,why
+    end
+    local triangulate=GSA.camera.triangulate
+    GSA.camera.triangulate=function()error('count-only preview must not triangulate')end
+    assert(J.encode(assert(fraction(false)))==J.encode(reviewed.scope))
+    assert(J.encode(assert(fraction(true)))==J.encode(reviewed_pruned.scope))
+    assert(select(2,fraction(false,nil,other_store))=='invalid_office_scope')
+    harness.manifests[mid]=nil
+    assert(select(2,fraction(false))=='unverified_office_batch')
+    harness.manifests[mid]=manifest
+    assert(select(2,fraction(false,function()assignment_state.revision=4 end))=='office_scope_changed')
+    assert(account.data[k]==ledger_bytes)
+    GSA.camera.triangulate=triangulate
+    print('GSA_MTA_BUS_OFFICE_FRACTION_EXACT_PASS 5')
     harness.manifests[mid]=nil
     assert(select(2,review(false))=='unverified_office_batch')
     harness.manifests[mid]=manifest
-    assert(select(2,review(false,function()assignment_state.revision=3 end))=='office_scope_changed')
+    assert(select(2,review(false,function()assignment_state.revision=5 end))=='office_scope_changed')
     assert(account.data[k]==ledger_bytes)
     -- Reconnect can seed only from exactly matching durable inventory,
     -- not a successful Office read which omitted other interrupted rows.

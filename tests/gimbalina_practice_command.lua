@@ -48,7 +48,7 @@ assert(#writes == 6 and writes[6][1]:find('unharmed at 0 stress', 1, true)
 command(player, 'gsagimbalina', 'unknown')
 command(other, 'gsagimbalina', 'corn', 'bad')
 command(player, 'gsagimbalina', 'office', 'en', 'extra')
-for i = 7, 9 do assert(writes[i][1]:find('/gsagimbalina <corn|retreat|office|subtitle|attitude> [en|pt]', 1, true)) end
+for i = 7, 9 do assert(writes[i][1]:find('/gsagimbalina <corn|retreat|office|subtitle|attitude|bank> [en|pt]', 1, true)) end
 assert(#writes == 9)
 print('GSA_MTA_GIMBALINA_PRACTICE_COMMAND_PASS 21')
 local v = assert(io.open(voice_fixture, 'rb'))
@@ -101,3 +101,32 @@ assert(writes[21][1]:find('não a magnitude do vetor',1,true))
 assert(writes[22][1]:find('(+4.9, -4.9) graus: estável',1,true))
 assert(writes[25][1]:find('(+6.5, +0.0) graus: instável',1,true))
 print('GSA_MTA_GIMBALINA_ATTITUDE_LESSON_PASS 4 2')
+
+local cases={}
+for _,c in ipairs(attitude.bank) do cases[c.id]=c end
+local bank=GSA.gimbalinaPractice.bank_examples()
+assert(#bank==4)
+for _,r in ipairs(bank) do
+    local c=assert(cases[r.id])
+    assert(r.mode==c.mode and r.riding==c.riding)
+    for _,k in ipairs({'old_heading','heading','dt_s','speed','steer','old_bank'}) do
+        assert(math.abs(r[k]-c[k])<1e-10, r.id..': '..k)
+    end
+    assert(math.abs(r.roll-c.expected_roll)<1e-10, r.id)
+end
+GSA.gimbalinaRecovery.apply=forbidden
+command(player,'gsagimbalina','bank','en')
+command(other,'gsagimbalina','bank','pt')
+GSA.gimbalinaRecovery.apply=old_apply
+assert(#writes==37)
+for i=26,31 do assert(writes[i][2]==player) end
+for i=32,37 do assert(writes[i][2]==other) end
+assert(writes[28][1]:find('+2 degree turn; bank +10.01 deg.',1,true))
+assert(writes[29][1]:find('+14.32 deg relaxes to +11.77 deg.',1,true))
+assert(writes[30][1]:find('-3.09 deg.',1,true))
+assert(writes[31][1]:find('+8.02 deg.',1,true))
+assert(writes[34][1]:find('giro de +2 graus; inclinação +10.01 graus.',1,true))
+assert(writes[35][1]:find('+14.32 graus diminui para +11.77 graus.',1,true))
+assert(writes[36][1]:find('-3.09 graus.',1,true))
+assert(writes[37][1]:find('+8.02 graus.',1,true))
+print('GSA_MTA_GIMBALINA_BANK_LESSON_PASS 4 2')

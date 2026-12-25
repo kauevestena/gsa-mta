@@ -34,7 +34,9 @@ function M.open(player,assignment,store,done)
     -- The independent trusted calendar host is already anchored and
     -- must continue even outside the vehicle; acquisition never creates
     -- a second anchor or drops elapsed connected time.
-    if not GSA.bus_assignment_host.bound_to(player,assignment) then done(nil,'invalid_assignment');return false end
+    if not GSA.bus_assignment_host.bound_to(player,assignment) or GSA.bus_calendar_session.handle(player)~=assignment then
+        done(nil,'invalid_assignment');return false
+    end
     local live,why=assignment.advance()
     if not live or live.expired or live.contract~='HIST-05' or live.variant~='ordinary' then
         done(nil,why or 'invalid_assignment');return false
@@ -51,7 +53,7 @@ function M.open(player,assignment,store,done)
     local function same()
         return careers[career]==record and vehicles[vehicle]==record and account(player)==owner
             and getAccountName(owner)==career and driven(player)==vehicle and store.career_scope()==career
-            and GSA.bus_assignment_host.bound_to(player,assignment)
+            and GSA.bus_assignment_host.bound_to(player,assignment) and GSA.bus_calendar_session.handle(player)==assignment
     end
     local function finish(value,reason)
         if finished then return end

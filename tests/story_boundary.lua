@@ -3539,6 +3539,12 @@ do
     local old_tick=tick
     local assignment=assert(Host.bind(p))
     assert(assignment.begin('field-host-a').calendar_s==36000)
+    local saved_handler,saved_timer=addEventHandler,setTimer
+    addEventHandler=function()return true end
+    setTimer=function(_,interval,loops)assert(interval==30000 and loops==0);return {} end
+    dofile(resource..'/server/bus_calendar_session.lua')
+    addEventHandler,setTimer=saved_handler,saved_timer
+    assert(GSA.bus_calendar_session.attach(p,assignment)==assignment)
     local queued={}
     local store={career_scope=function()return 'field-host' end,
         list_assignment=function(id,done)
@@ -3559,6 +3565,8 @@ do
     assert(not Field.open(p,assignment,{career_scope=function()return 'wrong' end},done) and reason=='invalid_career_store')
     assert(not Field.open(p,{},store,done) and reason=='invalid_assignment')
     assert(not Field.open(p,Host.bind({account=other}),store,done) and reason=='invalid_assignment')
+    local another_anchor=assert(Host.bind(p));assert(another_anchor.resume())
+    assert(not Field.open(p,another_anchor,store,done) and reason=='invalid_assignment')
     local advance=assignment.advance
     assignment.advance=function()return {id='field-host-a'} end
     assert(not Field.open(p,assignment,store,done) and reason=='invalid_assignment')
@@ -3587,6 +3595,57 @@ do
     assert(not Field.open(p,assignment,store,done))
     getElementType,getAccountName,getPedOccupiedVehicleSeat,getTime=old_type,old_name,old_seat,old_time;tick=old_tick
     print('GSA_MTA_BUS_EXCLUSIVE_FIELD_HOST_PASS 15')
+end
+do
+    local host=GSA.bus_assignment_host
+    local a=GSA.codec.decode(GSA.codec.encode(avenue.account))
+    local b=GSA.codec.decode(GSA.codec.encode(avenue.account))
+    local p={account=a}
+    local old_name,old_time,old_events,old_timer=getAccountName,getTime,addEventHandler,setTimer
+    local old_tick=tick
+    getAccountName=function(owner)return owner==a and 'clock-career' or 'other-clock' end
+    getTime=function()return 10,0 end
+    local events,periodic={},nil
+    addEventHandler=function(name,_,fn)events[name]=fn;return true end
+    setTimer=function(fn,interval,loops)assert(interval==30000 and loops==0);periodic=fn;return {} end
+    dofile(resource..'/server/bus_calendar_session.lua')
+    local S=GSA.bus_calendar_session
+    assert(not S.resume(p) and not S.handle(p)) -- never accepts a new mission
+    local h=assert(host.bind(p));assert(h.begin('clock-a').calendar_s==36000)
+    assert(S.attach(p,h)==h and S.handle(p)==h and S.resume(p)==h)
+    assert(not S.attach(p,host.bind(p)))
+    assert(not S.resume({account=a})) -- one career anchor, even if another player is present
+    tick=tick+1000;periodic();assert(h.current_assignment(p,a).calendar_s==36060)
+    tick=tick+2000
+    local before=writes;false_ack={account=a,key='gsa.story.hist05.assignment.v1'}
+    periodic();assert(writes==before and h.current_assignment(p,a).calendar_s==36060)
+    false_ack=nil;tick=tick+1000;periodic();assert(h.current_assignment(p,a).calendar_s==36240)
+    -- Native logout supplies the previous account after the login has
+    -- already changed; flush the exact old account, never the new one.
+    tick=tick+500;p.account=b;source=p
+    local other=GSA.codec.encode(b);events.onPlayerLogout(a);source=nil
+    assert(GSA.codec.encode(b)==other and not S.handle(p) and not h.advance())
+    local k='gsa.story.hist05.assignment.v1'
+    assert(GSA.bus_assignment_clock.view(GSA.codec.decode(a[k]).clock).calendar_s==36270)
+    tick=tick+990000;p.account=a;source=p;events.onPlayerLogin(b,a);source=nil
+    local resumed=assert(S.handle(p));assert(resumed~=h and resumed.current_assignment(p,a).calendar_s==36270)
+    tick=tick+500;periodic();assert(resumed.current_assignment(p,a).calendar_s==36300)
+    local ret=host.bind(p);assert(ret.resume());assert(not S.attach(p,ret))
+    tick=tick+500;source=p;events.onPlayerQuit();source=nil
+    assert(not S.handle(p) and not resumed.advance() and GSA.bus_assignment_clock.view(GSA.codec.decode(a[k]).clock).calendar_s==36330)
+    -- A later load can only resume from persisted connected progress.
+    tick=tick+100000
+    local restored=assert(S.resume(p));assert(restored.current_assignment(p,a).calendar_s==36330)
+    -- An unobserved login switch is not authorization to charge time.
+    -- A stale handle cannot become valid again when a player returns.
+    p.account=b;tick=tick+800;periodic()
+    p.account=a
+    assert(not restored.advance() and not S.handle(p))
+    local again=assert(S.resume(p));assert(again~=restored and again.current_assignment(p,a).calendar_s==36330)
+    tick=tick+36*60*1000+1;periodic()
+    assert(not S.handle(p) and not S.resume(p) and not host.active_for_account(a))
+    getAccountName,getTime,addEventHandler,setTimer=old_name,old_time,old_events,old_timer;tick=old_tick
+    print('GSA_MTA_BUS_CONNECTED_CALENDAR_HOST_PASS 13')
 end
 print('GSA_MTA_STORY_CAR_SHOP_PASS canonical car price, one paid receipt, authenticated deployment and cleanup')
 end)()

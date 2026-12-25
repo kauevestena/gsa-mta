@@ -1,5 +1,5 @@
 -- Host-only accepted HIST-05 state and continuous calendar in ONE exact
--- account record. No client event or command calls begin/advance yet.
+-- account record. Only trusted server hosts call begin/advance.
 -- This is the safe integration seam before native route/camera/QC wiring.
 local M={}
 GSA.bus_assignment_host=M
@@ -37,9 +37,9 @@ function M.bind(player)
     local owner=account(player)
     local name=owner and getAccountName(owner)
     if not key(name) then return nil,'login_required' end
-    local expected,tick
+    local expected,tick;local closed=false
     local function same()
-        return account(player)==owner and getAccountName(owner)==name
+        return not closed and account(player)==owner and getAccountName(owner)==name
     end
     local function witness(record)
         local clock=C.view(record.clock)
@@ -47,13 +47,14 @@ function M.bind(player)
             revision=record.revision,expired=clock.expired,calendar_s=clock.calendar_s,
             due_s=clock.due_s,expires_s=clock.expires_s,status=clock.status,lane_open=clock.lane_open}
     end
-    local function commit(record,before,gate)
+    local function commit(record,before,gate,valid)
+        valid=valid or same
         local bytes=J.encode(record)
-        if not same() then return false end
+        if not valid() then return false end
         if gate then local ok,who=gate.validate();if not ok or who~=owner then return false end end
-        if not same() or getAccountData(owner,KEY)~=before or not same() then return false end
+        if not valid() or getAccountData(owner,KEY)~=before or not valid() then return false end
         pcall(setAccountData,owner,KEY,bytes)
-        return same() and getAccountData(owner,KEY)==bytes and same()
+        return valid() and getAccountData(owner,KEY)==bytes and valid()
     end
     local function begin(id)
         if not same() or not key(id) then return nil,'invalid_assignment' end
@@ -80,18 +81,29 @@ function M.bind(player)
         tick,expected=now,raw
         return witness(record)
     end
-    local function advance()
-        if not same() or not expected then return nil,'invalid_session' end
+    local function advance_for(valid)
+        if not valid() or not expected then return nil,'invalid_session' end
         local record,raw=read(owner)
-        if not record or raw~=expected or not same() then return nil,'assignment_changed' end
+        if not record or raw~=expected or not valid() then return nil,'assignment_changed' end
         local now=getTickCount()
         local clock,why=C.sample(record.clock,tick,now)
         if not clock then return nil,why end
         if clock.elapsed.real_online_ms==record.clock.elapsed.real_online_ms then return witness(record) end
         record.clock=clock
-        if not commit(record,raw) then return nil,'unverified_assignment' end
+        if not commit(record,raw,nil,valid) then return nil,'unverified_assignment' end
         tick,expected=now,J.encode(record)
         return witness(record)
+    end
+    local function advance()return advance_for(same) end
+    -- A trusted native logout/login event may provide the *previous*
+    -- account even after getPlayerAccount changed. Flush exactly that
+    -- anchored record once; never write the next account or restart time.
+    local function finish(previous)
+        if closed or previous~=owner or getAccountName(owner)~=name then return nil,'invalid_session' end
+        local valid=function()return not closed and previous==owner and getAccountName(owner)==name end
+        local result,why=advance_for(valid)
+        closed=true
+        return result,why
     end
     local function current(p,a)
         if p~=player or a~=owner or not same() or not expected then return nil end
@@ -99,8 +111,8 @@ function M.bind(player)
         if not record or raw~=expected or not same() then return nil end
         return witness(record)
     end
-    local handle={begin=begin,resume=resume,advance=advance,current_assignment=current}
-    handles[handle]={player=player,owner=owner,name=name,begin=begin,resume=resume,advance=advance,current_assignment=current}
+    local handle={begin=begin,resume=resume,advance=advance,current_assignment=current,finish=finish}
+    handles[handle]={player=player,owner=owner,name=name,begin=begin,resume=resume,advance=advance,current_assignment=current,finish=finish,valid=same,invalidate=function()closed=true end}
     return handle
 end
 -- The field host may use only the already-running, authentic calendar
@@ -110,6 +122,20 @@ function M.bound_to(player,handle)
     local h=type(handle)=='table' and handles[handle]
     return not not (h and h.player==player and account(player)==h.owner and getAccountName(h.owner)==h.name
         and handle.begin==h.begin and handle.resume==h.resume and handle.advance==h.advance
-        and handle.current_assignment==h.current_assignment)
+        and handle.current_assignment==h.current_assignment and handle.finish==h.finish and h.valid())
+end
+-- Native lifecycle handlers use registry-bound closures; never trust a
+-- method replaced on the exposed table. Invalidate without charging a
+-- gap if the server cannot establish an authoritative previous account.
+function M.finish_bound(player,handle,previous)
+    local h=type(handle)=='table' and handles[handle]
+    if not h or h.player~=player or previous~=h.owner then return nil,'invalid_session' end
+    return h.finish(previous)
+end
+function M.invalidate_bound(player,handle)
+    local h=type(handle)=='table' and handles[handle]
+    if not h or h.player~=player then return false end
+    h.invalidate()
+    return true
 end
 return M

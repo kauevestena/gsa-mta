@@ -173,6 +173,12 @@ local function draw()
     if known_best then
         local best = ('Practice best: %.2f s%s'):format(known_best,best_saved and '' or ' (this session only)')
         dxDrawText(best,x+12,y+h*0.77,x+w-12,y+h*0.83,pale,math.min(size,0.95),'default')
+    elseif report.state~='riding' then
+        -- Original quick-start HUD shows the gold target when no best exists,
+        -- on the grid and at the result. It is not a new score criterion.
+        local gold = GSA.park_sprint.medal_limits(record_mode)
+        dxDrawText(('Gold target: %.2f s'):format(gold),x+12,y+h*0.77,x+w-12,y+h*0.83,
+            pale,math.min(size,0.95),'default')
     end
     dxDrawText(help,x+12,y+h*0.91,x+w-12,y+h-6,pale,math.min(size,1),'default')
 end

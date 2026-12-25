@@ -669,6 +669,8 @@ the modeled head steady; body bank is not itself a score gate. After a missed ga
 readout shows how far the line crossing was outside the north or south edge
 of the 2.05 m half-width. The south-side labels are promenade signs, not gates.
 
+Before a practice best exists, the grid and result display the original bicycle gold target (20 s); it is hidden during the timed ride. A saved practice best replaces the target.
+
 A qualifying run can update your local bicycle practice best. A tie, a slower
 finish, or a faster failed attempt will not replace it. The record stays
 separate from career progress and pays no Coords, matching the

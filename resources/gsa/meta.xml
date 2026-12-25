@@ -213,6 +213,7 @@
     <script src="server/bus_calendar_session.lua" type="server" />
     <script src="server/bus_route_declaration.lua" type="server" />
     <script src="server/bus_field_host.lua" type="server" />
+    <script src="server/bus_course_host.lua" type="server" />
     <script src="server/viaduct_chunk_store.lua" type="server" />
     <script src="server/finale_chunk_staging.lua" type="server" />
     <script src="server/finale_campaign_protection.lua" type="server" />
@@ -264,6 +265,7 @@
     <script src="server/finale_practice.lua" type="server" />
     <script src="client/main.lua" type="client" />
     <script src="client/radio.lua" type="client" />
+    <script src="client/bus_course_mount.lua" type="client" />
     <file src="audio/radio/packaged/geodesia.ogg" />
     <file src="audio/radio/packaged/multicaminho.ogg" />
     <file src="audio/radio/packaged/onda.ogg" />

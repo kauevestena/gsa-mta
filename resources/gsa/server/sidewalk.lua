@@ -191,12 +191,18 @@ addCommandHandler('gsasidewalkmeasure', function(player, _, argument)
 end)
 
 addCommandHandler('gsasidewalkreset', function(player, _, confirmation)
-    local survey, account = activeSurvey(player)
+    local survey, account, expected = activeSurvey(player)
     if not survey then return end
     if confirmation ~= 'confirm' then tell(player, 'Use /gsasidewalkreset confirm to clear exposures.'); return end
     if #survey.exposures == 0 then tell(player, 'No exposures to clear.'); return end
     survey.exposures, survey.redacted_through, survey.protection = {}, nil, nil
-    tell(player, save(account, survey) and 'Exposures cleared. Site kept.' or 'Save failed. Exposures kept.')
+    -- A destructive reset must not discard a newer field snapshot or
+    -- report success when read-back cannot verify the same account.
+    local bytes=J.encode(survey)
+    local saved=getPlayerAccount(player)==account and getAccountData(account,key)==expected
+        and getPlayerAccount(player)==account and setAccountData(account,key,bytes)==true
+        and getAccountData(account,key)==bytes and getPlayerAccount(player)==account
+    tell(player, saved and 'Exposures cleared. Site kept.' or 'Reset not verified. Check status before retrying.')
 end)
 
 addCommandHandler('gsasidewalkredact', function(player)

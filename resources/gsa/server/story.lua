@@ -383,8 +383,8 @@ addCommandHandler('gsastoryframing', function(player, _, ...)
     local account = activeAccount(player)
     if not account then return end
     local n, mode = select('#', ...), ...
-    if n>1 or (n==1 and mode~='next' and mode~='protected') then
-        tell(player, 'Use /gsastoryframing without arguments, next or protected.')
+    if n>1 or (n==1 and mode~='next' and mode~='protected' and mode~='readiness') then
+        tell(player, 'Use /gsastoryframing without arguments, next, protected or readiness.')
         return
     end
     local survey, reason, raw = loadSurvey(account)
@@ -393,13 +393,30 @@ addCommandHandler('gsastoryframing', function(player, _, ...)
         return
     end
     local framing = A.inspect_framing(survey)
-    local protected, protected_framing
-    if mode=='protected' and survey.protection then
+    local protected, protected_framing, readiness
+    if (mode=='protected' or mode=='readiness') and survey.protection then
         protected=Custody.open(survey,survey.protection,digest)
-        if protected then protected_framing=A.inspect_framing(protected) end
+        if protected then
+            protected_framing=A.inspect_framing(protected)
+            if mode=='readiness' then readiness=A.inspect(protected) end
+        end
     end
     if getPlayerAccount(player)~=account or getAccountData(account,survey_key)~=raw
         or getPlayerAccount(player)~=account then return end
+    if mode=='readiness' then
+        if not protected then
+            tell(player, survey.protection and 'Protected photos could not be verified. Framing practice not evaluated.' or 'Offload first. Framing practice not evaluated.')
+            return
+        end
+        local report=readiness
+        local cells=protected_framing.covered_cells
+        -- Independent original thresholds applied only to the modeled
+        -- protected prefix. This is not the live legacy delivery report.
+        tell(player, ('Modeled readiness: area %d/80 (90%%: %s); targets %d/20 (%s); usable photos %d/%d (80%%: %s). Not Office acceptance; privacy and format not assessed.')
+            :format(cells,cells>=72 and 'met' or 'gap',#report.feature_ids,#report.feature_ids==20 and 'met' or 'gap',
+                report.valid_images,report.images,report.valid_images*5>=report.images*4 and 'met' or 'gap'))
+        return
+    end
     if mode=='protected' then
         if survey.protection and not protected then
             tell(player, 'Protected photos could not be verified. No protected framing result; field photos are kept.')

@@ -110,6 +110,8 @@ The route models synthetic observations and is covered by a simulated MTA accoun
 
 ## Campaign vehicle shop
 
+Use `/gsacareer [en|pt]` for a private read-only Act 1 overview. It shows the four original mission titles, committed story rewards (not the spendable wallet), and the next actionable command, checking owned vehicles and the existing paid-contract gate. Following completion, it points to the existing Bus Corridor practice, not a playable HIST-05 or a new unlock.
+
 Use `/gsastory intro [en|pt]` to read Elias Anacleto’s original São Datum backstory before logging in: his degree, unemployment, inheritance, the MMS van goal, and surveying rather than fighting. It neither accepts a mission nor changes the ledger. The initial available HIST-01 overview also identifies his profession.
 
 Use `/gsastoryshop` for the campaign balance and quotes, or `/gsastoryshop pt` to view the very same verified balance, original platform names, ownership and price gates in Portuguese. The purchase and deployment command names are unchanged. The balance includes the original 250-Coord starting amount, accepted story rewards and any purchase receipts. This calculation applies to existing saves and preserves recorded prices. Accepted HIST-02 delivery unlocks `/gsastorybuy bicycle`. With four reputation from the first two missions, the bicycle costs 398 Coords and leaves 652. Accepted HIST-03 delivery unlocks `/gsastorybuy scooter`. At six reputation the scooter costs 1,193 Coords and leaves 159 after both purchases. Ownership and the debits survive reconnects. Facade training uses its separate ledger.

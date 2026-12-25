@@ -965,6 +965,98 @@ local function showCommissioner(player, mission, language)
         or 'Original reference. Reading does not accept a mission, change reputation or grant a reward.')
 end
 
+-- One read-only career overview from committed story states and the existing
+-- acceptance/ownership checks. No new prerequisites, rewards or storage.
+local career_words = {
+    en = {
+        heading='Act 1: %d/4 delivered. Story rewards: %d Coords, %d XP, %d reputation (not wallet balance).',
+        available='Available in story', active='Active', completed='Delivered', locked='Locked',
+        resume='Resume: /gsastory %s.', start='Next: /gsastorystart %s [ordinary|calm].',
+        vehicle='Before accepting: buy the %s. Quote %d Coords. /gsastoryshop en',
+        bicycle='bicycle', scooter='scooter', car='survey car',
+        city='Finish your active City Hall commission before accepting another. /gsacitydrain status',
+        university='Finish your active University commission before accepting another. /gsauniversity offers',
+        end_act='Act 1 delivered. HIST-05 is not playable in MTA. /gsastory hist-05 for original briefing and practice.',
+        car_owned='Survey car owned. /gsastorycar deploys it for practice.',
+        car_quote='Survey car quote: %d Coords. /gsastoryshop en',
+        shortfall='You need %d more Coords. No purchase was made.',
+        invalid='Campaign or paid receipt could not be verified.', login='Log in to see your career.'
+    },
+    pt = {
+        heading='Ato 1: %d/4 entregues. Recompensas da história: %d Coords, %d XP, %d de reputação (não é saldo).',
+        available='Disponível na história', active='Em andamento', completed='Entregue', locked='Bloqueada',
+        resume='Retome: /gsastory %s.', start='Próxima: /gsastorystart %s [ordinary|calm].',
+        vehicle='Antes de aceitar: compre %s. Cotação de %d Coords. /gsastoryshop pt',
+        bicycle='a bicicleta', scooter='a motoneta', car='o carro sedã',
+        city='Conclua o trabalho ativo da Prefeitura antes de aceitar outro. /gsacitydrain status',
+        university='Conclua o trabalho ativo da Universidade antes de aceitar outro. /gsauniversity offers',
+        end_act='Ato 1 entregue. HIST-05 ainda não é jogável no MTA. /gsastory hist-05 para briefing e prática.',
+        car_owned='Carro sedã próprio. /gsastorycar o disponibiliza para prática.',
+        car_quote='Cotação do carro sedã: %d Coords. /gsastoryshop pt',
+        shortfall='Faltam %d Coords. Nenhuma compra foi feita.',
+        invalid='Não foi possível verificar a campanha ou um recibo de trabalho.', login='Entre na sua conta para consultar a carreira.'
+    }
+}
+
+addCommandHandler('gsacareer',function(player,_,locale,extra)
+    if not isElement(player) or getElementType(player) ~= 'player' then return end
+    local lang=locale and locale:lower() or 'en'
+    local w=career_words[lang]
+    if not w or extra then tell(player,'Usage / Uso: /gsacareer [en|pt]');return end
+    local owner=getPlayerAccount(player)
+    if not owner or isGuestAccount(owner) then tell(player,w.login);return end
+    local rows,done,total,xp,rep,next_id,next_state={},0,0,0,0,nil,nil
+    for i=1,4 do
+        local id=string.format('HIST-%02d',i)
+        local state,account,why=Story.load(player,id)
+        if getPlayerAccount(player)~=owner or (state and account~=owner) then tell(player,w.invalid);return end
+        local view=state and P.view(state)
+        local status=view and view.state or (why=='mission_locked' and 'locked')
+        if not status or not w[status] then tell(player,w.invalid);return end
+        rows[i]=id..' · '..read_only_summaries[id][lang].title..' · '..w[status]
+        if status=='completed' then
+            done=done+1
+            total=total+view.story_coords
+            xp=xp+view.story_xp
+            rep=rep+view.story_reputation
+        elseif not next_id then next_id,next_state=id,status end
+    end
+    local next_lines={}
+    if next_state=='active' then
+        next_lines[1]=w.resume:format(next_id:lower())
+    elseif next_state=='available' then
+        local platform=required_platforms[next_id]
+        local offer
+        if platform then
+            local account
+            offer,account=GSA.story_shop.inspect(player,platform)
+            if not offer or account~=owner then tell(player,w.invalid);return end
+        end
+        if offer and not offer.owned then
+            next_lines[1]=w.vehicle:format(w[platform],offer.price)
+            if offer.balance<offer.price then next_lines[2]=w.shortfall:format(offer.price-offer.balance) end
+        else
+            local busy=paidDeskBlock(owner)
+            if busy=='paid_city_hall_active' then next_lines[1]=w.city
+            elseif busy=='paid_university_active' then next_lines[1]=w.university
+            elseif busy then tell(player,w.invalid);return
+            else next_lines[1]=w.start:format(next_id:lower()) end
+        end
+    elseif done==4 then
+        local offer,account=GSA.story_shop.inspect(player,'car')
+        if not offer or account~=owner then tell(player,w.invalid);return end
+        next_lines[1]=w.end_act
+        next_lines[2]=offer.owned and w.car_owned or w.car_quote:format(offer.price)
+        if not offer.owned and offer.balance<offer.price then
+            next_lines[3]=w.shortfall:format(offer.price-offer.balance)
+        end
+    else tell(player,w.invalid);return end
+    if getPlayerAccount(player)~=owner then tell(player,w.invalid);return end
+    tell(player,w.heading:format(done,total,xp,rep))
+    for _,line in ipairs(rows) do tell(player,line) end
+    for _,line in ipairs(next_lines) do tell(player,line) end
+end)
+
 addCommandHandler('gsastory', function(player, _, argument, action, language)
     local mission = argument and argument:upper()
     local read_action = action and action:lower()

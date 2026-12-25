@@ -382,8 +382,9 @@ end
 addCommandHandler('gsastoryframing', function(player, _, ...)
     local account = activeAccount(player)
     if not account then return end
-    if select('#', ...) ~= 0 then
-        tell(player, 'Use /gsastoryframing without arguments.')
+    local n, mode = select('#', ...), ...
+    if n>1 or (n==1 and mode~='next') then
+        tell(player, 'Use /gsastoryframing without arguments or /gsastoryframing next.')
         return
     end
     local survey, reason, raw = loadSurvey(account)
@@ -394,6 +395,15 @@ addCommandHandler('gsastoryframing', function(player, _, ...)
     local framing = A.inspect_framing(survey)
     if getPlayerAccount(player)~=account or getAccountData(account,survey_key)~=raw
         or getPlayerAccount(player)~=account then return end
+    if mode=='next' then
+        if framing.first_incomplete then
+            tell(player, ('Virtual framing: %s missing west-to-east columns %s (1–4). Recenter and stop for a modeled retake. Not Office evidence.')
+                :format(framing.first_incomplete,table.concat(framing.missing_columns,', ')))
+        else
+            tell(player, 'All 80 virtual framing cells are represented. Not Office coverage or mission acceptance.')
+        end
+        return
+    end
     tell(player, ('Virtual framing: %d/%d distinct 2 m cells (%d/%d m²). Includes pending and protected field exposures; not Office coverage or mission acceptance.')
         :format(framing.covered_cells,framing.total_cells,framing.covered_area_m2,framing.total_area_m2))
 end)

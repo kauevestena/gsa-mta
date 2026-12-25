@@ -75,7 +75,18 @@ function A.inspect_framing(survey)
             if not seen[cell] then seen[cell], count = true, count + 1 end
         end
     end
-    return {covered_cells=count, total_cells=#ids*4, covered_area_m2=count*4, total_area_m2=#ids*16}
+    local first, missing
+    for _, facade in ipairs(ids) do
+        local columns = {}
+        for column=0,3 do
+            if not seen[string.format("coverage/%s/%d/0", facade, column)] then
+                columns[#columns+1] = tostring(column+1)
+            end
+        end
+        if #columns>0 then first, missing=facade, columns; break end
+    end
+    return {covered_cells=count, total_cells=#ids*4, covered_area_m2=count*4, total_area_m2=#ids*16,
+        first_incomplete=first, missing_columns=missing}
 end
 
 function A.inspect(survey)

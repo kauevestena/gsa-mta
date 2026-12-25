@@ -1725,6 +1725,47 @@ commands.gsastorydeliver(selected)
 assert(selected.account[key]==committed and chat[#chat].message:find('already been delivered',1,true))
 print('GSA_MTA_HIST01_PROTECTED_SELECTION_PASS 20 8')
 end
+do
+local sample={account={},x=0,y=0,z=0}
+assert(Story.start(sample)=='started')
+commands.gsastorysite(sample)
+for i=1,20 do sample.x=(i-1)*10;commands.gsastorycapture(sample) end
+for i=1,6 do sample.x=(i-1)*10;sample.vx=1;commands.gsastorycapture(sample) end
+facadeOffload(sample)
+local field=GSA.codec.decode(sample.account[survey_key])
+assert(#field.exposures==26 and field.protection)
+local raw,campaign,n=sample.account[survey_key],sample.account[key],writes
+commands.gsastoryreview(sample,'gsastoryreview','all')
+assert(chat[#chat].recipient==sample and chat[#chat].message:find('20/26 usable photos; 26 protected, 0 pruned, 0 pending',1,true))
+commands.gsastoryreview(sample,'gsastoryreview','prune-rejected')
+assert(chat[#chat].recipient==sample and chat[#chat].message:find('20/20 usable photos; 26 protected, 6 pruned, 0 pending',1,true))
+assert(sample.account[survey_key]==raw and sample.account[key]==campaign and writes==n)
+-- Pruning cannot bypass privacy review.
+commands.gsastorydeliver(sample,'gsastorydeliver','prune-rejected')
+assert(chat[#chat].message:find('unmasked',1,true) and sample.account[key]==campaign and sample.account[survey_key]==raw)
+commands.gsastoryredact(sample)
+raw=sample.account[survey_key]
+commands.gsastorydeliver(sample)
+assert(chat[#chat].message:find('80% of images',1,true) and sample.account[key]==campaign and sample.account[survey_key]==raw)
+commands.gsastorydeliver(sample,'gsastorydeliver','prune-rejected','extra')
+assert(chat[#chat].message:find('80% of images',1,true) and sample.account[key]==campaign)
+commands.gsastorydeliver(sample,'gsastorydeliver','prune-rejected')
+assert(chat[#chat].message:find('Delivered HIST-01',1,true) and sample.account[survey_key]==raw)
+local earned=P.view(P.restore(sample.account[key]))
+assert(earned.story_coords==400 and earned.story_xp==100 and earned.story_reputation==2)
+local committed=sample.account[key]
+commands.gsastorydeliver(sample,'gsastorydeliver','prune-rejected')
+assert(sample.account[key]==committed and sample.account[survey_key]==raw)
+local bad={account={},x=0,y=0,z=0,vx=1}
+assert(Story.start(bad)=='started')
+commands.gsastorysite(bad);commands.gsastorycapture(bad);facadeOffload(bad)
+local frozen=bad.account[survey_key]
+commands.gsastoryreview(bad,'gsastoryreview','prune-rejected')
+assert(chat[#chat].message:find('0/1 usable photos; 1 protected, 0 pruned, 0 pending',1,true) and bad.account[survey_key]==frozen)
+commands.gsastorydeliver(bad,'gsastorydeliver','prune-rejected')
+assert(P.restore(bad.account[key]).state=='active' and bad.account[survey_key]==frozen)
+print('GSA_MTA_HIST01_EXPLICIT_PRUNE_PASS 20 26')
+end
 print('GSA_MTA_HIST01_LIVE_PHOTO_CUSTODY_PASS')
 print('PASS MTA story route: capture, privacy mask, bundle validation, recollection and durable delivery')
 

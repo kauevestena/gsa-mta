@@ -58,10 +58,20 @@ function S.open(field,protection,sha256)
     return protected
 end
 
-function S.review(field,protection,sha256)
+function S.review(field,protection,sha256,prune_rejected)
     local protected,reason=S.open(field,protection,sha256)
     if not protected then return nil,reason end
     local report=B.report(protected,B.build(protected))
-    return {report=report,protected_count=#protected.exposures,
+    -- Original Office recipe keeps all unique protected acquisitions by
+    -- default. Valid thumbnails already retain their original exposure
+    -- indices; pruning changes only the denominator, never custody,
+    -- observation coverage, privacy review or the all-rejected fallback.
+    local pruned=0
+    if prune_rejected==true and report.valid_images>0 then
+        pruned=report.images-report.valid_images
+        report.images=report.valid_images
+        report.valid_image_fraction=1
+    end
+    return {report=report,protected_count=#protected.exposures,pruned_count=pruned,
         pending_count=#field.exposures-#protected.exposures},nil
 end

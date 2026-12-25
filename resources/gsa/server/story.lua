@@ -599,7 +599,33 @@ local delivery_messages = {
     image_quality = 'At least 80% of images must be usable. Recollect from the marked route at lower speed.'
 }
 
-addCommandHandler('gsastorydeliver', function(player)
+addCommandHandler('gsastoryreview', function(player, _, ...)
+    local account=activeAccount(player)
+    if not account then return end
+    local n,mode=select('#',...),...
+    if n>1 or (n==1 and mode~='all' and mode~='prune-rejected') then
+        tell(player,'Use /gsastoryreview all or /gsastoryreview prune-rejected.')
+        return
+    end
+    local survey,reason,raw=loadSurvey(account)
+    if not survey then
+        if getPlayerAccount(player)==account then tell(player,reason) end
+        return
+    end
+    local result,why=Custody.review(survey,survey.protection,digest,mode=='prune-rejected')
+    if getPlayerAccount(player)~=account or getAccountData(account,survey_key)~=raw
+        or getPlayerAccount(player)~=account then return end
+    if not result then
+        tell(player,why=='offload_first' and 'Offload first. No protected photos reviewed.' or 'Protected photos could not be verified. No review.')
+        return
+    end
+    tell(player,('Modeled Office selection: %d/%d usable photos; %d protected, %d pruned, %d pending. No delivery or reward.'):format(
+        result.report.valid_images,result.report.images,result.protected_count,result.pruned_count,result.pending_count))
+end)
+
+addCommandHandler('gsastorydeliver', function(player, _, ...)
+    local n,mode=select('#',...),...
+    local prune=n==1 and mode=='prune-rejected'
     local account = activeAccount(player)
     if not account then return end
     local survey, reason, expected = loadSurvey(account)
@@ -608,7 +634,7 @@ addCommandHandler('gsastorydeliver', function(player)
     if not protected then return end
     -- Like the original Office, evaluate the protected selection even when
     -- an unused field buffer remains. Pending photos never enter QC.
-    local result = Custody.review(survey, survey.protection, digest)
+    local result = Custody.review(survey, survey.protection, digest, prune)
     if not result then
         tell(player, 'Protected photos could not be verified. Your field photos are kept.')
         return

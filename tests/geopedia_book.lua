@@ -1,6 +1,6 @@
 local root,fixture,index=assert(arg[1]),assert(arg[2]),assert(arg[3])
 for _,m in ipairs({'codec','science','camera','platform','quality','facades','progression','story_images',
-    'story_survey','story_bundle','drainage','drainage_story_custody','sidewalk','sidewalk_story_custody','signs','signs_story_custody'}) do
+    'story_survey','story_bundle', 'story_photo_custody','drainage','drainage_story_custody','sidewalk','sidewalk_story_custody','signs','signs_story_custody'}) do
     dofile(root..'/core/'..m..'.lua')
 end
 local function read(path) local h=assert(io.open(path,'rb'));local x=GSA.codec.decode(h:read('*a'));h:close();return x end

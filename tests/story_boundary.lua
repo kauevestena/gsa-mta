@@ -2,7 +2,7 @@
 local resource = assert(arg[1])
 dofile(resource .. '/core/codec.lua')
 for _, module in ipairs({'science', 'camera', 'platform', 'quality', 'facades',
-    'progression', 'story_images', 'story_survey', 'story_bundle', 'drainage', 'drainage_story_custody', 'sidewalk', 'sidewalk_story_custody', 'signs', 'signs_story_custody'}) do
+    'progression', 'story_images', 'story_survey', 'story_bundle', 'story_photo_custody', 'drainage', 'drainage_story_custody', 'sidewalk', 'sidewalk_story_custody', 'signs', 'signs_story_custody'}) do
     dofile(resource .. '/core/' .. module .. '.lua')
 end
 local commands, chat = {}, {}
@@ -40,6 +40,12 @@ function isPedDead(element) return element.dead end
 function getPedOccupiedVehicle(element) return element.vehicle end
 function getElementVelocity(element) return element.vx or 0, element.vy or 0, element.vz or 0 end
 
+function hash(kind,bytes)
+    assert(kind=='sha256')
+    local n=0
+    for j=1,#bytes do n=(131*n+bytes:byte(j))%2147483647 end
+    return string.rep(string.format('%08x',n),8)
+end
 dofile(resource .. '/server/story.lua')
 dofile(resource .. '/server/drainage.lua')
 dofile(resource .. '/server/optional_sidewalk.lua')
@@ -819,6 +825,13 @@ print('PASS MTA story boundary: image QC, recollection, account isolation, retry
 
 local surveyor = {account = {}, x = 30, y = 40, z = 5}
 local survey_key = 'gsa.story.hist01.survey.v1'
+local function facadeOffload(person)
+    local field=GSA.codec.decode(person.account[survey_key])
+    local x,y,z=person.x,person.y,person.z
+    person.x,person.y,person.z=field.anchor[1],field.anchor[2],field.anchor[3]
+    commands.gsastoryoffload(person)
+    person.x,person.y,person.z=x,y,z
+end
 local function survey_report()
     return GSA.story_survey.inspect(GSA.codec.decode(surveyor.account[survey_key]))
 end
@@ -827,6 +840,8 @@ assert(not surveyor.account[survey_key])
 assert(Story.start(surveyor) == 'started')
 commands.gsastorysite(surveyor)
 assert(survey_report().next_station[1] == 30)
+commands.gsastoryoffload(surveyor)
+assert(chat[#chat].message:find('Capture images before offloading',1,true))
 surveyor.dimension = 1
 commands.gsastorycapture(surveyor)
 assert(survey_report().images == 0)
@@ -849,6 +864,41 @@ surveyor.x, surveyor.y = 30, 40
 commands.gsastorycapture(surveyor)
 assert(chat[#chat].recipient == surveyor and chat[#chat].message:find('Framing demo: 4/4 virtual columns', 1, true))
 assert(survey_report().images == 3 and survey_report().covered_cells == 1)
+local custody_before=surveyor.account[survey_key]
+local custody_writes=writes
+commands.gsastoryredact(surveyor)
+assert(chat[#chat-1].message:find('Offload the field photos',1,true))
+commands.gsastorydeliver(surveyor)
+assert(chat[#chat-1].message:find('Offload the field photos',1,true))
+surveyor.x=33
+commands.gsastoryoffload(surveyor)
+assert(chat[#chat].message:find('Upload point',1,true))
+surveyor.x=30; surveyor.vehicle=true
+commands.gsastoryoffload(surveyor)
+surveyor.vehicle=nil; surveyor.dimension=1
+commands.gsastoryoffload(surveyor)
+surveyor.dimension=0; surveyor.z=6.6
+commands.gsastoryoffload(surveyor)
+surveyor.z=5
+fail_write=true
+commands.gsastoryoffload(surveyor)
+assert(chat[#chat].message:find('Offload save not verified',1,true))
+fail_write=false
+assert(surveyor.account[survey_key]==custody_before and writes==custody_writes)
+local write_account=setAccountData
+setAccountData=function(account,name,value)
+    if name==survey_key then return true end
+    return write_account(account,name,value)
+end
+facadeOffload(surveyor)
+assert(chat[#chat].message:find('Offload save not verified',1,true) and surveyor.account[survey_key]==custody_before)
+setAccountData=write_account
+facadeOffload(surveyor)
+assert(chat[#chat].message:find('Protected 3 photos',1,true))
+local sealed=GSA.codec.decode(surveyor.account[survey_key]).protection
+local offload_saved=surveyor.account[survey_key]
+facadeOffload(surveyor)
+assert(chat[#chat].message:find('already protected',1,true) and surveyor.account[survey_key]==offload_saved)
 local saved = surveyor.account[survey_key]
 for _, exposure in ipairs(GSA.codec.decode(saved).exposures) do
     assert(exposure.framing_demo_columns == nil and GSA.story_survey.evaluate(exposure).framing_demo_columns == nil)
@@ -890,7 +940,9 @@ for index = 2, last - 1 do
     commands.gsastorycapture(returning)
 end
 local partial = survey_report()
+assert(GSA.codec.encode(GSA.codec.decode(returning.account[survey_key]).protection)==GSA.codec.encode(sealed))
 assert(#partial.feature_ids == 19 and partial.area_coverage == 0.95 and partial.next_station[1] == 220)
+facadeOffload(returning)
 commands.gsastoryredact(returning)
 facadeRejected(returning)
 assert(chat[#chat - 1].recipient == returning and chat[#chat - 1].message:find('Missing facades: facade_20', 1, true))
@@ -901,6 +953,15 @@ returning.x = 220
 commands.gsastorycapture(returning)
 local complete = survey_report()
 assert(#complete.feature_ids == 20 and complete.area_coverage == 1 and complete.valid_image_fraction == 21 / 22)
+local pending=GSA.codec.decode(returning.account[survey_key])
+assert(pending.redacted_through==21 and #pending.exposures==22)
+local protected=GSA.story_photo_custody.open(pending,pending.protection,function(bytes) return hash('sha256',bytes) end)
+assert(#protected.exposures==21)
+facadeNoFailureVoice(returning)
+assert(chat[#chat-1].message:find('1 field photos still pending offload',1,true))
+commands.gsastoryredact(returning)
+assert(GSA.codec.decode(returning.account[survey_key]).redacted_through==21)
+facadeOffload(returning)
 facadeRejected(returning, 'gsastorydeliver', 'privacy approved')
 assert(chat[#chat].message:find('Some thumbnails are unmasked', 1, true))
 assert(P.restore(returning.account[key]).state == 'active')
@@ -960,11 +1021,13 @@ for index = 1, last - 1 do
     assert(chat[#chat].message:find(index <= 3 and 'visible. Reposition' or 'full cell coverage', 1, true),
         chat[#chat].message)
 end
+facadeOffload(incomplete_support)
 commands.gsastoryredact(incomplete_support)
 facadeRejected(incomplete_support)
 assert(chat[#chat].message:find('Synthetic facade_20 needs a usable photo', 1, true))
 incomplete_support.x = 190
 commands.gsastorycapture(incomplete_support)
+facadeOffload(incomplete_support)
 commands.gsastoryredact(incomplete_support)
 local coverage_draft = incomplete_support.account[survey_key]
 local coverage = GSA.story_survey.inspect(GSA.codec.decode(coverage_draft))
@@ -981,6 +1044,7 @@ assert(writes == before_coverage_rejection and incomplete_support.account[survey
     and P.restore(incomplete_support.account[key]).state == 'active')
 incomplete_support.x, incomplete_support.dimension = 0, 0
 commands.gsastorycapture(incomplete_support)
+facadeOffload(incomplete_support)
 commands.gsastoryredact(incomplete_support)
 assert(GSA.story_survey.inspect(GSA.codec.decode(incomplete_support.account[survey_key])).covered_cells == 18)
 facadeNoFailureVoice(incomplete_support)
@@ -993,6 +1057,7 @@ local practice = {account = {}, x = 30}
 assert(Story.start(practice) == 'started')
 commands.gsastorysite(practice)
 commands.gsastorycapture(practice)
+facadeOffload(practice)
 commands.gsastoryredact(practice)
 commands.gsastoryreset(practice)
 local function practice_survey()
@@ -1001,21 +1066,41 @@ end
 assert(#practice_survey().exposures == 1 and practice_survey().redacted_through == 1)
 commands.gsastoryreset(practice, 'gsastoryreset', 'confirm')
 assert(#practice_survey().exposures == 0 and practice_survey().redacted_through == nil
-    and practice_survey().anchor[1] == 30)
+    and practice_survey().protection == nil and practice_survey().anchor[1] == 30)
 practice.x = 40
 commands.gsastorysite(practice)
 assert(practice_survey().anchor[1] == 30)
+practice.x=30; commands.gsastorycapture(practice); facadeOffload(practice)
+assert(practice_survey().protection~=nil)
+practice.x=40
 commands.gsastorysite(practice, 'gsastorysite', 'relocate')
-assert(practice_survey().anchor[1] == 40 and #practice_survey().exposures == 0)
+assert(practice_survey().anchor[1] == 40 and #practice_survey().exposures == 0 and practice_survey().protection==nil)
+-- Legacy privacy marker survives an explicit upload of the same raw bytes,
+-- but cannot masquerade as an upload. Corruption never reseals itself.
+local legacy={account={},x=30}
+assert(Story.start(legacy)=='started')
+commands.gsastorysite(legacy);commands.gsastorycapture(legacy)
+local old=GSA.codec.decode(legacy.account[survey_key]);old.redacted_through=1
+legacy.account[survey_key]=GSA.codec.encode(old)
+local old_bytes=legacy.account[survey_key]
+commands.gsastorydeliver(legacy)
+assert(legacy.account[survey_key]==old_bytes and chat[#chat-1].message:find('Offload the field photos',1,true))
+facadeOffload(legacy)
+local protected_legacy=GSA.codec.decode(legacy.account[survey_key])
+assert(protected_legacy.redacted_through==1 and protected_legacy.protection)
+protected_legacy.protection.digest=string.rep('0',64)
+legacy.account[survey_key]=GSA.codec.encode(protected_legacy)
+local bad=legacy.account[survey_key]
+commands.gsastoryoffload(legacy); assert(chat[#chat].message:find('Offload could not be verified',1,true))
+commands.gsastoryredact(legacy); assert(chat[#chat].message:find('could not be verified',1,true))
+commands.gsastorydeliver(legacy); assert(chat[#chat].message:find('could not be verified',1,true))
+assert(legacy.account[survey_key]==bad and P.restore(legacy.account[key]).state=='active')
+commands.gsastoryreset(legacy,'gsastoryreset','confirm')
+assert(GSA.codec.decode(legacy.account[survey_key]).protection==nil)
+print('GSA_MTA_HIST01_LIVE_PHOTO_CUSTODY_PASS')
 print('PASS MTA story route: capture, privacy mask, bundle validation, recollection and durable delivery')
 
 local drainage_survey_key = 'gsa.story.hist02.survey.v1'
-function hash(kind,bytes)
-    assert(kind=='sha256')
-    local n=0
-    for j=1,#bytes do n=(131*n+bytes:byte(j))%2147483647 end
-    return string.rep(string.format('%08x',n),8)
-end
 local function offload(person)
     local field=GSA.codec.decode(person.account[drainage_survey_key])
     local x,y,z=person.x,person.y,person.z

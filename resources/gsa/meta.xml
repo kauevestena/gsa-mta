@@ -44,6 +44,7 @@
     <script src="core/story_images.lua" type="server" />
     <script src="core/story_survey.lua" type="server" />
     <script src="core/story_bundle.lua" type="server" />
+    <script src="core/story_photo_custody.lua" type="server" />
     <script src="core/bus_lane.lua" type="server" />
     <script src="core/bus_capture_readiness.lua" type="server" />
     <script src="core/bus_sweep_outcomes.lua" type="server" />

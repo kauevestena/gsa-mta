@@ -94,7 +94,7 @@ function M.bind(player,assignment,current_assignment)
     -- Office is read-only: every account-marked batch needs matching
     -- durable payload, separate manifest, receipt time and ordered samples.
     -- A changed account/assignment or ledger invalidates the entire request.
-    local function office_recipe(store,prune,done)
+    local function office_read(store,prune,done,resolve)
         if type(done)~='function' then return false end
         local finished=false
         local function finish(value,why)
@@ -121,7 +121,7 @@ function M.bind(player,assignment,current_assignment)
             if not unchanged() then return finish(nil,'office_scope_changed') end
             local entry=ledger.batches[i]
             if not entry then
-                local recipe,why=GSA.bus_photo_office_selection.from_prepared(rows,machine,prune,checksum)
+                local recipe,why=resolve(rows,machine,prune,checksum)
                 if not unchanged() then return finish(nil,'office_scope_changed') end
                 return finish(recipe,why)
             end
@@ -151,7 +151,11 @@ function M.bind(player,assignment,current_assignment)
         end
         step(1);return true
     end
-    return {register=register,office_recipe=office_recipe,inspect=function()
+    return {register=register,office_recipe=function(store,prune,done)
+        return office_read(store,prune,done,GSA.bus_photo_office_selection.from_prepared)
+    end,office_review=function(store,prune,done)
+        return office_read(store,prune,done,GSA.bus_photo_office_scope.review_prepared)
+    end,inspect=function()
         if not active() then return nil end
         local value=read()
         if not active() then return nil end

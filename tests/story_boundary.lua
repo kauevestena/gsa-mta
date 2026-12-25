@@ -644,6 +644,8 @@ assert(#chat == 3 and chat[2].recipient == player and chat[2].message:find('São
     and chat[2].message:find('land grabbing and clandestine construction sustained by outdated maps', 1, true)
     and #chat[2].message <= 256)
 assert(not player.account[key], 'Reading the campaign premise accepted a commission')
+assert(chat[2].message:find('unemployed cartographic engineering graduate',1,true))
+assert(chat[1].message:find('/gsastory intro [en|pt]',1,true))
 print('GSA_MTA_CAMPAIGN_PREMISE_PASS')
 assert(chat[3].recipient == player and chat[3].message:find('Dona Clara (Office):', 1, true)
     and chat[3].message:find("Coffee's ready, Elias.", 1, true)
@@ -654,6 +656,42 @@ assert(not chat[3].message:find('grandmother', 1, true)
 local offer = chat[3].message
 commands.gsastory(another, 'gsastory', 'hist-01')
 assert(#chat == 6 and chat[6].recipient == another and chat[6].message == offer)
+do
+    local original_chat = chat
+    chat = {}
+    local old_writes = writes
+    local original_read = getPlayerAccount
+    getPlayerAccount = function() error('Intro must not read account') end
+    local subjects = {player, guest, {account={[key]='bad'}}}
+    local expected = {
+        en = {'cartographic engineering','Unemployed and penniless','grandmother','MMS van','land grabbing','quality control','instead of fighting','Coords','does not start'},
+        pt = {'Engenharia Cartográfica','Sem emprego e sem dinheiro','avó','van MMS','grilagem','controle de qualidade','em vez de combater','Coords','não inicia'}
+    }
+    for _,person in ipairs(subjects) do
+        local snapshot=person.account and GSA.codec.encode(person.account)
+        for _,lang in ipairs({'en','pt'}) do
+            local prior=#chat
+            commands.gsastory(person,'gsastory','InTrO',lang)
+            assert(#chat==prior+4)
+            local lines={}
+            for i=prior+1,#chat do
+                assert(chat[i].recipient==person and #chat[i].message<220)
+                lines[#lines+1]=chat[i].message
+            end
+            local all=table.concat(lines,' ')
+            for _,word in ipairs(expected[lang]) do assert(all:find(word,1,true),word) end
+            assert(writes==old_writes and (not snapshot or GSA.codec.encode(person.account)==snapshot))
+        end
+    end
+    local before=#chat
+    commands.gsastory(guest,'gsastory','intro','es')
+    assert(#chat==before+1 and chat[#chat].message:find('Usage / Uso',1,true))
+    commands.gsastory(false,'gsastory','intro','pt')
+    assert(#chat==before+1)
+    getPlayerAccount=original_read
+    chat=original_chat
+    print('GSA_MTA_CAMPAIGN_INTRO_LOCALIZED_PASS 6')
+end
 facadeOriginalBrief(another, nil, 'preview')
 facadeOriginalBrief(another, 'pt', 'preview')
 facadeOriginalBrief(guest, 'en', 'Log in to save campaign progress.')

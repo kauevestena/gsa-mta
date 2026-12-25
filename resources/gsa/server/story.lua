@@ -523,7 +523,23 @@ local signs_messages = {
 }
 
 -- Campaign premise from original specs/visao.md, shared gameplay.md; not quoted dialogue.
-local campaign_intro = 'In São Datum, Elias Anacleto inherits a handcart and a hen named Gimbalina from his grandmother. His surveys challenge land grabbing and clandestine construction sustained by outdated maps.'
+local campaign_intro = 'In São Datum, Elias Anacleto, an unemployed cartographic engineering graduate, inherits a handcart and the hen Gimbalina from his grandmother. His surveys challenge land grabbing and clandestine construction sustained by outdated maps.'
+-- Original product vision (d1391d81) and shared gameplay (beb096d0).
+-- Backstory, not a starting ledger adjustment or a mission acceptance.
+local campaign_intro_lines = {
+    en = {
+        'Elias Anacleto recently graduated in cartographic engineering. Unemployed and penniless, he inherits a handcart and the hen Gimbalina from his grandmother.',
+        'In São Datum, outdated maps sustain land grabbing, clandestine construction and bureaucracy. Elias starts mobile mapping with the handcart and aims for an MMS van.',
+        'He drives, plans, calibrates and negotiates instead of fighting. Contracts produce survey data approved by quality control; Coords are the in-world currency.',
+        'Original campaign premise. Reading does not start a contract, assign a vehicle or change your balance.'
+    },
+    pt = {
+        'Elias Anacleto é recém-formado em Engenharia Cartográfica. Sem emprego e sem dinheiro, herda da avó um carrinho de mão e a galinha Gimbalina.',
+        'Em São Datum, mapas desatualizados sustentam grilagem, obras clandestinas e burocracia. Elias começa o levantamento móvel com o carrinho e quer chegar à van MMS.',
+        'Ele dirige, planeja, calibra e negocia em vez de combater. Os contratos resultam em dados aprovados pelo controle de qualidade; Coords são a moeda do jogo.',
+        'Premissa original da campanha. A leitura não inicia contrato, entrega veículo nem altera o saldo.'
+    }
+}
 -- Adapt the Office greeting/proposal; the control/check guidance remains an unattributed survey tip.
 local facade_brief = [[Dona Clara (Office): "Coffee's ready, Elias. City Hall's contract is posted: survey the Commerce Street facades."]] ..
     ' Survey tip: Use control points to fit the survey and separate checkpoints to verify it.'
@@ -952,6 +968,17 @@ end
 addCommandHandler('gsastory', function(player, _, argument, action, language)
     local mission = argument and argument:upper()
     local read_action = action and action:lower()
+    if mission == 'INTRO' then
+        if not isElement(player) or getElementType(player) ~= 'player' then return end
+        local lang = action and action:lower() or 'en'
+        local lines = campaign_intro_lines[lang]
+        if not lines or language then
+            tell(player, 'Usage / Uso: /gsastory intro [en|pt]')
+            return
+        end
+        for _,line in ipairs(lines) do tell(player,line) end
+        return
+    end
     if read_action == 'commissioner' then
         showCommissioner(player, mission, language)
         return
@@ -1025,7 +1052,7 @@ addCommandHandler('gsastory', function(player, _, argument, action, language)
     end
     local view = P.view(campaign)
     if view.state == 'available' then
-        tell(player, 'HIST-01: Commerce Street Facades is available. /gsastorystart [ordinary|calm]')
+        tell(player, 'HIST-01: Commerce Street Facades is available. /gsastorystart [ordinary|calm]. Backstory: /gsastory intro [en|pt].')
         tell(player, campaign_intro)
         tell(player, facade_brief)
     elseif view.state == 'active' then

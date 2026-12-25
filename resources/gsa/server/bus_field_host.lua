@@ -1,0 +1,96 @@
+-- Host-only exclusive field-session boundary. This binds an already
+-- accepted account assignment, its verified protected sequence seed and
+-- the currently ridden purchased survey car. No native acquisition,
+-- route projection, capture command, settlement or pending-loss recovery.
+local M={}
+GSA.bus_field_host=M
+local careers,vehicles={},{}
+local function account(player)
+    if not isElement(player) or getElementType(player)~='player' then return nil end
+    local owner=getPlayerAccount(player)
+    return owner and not isGuestAccount(owner) and owner or nil
+end
+local function driven(player)
+    local vehicle=GSA.story_vehicles.riddenBy(player,'car')
+    if not vehicle or not isElement(vehicle) or getElementType(vehicle)~='vehicle'
+        or getPedOccupiedVehicle(player)~=vehicle or getPedOccupiedVehicleSeat(player)~=0
+        or getVehicleOccupant(vehicle,0)~=player or isPedDead(player)
+        or getElementInterior(player)~=0 or getElementInterior(vehicle)~=0
+        or getElementDimension(player)~=getElementDimension(vehicle) then return nil end
+    return vehicle
+end
+
+function M.open(player,assignment,store,done)
+    if type(done)~='function' then return false end
+    local owner=account(player)
+    local career=owner and getAccountName(owner)
+    local vehicle=owner and driven(player)
+    if not career then done(nil,'login_required');return false end
+    if not vehicle then done(nil,'owned_driver_required');return false end
+    if type(store)~='table' or type(store.career_scope)~='function' or store.career_scope()~=career then
+        done(nil,'invalid_career_store');return false
+    end
+    if careers[career] or vehicles[vehicle] then done(nil,'field_session_exists');return false end
+    -- The independent trusted calendar host is already anchored and
+    -- must continue even outside the vehicle; acquisition never creates
+    -- a second anchor or drops elapsed connected time.
+    if not GSA.bus_assignment_host.bound_to(player,assignment) then done(nil,'invalid_assignment');return false end
+    local live,why=assignment.advance()
+    if not live or live.expired or live.contract~='HIST-05' or live.variant~='ordinary' then
+        done(nil,why or 'invalid_assignment');return false
+    end
+    local id=live.id
+    local record={}
+    careers[career],vehicles[vehicle]=record,record
+    local finished=false
+    local function release()
+        if careers[career]~=record or vehicles[vehicle]~=record then return false end
+        careers[career],vehicles[vehicle]=nil,nil
+        return true
+    end
+    local function same()
+        return careers[career]==record and vehicles[vehicle]==record and account(player)==owner
+            and getAccountName(owner)==career and driven(player)==vehicle and store.career_scope()==career
+            and GSA.bus_assignment_host.bound_to(player,assignment)
+    end
+    local function finish(value,reason)
+        if finished then return end
+        finished=true
+        if not value then release() end
+        done(value,reason)
+    end
+    local protection=GSA.bus_campaign_protection.bind(player,id,assignment.current_assignment)
+    if not protection then finish(nil,'invalid_recovery_scope');return false end
+    local started=protection.recovery_scope(store,function(seed,error)
+        if finished then return end
+        if not same() then return finish(nil,'field_host_changed') end
+        if not seed then return finish(nil,error) end
+        local advanced,reason=assignment.advance()
+        if not advanced or advanced.expired or advanced.id~=id or not same() then
+            return finish(nil,reason or 'field_host_changed')
+        end
+        local field=GSA.bus_field_admission.from_protected_seed({career_id=career,assignment_id=id},seed)
+        if not field then return finish(nil,'invalid_protected_sequence') end
+        -- Field coordinator remains private. Later native route/camera
+        -- integration must use this lease, not issue a second buffer.
+        local function sample()
+            if not same() then return nil,'field_host_changed' end
+            local current,why=assignment.advance()
+            if not current or current.expired or current.id~=id or not same() then
+                return nil,why or 'field_host_changed'
+            end
+            return {career_id=career,assignment_id=id,calendar_s=current.calendar_s,
+                lane_open=current.lane_open,status=current.status,pending_count=field.buffer.count()}
+        end
+        local function close()
+            -- Never erase a nonempty buffer; a future host must reconcile
+            -- it before releasing the lease, even if vehicle/account changed.
+            if field.buffer.count()~=0 then return false end
+            return release()
+        end
+        finish({sample=sample,close=close})
+    end)
+    if not started and not finished then finish(nil,'invalid_recovery_scope') end
+    return started==true
+end
+return M

@@ -3521,6 +3521,73 @@ do
     getAccountName,getTime=old_name,old_time;tick=old_tick
     print('GSA_MTA_BUS_HOST_ASSIGNMENT_PASS 11')
 end
+do
+    -- Native API double, genuine paid car deployment/accepted assignment.
+    -- Only an empty reconciled store is needed to establish the guard.
+    for _,m in ipairs({'bus_photo_buffer','bus_field_admission'}) do dofile(resource..'/core/'..m..'.lua') end
+    dofile(resource..'/server/bus_field_host.lua')
+    local Host=GSA.bus_assignment_host
+    local Field=GSA.bus_field_host
+    local a=GSA.codec.decode(GSA.codec.encode(avenue.account))
+    local other=GSA.codec.decode(GSA.codec.encode(avenue.account))
+    local p={account=a,dimension=5,x=1}
+    local old_type,old_name,old_seat,old_time=getElementType,getAccountName,getPedOccupiedVehicleSeat,getTime
+    function getAccountName(owner)return owner==a and 'field-host' or 'other-host' end
+    function getElementType(e)return e.model and 'vehicle' or 'player' end
+    function getPedOccupiedVehicleSeat(person)return person.seat end
+    function getTime()return 10,0 end
+    local old_tick=tick
+    local assignment=assert(Host.bind(p))
+    assert(assignment.begin('field-host-a').calendar_s==36000)
+    local queued={}
+    local store={career_scope=function()return 'field-host' end,
+        list_assignment=function(id,done)
+            assert(id=='field-host-a');queued[#queued+1]=function()done(true,{}) end
+        end,read=function()error('empty ledger must not request rows') end,
+        read_manifest=function()error('empty ledger must not request manifests') end}
+    local function flush()
+        while #queued>0 do table.remove(queued,1)() end
+    end
+    local calls,reason,lease=0,nil,nil
+    local function done(v,e)calls=calls+1;lease,reason=v,e end
+    assert(not Field.open(p,assignment,store,done) and reason=='owned_driver_required')
+    commands.gsastorycar(p)
+    local car=vehicles[#vehicles]
+    car.driver=p;p.vehicle=car;p.seat=1
+    assert(not Field.open(p,assignment,store,done) and reason=='owned_driver_required')
+    p.seat=0
+    assert(not Field.open(p,assignment,{career_scope=function()return 'wrong' end},done) and reason=='invalid_career_store')
+    assert(not Field.open(p,{},store,done) and reason=='invalid_assignment')
+    assert(not Field.open(p,Host.bind({account=other}),store,done) and reason=='invalid_assignment')
+    local advance=assignment.advance
+    assignment.advance=function()return {id='field-host-a'} end
+    assert(not Field.open(p,assignment,store,done) and reason=='invalid_assignment')
+    assignment.advance=advance
+    calls=0;assert(Field.open(p,assignment,store,done) and calls==0)
+    assert(not Field.open(p,assignment,store,function(v,e)assert(not v and e=='field_session_exists')end))
+    p.account=other;flush();assert(calls==1 and not lease and reason=='field_host_changed')
+    p.account=a;calls=0
+    assert(Field.open(p,assignment,store,done));flush()
+    assert(calls==1 and lease and not reason)
+    local first=assert(lease.sample())
+    assert(first.assignment_id=='field-host-a' and first.calendar_s==36000 and first.lane_open and first.pending_count==0)
+    tick=tick+1000;assert(lease.sample().calendar_s==36060)
+    p.seat=1;assert(not lease.sample());p.seat=0
+    car.dimension=6;assert(not lease.sample());car.dimension=5
+    p.account=other;assert(not lease.sample());p.account=a
+    assert(not Field.open(p,assignment,store,function(v,e)assert(not v and e=='field_session_exists')end))
+    assert(lease.close() and not lease.close() and not lease.sample())
+    -- The independent calendar keeps connected time across a closed
+    -- field session. A new field lease must not reanchor it.
+    tick=tick+1000;assert(assignment.advance().calendar_s==36120)
+    calls=0;assert(Field.open(p,assignment,store,done));flush();assert(calls==1 and lease)
+    assert(lease.sample().calendar_s==36120)
+    tick=tick+36*60*1000+1
+    assert(not lease.sample() and lease.close())
+    assert(not Field.open(p,assignment,store,done))
+    getElementType,getAccountName,getPedOccupiedVehicleSeat,getTime=old_type,old_name,old_seat,old_time;tick=old_tick
+    print('GSA_MTA_BUS_EXCLUSIVE_FIELD_HOST_PASS 15')
+end
 print('GSA_MTA_STORY_CAR_SHOP_PASS canonical car price, one paid receipt, authenticated deployment and cleanup')
 end)()
 

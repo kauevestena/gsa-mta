@@ -61,6 +61,43 @@ function L.examples()
     return lines
 end
 
+-- Synthetic shared worksheet: a larger qualifying angle does not guarantee
+-- lower independent error. Held-out truth is used only after triangulation.
+function L.range_replay()
+    local truth={0,0,0}
+    local shots={
+        {id='A',range_m=10,bearing_deg=-3,pointing_perturbation_deg=.1},
+        {id='B',range_m=10,bearing_deg=3,pointing_perturbation_deg=-.1},
+        {id='C',range_m=100,bearing_deg=12,pointing_perturbation_deg=-.1},
+    }
+    local rays={}
+    for _,shot in ipairs(shots) do
+        local a=math.rad(shot.bearing_deg)
+        local b=math.rad(shot.bearing_deg+shot.pointing_perturbation_deg)
+        rays[shot.id]={origin={shot.range_m*math.sin(a),-shot.range_m*math.cos(a),0},
+            direction={-math.sin(b),math.cos(b),0}}
+    end
+    local rows={}
+    for _,ids in ipairs({{'A','B'},{'A','C'},{'B','C'}}) do
+        local result=assert(GSA.camera.triangulate(rays[ids[1]],rays[ids[2]],250))
+        rows[#rows+1]={ids=ids,acute_angle_deg=math.deg(result.convergence_rad),
+            estimated_enu_m=result.enu_m,ray_separation_m=result.ray_separation_m,
+            held_out_error_m=norm(S.sub(result.enu_m,truth))}
+    end
+    return {truth_enu_m=truth,shots=shots,rows=rows}
+end
+
+function L.range_examples()
+    local lines={'Synthetic target at (0,0,0) ENU. A and B: 10 m from truth; C: 100 m.',
+        'Each ray has 0.1° pointing error. All three pairs pass the shared 5° acute-angle, forward and 250 m geometry bounds.'}
+    for _,row in ipairs(L.range_replay().rows) do
+        lines[#lines+1]=string.format('%s + %s: %.1f° angle; %.3f m separation; %.3f m held-out error.',
+            row.ids[1],row.ids[2],row.acute_angle_deg,row.ray_separation_m,row.held_out_error_m)
+    end
+    lines[#lines+1]='A wider angle and zero separation can still give a worse position. Check independent truth; no new pair ranking or mission gate.'
+    return lines
+end
+
 -- Three separate check points, never used to fit or correct the estimates.
 function L.check_examples()
     local truth={a={500902,7401030,100},b={500903,7401060,101},c={500900,7401090,102}}

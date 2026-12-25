@@ -1,0 +1,18 @@
+{
+  "version": "0.1.0",
+  "scope": "synthetic_held_out_target_pair_comparison_not_mission_gate_or_pair_ranking",
+  "frame": "local horizontal ENU slice in metres, U=0",
+  "truth_enu_m": [0, 0, 0],
+  "minimum_acute_angle_deg": 5,
+  "maximum_forward_ray_distance_m": 250,
+  "shots": [
+    {"id":"A","range_m":10,"bearing_deg":-3,"pointing_perturbation_deg":0.1},
+    {"id":"B","range_m":10,"bearing_deg":3,"pointing_perturbation_deg":-0.1},
+    {"id":"C","range_m":100,"bearing_deg":12,"pointing_perturbation_deg":-0.1}
+  ],
+  "pairs": [
+    {"ids":["A","B"],"acute_angle_deg":5.8,"estimated_enu_m":[0,0.344974686834153,0],"held_out_error_m":0.344974686834153,"ray_separation_m":0},
+    {"ids":["A","C"],"acute_angle_deg":14.8,"estimated_enu_m":[0.020478669310789,0.749229577319797,0],"held_out_error_m":0.749509396490493,"ray_separation_m":0},
+    {"ids":["B","C"],"acute_angle_deg":9.0,"estimated_enu_m":[-0.033440132276897,1.005092627422247,0],"held_out_error_m":1.00564876181759,"ray_separation_m":0}
+  ]
+}

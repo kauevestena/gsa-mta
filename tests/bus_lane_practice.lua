@@ -519,6 +519,30 @@ ask(player,'rays','prepared Port stop, no images collected or campaign credit',
     'the stop shifts 1.29 m, but ray separation is unchanged.',
     'Check an independent surveyed point.')
 ask(visitor,'rays','wagon you own')
+local range_f=assert(io.open('tests/fixtures/hist-05-pair-range-lesson.json','rb'))
+local range_fixture=assert(GSA.codec.decode(range_f:read('*a'))); range_f:close()
+local range_run=GSA.bus_reconstruction_lesson.range_replay()
+assert(GSA.codec.encode(range_run.truth_enu_m)==GSA.codec.encode(range_fixture.truth_enu_m))
+assert(GSA.codec.encode(range_run.shots)==GSA.codec.encode(range_fixture.shots))
+assert(#range_run.rows==#range_fixture.pairs)
+for i,row in ipairs(range_run.rows) do
+    local expected=range_fixture.pairs[i]
+    assert(row.ids[1]==expected.ids[1] and row.ids[2]==expected.ids[2])
+    for _,key in ipairs({'acute_angle_deg','held_out_error_m','ray_separation_m'}) do
+        assert(math.abs(row[key]-expected[key])<1e-9,key)
+    end
+    for axis=1,3 do assert(math.abs(row.estimated_enu_m[axis]-expected.estimated_enu_m[axis])<1e-9) end
+end
+local before_range_blips=#blips
+local before_range_account=GSA.codec.encode(player.account)
+ask_command(player,'rays','range','synthetic target; no images collected or campaign credit',
+    'A + B: 5.8° angle; 0.000 m separation; 0.345 m held-out error.',
+    'A + C: 14.8° angle; 0.000 m separation; 0.750 m held-out error.',
+    'B + C: 9.0° angle; 0.000 m separation; 1.006 m held-out error.',
+    'no new pair ranking or mission gate.')
+ask_command(visitor,'rays','range','wagon you own')
+assert(#blips==before_range_blips and GSA.codec.encode(player.account)==before_range_account)
+print('GSA_MTA_BUS_PAIR_RANGE_LESSON_PASS')
 local returned=GSA.bus_reconstruction_lesson.examples()
 returned[1]='tampered local presentation'
 assert(GSA.bus_reconstruction_lesson.examples()[1]~=returned[1])

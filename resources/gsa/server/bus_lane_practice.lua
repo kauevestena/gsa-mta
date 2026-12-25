@@ -521,6 +521,11 @@ addCommandHandler(cmd,function(player,_,action,label,stop,first,second)
         return
     end
     if action=='rays' then
+        if label=='range' then
+            tell(player,'Pair range examples only: synthetic target; no images collected or campaign credit.')
+            for _,example in ipairs(Rays.range_examples()) do tell(player,example) end
+            return
+        end
         tell(player,'Reconstruction examples only: a prepared Port stop, no images collected or campaign credit.')
         for _,example in ipairs(Rays.examples()) do tell(player,example) end
         return

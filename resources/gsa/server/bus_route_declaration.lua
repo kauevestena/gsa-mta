@@ -57,6 +57,21 @@ function M.read(token,vehicle,calendar_s)
         native_position_m=world,reference_enu_m=reference,in_lane=B.contains(reference),
         place_and_time_pass=passed,reason=reason}
 end
+-- Native server ticks can cross the signed or unsigned 32-bit boundary.
+-- A backwards/reset jump is not a physical elapsed interval.
+local wrap,half=4294967296,2147483648
+local function native_tick(n)
+    if not finite(n) or n%1~=0 or n< -half or n>=wrap then return nil end
+    return n%wrap
+end
+function M.native_tick_delta(first,last)
+    local a,b=native_tick(first),native_tick(last)
+    if a==nil or b==nil then return nil,'invalid_native_tick' end
+    local delta=(b-a)%wrap
+    if delta>=half then return nil,'native_tick_backward_or_reset' end
+    return delta
+end
+
 -- Optional physical vehicle witness for the existing declared lane. This
 -- remains native game truth, not a GNSS estimate, shutter or camera image.
 -- Calendar seconds are never returned as a physical sensor timestamp.
@@ -64,8 +79,12 @@ function M.motion(token,vehicle,calendar_s)
     local location=M.read(token,vehicle,calendar_s)
     if not location then return nil,'invalid_route_sample' end
     local route=registered[token]
+    local first=getTickCount()
     local matrix=getElementMatrix(vehicle,false)
     local velocity={getElementVelocity(vehicle)}
+    local last=getTickCount()
+    local span,clock_error=M.native_tick_delta(first,last)
+    if span==nil then return nil,clock_error end
     if not M.matches_world(token,vehicle) then return nil,'field_route_changed' end
     local motion,why=GSA.bus_wagon_motion.read(route.frame,matrix,velocity,calendar_s%86400)
     if not motion then return nil,why end
@@ -84,6 +103,7 @@ function M.motion(token,vehicle,calendar_s)
         or final.reason~=location.reason then return nil,'native_pose_crosses_route_gate' end
     motion.time_s=nil
     return {route=location,physical_pose=motion,calendar_s=calendar_s,
-        source='native_game_vehicle_truth_not_navigation_or_shutter'}
+        source='native_game_vehicle_truth_not_navigation_or_shutter',
+        native_tick_window={begin_ms=native_tick(first),end_ms=native_tick(last),span_ms=span}}
 end
 return M

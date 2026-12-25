@@ -41,15 +41,15 @@ local function loadSurvey(account, campaign)
     if not ok or survey.weather_model ~= weatherModel(campaign) then
         return nil, 'Drainage survey could not be loaded. Use /gsadrainsite relocate to start over.'
     end
-    return survey
+    return survey, nil, raw
 end
 
 local function activeSurvey(player)
     local campaign, account = active(player)
     if not campaign then return end
-    local survey, reason = loadSurvey(account, campaign)
+    local survey, reason, raw = loadSurvey(account, campaign)
     if not survey then tell(player, reason); return end
-    return survey, account
+    return survey, account, raw
 end
 
 local function onFoot(player)
@@ -234,7 +234,7 @@ addCommandHandler('gsadrainoffload', function(player)
 end)
 
 addCommandHandler('gsadrainredact', function(player)
-    local survey, account = activeSurvey(player)
+    local survey, account, expected = activeSurvey(player)
     if not survey then return end
     local protected, reason = Custody.open(survey, survey.protection, digest)
     if not protected then
@@ -248,8 +248,14 @@ addCommandHandler('gsadrainredact', function(player)
         return
     end
     survey.redacted_through = count
-    tell(player, setAccountData(account, survey_key, J.encode(survey))
-        and 'Privacy mask applied to the protected synthetic thumbnails.' or 'Privacy review save failed. Retry.')
+    local bytes = J.encode(survey)
+    -- The recipe may only update the exact verified field/protected receipt.
+    -- A successful API return without matching committed bytes is not approval.
+    local saved = getPlayerAccount(player) == account
+        and getAccountData(account, survey_key) == expected
+        and setAccountData(account, survey_key, bytes)
+        and getAccountData(account, survey_key) == bytes
+    tell(player, saved and 'Privacy mask applied to the protected synthetic thumbnails.' or 'Privacy review save failed. Check status before retrying.')
 end)
 
 local delivery_messages = {

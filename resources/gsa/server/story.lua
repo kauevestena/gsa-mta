@@ -210,7 +210,7 @@ local function loadSurvey(account)
     if not raw then return nil, 'Set up the survey with /gsastorysite at the west end of a clear area.' end
     local ok, survey = pcall(function() return A.restore(J.decode(raw)) end)
     if not ok then return nil, 'Survey save could not be loaded.' end
-    return survey
+    return survey, nil, raw
 end
 
 local function activeAccount(player)
@@ -409,15 +409,21 @@ end)
 addCommandHandler('gsastoryredact', function(player)
     local account = activeAccount(player)
     if not account then return end
-    local survey, reason = loadSurvey(account)
+    local survey, reason, expected = loadSurvey(account)
     if not survey then tell(player, reason); return end
     local protected = protectedPhotos(player, survey)
     if not protected then return end
     local count = #protected.exposures
     if (survey.redacted_through or 0) >= count then tell(player, 'Current protected exposures already reviewed.'); return end
     survey.redacted_through = count
-    tell(player, setAccountData(account, survey_key, J.encode(survey))
-        and 'Privacy mask applied to the protected synthetic thumbnails.' or 'Privacy review save failed. Retry.')
+    local bytes = J.encode(survey)
+    -- The recipe may only update the exact verified field/protected receipt.
+    -- A successful API return without matching committed bytes is not approval.
+    local saved = getPlayerAccount(player) == account
+        and getAccountData(account, survey_key) == expected
+        and setAccountData(account, survey_key, bytes)
+        and getAccountData(account, survey_key) == bytes
+    tell(player, saved and 'Privacy mask applied to the protected synthetic thumbnails.' or 'Privacy review save failed. Check status before retrying.')
 end)
 
 local delivery_messages = {

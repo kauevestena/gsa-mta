@@ -12,6 +12,26 @@ local another = {account = {}}
 local key = 'gsa.story.hist01.v1'
 local fail_write = false
 local writes = 0
+local false_ack, conflict = nil,nil
+local function verify_mask_commit_failure(person,field_key,handler,fragment)
+    local prior=person.account[field_key]
+    local count=writes
+    false_ack={account=person.account,key=field_key}
+    handler(person)
+    false_ack=nil
+    assert(chat[#chat].message:find(fragment,1,true) and person.account[field_key]==prior and writes==count)
+    -- Simulate a later pending shutter appearing after the recipe loaded
+    -- its protected receipt and before commit. The verified prefix remains
+    -- untouched; the older review must not overwrite the newer field roll.
+    local pending=GSA.codec.decode(prior)
+    pending.exposures[#pending.exposures+1]=GSA.codec.decode(GSA.codec.encode(pending.exposures[#pending.exposures]))
+    local newer=GSA.codec.encode(pending)
+    conflict={account=person.account,key=field_key,reads=0,replacement=newer}
+    handler(person)
+    conflict=nil
+    assert(chat[#chat].message:find(fragment,1,true) and person.account[field_key]==newer and writes==count)
+    person.account[field_key]=prior
+end
 local report = {
     delivery_format = 'gsa_bundle_v1', format_valid = true, privacy_redacted = true,
     cell_size_m = 2, area_coverage = 0.90, valid_image_fraction = 0.80, feature_ids = {}
@@ -23,9 +43,16 @@ function isElement(element) return type(element) == 'table' end
 function getElementType() return 'player' end
 function getPlayerAccount(element) return element.account end
 function isGuestAccount(account) return account.guest == true end
-function getAccountData(account, name) return account[name] or false end
+function getAccountData(account, name)
+    if conflict and account==conflict.account and name==conflict.key then
+        conflict.reads=conflict.reads+1
+        if conflict.reads==2 then account[name]=conflict.replacement end
+    end
+    return account[name] or false
+end
 function setAccountData(account, name, value)
     if fail_write then return false end
+    if false_ack and account==false_ack.account and name==false_ack.key then return true end
     account[name] = value
     writes = writes + 1
     return true
@@ -975,6 +1002,7 @@ assert(chat[#chat].message:find('Privacy review save failed', 1, true))
 facadeRejected(returning)
 assert(chat[#chat].message:find('Some thumbnails are unmasked', 1, true))
 fail_write = false
+verify_mask_commit_failure(returning,survey_key,commands.gsastoryredact,'Privacy review save failed')
 commands.gsastoryredact(returning)
 
 local B = GSA.story_bundle
@@ -1202,6 +1230,7 @@ do
         fail_write=false
         assert(chat[#chat].message:find('Privacy review save failed',1,true)
             and crew.account[drainage_survey_key]==unreviewed)
+        verify_mask_commit_failure(crew,drainage_survey_key,commands.gsadrainredact,'Privacy review save failed')
         commands.gsadrainredact(crew)
         local reviewed=GSA.codec.decode(crew.account[drainage_survey_key])
         assert(reviewed.redacted_through==1 and GSA.codec.encode(reviewed.protection)==GSA.codec.encode(raw.protection))
@@ -1674,6 +1703,7 @@ for pass = 1, 2 do
                 commands.gsasidewalkredact(rider)
                 fail_write=false
                 assert(chat[#chat].message:find('Review save failed',1,true) and rider.account[sidewalk_key]==unreviewed)
+                verify_mask_commit_failure(rider,sidewalk_key,commands.gsasidewalkredact,'Review save failed')
                 commands.gsasidewalkredact(rider)
                 local reviewed=GSA.codec.decode(rider.account[sidewalk_key])
                 assert(reviewed.redacted_through==#raw.exposures and GSA.codec.encode(reviewed.protection)==GSA.codec.encode(raw.protection))
@@ -1983,6 +2013,7 @@ do
         commands.gsasignsredact(avenue)
         fail_write=false
         assert(chat[#chat].message:find('Review save failed',1,true) and avenue.account[signs_key]==unreviewed)
+        verify_mask_commit_failure(avenue,signs_key,commands.gsasignsredact,'Review save failed')
         commands.gsasignsredact(avenue)
         local reviewed=GSA.codec.decode(avenue.account[signs_key])
         assert(reviewed.redacted_through==4 and GSA.codec.encode(reviewed.protection)==GSA.codec.encode(raw.protection))
@@ -2574,3 +2605,5 @@ advanced_status({account=avenue.account},true)
 advanced_status(saved_driver,false)
 print('GSA_MTA_STORY_CAR_SHOP_PASS canonical car price, one paid receipt, authenticated deployment and cleanup')
 end)()
+
+print('GSA_MTA_STORY_PROTECTED_MASK_COMMIT_PASS 4 8')

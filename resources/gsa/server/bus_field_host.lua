@@ -101,6 +101,27 @@ function M.open(player,assignment,store,done,route)
         -- Read the owned native route against the last committed clock.
         -- A status view must not checkpoint or advance physical epochs.
         local function peek()return read_sample(false)end
+        -- Private read-only location witness. Recheck the lease and
+        -- independent committed assignment clock after both native
+        -- reads; an upload edge may change inside declaration roundoff.
+        local function upload_location()
+            if route==nil then return nil,'route_declaration_required' end
+            local current,why=peek()
+            if not current then return nil,why end
+            local witness,error=routes.unload_location(route,vehicle)
+            if not witness or not same() then return nil,error or 'field_host_changed' end
+            local final=assignment.current_assignment(player,owner)
+            if not final or final.expired or final.id~=id or final.calendar_s~=current.calendar_s
+                or final.status~=current.status or not same() then return nil,'field_host_changed' end
+            local first_near=GSA.bus_photo_offload.near(current.route.reference_enu_m,GSA.bus_photo_offload.original_anchors())
+            if not routes.same_position(witness.native_position_m,current.route.native_position_m)
+                or first_near~=witness.near then return nil,'native_pose_changed' end
+            witness.career_id=career
+            witness.assignment_id=id
+            witness.calendar_s=current.calendar_s
+            witness.pending_count=field.buffer.count()
+            return witness
+        end
         local function close()
             -- Never erase a nonempty buffer; a future host must reconcile
             -- it before releasing the lease, even if vehicle/account changed.
@@ -328,7 +349,7 @@ function M.open(player,assignment,store,done,route)
                 calendar_bracket_s=committed.calendar_bracket_s,
                 navigation_quality=committed.navigation_quality,packet=packet}
         end
-        finish({sample=sample,peek=peek,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,
+        finish({sample=sample,peek=peek,upload_location=upload_location,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,
             virtual_truth_sample=virtual_truth_sample,modeled_navigation_sample=modeled_navigation_sample,
             modeled_reference_sweep=modeled_reference_sweep,modeled_reference_attempt=modeled_reference_attempt,modeled_packet_preview=modeled_packet_preview,close=close})
     end)

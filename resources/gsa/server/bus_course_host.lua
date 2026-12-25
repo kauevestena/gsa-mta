@@ -7,14 +7,14 @@ local layouts,dimensions,players={},{},{}
 local function copy(p)return {p[1],p[2],p[3]} end
 local function finite(n)return type(n)=='number' and n==n and math.abs(n)<math.huge end
 local function point(p)return type(p)=='table' and #p==3 and finite(p[1]) and finite(p[2]) and finite(p[3]) end
-function M.configure(dimension,corner,portEnd,waterfrontEnd)
+function M.configure(dimension,corner,portEnd,waterfrontEnd,upload_anchors)
     if not finite(dimension) or dimension%1~=0 or dimension<1 or dimension>65535
         or dimensions[dimension] or not point(corner) or not point(portEnd) or not point(waterfrontEnd) then return nil end
     local frame=Adapter.new(corner,{(portEnd[1]-corner[1])/230,(portEnd[2]-corner[2])/230,
         (portEnd[3]-corner[3])/230})
     if not frame then return nil end
     local d={id='port_waterfront_bus_corridor',dimension=dimension,interior=0,
-        corner=copy(corner),port_end=copy(portEnd),waterfront_end=copy(waterfrontEnd),stops={}}
+        corner=copy(corner),port_end=copy(portEnd),waterfront_end=copy(waterfrontEnd),stops={},upload_anchors=upload_anchors}
     for _,stop in ipairs(GSA.bus_lane.reference_stops()) do
         local region,ordinal=stop.id:match('^bus_stop_(%l+)_(%d%d)$')
         d.stops[stop.id]=Adapter.stop_world(frame,region..'-'..ordinal)
@@ -108,6 +108,13 @@ function M.open(player,handle,store,done)
         end,modeled_packet_preview=function(tick,resources,states,occluded,environment)
             if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
             return lease.modeled_packet_preview(tick,resources,states,occluded,environment)
+        end,upload_location=function()
+            if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
+            local witness,why=lease.upload_location()
+            if not witness or p.session~=s or players[player]~=s or s.cancelled then
+                return nil,why or 'field_host_changed'
+            end
+            return witness
         end,close=function()return release(p,s)end})
     end,p.route)
     if not started and not finished then finished=true;release(p,s);done(nil,'field_host_failed') end

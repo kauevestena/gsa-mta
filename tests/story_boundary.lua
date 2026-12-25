@@ -3865,6 +3865,38 @@ do
     car.y=649.999;assert(not Routes.unload_location(with_upload,car).near)
     car.dimension=6;assert(not Routes.unload_location(with_upload,car));car.dimension=5
     print('GSA_MTA_BUS_DECLARED_UPLOAD_LOCATION_PASS 9')
+    car.x,car.y,car.z=-360,650,300
+    calls=0;assert(Field.open(p,assignment,store,done,with_upload));flush();assert(calls==1 and lease)
+    local before_writes=writes
+    local before_clock=a['gsa.story.hist05.assignment.v1']
+    tick=tick+500 -- read-only location must not checkpoint this elapsed time.
+    local witness=assert(lease.upload_location())
+    assert(witness.near and witness.career_id=='field-host' and witness.assignment_id=='field-host-a'
+        and witness.pending_count==0 and writes==before_writes and a['gsa.story.hist05.assignment.v1']==before_clock)
+    witness.reference_enu_m[1]=0;assert(lease.upload_location().reference_enu_m[1]==500450)
+    p.seat=1;assert(not lease.upload_location());p.seat=0
+    local read_position=getElementPosition
+    local reads=0
+    getElementPosition=function(element)
+        if element==car then
+            reads=reads+1
+            if reads==2 then car.y=649.999 end
+        end
+        return read_position(element)
+    end
+    assert(select(2,lease.upload_location())=='native_pose_changed')
+    getElementPosition=read_position
+    assert(not lease.upload_location().near)
+    car.y=650;reads=0
+    getElementPosition=function(element)
+        if element==car then reads=reads+1;if reads==2 then p.account=other end end
+        return read_position(element)
+    end
+    assert(not lease.upload_location())
+    getElementPosition=read_position;p.account=a
+    assert(writes==before_writes and a['gsa.story.hist05.assignment.v1']==before_clock)
+    assert(lease.close() and not lease.upload_location())
+    print('GSA_MTA_BUS_FIELD_UPLOAD_LOCATION_PASS 7')
     -- Caller mutation cannot relocate the registered map or alter identity.
     map.corner[1]=900;map.dimension=99;route.frame={};route.dimension=99
     assert(not Field.open(p,assignment,store,done,{} ) and reason=='invalid_route_declaration')
@@ -3873,6 +3905,7 @@ do
     p.dimension=5;car.dimension=5
     car.x,car.y,car.z=230,200,11
     calls=0;assert(Field.open(p,assignment,store,done,route));flush();assert(calls==1 and lease)
+    assert(select(2,lease.upload_location())=='upload_anchors_not_declared')
     local place=assert(lease.sample()).route
     assert(place.reference_enu_m[1]==500900 and place.reference_enu_m[2]==7401030
         and place.reference_enu_m[3]==101 and place.native_position_m[1]==230
@@ -4314,6 +4347,20 @@ do
     local _,closed_attempt=lease.modeled_reference_attempt(50,budget,states,clear,env)
     assert(closed_attempt=='reference_calendar_not_open')
     assert(lease.close() and Course.unconfigure(course))
+    local uploads={}
+    for _,row in ipairs(GSA.bus_photo_offload.original_anchors()) do
+        local e,n,u=row.position_enu[1]-500900,row.position_enu[2]-7400900,row.position_enu[3]-100
+        uploads[row.object_id]={100+n,200-e,10+u}
+    end
+    local c2=assert(Course.configure(5,{100,200,10},{330,200,10},{100,-30,10},uploads))
+    uploads.office_entry[1]=0
+    car.x,car.y,car.z=-360,650,300
+    calls=0;assert(Course.open(p,c2,store,done));flush();assert(calls==1 and lease)
+    local after=writes
+    assert(lease.upload_location().near and writes==after and not lease.sample().lane_open)
+    p.seat=1;assert(not lease.upload_location());p.seat=0
+    assert(lease.close() and not lease.upload_location() and Course.unconfigure(c2))
+    print('GSA_MTA_BUS_COURSE_UPLOAD_LOCATION_PASS 4')
     print('GSA_MTA_BUS_COURSE_MODELED_REFERENCE_CALENDAR_PASS')
     print('GSA_MTA_BUS_COURSE_MODELED_NAVIGATION_PASS 15')
     print('GSA_MTA_BUS_COURSE_INERTIAL_INTERVAL_PASS 10')

@@ -222,6 +222,12 @@ do
         assert(not e and r.status=='upload_first' and #r.selected_sample_ids==0)
     end))
     assert(empty_calls==1)
+    local recovered_empty=0
+    assert(adapter.recovery_scope(field_store,function(r,e)
+        recovered_empty=recovered_empty+1
+        assert(not e and r.assignment_id=='field-session' and #r.batch_ids==0 and #r.protected_sample_ids==0)
+    end))
+    harness.flush();assert(recovered_empty==1)
     local authorized=true
     local registration=false
     local registrations=0
@@ -381,6 +387,53 @@ do
     harness.manifests[mid]=manifest
     assert(select(2,review(false,function()assignment_state.revision=3 end))=='office_scope_changed')
     assert(account.data[k]==ledger_bytes)
+    -- Reconnect can seed only from exactly matching durable inventory,
+    -- not a successful Office read which omitted other interrupted rows.
+    local function recovery(change,store)
+        local calls,value,why=0,nil,nil
+        adapter.recovery_scope(store or field_store,function(r,e)calls=calls+1;value,why=r,e end)
+        if change then change() end
+        harness.flush()
+        assert(calls==1)
+        return value,why
+    end
+    local seed=assert(recovery())
+    assert(seed.assignment_id=='field-session' and seed.career_id=='qa_field_offload'
+        and J.encode(seed.batch_ids)==J.encode(full.batch_ids))
+    assert(J.encode(seed.protected_sample_ids)==J.encode(second.protected_sample_ids))
+    seed.protected_sample_ids[1]='modified';assert(J.encode(assert(recovery()).protected_sample_ids)==J.encode(second.protected_sample_ids))
+    local orphan='qa_field_offload/13-field-session-interrupted'
+    harness.manifests[orphan]={contract='HIST-05',digest=string.rep('a',64),saved_at=122413}
+    assert(select(2,recovery())=='unresolved_photo_custody')
+    assert(office(false)) -- Office correctly ignores unregistered rows.
+    harness.manifests[orphan]=nil
+    harness.payloads[orphan]={contract='HIST-05',payload='staged',digest=checksum('staged'),octets=6,staged_at=122413}
+    assert(select(2,recovery())=='unresolved_photo_custody')
+    harness.payloads[orphan]=nil
+    local original_row=harness.payloads[mid]
+    harness.payloads[mid]=nil
+    assert(select(2,recovery())=='unresolved_photo_custody')
+    harness.manifests[mid]=nil
+    assert(select(2,recovery())=='unverified_recovery_inventory')
+    harness.payloads[mid]=original_row;harness.manifests[mid]=manifest
+    assert(select(2,recovery(function()player.account=guest end))=='recovery_scope_changed')
+    player.account=account
+    assert(select(2,recovery(nil,other_store))=='invalid_recovery_scope')
+    -- Inject a new row after the first inventory query, but before
+    -- re-discovery. The first protected evidence remains valid.
+    local real_list=field_store.list_assignment
+    local listed=0
+    field_store.list_assignment=function(id,done)
+        real_list(id,function(ok,rows)
+            listed=listed+1
+            if listed==1 then harness.payloads[orphan]={contract='HIST-05',payload='staged',digest=checksum('staged'),octets=6,staged_at=122413} end
+            done(ok,rows)
+        end)
+    end
+    assert(select(2,recovery())=='unresolved_photo_custody' and listed==2)
+    field_store.list_assignment=real_list;harness.payloads[orphan]=nil
+    assert(J.encode(assert(recovery()).protected_sample_ids)==J.encode(second.protected_sample_ids) and account.data[k]==ledger_bytes)
+    print('GSA_MTA_BUS_RECOVERY_SCOPE_PASS 10')
     print('GSA_MTA_BUS_ACCOUNT_OFFICE_GEOMETRY_PASS 5')
     account.data[k]=account.data[k]..' '
     assert(not adapter.inspect() and not adapter.register(reply.receipt))

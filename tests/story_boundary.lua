@@ -3684,8 +3684,33 @@ do
     calls=0;assert(Course.open(p,course,store,done));flush();assert(calls==1 and lease)
     source=p;events.onPlayerQuit();source=nil
     assert(not lease.sample() and Course.unconfigure(course))
-    triggerClientEvent=old_trigger
     print('GSA_MTA_BUS_SERVER_COURSE_HOST_PASS 12')
+    -- A connected owner who exits, dies or moves dimension must not
+    -- retain a stale empty course lease. Native events do not reset the
+    -- independent assignment clock or modify protected custody.
+    course=assert(Course.configure(5,{100,200,10},{330,200,10},{100,-30,10}))
+    local function opened()
+        calls=0;assert(Course.open(p,course,store,done));flush()
+        assert(calls==1 and lease and lease.sample())
+    end
+    local function revoked()
+        assert(not lease.sample() and dispatch[#dispatch][1]=='gsa:busCourseUnmount')
+        assert(not lease.close())
+    end
+    opened();source={};events.onElementDimensionChange();source=nil;assert(lease.sample())
+    source=p;events.onPlayerVehicleExit({});source=nil;assert(lease.sample())
+    source=p;events.onPlayerVehicleExit(car);source=nil;revoked()
+    opened();source=p;events.onPlayerWasted();source=nil;revoked()
+    opened();source=p;events.onElementInteriorChange();source=nil;revoked()
+    opened();source=car;events.onElementDimensionChange();source=nil;revoked()
+    opened();source=car;events.onElementDestroy();source=nil;revoked()
+    opened();p.seat=1;assert(not lease.sample());p.seat=0;revoked()
+    calls=0;assert(Course.open(p,course,store,done))
+    source=car;events.onElementInteriorChange();source=nil;flush()
+    assert(calls==1 and not lease and reason=='field_host_changed')
+    opened();assert(lease.close() and Course.unconfigure(course))
+    print('GSA_MTA_BUS_COURSE_NATIVE_LIFECYCLE_PASS 9')
+    triggerClientEvent=old_trigger
     calls=0;assert(Field.open(p,assignment,store,done));flush();assert(calls==1 and lease)
     tick=tick+36*60*1000+1
     assert(not lease.sample() and lease.close())

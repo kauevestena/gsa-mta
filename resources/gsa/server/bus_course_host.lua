@@ -42,6 +42,7 @@ local function release(p,s)
     end
     return true
 end
+local cancel
 function M.open(player,handle,store,done)
     if type(done)~='function' then return false end
     local p=layouts[handle]
@@ -50,7 +51,7 @@ function M.open(player,handle,store,done)
         or getElementInterior(player)~=0 then done(nil,'invalid_private_course');return false end
     local assignment=GSA.bus_calendar_session.handle(player)
     if not assignment then done(nil,'invalid_assignment');return false end
-    local s={player=player}
+    local s={player=player,vehicle=getPedOccupiedVehicle(player)}
     p.session,players[player]=s,s
     local finished=false
     local started=Field.open(player,assignment,store,function(lease,reason)
@@ -69,7 +70,7 @@ function M.open(player,handle,store,done)
         done({sample=function()
             if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
             local current,why=lease.sample()
-            if not current then return nil,why end
+            if not current then cancel(player);return nil,why end
             current.mount_requested=true
             return current
         end,close=function()return release(p,s)end})
@@ -77,7 +78,7 @@ function M.open(player,handle,store,done)
     if not started and not finished then finished=true;release(p,s);done(nil,'field_host_failed') end
     return started==true
 end
-local function cancel(player)
+cancel=function(player)
     local s=players[player]
     if not s then return end
     s.cancelled=true
@@ -93,5 +94,20 @@ local function cancel(player)
 end
 addEventHandler('onPlayerQuit',root,function()cancel(source)end)
 addEventHandler('onPlayerLogout',root,function()cancel(source)end)
+addEventHandler('onPlayerWasted',root,function()cancel(source)end)
+addEventHandler('onPlayerVehicleExit',root,function(vehicle)
+    local s=players[source]
+    if s and s.vehicle==vehicle then cancel(source) end
+end)
+-- Native player or ride transitions invalidate even an in-flight mount
+-- request. Unrelated element transitions must not affect the lease.
+for _,event in ipairs({'onElementDimensionChange','onElementInteriorChange','onElementDestroy'}) do
+    addEventHandler(event,root,function()
+        if players[source] then cancel(source);return end
+        for player,s in pairs(players) do
+            if s.vehicle==source then cancel(player);break end
+        end
+    end)
+end
 addEventHandler('onResourceStop',resourceRoot,function()for player in pairs(players) do cancel(player) end end)
 return M

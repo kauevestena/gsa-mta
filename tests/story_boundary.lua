@@ -1643,8 +1643,10 @@ for pass = 1, 2 do
             commands.gsasidewalkcapture(rider)
             assert(chat[#chat].message:find('Motion blurred', 1, true))
             survey_bike.x, survey_bike.y, survey_bike.vx = 13, 1, 0
-            commands.gsasidewalkredact(rider)
             local before,saved=writes,rider.account[sidewalk_key]
+            commands.gsasidewalkredact(rider)
+            assert(chat[#chat].message:find('Upload your photos at the site anchor before privacy review',1,true)
+                and writes==before and rider.account[sidewalk_key]==saved)
             local before_unprotected=#chat
             commands.gsasidewalkdeliver(rider)
             assert(#chat==before_unprotected+1 and chat[#chat].message:find('Upload your photos at the site anchor',1,true) and writes==before)
@@ -1656,6 +1658,26 @@ for pass = 1, 2 do
             fail_write=false
             offloadSidewalk(rider,survey_bike)
             assert(chat[#chat].message:find('Protected ',1,true))
+            do
+                local unreviewed=rider.account[sidewalk_key]
+                local raw=GSA.codec.decode(unreviewed)
+                local broken=GSA.codec.decode(unreviewed)
+                broken.protection.digest=string.rep('0',64)
+                local corrupt={account={[key]=settled,[drainage_key]=rider.account[drainage_key],
+                    [hist03_key]=rider.account[hist03_key],[sidewalk_key]=GSA.codec.encode(broken)}}
+                local bad=corrupt.account[sidewalk_key]
+                local before_mask=writes
+                commands.gsasidewalkredact(corrupt)
+                assert(chat[#chat].message:find('Protected photos could not be verified',1,true)
+                    and writes==before_mask and corrupt.account[sidewalk_key]==bad)
+                fail_write=true
+                commands.gsasidewalkredact(rider)
+                fail_write=false
+                assert(chat[#chat].message:find('Review save failed',1,true) and rider.account[sidewalk_key]==unreviewed)
+                commands.gsasidewalkredact(rider)
+                local reviewed=GSA.codec.decode(rider.account[sidewalk_key])
+                assert(reviewed.redacted_through==#raw.exposures and GSA.codec.encode(reviewed.protection)==GSA.codec.encode(raw.protection))
+            end
             before,saved=writes,rider.account[sidewalk_key]
             offloadSidewalk(rider,survey_bike)
             assert(chat[#chat].message:find('already protected',1,true) and writes==before)
@@ -1698,8 +1720,15 @@ for pass = 1, 2 do
 end
 preview('1', 'provisional, 0/2 controls')
 preview('1', 'clear width 2.38 m; curb height 0.21 m. Not a QC result.')
-commands.gsasidewalkredact(rider)
+do
+    local field=rider.account[sidewalk_key]
+    local before_mask=writes
+    commands.gsasidewalkredact(rider)
+    assert(chat[#chat].message:find('Current protected images already reviewed',1,true)
+        and writes==before_mask and rider.account[sidewalk_key]==field)
+end
 offloadSidewalk(rider,survey_bike)
+commands.gsasidewalkredact(rider)
 local diagnostic_writes = writes
 local prior_sidewalk = rider.account[sidewalk_key]
 commands.gsasidewalkdeliver(rider)
@@ -1728,6 +1757,7 @@ offloadSidewalk(rider,survey_bike)
 commands.gsasidewalkdeliver(rider)
 assert(chat[#chat].message:find('Review the current images', 1, true))
 commands.gsasidewalkredact(rider)
+print('GSA_MTA_HIST03_PROTECTED_MASK_PASS')
 print('GSA_MTA_HIST03_STORY_OFFLOAD_PASS')
 
 

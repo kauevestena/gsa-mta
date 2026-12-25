@@ -93,6 +93,12 @@ function M.open(player,handle,store,done)
             if not current then return nil,why end
             current.mount_requested=true
             return current
+        end,modeled_navigation_sample=function(initial,provider)
+            if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
+            local current,why=lease.modeled_navigation_sample(initial,provider)
+            if not current then return nil,why end
+            current.mount_requested=true
+            return current
         end,close=function()return release(p,s)end})
     end,p.route)
     if not started and not finished then finished=true;release(p,s);done(nil,'field_host_failed') end

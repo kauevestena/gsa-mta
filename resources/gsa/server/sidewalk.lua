@@ -31,15 +31,15 @@ local function readSurvey(account)
     if not raw then return nil, 'Set the route with /gsasidewalksite in a clear, level area.' end
     local ok, survey = pcall(function() return W.restore(J.decode(raw)) end)
     if not ok then return nil, 'Survey save could not be loaded. /gsasidewalksite relocate starts over.' end
-    return survey
+    return survey, nil, raw
 end
 
 local function activeSurvey(player)
     local account = activeAccount(player)
     if not account then return end
-    local survey, reason = readSurvey(account)
+    local survey, reason, raw = readSurvey(account)
     if not survey then tell(player, reason); return end
-    return survey, account
+    return survey, account, raw
 end
 
 local function save(account, survey)
@@ -193,7 +193,7 @@ addCommandHandler('gsasidewalkreset', function(player, _, confirmation)
 end)
 
 addCommandHandler('gsasidewalkredact', function(player)
-    local survey, account = activeSurvey(player)
+    local survey, account, expected = activeSurvey(player)
     if not survey then return end
     local protected, reason = Custody.open(survey, survey.protection, digest)
     if not protected then
@@ -207,7 +207,14 @@ addCommandHandler('gsasidewalkredact', function(player)
         return
     end
     survey.redacted_through = count
-    tell(player, save(account, survey) and 'Privacy mask applied to the protected synthetic images.' or 'Review save failed. Retry.')
+    local bytes = J.encode(survey)
+    -- The recipe may only update the exact verified field/protected receipt.
+    -- A successful API return without matching committed bytes is not approval.
+    local saved = getPlayerAccount(player) == account
+        and getAccountData(account, key) == expected
+        and setAccountData(account, key, bytes)
+        and getAccountData(account, key) == bytes
+    tell(player, saved and 'Privacy mask applied to the protected synthetic images.' or 'Review save failed. Check status before retrying.')
 end)
 
 addCommandHandler('gsasidewalkoffload', function(player)

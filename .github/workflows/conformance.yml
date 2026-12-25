@@ -394,6 +394,7 @@ jobs:
       - run: echo "e73a34ca0e59f59ebd72fff391a7a653ae51cdfce607e6326b7ad2d4f037cce9  tests/fixtures/geopedia-sky-dgnss.json" | sha256sum --check
       - run: echo "dba64bb10b40d67adbf40b00e17f33da8b9ce39d5427238149c56d8aeb995c7d  tests/fixtures/original-radio-locales.json" | sha256sum --check
       - run: ${{ matrix.lua }} tests/radio_client.lua resources/gsa tests/fixtures/original-radio-locales.json
+      - run: python tests/radio_packaged_assets.py
       - run: echo "57f1d3d8a81a6ec6294f282b2de0441e293e1a0c08f4cee2e108d66eda7ce091  tests/fixtures/port-foreman-cue.json" | sha256sum --check
       - run: echo "20adc01d408dce1817bf0d6aa43dab73ba646b52784f0d7afa87c0e35eddb958  tests/fixtures/original-test-track-cue.json" | sha256sum --check
       - run: echo "a982d03c299fcffca12bb99114e6f94d12e01a508fbe45cc698fa42a65a3d3f9  tests/fixtures/original-workshop-cues.json" | sha256sum --check

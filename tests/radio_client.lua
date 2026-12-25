@@ -22,7 +22,7 @@ end
 function getPedOccupiedVehicle(player) assert(player==localPlayer); return occupied end
 function isPedDead(player) assert(player==localPlayer); return dead end
 function fileExists(path)
-    assert(path:match('^audio/radio/%a+%.ogg$'))
+    assert(path:match('^audio/radio/%a+%.ogg$') or path:match('^audio/radio/packaged/%a+%.ogg$'))
     checks=checks+1
     return assets[path] == true
 end
@@ -70,11 +70,19 @@ assert(station('prev'):find(fixture.stations[3].label.text['pt-BR'],1,true))
 assert(station('1'):find('waiting for vehicle',1,true) and checks==0)
 occupied=car
 event('onClientPlayerVehicleEnter',localPlayer,car,0)
-assert(checks==1 and started==0 and station():find('unavailable',1,true))
+assert(checks==2 and started==0 and station():find('unavailable',1,true))
 local prefix='audio/radio/'
+local packaged=prefix..'packaged/'
+for _, name in ipairs({'geodesia','multicaminho','onda'}) do assets[packaged..name..'.ogg']=true end
+assert(station('1'):find('active',1,true) and active.path==packaged..'geodesia.ogg')
+station('2');assert(active.path==packaged..'multicaminho.ogg')
+station('3');assert(active.path==packaged..'onda.ogg')
+station('off');assert(not active)
 for _, name in ipairs({'geodesia','multicaminho','onda'}) do assets[prefix..name..'.ogg']=true end
+
 playbackFails=true
-assert(station('1'):find('unavailable',1,true) and not active)
+local attempts=started
+assert(station('1'):find('unavailable',1,true) and not active and started==attempts+1)
 playbackFails=false
 assert(station('1'):find('active',1,true) and active.path==prefix..'geodesia.ogg' and active.volume==0.45)
 local first=active
@@ -119,4 +127,5 @@ volume('45')
 assert(active)
 event('onClientResourceStop',resourceRoot)
 assert(not active)
+print('GSA_MTA_PACKAGED_RADIO_SELECTION_PASS 3')
 print(('GSA_MTA_LOCAL_RADIO_PASS (%d mocked playback attempts, %d releases; no real audio)'):format(started,stopped))

@@ -2892,6 +2892,71 @@ do
     assert(GSA.codec.encode(avenue.account)==saved and writes==before)
     print('GSA_MTA_SENSOR_QUOTE_ACTUAL_RECEIPT_PASS')
 end
+do
+    local function career(person, lang, expected, only)
+        local from, old_writes = #chat,writes
+        local snapshot=person.account and GSA.codec.encode(person.account)
+        commands.gsacareer(person,'gsacareer',lang)
+        local lines={}
+        for i=from+1,#chat do
+            assert(chat[i].recipient==person and #chat[i].message<200)
+            lines[#lines+1]=chat[i].message
+        end
+        if only then assert(#lines==1) end
+        local all=table.concat(lines,'\n')
+        for _,word in ipairs(expected) do assert(all:find(word,1,true),word..': '..all) end
+        assert(writes==old_writes and (not snapshot or GSA.codec.encode(person.account)==snapshot))
+        return all
+    end
+    local start={account={}}
+    career(start,'en',{'Act 1: 0/4 delivered','0 Coords, 0 XP, 0 reputation','HIST-01 · Commerce Street facades · Available in story','HIST-04 · Avenue Traffic Signs · Locked','/gsastorystart hist-01'})
+    career(start,'pt',{'Ato 1: 0/4 entregues','Fachadas da Rua do Comércio · Disponível na história','Placas da Avenida · Bloqueada'})
+    assert(Story.start(start,'calm')=='started')
+    career(start,'pt',{'HIST-01 · Fachadas da Rua do Comércio · Em andamento','Retome: /gsastory hist-01'})
+    local two={account={[key]=avenue.account[key],[drainage_key]=avenue.account[drainage_key]}}
+    career(two,'en',{'Act 1: 2/4 delivered','HIST-03 · Accessible sidewalk · Available in story','buy the bicycle','398 Coords'})
+    two.account[shop_key]=avenue.account[shop_key]
+    career(two,'pt',{'Próxima: /gsastorystart hist-03'})
+    local three={account={[key]=avenue.account[key],[drainage_key]=avenue.account[drainage_key],
+        [hist03_key]=avenue.account[hist03_key],[shop_key]=avenue.account[shop_key]}}
+    career(three,'pt',{'Ato 1: 3/4 entregues','compre a motoneta','1193 Coords'})
+    local all=career(avenue,'en',{'Act 1: 4/4 delivered','505 XP, 16 reputation','HIST-05 is not playable','Survey car owned'})
+    assert(not all:find('/gsastorystart hist-05',1,true))
+    local not_yet={account={}}
+    for k,v in pairs(avenue.account) do if k~=car_key then not_yet.account[k]=v end end
+    career(not_yet,'pt',{'Ato 1: 4/4','Cotação do carro sedã: 4428 Coords'})
+    career(guest,'pt',{'Entre na sua conta'},true)
+    career({account={[key]='broken'}},'en',{'could not be verified'},true)
+    career({account={[key]=avenue.account[key],[drainage_key]=avenue.account[drainage_key],[shop_key]='broken'}},'en',{'could not be verified'},true)
+    career(start,'es',{'Usage / Uso'},true)
+    -- A paid desk already uses the original exclusive acceptance gate.
+    -- Intercept only the live gate verdict; no synthetic payment or unlock.
+    local fresh={account={}}
+    local old_active=GSA.drainage_commission.active_paid
+    GSA.drainage_commission.active_paid=function(account) assert(account==fresh.account);return true end
+    career(fresh,'en',{'Finish your active City Hall commission','/gsacitydrain status'})
+    GSA.drainage_commission.active_paid=function() return nil end
+    career(fresh,'en',{'could not be verified'},true)
+    GSA.drainage_commission.active_paid=old_active
+    local old_uni=GSA.university_commission.active_paid
+    GSA.university_commission.active_paid=function(account) assert(account==fresh.account);return true end
+    career(fresh,'pt',{'Conclua o trabalho ativo da Universidade','/gsauniversity offers'})
+    GSA.university_commission.active_paid=old_uni
+    local prior, replacement, read = {},{},getAccountData
+    local changing={account=prior}
+    getAccountData=function(account,field)
+        local value=read(account,field)
+        if account==prior then changing.account=replacement end
+        return value
+    end
+    local n,old_writes=#chat,writes
+    commands.gsacareer(changing,'gsacareer','en')
+    assert(#chat==n+1 and chat[#chat].recipient==changing
+        and chat[#chat].message:find('could not be verified',1,true) and writes==old_writes
+        and next(prior)==nil and next(replacement)==nil)
+    getAccountData=read
+    print('GSA_MTA_CAREER_DASHBOARD_PASS 16')
+end
 print('GSA_MTA_STORY_CAR_SHOP_PASS canonical car price, one paid receipt, authenticated deployment and cleanup')
 end)()
 

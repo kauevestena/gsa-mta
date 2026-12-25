@@ -4,6 +4,13 @@
 local B={}
 GSA.bus_observed_nav=B
 local N=GSA.navigation
+-- Shared science / original panoramic rig use X-forward, Y-left, Z-up.
+-- The generic MTA navigation filter defines heading using +Y-forward
+-- and right/forward/up body axes. Convert both vector inputs and the
+-- exported attitude: never rotate only the camera truth.
+local sqrt=math.sqrt(.5)
+local rig_to_native={0,0,sqrt,sqrt}
+local function to_native(v)return {-v[2],v[1],v[3]} end
 local function finite(n) return type(n)=='number' and n==n and math.abs(n)<math.huge end
 local function vec(a)
     return type(a)=='table' and #a==3 and finite(a[1]) and finite(a[2]) and finite(a[3])
@@ -49,8 +56,8 @@ function B.update(session,row)
     end
     if bearing~=nil and not finite(bearing) then return nil,'invalid_heading_sample' end
     local nav=clone(session.nav)
-    local ok,why=N.predict_imu(nav,{time_s=row.time_s,specific_force_body_mps2=row.accel_body_mps2,
-        angular_rate_body_rps=row.gyro_body_rps})
+    local ok,why=N.predict_imu(nav,{time_s=row.time_s,specific_force_body_mps2=to_native(row.accel_body_mps2),
+        angular_rate_body_rps=to_native(row.gyro_body_rps)})
     if not ok then return nil,why end
     if fix and fix.solution=='observed' then
         ok,why=N.update_gnss(nav,{time_s=row.time_s,position_enu_m=fix.position_enu_m,
@@ -69,7 +76,7 @@ function B.at_shutter(session,t)
     local nav=type(session)=='table' and session.nav or nil
     if not nav or not nav.initialized or not nav.heading_observed then return nil,'navigation_not_initialized' end
     if not finite(t) or math.abs(nav.time_s-t)>1e-6 then return nil,'navigation_epoch_mismatch' end
-    return {time_s=t,position_enu_m=clone(nav.position_enu_m),body_to_map_xyzw=clone(nav.body_to_enu_xyzw),
+    return {time_s=t,position_enu_m=clone(nav.position_enu_m),body_to_map_xyzw=GSA.science.compose_rotation(nav.body_to_enu_xyzw,rig_to_native),
         position_sigma_m=N.position_sigma_m(nav),last_gnss_age_s=N.gnss_age_s(nav)}
 end
 

@@ -216,6 +216,12 @@ do
     local assignment_state={id='field-session',contract='HIST-05',state_after_clock='Coletando',expired=false}
     local adapter=assert(GSA.bus_campaign_protection.bind(player,'field-session',function()return assignment_state end))
     assert(#adapter.inspect().batches==0)
+    local empty_calls=0
+    assert(adapter.office_recipe(field_store,false,function(r,e)
+        empty_calls=empty_calls+1
+        assert(not e and r.status=='upload_first' and #r.selected_sample_ids==0)
+    end))
+    assert(empty_calls==1)
     local authorized=true
     local registration=false
     local registrations=0
@@ -302,6 +308,52 @@ do
         and second.batches[1].id==durable.batches[1].id and second.batches[1].sha256==durable.batches[1].sha256)
     for i,id in ipairs(durable.protected_sample_ids) do assert(second.protected_sample_ids[i]==id) end
     local k;for name in pairs(account.data) do k=name end
+    local ledger_bytes=account.data[k]
+    local function office(prune,change,store)
+        local calls,value,why=0,nil,nil
+        adapter.office_recipe(store or field_store,prune,function(r,e)calls=calls+1;value,why=r,e end)
+        if change then change() end
+        harness.flush()
+        assert(calls==1)
+        return value,why
+    end
+    local full=assert(office(false))
+    assert(full.status=='ready_for_recipe' and #full.batch_ids==2 and #full.selected_sample_ids==22)
+    assert(J.encode(full.selected_sample_ids)==J.encode(second.protected_sample_ids))
+    local pruned=assert(office(true))
+    assert(#pruned.selected_sample_ids>0 and #pruned.selected_sample_ids<=22)
+    assert(account.data[k]==ledger_bytes)
+    assert(select(2,office(false,function()player.account=guest end))=='office_scope_changed')
+    player.account=account
+    assignment_state.revision=1
+    assert(select(2,office(false,function()assignment_state.revision=2 end))=='office_scope_changed')
+    assert(select(2,office(false,function()assignment_state.expired=true end))=='office_scope_changed')
+    assignment_state.expired=false
+    local other_store=assert(harness.bind('other_career'))
+    assert(select(2,office(false,nil,other_store))=='invalid_office_scope')
+    local mid='qa_field_offload/'..second.batches[2].id
+    local manifest=harness.manifests[mid]
+    harness.manifests[mid]=nil
+    assert(select(2,office(false))=='unverified_office_batch')
+    harness.manifests[mid]=manifest
+    local saved_payload=harness.payloads[mid].payload
+    harness.payloads[mid].payload=saved_payload..' '
+    assert(select(2,office(false))=='unverified_office_batch')
+    harness.payloads[mid].payload=saved_payload
+    local original_time=manifest.saved_at
+    manifest.saved_at=original_time+1
+    assert(select(2,office(false))=='unverified_office_batch')
+    manifest.saved_at=original_time
+    local swapped=J.decode(ledger_bytes,true)
+    swapped.batches[2].sample_ids[1]='other-sample'
+    swapped.protected_sample_ids[17]='other-sample'
+    account.data[k]=J.encode(swapped)
+    assert(select(2,office(false))=='unverified_office_batch')
+    account.data[k]=ledger_bytes
+    assert(select(2,office(false,function()account.data[k]=J.encode(swapped) end))=='office_scope_changed')
+    account.data[k]=ledger_bytes
+    assert(GSA.codec.encode(assert(office(false)))==GSA.codec.encode(full))
+    print('GSA_MTA_BUS_ACCOUNT_OFFICE_READ_PASS 13')
     account.data[k]=account.data[k]..' '
     assert(not adapter.inspect() and not adapter.register(reply.receipt))
     print('GSA_MTA_BUS_ACCOUNT_REGISTRATION_PASS 7')

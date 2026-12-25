@@ -37,8 +37,9 @@ function M.bind(player,assignment,current_assignment)
     local function active()
         if account(player)~=owner or getAccountName(owner)~=career then return false end
         local ok,a=pcall(current_assignment,player,owner)
-        return ok and type(a)=='table' and a.id==assignment and a.contract=='HIST-05'
-            and eligible[a.state_after_clock]==true and a.expired==false
+        if ok and type(a)=='table' and a.id==assignment and a.contract=='HIST-05'
+            and eligible[a.state_after_clock]==true and a.expired==false then return a end
+        return false
     end
     local function read()
         local bytes=getAccountData(owner,storage_key)
@@ -90,7 +91,67 @@ function M.bind(player,assignment,current_assignment)
         if not active() or getAccountData(owner,storage_key)~=raw then return nil end
         return result(r)
     end
-    return {register=register,inspect=function()
+    -- Office is read-only: every account-marked batch needs matching
+    -- durable payload, separate manifest, receipt time and ordered samples.
+    -- A changed account/assignment or ledger invalidates the entire request.
+    local function office_recipe(store,prune,done)
+        if type(done)~='function' then return false end
+        local finished=false
+        local function finish(value,why)
+            if finished then return end
+            finished=true;done(value,why)
+        end
+        if type(store)~='table' or type(store.career_scope)~='function' or store.career_scope()~=career
+            or type(store.read)~='function' or type(store.read_manifest)~='function' or type(prune)~='boolean' then
+            finish(nil,'invalid_office_scope');return false
+        end
+        local initial=active()
+        if not initial then finish(nil,'invalid_office_scope');return false end
+        local ledger,bytes=read()
+        if not ledger then finish(nil,'invalid_office_scope');return false end
+        local state,revision=initial.state_after_clock,initial.revision
+        local function unchanged()
+            local a=active()
+            return not finished and a and a.state_after_clock==state and a.revision==revision
+                and store.career_scope()==career and getAccountData(owner,storage_key)==bytes
+        end
+        local rows,machine={},{}
+        local function checksum(payload)return hash('sha256',payload) end
+        local function step(i)
+            if not unchanged() then return finish(nil,'office_scope_changed') end
+            local entry=ledger.batches[i]
+            if not entry then
+                local recipe,why=GSA.bus_photo_office_selection.from_prepared(rows,machine,prune,checksum)
+                if not unchanged() then return finish(nil,'office_scope_changed') end
+                return finish(recipe,why)
+            end
+            store.read(entry.id,function(ok,row)
+                if not unchanged() then return finish(nil,'office_scope_changed') end
+                if not ok or not row or row.id~=entry.id or row.contract~='HIST-05' or row.stage~='protected'
+                    or row.sha256~=entry.sha256 or row.saved_at_s~=entry.protected_at_s then
+                    return finish(nil,'unverified_office_batch')
+                end
+                store.read_manifest(entry.id,function(good,manifest)
+                    if not unchanged() then return finish(nil,'office_scope_changed') end
+                    if not good or not manifest or manifest.id~=entry.id or manifest.contract~='HIST-05'
+                        or manifest.sha256~=entry.sha256 or manifest.committed_at_s~=entry.protected_at_s then
+                        return finish(nil,'unverified_office_batch')
+                    end
+                    local recovered=GSA.bus_photo_recovery.reopen_prepared(row,manifest,checksum)
+                    if not recovered or recovered.stage~='Protected' or #recovered.photos~=#entry.sample_ids then
+                        return finish(nil,'unverified_office_batch')
+                    end
+                    for j,photo in ipairs(recovered.photos) do
+                        if photo.sample_id~=entry.sample_ids[j] then return finish(nil,'unverified_office_batch') end
+                    end
+                    rows[#rows+1]={row=row,manifest=manifest};machine[#machine+1]=entry.id
+                    step(i+1)
+                end)
+            end)
+        end
+        step(1);return true
+    end
+    return {register=register,office_recipe=office_recipe,inspect=function()
         if not active() then return nil end
         local value=read()
         if not active() then return nil end

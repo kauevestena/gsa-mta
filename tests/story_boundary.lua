@@ -3524,7 +3524,7 @@ end
 do
     -- Native API double, genuine paid car deployment/accepted assignment.
     -- Only an empty reconciled store is needed to establish the guard.
-    for _,m in ipairs({'bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_wagon_motion','bus_inertial_truth','bus_truth_resampler','navigation','bus_gnss_observation','bus_observed_nav','bus_mems_observation','bus_modeled_nav_replay'}) do dofile(resource..'/core/'..m..'.lua') end
+    for _,m in ipairs({'bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_wagon_motion','bus_inertial_truth','bus_truth_resampler','navigation','bus_gnss_observation','bus_observed_nav','bus_mems_observation','bus_modeled_nav_replay','panoramic_visibility','panoramic_quality','bus_reference_sweep'}) do dofile(resource..'/core/'..m..'.lua') end
     dofile(resource..'/server/bus_route_declaration.lua')
     dofile(resource..'/server/bus_field_host.lua')
     local Host=GSA.bus_assignment_host
@@ -3887,6 +3887,48 @@ do
     local mest=assert(lease.modeled_navigation_sample(nil,prepare))
     assert(#mest.modeled_navigation.observations==20 and #mest.modeled_navigation.estimates==1
         and mest.modeled_navigation.estimates[1].time_s==.4 and lease.sample().pending_count==0)
+    -- Exact 2 Hz reference from the committed navigation batch, not an
+    -- invented pose, arbitrary timestamp or pending/live camera capture.
+    local env={}
+    for _,face in ipairs({'front','right','back','left','up','down'}) do
+        env['camera-360-'..face]={sun_angle_rad=math.pi/2,base_clipping_fraction=.02,lens_obstruction_fraction=0}
+    end
+    local function clear()return false end
+    assert(not lease.modeled_reference_sweep(40,clear,env))
+    tick=tick+100
+    local m50=assert(lease.modeled_navigation_sample(nil,prepare))
+    assert(#m50.modeled_navigation.estimates==10 and m50.modeled_navigation.estimates[10].time_s==.5)
+    local estimated50=m50.modeled_navigation.estimates[10]
+    local exact=GSA.codec.encode(estimated50.position_enu_m)
+    estimated50.position_enu_m[1]=9999
+    estimated50.body_to_map_xyzw[1]=9999
+    local preview=assert(lease.modeled_reference_sweep(50,clear,env))
+    assert(preview.source=='committed_modeled_reference_not_shutter_or_receipt'
+        and preview.virtual_tick==50 and #preview.reference.faces==6
+        and preview.reference.estimated_body_pose.time_s==.5
+        and GSA.codec.encode(preview.reference.estimated_body_pose.position_enu_m)==exact
+        and preview.navigation_quality.last_gnss_age_s>0
+        and preview.reference.second_of_day==preview.calendar_bracket_s[2]%86400
+        and preview.reference.faces[1].technical_quality~=nil
+        and preview.reference.faces[1].capture_id==nil and preview.reference.faces[1].true_start==nil
+        and preview.reference.payout==nil and lease.sample().pending_count==0)
+    preview.reference.estimated_body_pose.position_enu_m[1]=0
+    assert(GSA.codec.encode(assert(lease.modeled_reference_sweep(50,clear,env)).reference.estimated_body_pose.position_enu_m)==exact)
+    assert(not lease.modeled_reference_sweep(49,clear,env) and not lease.modeled_reference_sweep(51,clear,env))
+    assert(not lease.modeled_reference_sweep(50,clear,nil))
+    local _,adapter_error=lease.modeled_reference_sweep(50,function()
+        local _,busy=lease.modeled_navigation_sample(nil,prepare);assert(busy=='modeled_provider_busy')
+        error('visibility unavailable')
+    end,env)
+    assert(adapter_error=='prepared_visibility_adapter_failed')
+    local blocked=assert(lease.modeled_reference_sweep(50,function()return true end,env))
+    for _,face in ipairs(blocked.reference.faces) do assert(#face.features==0 and not face.technical_quality.passed) end
+    tick=tick+10
+    local _,failed_draw=lease.modeled_navigation_sample(nil,function()error('unavailable')end)
+    assert(failed_draw=='prepared_draw_provider_failed' and not lease.modeled_reference_sweep(50,clear,env))
+    assert(lease.modeled_navigation_sample(nil,prepare))
+    assert(not lease.modeled_reference_sweep(50,clear,env) and lease.sample().pending_count==0)
+    print('GSA_MTA_BUS_COURSE_MODELED_REFERENCE_PASS 11')
     tick=tick+251
     local _,gap=lease.modeled_navigation_sample(nil,prepare);assert(gap=='physical_gap_exceeds_original_bound')
     tick=tick+10
@@ -3900,7 +3942,19 @@ do
         source=car;events.onElementDimensionChange();source=nil
         return input
     end)
-    assert(not revoked_model and not lease.sample() and Course.unconfigure(course))
+    assert(not revoked_model and not lease.sample())
+    opened()
+    assert(lease.modeled_navigation_sample(initial,prepare))
+    tick=tick+250;assert(lease.modeled_navigation_sample(nil,prepare))
+    tick=tick+250;assert(lease.modeled_navigation_sample(nil,prepare))
+    assert(lease.modeled_reference_sweep(50,clear,env))
+    -- The independent assignment calendar crosses the real six-hour
+    -- survey-window bound while the old virtual reference still exists.
+    tick=tick+6*60*getMinuteDuration()
+    local _,closed_reference=lease.modeled_reference_sweep(50,clear,env)
+    assert(closed_reference=='reference_calendar_not_open' and not lease.sample().lane_open)
+    assert(lease.close() and Course.unconfigure(course))
+    print('GSA_MTA_BUS_COURSE_MODELED_REFERENCE_CALENDAR_PASS')
     print('GSA_MTA_BUS_COURSE_MODELED_NAVIGATION_PASS 15')
     print('GSA_MTA_BUS_COURSE_INERTIAL_INTERVAL_PASS 10')
     getElementMatrix,getElementVelocity=old_matrix,old_velocity

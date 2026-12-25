@@ -191,7 +191,7 @@ function M.open(player,assignment,store,done,route)
         -- detached epoch schedule, never the mutable ideal truth or buffer.
         -- Once a physical interval is consumed, keep at most that one batch
         -- for retry; do not silently skip it or re-read the native clock.
-        local modeled_stream,modeled_pending,modeled_busy
+        local modeled_stream,modeled_pending,modeled_busy,modeled_reference,last_modeled_calendar
         local function modeled_navigation_sample(initial,provider)
             if modeled_busy then return nil,'modeled_provider_busy' end
             if not same() then return nil,'field_host_changed' end
@@ -209,7 +209,9 @@ function M.open(player,assignment,store,done,route)
                 local current,why=read_virtual_truth('modeled')
                 if not current then return nil,why end
                 modeled_stream=stream
-                modeled_pending={epochs=current.virtual_truth_epochs,clock=current.physical_clock}
+                modeled_pending={epochs=current.virtual_truth_epochs,clock=current.physical_clock,
+                    calendar_start=last_modeled_calendar,calendar_end=current.calendar_s}
+                last_modeled_calendar=current.calendar_s
             else
                 local live,why=sample()
                 if not live then return nil,why end
@@ -233,12 +235,65 @@ function M.open(player,assignment,store,done,route)
             end
             local result,why=modeled_stream.advance(batch.epochs,draws)
             if not result then return nil,why end
+            -- A 2 Hz panorama is at every 50th 100 Hz virtual tick.
+            -- Keep at most the exact eligible pose pair in this committed
+            -- batch. The returned navigation result must not alias it.
+            modeled_reference=nil
+            for _,row in ipairs(batch.epochs) do
+                if row.tick%50==0 then
+                    for _,estimate in ipairs(result.estimates) do
+                        if estimate.time_s==row.time_s then
+                            local function copy(v)local out={};for i,x in ipairs(v) do out[i]=x end;return out end
+                            modeled_reference={tick=row.tick,physical={time_s=row.time_s,
+                                position_enu_m=copy(row.position_enu_m),velocity_enu_mps=copy(row.velocity_enu_mps),
+                                body_to_map_xyzw=copy(row.body_to_map_xyzw)},
+                                estimate={time_s=estimate.time_s,position_enu_m=copy(estimate.position_enu_m),
+                                    body_to_map_xyzw=copy(estimate.body_to_map_xyzw),
+                                    position_sigma_m=estimate.position_sigma_m,last_gnss_age_s=estimate.last_gnss_age_s},
+                                calendar_start=batch.calendar_start,calendar_end=batch.calendar_end}
+                        end
+                    end
+                end
+            end
             modeled_pending=nil
             return {source='prepared_modeled_field_navigation_not_native_sensor',
                 modeled_navigation=result,batch_physical_clock=batch.clock,retried_batch=retry}
         end
+        -- Read-only original-map preview, never a shutter admission.
+        -- A batch spanning calendar closure/opening is ambiguous: do not
+        -- interpolate a historical calendar stamp or borrow the live clock.
+        local function modeled_reference_sweep(tick,occluded,environment)
+            if modeled_busy then return nil,'modeled_provider_busy' end
+            if not same() then return nil,'field_host_changed' end
+            if timed_mode~='modeled' then return nil,'modeled_clock_mode_required' end
+            if virtual_failure then return nil,virtual_failure end
+            if modeled_pending or not modeled_reference or modeled_reference.tick~=tick then
+                return nil,'missing_committed_reference_epoch'
+            end
+            local ref=modeled_reference
+            if type(occluded)~='function' or type(environment)~='table' then return nil,'prepared_reference_inputs_required' end
+            local live,why=sample()
+            if not live then return nil,why end
+            local start,finish=ref.calendar_start,ref.calendar_end
+            if not start or math.floor(start/86400)~=math.floor(finish/86400)
+                or not GSA.bus_lane.is_open(start%86400) or not GSA.bus_lane.is_open(finish%86400)
+                or not live.lane_open then return nil,'reference_calendar_not_open' end
+            modeled_busy=true
+            local ok,projection,error=pcall(GSA.bus_reference_sweep.observe_at_calendar,'car',
+                ref.physical,ref.estimate,finish%86400,occluded,environment)
+            modeled_busy=false
+            live,why=sample()
+            if not live then return nil,why end
+            if not live.lane_open then return nil,'reference_calendar_not_open' end
+            if not ok then return nil,'prepared_visibility_adapter_failed' end
+            if not projection then return nil,error end
+            return {source='committed_modeled_reference_not_shutter_or_receipt',virtual_tick=tick,
+                calendar_bracket_s={start,finish},reference=projection,
+                navigation_quality={position_sigma_m=ref.estimate.position_sigma_m,last_gnss_age_s=ref.estimate.last_gnss_age_s}}
+        end
         finish({sample=sample,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,
-            virtual_truth_sample=virtual_truth_sample,modeled_navigation_sample=modeled_navigation_sample,close=close})
+            virtual_truth_sample=virtual_truth_sample,modeled_navigation_sample=modeled_navigation_sample,
+            modeled_reference_sweep=modeled_reference_sweep,close=close})
     end)
     if not started and not finished then finish(nil,'invalid_recovery_scope') end
     return started==true

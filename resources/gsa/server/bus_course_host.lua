@@ -99,6 +99,9 @@ function M.open(player,handle,store,done)
             if not current then return nil,why end
             current.mount_requested=true
             return current
+        end,modeled_reference_sweep=function(tick,occluded,environment)
+            if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
+            return lease.modeled_reference_sweep(tick,occluded,environment)
         end,close=function()return release(p,s)end})
     end,p.route)
     if not started and not finished then finished=true;release(p,s);done(nil,'field_host_failed') end

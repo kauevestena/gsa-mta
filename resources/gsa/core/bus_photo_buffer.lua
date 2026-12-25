@@ -39,24 +39,42 @@ function B.new()
         for i,record in ipairs(pending) do out[i]=record.sample_id end
         return out
     end
-    return {
-        count=function() return #pending end,
-        pending_snapshot=snapshot,
-        append=function(_,record,free_vehicle_units)
-            if active then return nil,'offloading' end
-            if unresolved then return nil,'resolve_prior_offload' end
-            if not stamp(free_vehicle_units) or free_vehicle_units%1~=0 then return nil,'invalid_capacity' end
-            if free_vehicle_units<1 then return nil,'capacity' end
+    local function append_group(records,free_vehicle_units)
+        if active then return nil,'offloading' end
+        if unresolved then return nil,'resolve_prior_offload' end
+        if not stamp(free_vehicle_units) or free_vehicle_units%1~=0 then return nil,'invalid_capacity' end
+        if type(records)~='table' or #records<1 or #records>6 then return nil,'invalid_photo_group' end
+        for k in pairs(records) do if type(k)~='number' or k%1~=0 or k<1 or k>#records then return nil,'invalid_photo_group' end end
+        if free_vehicle_units<#records then return nil,'capacity' end
+        local next_records,group_seen={},{}
+        for i=1,#records do
+            local record=records[i]
             if type(record)~='table' or not id(record.sample_id) or not id(record.sensor_id)
                 or not stamp(record.timestamp_s) or type(record.quality_pass)~='boolean' then
                 return nil,'invalid_photo'
             end
-            if seen[record.sample_id] then return nil,'duplicate_photo' end
+            if seen[record.sample_id] or group_seen[record.sample_id] then return nil,'duplicate_photo' end
             local raw=clone(record)
             if not raw then return nil,'invalid_photo_payload' end
+            next_records[i]=raw
+            group_seen[record.sample_id]=true
+        end
+        -- No callback/yield, input mutation or partial group admission.
+        for _,raw in ipairs(next_records) do
             pending[#pending+1]=raw
-            seen[record.sample_id]=true
-            return 1
+            seen[raw.sample_id]=true
+        end
+        return #next_records
+    end
+    return {
+        count=function() return #pending end,
+        pending_snapshot=snapshot,
+        append=function(_,record,free_vehicle_units)
+            if record==nil then record=false end
+            return append_group({record},free_vehicle_units)
+        end,
+        append_group=function(_,records,free_vehicle_units)
+            return append_group(records,free_vehicle_units)
         end,
         lease_pending=function(_,batch_id)
             if not id(batch_id) then return nil,'invalid_transfer' end

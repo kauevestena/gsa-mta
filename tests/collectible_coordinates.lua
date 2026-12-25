@@ -59,3 +59,49 @@ for _,bad in ipairs({{-1,0},{0,-1},{0,5},{1.5,0},{1,0.5},{715827882,0},{math.hug
     assert(not C.egg(bad[1],bad[2]))
 end
 print('GSA_MTA_ORIGINAL_COLLECTIBLE_COORDINATES_PASS 8 6 7 40')
+
+-- Exercise the private read-only command independently from account and game APIs.
+local commands,messages={},{}
+local owner={}
+function addCommandHandler(name,handler) commands[name]=handler end
+function isElement(p) return p==owner end
+function getElementType(p) assert(p==owner);return 'player' end
+function outputChatBox(line,p) assert(p==owner and #line<200); messages[#messages+1]=line end
+local function forbidden() error('Coordinate reference must not access live state') end
+getPlayerAccount,getAccountData,setAccountData,getElementPosition,createBlip,createObject=forbidden,forbidden,forbidden,forbidden,forbidden,forbidden
+dofile(root..'/server/collectible_coordinate_reference.lua')
+local cmd=assert(commands.gsacollectiblecoords)
+local function invoke(...)
+    messages={};cmd(owner,'gsacollectiblecoords',...);return messages
+end
+local function label(p,lang)
+    local value=string.format('E %+.1f / N %+.1f / U %+.1f m',p[1],p[2],p[3])
+    return lang=='pt' and value:gsub('%.',',') or value
+end
+for _,lang in ipairs({'en','pt'}) do
+    local rows=invoke('landmarks',lang)
+    assert(#rows==10 and rows[1]:find('SAO_DATUM_LOCAL_V1',1,true) and rows[1]:find('500000, 7400000, 100',1,true))
+    for i,entry in ipairs(data.landmarks) do
+        assert(rows[i+1]:find(label(entry.offset_enu_m,lang),1,true))
+        local flag=entry.available_in_original_mvp and (lang=='pt' and 'Ativo no MVP original' or 'Original MVP active')
+            or (lang=='pt' and 'Indisponível no MVP original' or 'Unavailable in original MVP')
+        assert(rows[i+1]:find(flag,1,true))
+    end
+    rows=invoke('cards',lang)
+    assert(#rows==8)
+    for i,entry in ipairs(data.projection_cards) do
+        assert(rows[i+1]:find(label(entry.offset_enu_m,lang),1,true) and rows[i+1]:find('0 Coords',1,true))
+    end
+    for _,day in ipairs(eggs.rotation_witnesses) do
+        rows=invoke('eggs',lang,tostring(day.day_index))
+        assert(#rows==8)
+        for i,slot in ipairs(day.slots) do
+            assert(rows[i+2]:find(slot.id,1,true) and rows[i+2]:find(label(eggs.candidates[slot.candidate_index+1].offset_enu_m,lang),1,true))
+        end
+    end
+end
+for _,bad in ipairs({{'landmarks','es'},{'cards','en','1'},{'eggs','pt','-1'},{'eggs','en','1.5'},{'eggs','en','715827882'},{'eggs','en'},{'eggs','en','7','extra'},{'unknown'}}) do
+    local unpack_args=unpack or table.unpack;local rows=invoke(unpack_args(bad));assert(#rows==1 and rows[1]:find('Use /gsacollectiblecoords',1,true))
+end
+messages={};cmd({},'gsacollectiblecoords','landmarks','en');assert(#messages==0)
+print('GSA_MTA_COLLECTIBLE_COORDINATE_COMMAND_PASS 8 6 40 2')

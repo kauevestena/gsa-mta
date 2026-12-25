@@ -1,0 +1,9 @@
+{
+  "course-layout.json": "0f20bd5451b68b2299fa0856a0f73631c60172b08ec65fcdcbcbcc36b43ea45f",
+  "gsa_bus_port.col": "bac34c87721f0ee6b7867dbfeecfb881b28cfd4d1b63e0596d7fb9c9e77d114e",
+  "gsa_bus_port.dff": "c558a7e3cea1812240d881fc6a4392e81d7758cd1e7485b5b1e5332ed454c610",
+  "gsa_bus_stop.col": "7a868a52e9e2f550424d5957b4741d060f5366f0ecb45ca1215876204b3a0f48",
+  "gsa_bus_stop.dff": "eb0864254be41d091308075ebbd0e788ecc85fabc0597baa643253221e73703c",
+  "gsa_bus_waterfront.col": "d70d67f9cd6475d5b75a9f83b4efe5c0e248fc23ecafa5719f1f18993b69b71b",
+  "gsa_bus_waterfront.dff": "a9e513eadc853d640b27b5a9fef5779cf25a55871cfca4b72bf4b8cba45470ee"
+}

@@ -156,6 +156,18 @@ do
         and rows[1].navigation_source_time_s==.5 and rows[1].timestamp_s==122400
         and rows[1].camera_packet.estimated_pose.position_enu_m[1]~=physical.position_enu_m[1])
     assert(not admission:admit(session,'car',physical,122400,30,resources,queues,function()return false end,environment))
+    local committed=GSA.bus_field_admission.new()
+    local estimate=assert(Clock.at_shutter(session,physical.time_s))
+    local wrong=J.decode(J.encode(estimate));wrong.time_s=physical.time_s+0.01
+    assert(select(2,committed:admit_committed(wrong,'car',physical,122400,30,resources,queues,function()return false end,environment))=='invalid_committed_reference_epoch')
+    assert(select(2,committed:admit_committed({time_s=physical.time_s},'car',physical,122400,30,resources,queues,function()return false end,environment))=='invalid_committed_reference_epoch')
+    assert(committed.buffer.count()==0)
+    assert(select(2,committed:admit_committed(nil,'car',physical,122400,30,resources,queues,function()return false end,environment))=='wait_navigation')
+    local exact=assert(committed:admit_committed(estimate,'car',physical,122400,30,resources,queues,function()return false end,environment))
+    assert(J.encode(exact)==J.encode(r) and J.encode(committed.buffer.pending_snapshot())==J.encode(rows))
+    assert(not committed:admit_committed(estimate,'car',physical,122400,30,resources,queues,function()return false end,environment)
+        and committed.buffer.count()==4)
+    print('GSA_MTA_BUS_COMMITTED_ADMISSION_EXACT_PASS 5')
     for tick=51,100 do assert(Clock.step(session,tick,{accel_body_mps2={0,0,N.gravity_mps2},gyro_body_rps={0,0,0}},nil)) end
     local later=J.decode(J.encode(physical));later.time_s=1
     local full={gimbalina_fled=false,remaining_autonomy_s=10,used_storage_units=1598}

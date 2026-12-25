@@ -2929,6 +2929,41 @@ commands.gsasignsredact(avenue)
 commands.gsasignsdeliver(avenue)
 assert(chat[#chat].message:find('At least 85% of images must be usable', 1, true)
     and Shop.inspect(avenue).balance == 159)
+do
+    local person={account=GSA.codec.decode(GSA.codec.encode(avenue.account)),dimension=0,interior=0}
+    local raw,campaign,n=person.account[signs_key],person.account[hist04_key],writes
+    local field=GSA.codec.decode(raw)
+    local C=GSA.signs_story_custody
+    local digest=function(bytes)return hash('sha256',bytes):lower() end
+    local all=assert(C.review(field,field.protection,digest))
+    local pruned=assert(C.review(field,field.protection,digest,true))
+    assert(all.report.images==39 and all.report.usable_images==33 and all.report.valid_image_fraction<0.85
+        and pruned.report.images==33 and pruned.report.valid_image_fraction==1 and pruned.pruned_count==6
+        and all.report.control_count==2 and pruned.report.control_count==all.report.control_count
+        and all.report.feature_count==12 and pruned.report.feature_count==all.report.feature_count
+        and pruned.report.relative_rmse_m==all.report.relative_rmse_m)
+    commands.gsasignsreview(person,'gsasignsreview','all')
+    assert(chat[#chat].message:find('33/39 usable sign images, 0 pruned, 2 controls',1,true))
+    commands.gsasignsreview(person,'gsasignsreview','prune-rejected')
+    assert(chat[#chat].message:find('33/33 usable sign images, 6 pruned, 2 controls',1,true))
+    assert(person.account[signs_key]==raw and person.account[hist04_key]==campaign and writes==n)
+    commands.gsasignsdeliver(person,'gsasignsdeliver','pt','prune-rejected','extra')
+    assert(chat[#chat].message:find('At least 85%',1,true) and person.account[hist04_key]==campaign)
+    commands.gsasignsdeliver(person,'gsasignsdeliver','pt','prune-rejected')
+    assert(chat[#chat-1].message:find('Act 1 complete',1,true) and person.account[signs_key]==raw)
+    local paid=person.account[hist04_key]
+    local reward=P.view(P.restore(paid))
+    assert(reward.story_coords==900 and reward.story_xp==180 and reward.story_reputation==10)
+    commands.gsasignsdeliver(person,'gsasignsdeliver','prune-rejected')
+    assert(person.account[hist04_key]==paid and person.account[signs_key]==raw)
+    local rejected=A.new({0,0,0},0,0)
+    assert(not assert(A.capture(rejected,{16.5,0,0},{0,0,0})).ray)
+    rejected.protection=assert(C.seal(rejected,digest))
+    local failed=assert(C.review(rejected,rejected.protection,digest,true))
+    assert(failed.report.images==1 and failed.report.usable_images==0 and failed.pruned_count==0 and failed.report.valid_image_fraction==0)
+    print('GSA_MTA_HIST04_EXPLICIT_PRUNE_PASS 33 39')
+end
+
 sign_view(1, -3)
 viewed = A.inspect(A.restore(GSA.codec.decode(avenue.account[signs_key])))
 assert(viewed.usable_images == 34 and viewed.images == 40 and viewed.valid_image_fraction == 0.85)

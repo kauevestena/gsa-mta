@@ -1382,6 +1382,10 @@ commands.gsastoryframing(surveyor)
 assert(chat[#chat].recipient==surveyor and chat[#chat].message:find('4/80 distinct 2 m cells (16/320 m²)',1,true)
     and chat[#chat].message:find('Includes pending and protected field exposures; not Office coverage',1,true))
 assert(#chat[#chat].message<=256 and surveyor.account[survey_key]==saved_framing and writes==framing_writes)
+commands.gsastoryframing(surveyor,'gsastoryframing','protected')
+assert(chat[#chat].recipient==surveyor and chat[#chat].message:find('field 4/80; verified protected 0/80 cells; 4 pending-only cells. Photos: 0 protected, 3 pending',1,true))
+assert(surveyor.account[survey_key]==saved_framing and writes==framing_writes)
+
 commands.gsastoryframing(surveyor,'gsastoryframing','next')
 assert(chat[#chat].message:find('facade_02 missing west-to-east columns 1, 2, 3, 4',1,true))
 assert(chat[#chat].message:find('Not Office evidence',1,true))
@@ -1433,6 +1437,31 @@ facadeOffload(surveyor)
 assert(chat[#chat].message:find('Protected 3 photos',1,true))
 verify_idempotent_offload_snapshot(surveyor,survey_key,facadeOffload)
 local sealed=GSA.codec.decode(surveyor.account[survey_key]).protection
+do
+local stable=GSA.codec.encode(surveyor.account)
+local person={account=GSA.codec.decode(stable),x=40,y=40,z=5,dimension=0,interior=0}
+local initial=person.account[survey_key]
+local before_writes=writes
+commands.gsastoryframing(person,'gsastoryframing','protected')
+assert(chat[#chat].recipient==person and chat[#chat].message:find('field 4/80; verified protected 4/80 cells; 0 pending-only cells. Photos: 3 protected, 0 pending',1,true))
+assert(person.account[survey_key]==initial and writes==before_writes)
+commands.gsastorycapture(person)
+local pending=person.account[survey_key]
+before_writes=writes
+commands.gsastoryframing(person,'gsastoryframing','protected')
+assert(chat[#chat].recipient==person and chat[#chat].message:find('field 8/80; verified protected 4/80 cells; 4 pending-only cells. Photos: 3 protected, 1 pending',1,true),chat[#chat].message)
+assert(#chat[#chat].message<=256 and person.account[survey_key]==pending and writes==before_writes)
+local corrupted=GSA.codec.decode(pending)
+corrupted.protection.digest=string.rep('0',64)
+person.account[survey_key]=GSA.codec.encode(corrupted)
+local invalid=person.account[survey_key]
+commands.gsastoryframing(person,'gsastoryframing','protected')
+assert(chat[#chat].recipient==person and chat[#chat].message:find('No protected framing result',1,true))
+assert(not chat[#chat].message:find('verified protected',1,true) and person.account[survey_key]==invalid and writes==before_writes)
+assert(GSA.codec.encode(surveyor.account)==stable)
+print('GSA_MTA_HIST01_FACADE_FRAMING_CUSTODY_PASS 4')
+end
+
 local offload_saved=surveyor.account[survey_key]
 facadeOffload(surveyor)
 assert(chat[#chat].message:find('already protected',1,true) and surveyor.account[survey_key]==offload_saved)

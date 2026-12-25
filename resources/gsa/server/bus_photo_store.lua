@@ -66,6 +66,7 @@ end
 local function bind(db,career)
     if not key(career) then return nil end
     local api={}
+    function api.career_scope() return career end
     function api.read(id,done)
         if not key(id) then return done(false) end
         query(db,function(ok,rows)

@@ -69,6 +69,7 @@ function B.new()
     return {
         count=function() return #pending end,
         pending_snapshot=snapshot,
+        pending_ids=ids,
         append=function(_,record,free_vehicle_units)
             if record==nil then record=false end
             return append_group({record},free_vehicle_units)

@@ -1460,6 +1460,31 @@ assert(chat[#chat].recipient==person and chat[#chat].message:find('No protected 
 assert(not chat[#chat].message:find('verified protected',1,true) and person.account[survey_key]==invalid and writes==before_writes)
 assert(GSA.codec.encode(surveyor.account)==stable)
 print('GSA_MTA_HIST01_FACADE_FRAMING_CUSTODY_PASS 4')
+local function readiness_case(targets,edge,invalid,expected)
+    local model=GSA.story_survey.new({0,0,0},0,0)
+    for i=0,targets-1 do
+        local offset=type(edge)=='table' and (i<edge.centered and 0 or 4.9) or edge
+        assert(GSA.story_survey.capture(model,{10*i+offset,offset,0},{0,0,0}))
+    end
+    for i=1,invalid do assert(GSA.story_survey.capture(model,{0,0,0},{50,0,0})) end
+    local display={account=GSA.codec.decode(stable)}
+    if targets>0 then model.protection=assert(GSA.story_photo_custody.seal(model,function(bytes) return hash('sha256',bytes) end)) end
+    display.account[survey_key]=GSA.codec.encode(model)
+    local raw,n=display.account[survey_key],writes
+    commands.gsastoryframing(display,'gsastoryframing','readiness')
+    assert(chat[#chat].recipient==display and chat[#chat].message:find(expected,1,true),chat[#chat].message)
+    assert(display.account[survey_key]==raw and writes==n)
+    assert(#chat[#chat].message<=256)
+end
+readiness_case(0,0,0,'Offload first. Framing practice not evaluated.')
+readiness_case(19,0,0,'area 76/80 (90%: met); targets 19/20 (gap); usable photos 19/19 (80%: met)')
+readiness_case(20,4.9,0,'area 60/80 (90%: gap); targets 20/20 (met); usable photos 20/20 (80%: met)')
+readiness_case(20,0,5,'area 80/80 (90%: met); targets 20/20 (met); usable photos 20/25 (80%: met)')
+readiness_case(20,0,6,'area 80/80 (90%: met); targets 20/20 (met); usable photos 20/26 (80%: gap)')
+readiness_case(20,{centered=12},0,'area 72/80 (90%: met); targets 20/20 (met); usable photos 20/20 (80%: met)')
+readiness_case(20,{centered=11},0,'area 71/80 (90%: gap); targets 20/20 (met); usable photos 20/20 (80%: met)')
+print('GSA_MTA_HIST01_FACADE_FRAMING_READINESS_PASS 7')
+
 end
 
 local offload_saved=surveyor.account[survey_key]

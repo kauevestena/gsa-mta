@@ -1,0 +1,1102 @@
+{
+  "suite": "hist-01-selected-privacy/0.1.0",
+  "source_revision": "1f7aa32c804eb4b7e59c6071059f27b480e4560a",
+  "scope": "prepared_selected_record_metadata_only_not_native_raster_custody_or_delivery",
+  "source_format": {
+    "schema_version": 1,
+    "delivery_format": "gsa_bundle_v1",
+    "full_texture_persisted": false,
+    "corrupt_sample_errors": []
+  },
+  "protected": [
+    {
+      "id": "p01",
+      "valid": true,
+      "facades": [
+        "facade_01"
+      ],
+      "cells": [
+        "coverage/facade_01/0/0",
+        "coverage/facade_01/1/0",
+        "coverage/facade_01/2/0",
+        "coverage/facade_01/3/0"
+      ],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p02",
+      "valid": true,
+      "facades": [
+        "facade_02"
+      ],
+      "cells": [
+        "coverage/facade_02/0/0",
+        "coverage/facade_02/1/0",
+        "coverage/facade_02/2/0",
+        "coverage/facade_02/3/0"
+      ],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p03",
+      "valid": true,
+      "facades": [
+        "facade_03"
+      ],
+      "cells": [
+        "coverage/facade_03/0/0",
+        "coverage/facade_03/1/0",
+        "coverage/facade_03/2/0",
+        "coverage/facade_03/3/0"
+      ],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p04",
+      "valid": true,
+      "facades": [
+        "facade_04"
+      ],
+      "cells": [
+        "coverage/facade_04/0/0",
+        "coverage/facade_04/1/0",
+        "coverage/facade_04/2/0",
+        "coverage/facade_04/3/0"
+      ],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p05",
+      "valid": true,
+      "facades": [
+        "facade_05"
+      ],
+      "cells": [
+        "coverage/facade_05/0/0",
+        "coverage/facade_05/1/0",
+        "coverage/facade_05/2/0",
+        "coverage/facade_05/3/0"
+      ],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p06",
+      "valid": true,
+      "facades": [
+        "facade_06"
+      ],
+      "cells": [
+        "coverage/facade_06/0/0",
+        "coverage/facade_06/1/0",
+        "coverage/facade_06/2/0",
+        "coverage/facade_06/3/0"
+      ],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p07",
+      "valid": true,
+      "facades": [
+        "facade_07"
+      ],
+      "cells": [
+        "coverage/facade_07/0/0",
+        "coverage/facade_07/1/0",
+        "coverage/facade_07/2/0",
+        "coverage/facade_07/3/0"
+      ],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p08",
+      "valid": true,
+      "facades": [
+        "facade_08"
+      ],
+      "cells": [
+        "coverage/facade_08/0/0",
+        "coverage/facade_08/1/0",
+        "coverage/facade_08/2/0",
+        "coverage/facade_08/3/0"
+      ],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p09",
+      "valid": true,
+      "facades": [
+        "facade_09"
+      ],
+      "cells": [
+        "coverage/facade_09/0/0",
+        "coverage/facade_09/1/0",
+        "coverage/facade_09/2/0",
+        "coverage/facade_09/3/0"
+      ],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p10",
+      "valid": true,
+      "facades": [
+        "facade_10"
+      ],
+      "cells": [
+        "coverage/facade_10/0/0",
+        "coverage/facade_10/1/0",
+        "coverage/facade_10/2/0",
+        "coverage/facade_10/3/0"
+      ],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p11",
+      "valid": true,
+      "facades": [
+        "facade_11"
+      ],
+      "cells": [
+        "coverage/facade_11/0/0",
+        "coverage/facade_11/1/0",
+        "coverage/facade_11/2/0",
+        "coverage/facade_11/3/0"
+      ],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p12",
+      "valid": true,
+      "facades": [
+        "facade_12"
+      ],
+      "cells": [
+        "coverage/facade_12/0/0",
+        "coverage/facade_12/1/0",
+        "coverage/facade_12/2/0",
+        "coverage/facade_12/3/0"
+      ],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p13",
+      "valid": true,
+      "facades": [
+        "facade_13"
+      ],
+      "cells": [
+        "coverage/facade_13/0/0",
+        "coverage/facade_13/1/0",
+        "coverage/facade_13/2/0",
+        "coverage/facade_13/3/0"
+      ],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p14",
+      "valid": true,
+      "facades": [
+        "facade_14"
+      ],
+      "cells": [
+        "coverage/facade_14/0/0",
+        "coverage/facade_14/1/0",
+        "coverage/facade_14/2/0",
+        "coverage/facade_14/3/0"
+      ],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p15",
+      "valid": true,
+      "facades": [
+        "facade_15"
+      ],
+      "cells": [
+        "coverage/facade_15/0/0",
+        "coverage/facade_15/1/0",
+        "coverage/facade_15/2/0",
+        "coverage/facade_15/3/0"
+      ],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p16",
+      "valid": true,
+      "facades": [
+        "facade_16"
+      ],
+      "cells": [
+        "coverage/facade_16/0/0",
+        "coverage/facade_16/1/0",
+        "coverage/facade_16/2/0",
+        "coverage/facade_16/3/0"
+      ],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p17",
+      "valid": true,
+      "facades": [
+        "facade_17"
+      ],
+      "cells": [
+        "coverage/facade_17/0/0",
+        "coverage/facade_17/1/0",
+        "coverage/facade_17/2/0",
+        "coverage/facade_17/3/0"
+      ],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p18",
+      "valid": true,
+      "facades": [
+        "facade_18"
+      ],
+      "cells": [
+        "coverage/facade_18/0/0",
+        "coverage/facade_18/1/0",
+        "coverage/facade_18/2/0",
+        "coverage/facade_18/3/0"
+      ],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p19",
+      "valid": true,
+      "facades": [
+        "facade_19"
+      ],
+      "cells": [
+        "coverage/facade_19/0/0",
+        "coverage/facade_19/1/0",
+        "coverage/facade_19/2/0",
+        "coverage/facade_19/3/0"
+      ],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p20",
+      "valid": true,
+      "facades": [
+        "facade_20"
+      ],
+      "cells": [
+        "coverage/facade_20/0/0",
+        "coverage/facade_20/1/0",
+        "coverage/facade_20/2/0",
+        "coverage/facade_20/3/0"
+      ],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p21",
+      "valid": false,
+      "facades": [],
+      "cells": [],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p22",
+      "valid": false,
+      "facades": [],
+      "cells": [],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p23",
+      "valid": false,
+      "facades": [],
+      "cells": [],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p24",
+      "valid": false,
+      "facades": [],
+      "cells": [],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p25",
+      "valid": false,
+      "facades": [],
+      "cells": [],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    },
+    {
+      "id": "p26",
+      "valid": false,
+      "facades": [],
+      "cells": [],
+      "privacy_required_targets": [
+        "fictional_patch"
+      ],
+      "masks": [
+        {
+          "target": "fictional_patch",
+          "applied": true
+        }
+      ],
+      "full_texture_persisted": false,
+      "thumbnail_full_texture_persisted": false
+    }
+  ],
+  "cases": [
+    {
+      "id": "rejected-unmasked",
+      "overrides": {
+        "p26": {
+          "masks": []
+        }
+      },
+      "expected": {
+        "keep-all": {
+          "selected_photo_ids": [
+            "p01",
+            "p02",
+            "p03",
+            "p04",
+            "p05",
+            "p06",
+            "p07",
+            "p08",
+            "p09",
+            "p10",
+            "p11",
+            "p12",
+            "p13",
+            "p14",
+            "p15",
+            "p16",
+            "p17",
+            "p18",
+            "p19",
+            "p20",
+            "p21",
+            "p22",
+            "p23",
+            "p24",
+            "p25",
+            "p26"
+          ],
+          "valid_photo_count": 20,
+          "reviewed_photo_count": 26,
+          "coverage_cells": 80,
+          "required_facade_count": 20,
+          "area_passed": true,
+          "all_facades_passed": true,
+          "valid_fraction_passed": false,
+          "privacy_redacted": false,
+          "format_valid": true
+        },
+        "prune-rejected": {
+          "selected_photo_ids": [
+            "p01",
+            "p02",
+            "p03",
+            "p04",
+            "p05",
+            "p06",
+            "p07",
+            "p08",
+            "p09",
+            "p10",
+            "p11",
+            "p12",
+            "p13",
+            "p14",
+            "p15",
+            "p16",
+            "p17",
+            "p18",
+            "p19",
+            "p20"
+          ],
+          "valid_photo_count": 20,
+          "reviewed_photo_count": 20,
+          "coverage_cells": 80,
+          "required_facade_count": 20,
+          "area_passed": true,
+          "all_facades_passed": true,
+          "valid_fraction_passed": true,
+          "privacy_redacted": true,
+          "format_valid": true
+        }
+      }
+    },
+    {
+      "id": "retained-unmasked",
+      "overrides": {
+        "p09": {
+          "masks": []
+        }
+      },
+      "expected": {
+        "keep-all": {
+          "selected_photo_ids": [
+            "p01",
+            "p02",
+            "p03",
+            "p04",
+            "p05",
+            "p06",
+            "p07",
+            "p08",
+            "p09",
+            "p10",
+            "p11",
+            "p12",
+            "p13",
+            "p14",
+            "p15",
+            "p16",
+            "p17",
+            "p18",
+            "p19",
+            "p20",
+            "p21",
+            "p22",
+            "p23",
+            "p24",
+            "p25",
+            "p26"
+          ],
+          "valid_photo_count": 20,
+          "reviewed_photo_count": 26,
+          "coverage_cells": 80,
+          "required_facade_count": 20,
+          "area_passed": true,
+          "all_facades_passed": true,
+          "valid_fraction_passed": false,
+          "privacy_redacted": false,
+          "format_valid": true
+        },
+        "prune-rejected": {
+          "selected_photo_ids": [
+            "p01",
+            "p02",
+            "p03",
+            "p04",
+            "p05",
+            "p06",
+            "p07",
+            "p08",
+            "p09",
+            "p10",
+            "p11",
+            "p12",
+            "p13",
+            "p14",
+            "p15",
+            "p16",
+            "p17",
+            "p18",
+            "p19",
+            "p20"
+          ],
+          "valid_photo_count": 20,
+          "reviewed_photo_count": 20,
+          "coverage_cells": 80,
+          "required_facade_count": 20,
+          "area_passed": true,
+          "all_facades_passed": true,
+          "valid_fraction_passed": true,
+          "privacy_redacted": false,
+          "format_valid": true
+        }
+      }
+    },
+    {
+      "id": "all-rejected",
+      "all_rejected": true,
+      "overrides": {
+        "p26": {
+          "masks": []
+        }
+      },
+      "expected": {
+        "keep-all": {
+          "selected_photo_ids": [
+            "p01",
+            "p02",
+            "p03",
+            "p04",
+            "p05",
+            "p06",
+            "p07",
+            "p08",
+            "p09",
+            "p10",
+            "p11",
+            "p12",
+            "p13",
+            "p14",
+            "p15",
+            "p16",
+            "p17",
+            "p18",
+            "p19",
+            "p20",
+            "p21",
+            "p22",
+            "p23",
+            "p24",
+            "p25",
+            "p26"
+          ],
+          "valid_photo_count": 0,
+          "reviewed_photo_count": 26,
+          "coverage_cells": 0,
+          "required_facade_count": 0,
+          "area_passed": false,
+          "all_facades_passed": false,
+          "valid_fraction_passed": false,
+          "privacy_redacted": false,
+          "format_valid": true
+        },
+        "prune-rejected": {
+          "selected_photo_ids": [
+            "p01",
+            "p02",
+            "p03",
+            "p04",
+            "p05",
+            "p06",
+            "p07",
+            "p08",
+            "p09",
+            "p10",
+            "p11",
+            "p12",
+            "p13",
+            "p14",
+            "p15",
+            "p16",
+            "p17",
+            "p18",
+            "p19",
+            "p20",
+            "p21",
+            "p22",
+            "p23",
+            "p24",
+            "p25",
+            "p26"
+          ],
+          "valid_photo_count": 0,
+          "reviewed_photo_count": 26,
+          "coverage_cells": 0,
+          "required_facade_count": 0,
+          "area_passed": false,
+          "all_facades_passed": false,
+          "valid_fraction_passed": false,
+          "privacy_redacted": false,
+          "format_valid": true
+        }
+      }
+    },
+    {
+      "id": "unapplied-extra-mask",
+      "overrides": {
+        "p26": {
+          "privacy_required_targets": [],
+          "masks": [
+            {
+              "target": "fictional_unused_patch",
+              "applied": false
+            }
+          ]
+        }
+      },
+      "expected": {
+        "keep-all": {
+          "selected_photo_ids": [
+            "p01",
+            "p02",
+            "p03",
+            "p04",
+            "p05",
+            "p06",
+            "p07",
+            "p08",
+            "p09",
+            "p10",
+            "p11",
+            "p12",
+            "p13",
+            "p14",
+            "p15",
+            "p16",
+            "p17",
+            "p18",
+            "p19",
+            "p20",
+            "p21",
+            "p22",
+            "p23",
+            "p24",
+            "p25",
+            "p26"
+          ],
+          "valid_photo_count": 20,
+          "reviewed_photo_count": 26,
+          "coverage_cells": 80,
+          "required_facade_count": 20,
+          "area_passed": true,
+          "all_facades_passed": true,
+          "valid_fraction_passed": false,
+          "privacy_redacted": false,
+          "format_valid": true
+        },
+        "prune-rejected": {
+          "selected_photo_ids": [
+            "p01",
+            "p02",
+            "p03",
+            "p04",
+            "p05",
+            "p06",
+            "p07",
+            "p08",
+            "p09",
+            "p10",
+            "p11",
+            "p12",
+            "p13",
+            "p14",
+            "p15",
+            "p16",
+            "p17",
+            "p18",
+            "p19",
+            "p20"
+          ],
+          "valid_photo_count": 20,
+          "reviewed_photo_count": 20,
+          "coverage_cells": 80,
+          "required_facade_count": 20,
+          "area_passed": true,
+          "all_facades_passed": true,
+          "valid_fraction_passed": true,
+          "privacy_redacted": true,
+          "format_valid": true
+        }
+      }
+    },
+    {
+      "id": "retained-format-failure",
+      "overrides": {
+        "p09": {
+          "thumbnail_full_texture_persisted": true
+        }
+      },
+      "expected": {
+        "keep-all": {
+          "selected_photo_ids": [
+            "p01",
+            "p02",
+            "p03",
+            "p04",
+            "p05",
+            "p06",
+            "p07",
+            "p08",
+            "p09",
+            "p10",
+            "p11",
+            "p12",
+            "p13",
+            "p14",
+            "p15",
+            "p16",
+            "p17",
+            "p18",
+            "p19",
+            "p20",
+            "p21",
+            "p22",
+            "p23",
+            "p24",
+            "p25",
+            "p26"
+          ],
+          "valid_photo_count": 20,
+          "reviewed_photo_count": 26,
+          "coverage_cells": 80,
+          "required_facade_count": 20,
+          "area_passed": true,
+          "all_facades_passed": true,
+          "valid_fraction_passed": false,
+          "privacy_redacted": true,
+          "format_valid": false
+        },
+        "prune-rejected": {
+          "selected_photo_ids": [
+            "p01",
+            "p02",
+            "p03",
+            "p04",
+            "p05",
+            "p06",
+            "p07",
+            "p08",
+            "p09",
+            "p10",
+            "p11",
+            "p12",
+            "p13",
+            "p14",
+            "p15",
+            "p16",
+            "p17",
+            "p18",
+            "p19",
+            "p20"
+          ],
+          "valid_photo_count": 20,
+          "reviewed_photo_count": 20,
+          "coverage_cells": 80,
+          "required_facade_count": 20,
+          "area_passed": true,
+          "all_facades_passed": true,
+          "valid_fraction_passed": true,
+          "privacy_redacted": true,
+          "format_valid": false
+        }
+      }
+    },
+    {
+      "id": "rejected-format-failure",
+      "overrides": {
+        "p26": {
+          "full_texture_persisted": true
+        }
+      },
+      "expected": {
+        "keep-all": {
+          "selected_photo_ids": [
+            "p01",
+            "p02",
+            "p03",
+            "p04",
+            "p05",
+            "p06",
+            "p07",
+            "p08",
+            "p09",
+            "p10",
+            "p11",
+            "p12",
+            "p13",
+            "p14",
+            "p15",
+            "p16",
+            "p17",
+            "p18",
+            "p19",
+            "p20",
+            "p21",
+            "p22",
+            "p23",
+            "p24",
+            "p25",
+            "p26"
+          ],
+          "valid_photo_count": 20,
+          "reviewed_photo_count": 26,
+          "coverage_cells": 80,
+          "required_facade_count": 20,
+          "area_passed": true,
+          "all_facades_passed": true,
+          "valid_fraction_passed": false,
+          "privacy_redacted": true,
+          "format_valid": false
+        },
+        "prune-rejected": {
+          "selected_photo_ids": [
+            "p01",
+            "p02",
+            "p03",
+            "p04",
+            "p05",
+            "p06",
+            "p07",
+            "p08",
+            "p09",
+            "p10",
+            "p11",
+            "p12",
+            "p13",
+            "p14",
+            "p15",
+            "p16",
+            "p17",
+            "p18",
+            "p19",
+            "p20"
+          ],
+          "valid_photo_count": 20,
+          "reviewed_photo_count": 20,
+          "coverage_cells": 80,
+          "required_facade_count": 20,
+          "area_passed": true,
+          "all_facades_passed": true,
+          "valid_fraction_passed": true,
+          "privacy_redacted": true,
+          "format_valid": true
+        }
+      }
+    }
+  ]
+}

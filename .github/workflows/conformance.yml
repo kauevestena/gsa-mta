@@ -619,6 +619,18 @@ jobs:
         run: |
           echo "af6ec4502f105570ec0f7537844aeb6e9078e3af1e356a9ccdbcb5ec29bc6a30  tests/fixtures/hist01-original-field-office-presentation.json" | sha256sum --check
           ${{ matrix.lua }} tests/original_facade_presentation.lua resources/gsa tests/fixtures/hist01-original-field-office-presentation.json
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 14d5fa8e2636acf49d6b7d91d1908e222065cddb
+          path: shared-selected-privacy
+          sparse-checkout: fixtures/hist-01-selected-privacy
+          persist-credentials: false
+      - name: Verify selected-photo privacy and format conformance
+        run: |
+          cmp tests/fixtures/hist01-selected-privacy.json shared-selected-privacy/fixtures/hist-01-selected-privacy/0.1.0/cases.json
+          echo "906f60adbab304e914fd42787e95a73c928507df681da3ffb64fb17bd293bb7b  tests/fixtures/hist01-selected-privacy.json" | sha256sum --check
+          ${{ matrix.lua }} tests/story_selected_privacy.lua resources/gsa tests/fixtures/hist01-selected-privacy.json
       - name: Original Lost Storm Drains field and Office display preview
         run: |
           echo "1c5078510849a38a1ce50d150ea3ef5dfea7abf30555231d67e7d23492e1b9ee  tests/fixtures/hist02-original-field-office-presentation.json" | sha256sum --check

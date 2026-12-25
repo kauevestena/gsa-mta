@@ -1609,6 +1609,75 @@ assert(chat[#chat].message:find('Rain is starting', 1, true))
 crew.x, crew.vx = 13, 0.1
 for _ = 1, 6 do commands.gsadraincapture(crew) end
 assert(chat[#chat].message:find('Rain blurred', 1, true))
+do
+    -- This clone retains reviewed and pending observations; toggling exposure
+    -- must not change previous shutter settings or the protected prefix.
+    local clone={account=GSA.codec.decode(GSA.codec.encode(crew.account))}
+    local account=clone.account
+    local prior=account[drainage_survey_key]
+    local original=GSA.codec.decode(prior)
+    assert(original.exposure=='standard' and original.protection and #original.exposures>original.redacted_through)
+    local count=writes
+    local function ask(setting) commands.gsadrainexposure(clone,'gsadrainexposure',setting) end
+    local function failed() return chat[#chat].message:find('could not be saved',1,true) end
+    ask('invalid')
+    assert(chat[#chat].message:find('Usage:',1,true) and account[drainage_survey_key]==prior and writes==count)
+    false_ack={account=account,key=drainage_survey_key}
+    ask('short')
+    false_ack=nil
+    assert(failed() and account[drainage_survey_key]==prior and writes==count,
+        'false exposure acknowledgement: '..chat[#chat].message)
+    local pending=GSA.codec.decode(prior)
+    pending.exposures[#pending.exposures+1]=GSA.codec.decode(GSA.codec.encode(pending.exposures[#pending.exposures]))
+    local newer=GSA.codec.encode(pending)
+    conflict={account=account,key=drainage_survey_key,reads=0,replacement=newer}
+    ask('short')
+    conflict=nil
+    assert(failed() and account[drainage_survey_key]==newer and writes==count)
+    account[drainage_survey_key]=prior
+    local other={}
+    local read=getAccountData
+    for transition=1,2 do
+        local reads=0
+        getAccountData=function(a,k)
+            local value=read(a,k)
+            if a==account and k==drainage_survey_key then
+                reads=reads+1
+                if reads==transition then clone.account=other end
+            end
+            return value
+        end
+        ask('short')
+        getAccountData=read
+        assert(failed() and account[drainage_survey_key]==prior and next(other)==nil and writes==count)
+        clone.account=account
+    end
+    -- A no-op may report the current setting only for the same snapshot.
+    local reads=0
+    getAccountData=function(a,k)
+        local value=read(a,k)
+        if a==account and k==drainage_survey_key then
+            reads=reads+1
+            if reads==1 then clone.account=other end
+        end
+        return value
+    end
+    ask('standard')
+    getAccountData=read
+    assert(failed() and account[drainage_survey_key]==prior and next(other)==nil and writes==count)
+    clone.account=account
+    ask('short')
+    local updated=GSA.codec.decode(account[drainage_survey_key])
+    assert(chat[#chat].message:find('Camera exposure set to short',1,true) and updated.exposure=='short' and writes==count+1)
+    updated.exposure='standard'
+    assert(GSA.codec.encode(updated)==prior)
+    ask('short')
+    assert(chat[#chat].message:find('already set to short',1,true) and writes==count+1)
+    ask('standard')
+    assert(chat[#chat].message:find('Camera exposure set to standard',1,true) and account[drainage_survey_key]==prior and writes==count+2)
+    assert(crew.account[drainage_survey_key]==prior)
+end
+print('GSA_MTA_HIST02_EXPOSURE_SNAPSHOT_PASS 9')
 fail_write = true
 commands.gsadrainexposure(crew, 'gsadrainexposure', 'short')
 assert(chat[#chat].message:find('could not be saved', 1, true))

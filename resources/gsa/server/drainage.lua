@@ -150,16 +150,23 @@ addCommandHandler('gsadrainsite', function(player, _, intent)
 end)
 
 addCommandHandler('gsadrainexposure', function(player, _, exposure)
-    local survey, account = activeSurvey(player)
+    local survey, account, expected = activeSurvey(player)
     if not survey then return end
     if exposure ~= 'short' and exposure ~= 'standard' then
         tell(player, 'Usage: /gsadrainexposure [standard|short]')
         return
     end
+    local unverified='Exposure setting could not be saved or verified. Check status before retrying.'
+    -- This field also contains all previous observations and custody.
+    -- A stale setting change must never replace a newer capture log.
+    if getPlayerAccount(player)~=account or getAccountData(account,survey_key)~=expected
+        or getPlayerAccount(player)~=account then tell(player,unverified); return end
     if survey.exposure == exposure then tell(player, 'Exposure is already set to ' .. exposure .. '.'); return end
     survey.exposure = exposure
-    tell(player, setAccountData(account, survey_key, J.encode(survey))
-        and 'Camera exposure set to ' .. exposure .. '.' or 'Exposure setting could not be saved.')
+    local bytes=J.encode(survey)
+    local saved=setAccountData(account,survey_key,bytes)==true
+        and getAccountData(account,survey_key)==bytes and getPlayerAccount(player)==account
+    tell(player, saved and 'Camera exposure set to ' .. exposure .. '.' or unverified)
 end)
 
 local capture_messages = {

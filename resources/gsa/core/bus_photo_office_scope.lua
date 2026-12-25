@@ -3,12 +3,7 @@
 -- camera, redaction, format/triangulation verdict or settlement.
 local M={}
 GSA.bus_photo_office_scope=M
-function M.from_prepared(rows,machine_ids,prune,mode,privacy_masks_applied,hash)
-    local artifacts,why=GSA.bus_photo_office_selection.inspect_prepared(rows,machine_ids,hash)
-    if not artifacts then return nil,why end
-    local product,err=GSA.bus_photo_office_product.reference({contract_id='HIST-05',
-        prune_rejected=prune,mode=mode,privacy_masks_applied=privacy_masks_applied,artifacts=artifacts})
-    if not product then return nil,err end
+local function selected_scope(artifacts,product)
     if product.status~='ready_for_recipe' then return nil,'upload_first' end
     local batches={}
     for _,batch in ipairs(artifacts) do
@@ -16,7 +11,7 @@ function M.from_prepared(rows,machine_ids,prune,mode,privacy_masks_applied,hash)
         for _,sample in ipairs(batch.samples) do photos[sample.sample_id]=sample end
         batches[batch.batch_id]=photos
     end
-    local selected,faces={},{}
+    local selected,faces,samples={},{},{}
     for _,source in ipairs(product.product_samples) do
         local batch=batches[source.batch_id]
         local sample=batch and batch[source.sample_id]
@@ -27,12 +22,22 @@ function M.from_prepared(rows,machine_ids,prune,mode,privacy_masks_applied,hash)
         local observed={}
         for _,feature in ipairs(sample.observed_features) do observed[#observed+1]=feature.target_id end
         selected[#selected+1]=sample.sample_id
+        samples[#samples+1]=sample
         faces[sample.sample_id]={valid=sample.quality_pass,sensor_id=sample.sensor_id,
             second_of_day=sample.timestamp_s%86400,observed_ids=observed}
     end
     local scope=GSA.bus_inventory.scope(selected,faces)
     scope.source='protected_reference_records'
-    return scope
+    return scope,nil,samples
+end
+function M.from_prepared(rows,machine_ids,prune,mode,privacy_masks_applied,hash)
+    local artifacts,why=GSA.bus_photo_office_selection.inspect_prepared(rows,machine_ids,hash)
+    if not artifacts then return nil,why end
+    local product,err=GSA.bus_photo_office_product.reference({contract_id='HIST-05',
+        prune_rejected=prune,mode=mode,privacy_masks_applied=privacy_masks_applied,artifacts=artifacts})
+    if not product then return nil,err end
+    local scope,reason=selected_scope(artifacts,product)
+    return scope,reason
 end
 -- Construct estimated rays exclusively from the decoded 2D observations,
 -- declared calibration and estimated pose/mount. Never use stop truth.
@@ -54,7 +59,7 @@ local function detached_ray(sample,target)
             intrinsics=packet.intrinsics,features=matched}},
     },sample.sensor_id,target)
 end
-local function geometry(samples,scope)
+local function geometry(samples,scope,source)
     local selected={}
     for _,id in ipairs(scope.fraction_face_ids) do selected[id]=true end
     local rows={}
@@ -70,7 +75,7 @@ local function geometry(samples,scope)
                 end
             end
         end
-        local row={target_id=target,source='detached_reference_records'}
+        local row={target_id=target,source=source or 'detached_reference_records'}
         for i=1,#rays do
             for j=i+1,#rays do
                 if rays[i].sequence~=rays[j].sequence then
@@ -89,6 +94,21 @@ local function geometry(samples,scope)
         rows[#rows+1]=row
     end
     return rows
+end
+
+-- Read-only protected intermediate review. The caller independently verifies
+-- account ownership and registration; no privacy confirmation is requested
+-- or manufactured. The result remains a reference record, not delivery QC.
+function M.review_prepared(rows,machine_ids,prune,hash)
+    local artifacts,why=GSA.bus_photo_office_selection.inspect_prepared(rows,machine_ids,hash)
+    if not artifacts then return nil,why end
+    local product,err=GSA.bus_photo_office_product.reference({contract_id='HIST-05',
+        prune_rejected=prune,mode='Technical',privacy_masks_applied=false,artifacts=artifacts})
+    if not product then return nil,err end
+    local scope,reason,samples=selected_scope(artifacts,product)
+    if not scope then return nil,reason end
+    return {product=product,scope=scope,
+        geometry=geometry(samples,scope,'protected_reference_records')}
 end
 
 -- Detached reference review only. Deliberately never call the protected

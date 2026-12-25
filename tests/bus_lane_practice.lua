@@ -8,7 +8,7 @@ dofile(resource..'/core/bus_wagon_motion.lua')
 dofile(resource..'/core/bus_sky_replay.lua')
 dofile(resource..'/core/bus_gnss_observation.lua')
 dofile(resource..'/core/bus_signal_lesson.lua')
-for _,name in ipairs({'camera','panoramic_visibility','panoramic_quality','bus_reference_thumbnail','bus_reference_sweep','bus_sweep_outcomes','bus_reference_packet','bus_photo_offload','bus_photo_batch','bus_inventory','bus_reconstruction_lesson','bus_photo_office_selection','bus_photo_office_scope'}) do
+for _,name in ipairs({'camera','panoramic_visibility','panoramic_quality','bus_reference_thumbnail','bus_reference_sweep','bus_sweep_outcomes','bus_reference_packet','bus_photo_offload','bus_photo_batch','bus_inventory','bus_reconstruction_lesson','bus_photo_office_selection','bus_photo_recovery','bus_photo_office_product','bus_photo_office_scope'}) do
     dofile(resource..'/core/'..name..'.lua')
 end
 local A=GSA.bus_lane_adapter
@@ -347,6 +347,29 @@ do
         and clean:find('camera-360-right_000001 + camera-360-right_000004',1,true))
     local solved=assert(GSA.bus_photo_office_scope.from_detached(packet)).geometry[2]
     assert(solved.target_id=='bus_stop_port_02' and solved.ray_separation_m<1e-6)
+    -- Test-only isolated custody witness, separate from the actual field
+    -- adapter tests. This never registers evidence or touches a career.
+    local function checksum(bytes)
+        local n=17
+        for i=1,#bytes do n=(n*31+bytes:byte(i))%2147483647 end
+        return string.format('%064x',n)
+    end
+    local function protected_review()
+        local sha=checksum(packet.bytes)
+        local t=packet.calendar_time_s
+        local row={id=packet.id,contract=packet.contract,bytes=packet.bytes,sha256=sha,
+            stage='protected',saved_at_s=t,registered_at_s=t}
+        local manifest={id=packet.id,contract=packet.contract,sha256=sha,committed_at_s=t}
+        local review=assert(GSA.bus_photo_office_scope.review_prepared({{row=row,manifest=manifest}},
+            {packet.id},true,checksum))
+        assert(review.scope.source=='protected_reference_records'
+            and GSA.codec.encode(review.product.confirmed_masks_by_sample_id)=='{}')
+        return review.geometry[2]
+    end
+    local protected=protected_review()
+    assert(protected.source=='protected_reference_records'
+        and GSA.codec.encode(protected.estimate_enu_m)==GSA.codec.encode(solved.estimate_enu_m)
+        and GSA.codec.encode(protected.sample_ids)==GSA.codec.encode(solved.sample_ids))
     local decoded=GSA.codec.decode(packet.bytes,true)
     for _,row in ipairs(decoded.photos) do
         if row.sample_id=='camera-360-right_000004' then
@@ -358,11 +381,14 @@ do
     packet.bytes=GSA.codec.encode(decoded)
     local changed=assert(GSA.bus_photo_office_scope.from_detached(packet)).geometry[2]
     assert(changed.estimate_enu_m and math.abs(changed.estimate_enu_m[1]-solved.estimate_enu_m[1])>0.001)
+    assert(GSA.codec.encode(protected_review().estimate_enu_m)==GSA.codec.encode(changed.estimate_enu_m))
     for _,row in ipairs(decoded.photos) do
         if row.sample_id=='camera-360-right_000004' then row.camera_packet.estimated_pose.time_s=row.timestamp_s+1 end
     end
     packet.bytes=GSA.codec.encode(decoded)
     assert(not assert(GSA.bus_photo_office_scope.from_detached(packet)).geometry[2].estimate_enu_m)
+    assert(not protected_review().estimate_enu_m)
+    print('GSA_MTA_BUS_PROTECTED_GEOMETRY_PASS 3')
     GSA.bus_photo_batch.prepare=original
     print('GSA_MTA_BUS_DETACHED_GEOMETRY_PASS 3')
     print('GSA_MTA_BUS_DETACHED_OFFICE_SCOPE_PASS 3')

@@ -354,6 +354,34 @@ do
     account.data[k]=ledger_bytes
     assert(GSA.codec.encode(assert(office(false)))==GSA.codec.encode(full))
     print('GSA_MTA_BUS_ACCOUNT_OFFICE_READ_PASS 13')
+    local function review(prune,change)
+        local calls,value,why=0,nil,nil
+        adapter.office_review(field_store,prune,function(r,e)calls=calls+1;value,why=r,e end)
+        if change then change() end
+        harness.flush()
+        assert(calls==1)
+        return value,why
+    end
+    local reviewed=assert(review(false))
+    assert(reviewed.scope.source=='protected_reference_records'
+        and #reviewed.scope.full_selected_sweep_ids==22)
+    assert(J.encode(reviewed.product.selected_sample_ids)==J.encode(full.selected_sample_ids))
+    assert(J.encode(reviewed.product.confirmed_masks_by_sample_id)=='{}')
+    assert(#reviewed.geometry==#GSA.bus_lane.required_stop_ids())
+    for i,r in ipairs(reviewed.geometry) do
+        assert(r.source=='protected_reference_records' and r.target_id==GSA.bus_lane.required_stop_ids()[i])
+        if r.sample_ids then assert(#r.sample_ids==2 and r.convergence_rad>=math.rad(5)) end
+    end
+    assert(reviewed.scope.privacy_redacted==nil and reviewed.scope.format_valid==nil
+        and reviewed.scope.intermediate_inventory_passed==nil and reviewed.reward==nil)
+    local reviewed_pruned=assert(review(true))
+    assert(J.encode(reviewed_pruned.product.selected_sample_ids)==J.encode(pruned.selected_sample_ids))
+    harness.manifests[mid]=nil
+    assert(select(2,review(false))=='unverified_office_batch')
+    harness.manifests[mid]=manifest
+    assert(select(2,review(false,function()assignment_state.revision=3 end))=='office_scope_changed')
+    assert(account.data[k]==ledger_bytes)
+    print('GSA_MTA_BUS_ACCOUNT_OFFICE_GEOMETRY_PASS 5')
     account.data[k]=account.data[k]..' '
     assert(not adapter.inspect() and not adapter.register(reply.receipt))
     print('GSA_MTA_BUS_ACCOUNT_REGISTRATION_PASS 7')

@@ -196,6 +196,26 @@ do
     local field_state={position_enu={0,0,0},anchors={{object_class='wifi_hotspot',object_id='corner',position_enu={0,0,4}}},
         active_contract=true,state_after_clock='Coletando',storage_units_used=16,remaining_autonomy_s=10,
         protected_sample_ids={},gimbalina_fled=false,gimbalina_has_fled_to_safety=false}
+    dofile('resources/gsa/server/bus_campaign_protection.lua')
+    local account={name='qa_field_offload',data={}}
+    local guest={name='guest',data={},guest=true}
+    local player={account=account}
+    local mode='ok'
+    function isElement(p)return p==player end
+    function getElementType(p)return p==player and 'player' or nil end
+    function getPlayerAccount(p)return p.account end
+    function isGuestAccount(a)return a.guest==true end
+    function getAccountName(a)return a.name end
+    function getAccountData(a,k)return a.data[k] or false end
+    function setAccountData(a,k,v)
+        if mode=='false_success' then return true end
+        a.data[k]=v
+        if mode=='lost_ack' then return false end
+        return true
+    end
+    local assignment_state={id='field-session',contract='HIST-05',state_after_clock='Coletando',expired=false}
+    local adapter=assert(GSA.bus_campaign_protection.bind(player,'field-session',function()return assignment_state end))
+    assert(#adapter.inspect().batches==0)
     local authorized=true
     local registration=false
     local registrations=0
@@ -204,11 +224,11 @@ do
         register=function(receipt)
             registrations=registrations+1
             if not registration then return false end
-            local same=assert(harness.payloads['qa_field_offload/13-field-session-field-1'])
+            local same=assert(harness.payloads['qa_field_offload/'..receipt.id])
             assert(same.digest==receipt.sha256 and same.payload~=nil)
             if registration=='wrong' then return {id=receipt.id,contract=receipt.contract,sha256=string.rep('0',64)} end
-            return {id=receipt.id,contract=receipt.contract,sha256=receipt.sha256,
-                protected_at_s=receipt.protected_at_s,protected_sample_ids=receipt.transition.protected_sample_ids}
+            local witnessed=adapter.register(receipt)
+            return witnessed
         end}
     local count,reply,err=0,nil,nil
     local function done(r,e)count=count+1;reply,err=r,e end
@@ -239,12 +259,51 @@ do
     assert(next:offload('field-1',122408,host,done))
     harness.flush()
     assert(count==1 and err=='campaign_unverified' and next.buffer.count()==16 and registrations==2)
-    registration=true;count=0
+    registration=true;count=0;mode='false_success'
     assert(next:offload('field-1',122409,host,done))
     harness.flush()
-    assert(count==1 and err==nil and reply.released_count==16 and next.buffer.count()==0 and registrations==3)
+    assert(count==1 and err=='campaign_unverified' and #adapter.inspect().batches==0 and next.buffer.count()==16)
+    player.account=guest
+    assert(not adapter.inspect())
+    player.account=account
+    count=0;mode='lost_ack'
+    assert(next:offload('field-1',122410,host,done))
+    harness.flush()
+    assert(count==1 and err==nil and reply.released_count==16 and next.buffer.count()==0 and registrations==4)
     assert(reply.receipt.custody_status=='IdempotentNoOp' and reply.receipt.protected_at_s==122406
         and reply.receipt.transition.remaining_autonomy_s==10 and reply.receipt.transition.storage_units_used==0
         and harness.payloads['qa_field_offload/13-field-session-field-1'].payload==payload_before and field_state.storage_units_used==16)
+    local durable=assert(adapter.inspect())
+    assert(#durable.batches==1 and #durable.protected_sample_ids==16)
+    local exact=assert(adapter.register(reply.receipt))
+    assert(exact.sha256==reply.receipt.sha256 and #adapter.inspect().batches==1)
+    local conflict=J.decode(J.encode(reply.receipt),true);conflict.sha256=string.rep('0',64)
+    assert(not adapter.register(conflict) and #adapter.inspect().batches==1)
+    assignment_state.expired=true
+    assert(not adapter.inspect() and not adapter.register(reply.receipt))
+    assignment_state.expired=false
+    local second_account={name='other_career',data={}}
+    player.account=second_account
+    assert(not adapter.inspect() and not adapter.register(reply.receipt))
+    player.account=account
+    -- A real second modeled field group continues sequence IDs and the
+    -- independently persisted ordered batch registry, without replacing
+    -- the first receipt or trusting account data after a corrupt write.
+    for tick=201,250 do assert(Clock.step(session,tick,{accel_body_mps2={0,0,N.gravity_mps2},gyro_body_rps={0,0,0}},nil)) end
+    local newer=J.decode(J.encode(end_pose));newer.time_s=2.5
+    local empty_units={gimbalina_fled=false,remaining_autonomy_s=10,used_storage_units=0}
+    assert(next:admit(session,'car',newer,122411,150,empty_units,queues,function()return false end,environment).sample_count==6)
+    field_state.storage_units_used=6;field_state.protected_sample_ids=durable.protected_sample_ids
+    count=0;mode='ok'
+    assert(next:offload('field-2',122412,host,done));harness.flush()
+    assert(count==1 and reply.released_count==6 and next.buffer.count()==0)
+    local second=assert(adapter.inspect())
+    assert(#second.batches==2 and #second.protected_sample_ids==22
+        and second.batches[1].id==durable.batches[1].id and second.batches[1].sha256==durable.batches[1].sha256)
+    for i,id in ipairs(durable.protected_sample_ids) do assert(second.protected_sample_ids[i]==id) end
+    local k;for name in pairs(account.data) do k=name end
+    account.data[k]=account.data[k]..' '
+    assert(not adapter.inspect() and not adapter.register(reply.receipt))
+    print('GSA_MTA_BUS_ACCOUNT_REGISTRATION_PASS 7')
     print('GSA_MTA_BUS_FIELD_ASYNC_CUSTODY_PASS 7')
 end

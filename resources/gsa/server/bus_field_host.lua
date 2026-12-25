@@ -154,17 +154,19 @@ function M.open(player,assignment,store,done,route)
         local timed_mode,virtual_resampler,virtual_failure
         local function timed_motion_sample()
             if timed_mode=='virtual' then return nil,'virtual_clock_mode_active' end
+            if timed_mode=='modeled' then return nil,'modeled_clock_mode_active' end
             local current,why=read_timed_motion()
             if current then timed_mode='physical' end
             return current,why
         end
-        local function virtual_truth_sample()
+        local function read_virtual_truth(mode)
             if not same() then return nil,'field_host_changed' end
             if timed_mode=='physical' then return nil,'physical_clock_mode_active' end
+            if timed_mode and timed_mode~=mode then return nil,timed_mode..'_clock_mode_active' end
             if virtual_failure then return nil,virtual_failure end
             local current,why=read_timed_motion()
             if not current then return nil,why end
-            timed_mode='virtual'
+            timed_mode=mode
             local epochs={}
             if not virtual_resampler then
                 virtual_resampler,why=GSA.bus_truth_resampler.new(current)
@@ -184,8 +186,59 @@ function M.open(player,assignment,store,done,route)
             current.virtual_truth_source='original_bounded_virtual_truth_interpolation_not_observation'
             return current
         end
+        local function virtual_truth_sample()return read_virtual_truth('virtual') end
+        -- Trusted server-side prepared draws only. A provider receives a
+        -- detached epoch schedule, never the mutable ideal truth or buffer.
+        -- Once a physical interval is consumed, keep at most that one batch
+        -- for retry; do not silently skip it or re-read the native clock.
+        local modeled_stream,modeled_pending,modeled_busy
+        local function modeled_navigation_sample(initial,provider)
+            if modeled_busy then return nil,'modeled_provider_busy' end
+            if not same() then return nil,'field_host_changed' end
+            if timed_mode and timed_mode~='modeled' then return nil,timed_mode..'_clock_mode_active' end
+            if type(provider)~='function' then return nil,'prepared_draw_provider_required' end
+            if modeled_stream and initial~=nil then return nil,'modeled_stream_already_initialized' end
+            local stream=modeled_stream
+            if not stream then
+                local why
+                stream,why=GSA.bus_modeled_nav_replay.stream(initial)
+                if not stream then return nil,why end
+            end
+            local retry=modeled_pending~=nil
+            if not retry then
+                local current,why=read_virtual_truth('modeled')
+                if not current then return nil,why end
+                modeled_stream=stream
+                modeled_pending={epochs=current.virtual_truth_epochs,clock=current.physical_clock}
+            else
+                local live,why=sample()
+                if not live then return nil,why end
+            end
+            local batch=modeled_pending
+            local draws={}
+            if #batch.epochs>0 then
+                local schedule={}
+                for i,row in ipairs(batch.epochs) do
+                    schedule[i]={tick=row.tick,time_s=row.time_s,gnss_due=row.gnss_due,dmi_due=row.dmi_due}
+                end
+                modeled_busy=true
+                local ok,value=pcall(provider,schedule)
+                modeled_busy=false
+                -- An arbitrary server callback can revoke the lease or
+                -- advance the calendar. Recheck before consuming anything.
+                local live,why=sample()
+                if not live then return nil,why end
+                if not ok then return nil,'prepared_draw_provider_failed' end
+                draws=value
+            end
+            local result,why=modeled_stream.advance(batch.epochs,draws)
+            if not result then return nil,why end
+            modeled_pending=nil
+            return {source='prepared_modeled_field_navigation_not_native_sensor',
+                modeled_navigation=result,batch_physical_clock=batch.clock,retried_batch=retry}
+        end
         finish({sample=sample,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,
-            virtual_truth_sample=virtual_truth_sample,close=close})
+            virtual_truth_sample=virtual_truth_sample,modeled_navigation_sample=modeled_navigation_sample,close=close})
     end)
     if not started and not finished then finish(nil,'invalid_recovery_scope') end
     return started==true

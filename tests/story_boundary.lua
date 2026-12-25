@@ -3524,7 +3524,7 @@ end
 do
     -- Native API double, genuine paid car deployment/accepted assignment.
     -- Only an empty reconciled store is needed to establish the guard.
-    for _,m in ipairs({'bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_wagon_motion','bus_inertial_truth','bus_truth_resampler'}) do dofile(resource..'/core/'..m..'.lua') end
+    for _,m in ipairs({'bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_wagon_motion','bus_inertial_truth','bus_truth_resampler','navigation','bus_gnss_observation','bus_observed_nav','bus_mems_observation','bus_modeled_nav_replay'}) do dofile(resource..'/core/'..m..'.lua') end
     dofile(resource..'/server/bus_route_declaration.lua')
     dofile(resource..'/server/bus_field_host.lua')
     local Host=GSA.bus_assignment_host
@@ -3822,8 +3822,86 @@ do
     opened()
     assert(#assert(lease.virtual_truth_sample()).virtual_truth_epochs==0)
     source=car;events.onElementDimensionChange();source=nil
-    assert(not lease.virtual_truth_sample() and Course.unconfigure(course))
+    assert(not lease.virtual_truth_sample())
     print('GSA_MTA_BUS_COURSE_BOUNDED_VIRTUAL_STREAM_PASS 9')
+    -- Trusted modeled mode owns its clock, its draw schedule and the
+    -- one uncommitted batch. Callback failure must not consume epochs.
+    opened()
+    local function z()return {0,0,0} end
+    local initial={gyro_bias=z(),accel_bias=z(),gyro_scale=z(),accel_scale=z()}
+    local provider_calls=0
+    local function prepare(schedule)
+        provider_calls=provider_calls+1
+        local draws={}
+        for i,row in ipairs(schedule) do
+            assert(row.position_enu_m==nil and row.ideal_specific_force_body_mps2==nil and row.time_s==row.tick*.01)
+            draws[i]={imu={gyro_walk=z(),accel_walk=z(),gyro_white=z(),accel_white=z()}}
+            if row.gnss_due then
+                draws[i].gnss={sky={openness=1,signal_available=true,multipath_enu_m=z()},
+                    common_enu_m=z(),unit_draw=z(),unit_heading_draw=0}
+            end
+        end
+        return draws
+    end
+    assert(not lease.modeled_navigation_sample({},prepare))
+    assert(not lease.modeled_navigation_sample(initial,nil))
+    local mstart=assert(lease.modeled_navigation_sample(initial,prepare))
+    assert(mstart.mount_requested and mstart.source=='prepared_modeled_field_navigation_not_native_sensor'
+        and mstart.batch_physical_clock.elapsed_ms==0 and #mstart.modeled_navigation.observations==0
+        and not mstart.retried_batch and provider_calls==0 and mstart.physical_pose==nil and mstart.route==nil)
+    local _,vm=lease.virtual_truth_sample();assert(vm=='modeled_clock_mode_active')
+    local _,pm=lease.timed_motion_sample();assert(pm=='modeled_clock_mode_active')
+    local _,already=lease.modeled_navigation_sample(initial,prepare);assert(already=='modeled_stream_already_initialized')
+    local _,same_tick=lease.modeled_navigation_sample(nil,prepare);assert(same_tick=='duplicate_native_tick' and provider_calls==0)
+    tick=tick+25
+    local _,failed=lease.modeled_navigation_sample(nil,function(schedule)
+        assert(#schedule==2 and schedule[1].tick==1)
+        local _,busy=lease.modeled_navigation_sample(nil,prepare)
+        assert(busy=='modeled_provider_busy')
+        schedule[1].tick=999
+        error('prepared source unavailable')
+    end)
+    assert(failed=='prepared_draw_provider_failed' and lease.sample().pending_count==0)
+    tick=tick+15
+    local mfirst=assert(lease.modeled_navigation_sample(nil,function(schedule)
+        assert(#schedule==2 and schedule[1].tick==1 and schedule[2].tick==2)
+        local input=prepare(schedule);schedule[1].tick=999;return input
+    end))
+    assert(mfirst.retried_batch and mfirst.batch_physical_clock.elapsed_ms==25
+        and #mfirst.modeled_navigation.observations==2 and mfirst.modeled_navigation.observations[1].sequence==0)
+    local mnext=assert(lease.modeled_navigation_sample(nil,prepare))
+    assert(not mnext.retried_batch and mnext.batch_physical_clock.delta_ms==15
+        and #mnext.modeled_navigation.observations==2 and mnext.modeled_navigation.observations[2].sequence==3)
+    tick=tick+160
+    local invalid=lease.modeled_navigation_sample(nil,function(schedule)
+        assert(#schedule==16 and schedule[16].gnss_due)
+        local values=prepare(schedule);values[16].imu.gyro_white[1]=math.huge;return values
+    end)
+    assert(not invalid and lease.sample().pending_count==0)
+    local mfix=assert(lease.modeled_navigation_sample(nil,prepare))
+    assert(mfix.retried_batch and #mfix.modeled_navigation.observations==16
+        and mfix.modeled_navigation.observations[16].sequence==19
+        and mfix.modeled_navigation.observations[16].gnss~=nil
+        and #mfix.modeled_navigation.estimates==0)
+    tick=tick+200
+    local mest=assert(lease.modeled_navigation_sample(nil,prepare))
+    assert(#mest.modeled_navigation.observations==20 and #mest.modeled_navigation.estimates==1
+        and mest.modeled_navigation.estimates[1].time_s==.4 and lease.sample().pending_count==0)
+    tick=tick+251
+    local _,gap=lease.modeled_navigation_sample(nil,prepare);assert(gap=='physical_gap_exceeds_original_bound')
+    tick=tick+10
+    local _,latched=lease.modeled_navigation_sample(nil,prepare);assert(latched==gap and lease.sample())
+    assert(lease.close())
+    opened()
+    assert(#assert(lease.modeled_navigation_sample(initial,prepare)).modeled_navigation.observations==0)
+    tick=tick+10
+    local revoked_model=lease.modeled_navigation_sample(nil,function(schedule)
+        local input=prepare(schedule)
+        source=car;events.onElementDimensionChange();source=nil
+        return input
+    end)
+    assert(not revoked_model and not lease.sample() and Course.unconfigure(course))
+    print('GSA_MTA_BUS_COURSE_MODELED_NAVIGATION_PASS 15')
     print('GSA_MTA_BUS_COURSE_INERTIAL_INTERVAL_PASS 10')
     getElementMatrix,getElementVelocity=old_matrix,old_velocity
     triggerClientEvent=old_trigger

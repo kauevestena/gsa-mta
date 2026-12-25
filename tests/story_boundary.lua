@@ -3751,7 +3751,7 @@ end
 do
     -- Native API double, genuine paid car deployment/accepted assignment.
     -- Only an empty reconciled store is needed to establish the guard.
-    for _,m in ipairs({'bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_wagon_motion','bus_inertial_truth','bus_truth_resampler','navigation','bus_sky_replay','original_common_gnss_reference','original_cell_multipath_reference','bus_gnss_observation','bus_observed_nav','bus_mems_observation','bus_modeled_nav_replay','bus_observation_clock','bus_capture_readiness','bus_sweep_outcomes','panoramic_visibility','panoramic_quality','bus_reference_thumbnail','bus_reference_sweep','bus_reference_packet'}) do dofile(resource..'/core/'..m..'.lua') end
+    for _,m in ipairs({'bus_photo_offload','bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_wagon_motion','bus_inertial_truth','bus_truth_resampler','navigation','bus_sky_replay','original_common_gnss_reference','original_cell_multipath_reference','bus_gnss_observation','bus_observed_nav','bus_mems_observation','bus_modeled_nav_replay','bus_observation_clock','bus_capture_readiness','bus_sweep_outcomes','panoramic_visibility','panoramic_quality','bus_reference_thumbnail','bus_reference_sweep','bus_reference_packet'}) do dofile(resource..'/core/'..m..'.lua') end
     dofile(resource..'/server/bus_route_declaration.lua')
     dofile(resource..'/server/bus_field_host.lua')
     local Host=GSA.bus_assignment_host
@@ -3840,6 +3840,31 @@ do
     wrong=GSA.codec.decode(GSA.codec.encode(map));wrong.interior=1
     assert(not Routes.declare(wrong))
     local route=assert(Routes.declare(map))
+    local placed=GSA.codec.decode(GSA.codec.encode(map))
+    placed.upload_anchors={}
+    for _,row in ipairs(GSA.bus_photo_offload.original_anchors()) do
+        local e,n,u=row.position_enu[1]-500900,row.position_enu[2]-7400900,row.position_enu[3]-100
+        placed.upload_anchors[row.object_id]={100+n,200-e,10+u}
+    end
+    wrong=GSA.codec.decode(GSA.codec.encode(placed));wrong.upload_anchors.unload_point_north[1]=wrong.upload_anchors.unload_point_north[1]+.021
+    assert(not Routes.declare(wrong))
+    wrong=GSA.codec.decode(GSA.codec.encode(placed));wrong.upload_anchors.office_entry=nil
+    assert(not Routes.declare(wrong))
+    wrong=GSA.codec.decode(GSA.codec.encode(placed));wrong.upload_anchors.fake={100,200,10}
+    assert(not Routes.declare(wrong))
+    local with_upload=assert(Routes.declare(placed))
+    placed.upload_anchors.office_entry[1]=0
+    car.x,car.y,car.z=100,200,10
+    assert(select(2,Routes.unload_location(route,car))=='upload_anchors_not_declared')
+    assert(not assert(Routes.unload_location(with_upload,car)).near)
+    car.x,car.y,car.z=-360,650,300
+    local near=assert(Routes.unload_location(with_upload,car))
+    assert(near.near and near.reference_enu_m[1]==500450 and near.reference_enu_m[2]==7400440)
+    near.reference_enu_m[1]=0
+    assert(Routes.unload_location(with_upload,car).near)
+    car.y=649.999;assert(not Routes.unload_location(with_upload,car).near)
+    car.dimension=6;assert(not Routes.unload_location(with_upload,car));car.dimension=5
+    print('GSA_MTA_BUS_DECLARED_UPLOAD_LOCATION_PASS 9')
     -- Caller mutation cannot relocate the registered map or alter identity.
     map.corner[1]=900;map.dimension=99;route.frame={};route.dimension=99
     assert(not Field.open(p,assignment,store,done,{} ) and reason=='invalid_route_declaration')

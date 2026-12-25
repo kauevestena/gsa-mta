@@ -21,6 +21,16 @@ local function array_ids(a)
     for i=1,n do if type(a[i])~='string' or a[i]=='' then return false end end
     return true
 end
+-- Original fictional world manifest, exact shared Spec #276.
+-- Detached data, not a native marker declaration or proof of location.
+function M.original_anchors()
+    return {
+        {object_id='office_entry',object_class='office_entry',position_enu={500232,7400005,101.5}},
+        {object_id='unload_point',object_class='unload_point',position_enu={500225,7400002,100.1}},
+        {object_id='unload_point_north',object_class='unload_point',position_enu={500440,7400440,100.5}},
+        {object_id='wifi_zone_office',object_class='wifi_hotspot',position_enu={500232,7400004,102}},
+    }
+end
 function M.near(position,anchors)
     if not point(position) or type(anchors)~='table' then return nil,'invalid_upload_location' end
     for k,anchor in pairs(anchors) do

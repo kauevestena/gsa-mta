@@ -31,3 +31,16 @@ r.remaining_autonomy_s=-1
 assert(select(2,M.transition(r,'Executed'))=='invalid_offload_resources')
 print('GSA_MTA_ORIGINAL_BUS_PHOTO_OFFLOAD_PASS 13')
 
+
+-- Exact shared geometry cases, including high U and distant lane ends.
+local f=assert(io.open('tests/fixtures/hist-05-original-upload-anchors.json','rb'))
+local original=GSA.codec.decode(f:read('*a'));f:close()
+local anchors=M.original_anchors()
+assert(GSA.codec.encode(anchors)==GSA.codec.encode(original.anchors))
+assert(#original.cases==11)
+for _,row in ipairs(original.cases) do
+    assert(M.near(row.position_enu,anchors)==row.near_original_anchor,row.id)
+end
+anchors[1].position_enu[1]=0
+assert(M.original_anchors()[1].position_enu[1]==500232)
+print('GSA_MTA_BUS_ORIGINAL_UPLOAD_ANCHORS_PASS 11')

@@ -538,6 +538,7 @@ jobs:
       - name: Original bus photo-only offload
         run: |
           echo "882b6810750e48a5b0dfdc713533cd42f076c30cafad7eb49364ab2d71a88507  tests/fixtures/hist-05-original-photo-offload.json" | sha256sum --check
+          echo "76098483f79f4610ce4164f960ecd96ae60dd2ae0e6a295dcd4935ef136b412b  tests/fixtures/hist-05-original-upload-anchors.json" | sha256sum --check
           ${{ matrix.lua }} tests/bus_photo_offload.lua
       - name: Original ordinary camera batch and trusted photo custody
         run: |

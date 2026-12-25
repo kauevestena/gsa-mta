@@ -1,0 +1,145 @@
+{
+  "schema_version": "0.1.0",
+  "source_revision": "1f7aa32c804eb4b7e59c6071059f27b480e4560a",
+  "scope": "original fictional ordinary-city unload positions; not native adapter placement or a custody receipt",
+  "horizontal_radius_m": 10,
+  "anchors": [
+    {
+      "object_id": "office_entry",
+      "object_class": "office_entry",
+      "position_enu": [
+        500232,
+        7400005,
+        101.5
+      ]
+    },
+    {
+      "object_id": "unload_point",
+      "object_class": "unload_point",
+      "position_enu": [
+        500225,
+        7400002,
+        100.1
+      ]
+    },
+    {
+      "object_id": "unload_point_north",
+      "object_class": "unload_point",
+      "position_enu": [
+        500440,
+        7400440,
+        100.5
+      ]
+    },
+    {
+      "object_id": "wifi_zone_office",
+      "object_class": "wifi_hotspot",
+      "position_enu": [
+        500232,
+        7400004,
+        102.0
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "office_center",
+      "position_enu": [
+        500232,
+        7400005,
+        101.5
+      ],
+      "near_original_anchor": true
+    },
+    {
+      "id": "south_unload_center",
+      "position_enu": [
+        500225,
+        7400002,
+        100.1
+      ],
+      "near_original_anchor": true
+    },
+    {
+      "id": "north_unload_center",
+      "position_enu": [
+        500440,
+        7400440,
+        100.5
+      ],
+      "near_original_anchor": true
+    },
+    {
+      "id": "wifi_center",
+      "position_enu": [
+        500232,
+        7400004,
+        102
+      ],
+      "near_original_anchor": true
+    },
+    {
+      "id": "office_east_edge",
+      "position_enu": [
+        500242,
+        7400005,
+        999
+      ],
+      "near_original_anchor": true
+    },
+    {
+      "id": "office_east_outside",
+      "position_enu": [
+        500242.001,
+        7400005,
+        101.5
+      ],
+      "near_original_anchor": false
+    },
+    {
+      "id": "north_edge_high",
+      "position_enu": [
+        500450,
+        7400440,
+        300
+      ],
+      "near_original_anchor": true
+    },
+    {
+      "id": "north_outside",
+      "position_enu": [
+        500450.001,
+        7400440,
+        100.5
+      ],
+      "near_original_anchor": false
+    },
+    {
+      "id": "port_lane_end",
+      "position_enu": [
+        500900,
+        7401130,
+        100
+      ],
+      "near_original_anchor": false
+    },
+    {
+      "id": "corridor_corner",
+      "position_enu": [
+        500900,
+        7400900,
+        100
+      ],
+      "near_original_anchor": false
+    },
+    {
+      "id": "waterfront_lane_end",
+      "position_enu": [
+        501130,
+        7400900,
+        100
+      ],
+      "near_original_anchor": false
+    }
+  ]
+}

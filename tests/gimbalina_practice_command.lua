@@ -1,6 +1,7 @@
-local resource, fixture, voice_fixture = assert(arg[1]), assert(arg[2]), assert(arg[3])
+local resource, fixture, voice_fixture, attitude_fixture = assert(arg[1]), assert(arg[2]), assert(arg[3]), assert(arg[4])
 dofile(resource .. '/core/codec.lua')
 dofile(resource .. '/core/gimbalina_recovery.lua')
+dofile(resource .. '/core/park_sprint.lua')
 local f = assert(io.open(fixture, 'rb'))
 local shared = GSA.codec.decode(f:read('*a'))
 f:close()
@@ -47,7 +48,7 @@ assert(#writes == 6 and writes[6][1]:find('unharmed at 0 stress', 1, true)
 command(player, 'gsagimbalina', 'unknown')
 command(other, 'gsagimbalina', 'corn', 'bad')
 command(player, 'gsagimbalina', 'office', 'en', 'extra')
-for i = 7, 9 do assert(writes[i][1]:find('/gsagimbalina <corn|retreat|office|subtitle> [en|pt]', 1, true)) end
+for i = 7, 9 do assert(writes[i][1]:find('/gsagimbalina <corn|retreat|office|subtitle|attitude> [en|pt]', 1, true)) end
 assert(#writes == 9)
 print('GSA_MTA_GIMBALINA_PRACTICE_COMMAND_PASS 21')
 local v = assert(io.open(voice_fixture, 'rb'))
@@ -67,3 +68,36 @@ assert(writes[10][1]:find('read-only', 1, true) and writes[12][1]:find('somente 
 assert(writes[11][1] == '[GSA Reference] Gimbalina: ' .. voice.cue.text['en-US'])
 assert(writes[13][1] == '[GSA Reference] Gimbalina: ' .. voice.cue.text['pt-BR'])
 print('GSA_MTA_GIMBALINA_ORIGINAL_SUBTITLE_PASS 2')
+
+local v=assert(io.open(attitude_fixture,'rb'))
+local attitude=GSA.codec.decode(v:read('*a'));v:close()
+assert(attitude.suite=='gimbalina-head-attitude/0.1.0' and attitude.source_revision=='bb4b6fc15fde66c893e6b1059a47b3425388e0f4')
+local expected={}
+for _,c in ipairs(attitude.attitude) do expected[c.id]=c end
+local rows=GSA.gimbalinaPractice.attitude_examples()
+assert(#rows==4)
+for _,r in ipairs(rows) do
+    local c=assert(expected[r.id])
+    assert(r.stress==c.stress and r.steady==c.steady)
+    for k=1,2 do
+        assert(math.abs(math.rad(r.body[k])-c.body[k])<1e-10)
+        assert(math.abs(r.residual[k]-c.residual[k])<1e-10)
+    end
+end
+local old_apply=GSA.gimbalinaRecovery.apply
+GSA.gimbalinaRecovery.apply=forbidden
+command(player,'gsagimbalina','attitude','en')
+command(other,'gsagimbalina','attitude','pt')
+GSA.gimbalinaRecovery.apply=old_apply
+assert(#writes==25)
+for i=14,19 do assert(writes[i][2]==player) end
+for i=20,25 do assert(writes[i][2]==other) end
+assert(writes[15][1]:find('not their vector magnitude',1,true))
+assert(writes[16][1]:find('(+4.9, -4.9) deg: steady',1,true))
+assert(writes[17][1]:find('(+5.1, +0.0) deg: unsteady',1,true))
+assert(writes[18][1]:find('(+4.0, -4.0) deg: steady',1,true))
+assert(writes[19][1]:find('(+6.5, +0.0) deg: unsteady',1,true))
+assert(writes[21][1]:find('não a magnitude do vetor',1,true))
+assert(writes[22][1]:find('(+4.9, -4.9) graus: estável',1,true))
+assert(writes[25][1]:find('(+6.5, +0.0) graus: instável',1,true))
+print('GSA_MTA_GIMBALINA_ATTITUDE_LESSON_PASS 4 2')

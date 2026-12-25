@@ -16,8 +16,9 @@ end
 -- unknown collision result can never be reclassified as a clear ray or
 -- a modeled receiver outage. The ground probe and error draws remain
 -- independently supplied; no native trace or multipath is invented.
-local function gnss_fix(row,g,common)
+local function gnss_fix(row,g,common,city_bias)
     if g.sky_rays==nil then
+        if city_bias then return nil,'city_multipath_requires_complete_sky' end
         return GSA.bus_gnss_observation.synthesize(row.time_s,row.position_enu_m,g.sky,common,g.unit_draw)
     end
     local evidence=g.sky_rays
@@ -28,7 +29,7 @@ local function gnss_fix(row,g,common)
     end
     local fix,why,sky=GSA.bus_gnss_observation.synthesize_from_sky_replay(row.time_s,row.position_enu_m,
         evidence.ground_enu_m,function(_,_,index)return evidence.rays[index] end,
-        {multipath_enu_m=evidence.multipath_enu_m,common_enu_m=common,unit_draw=g.unit_draw})
+        {multipath_enu_m=evidence.multipath_enu_m,common_enu_m=common,unit_draw=g.unit_draw,original_city_cell_bias=city_bias or nil})
     if not fix then return nil,why end
     return fix,nil,{source='prepared_32_ray_sky_witness_not_native_trace',tick=row.tick,
         open_rays=sky.open_rays,blocked_rays=sky.blocked_rays,unknown_rays=sky.unknown_rays,
@@ -45,7 +46,12 @@ local function common_process(initial)
     end
     return GSA.originalCommonGnssReference.new(.5,30)
 end
-local function apply(epochs,draws,sensor,session,next_tick,common)
+local function city_mode(initial)
+    if initial.multipath_mode==nil then return false end
+    if initial.multipath_mode~='original_outdoor_city_cell_bias' then return nil,'invalid_multipath_mode' end
+    return true
+end
+local function apply(epochs,draws,sensor,session,next_tick,common,city_bias)
     if not array(epochs) or not array(draws) or #epochs~=#draws then return nil,'invalid_epoch_draw_count' end
     local why
     local observations,estimates,sky_witnesses={},{},{}
@@ -71,7 +77,7 @@ local function apply(epochs,draws,sensor,session,next_tick,common)
                 return nil,'correlated_common_mode_required'
             end
             local witness
-            fix,why,witness=gnss_fix(row,g,shared)
+            fix,why,witness=gnss_fix(row,g,shared,city_bias)
             if witness then sky_witnesses[#sky_witnesses+1]=witness end
             if not fix then return nil,why end
             heading,why=GSA.bus_gnss_observation.synthesize_heading(row.time_s,math.pi/2-row.yaw_rad,
@@ -96,6 +102,7 @@ local function apply(epochs,draws,sensor,session,next_tick,common)
         estimates=estimates,status=session.status}
     if #sky_witnesses>0 then result.sky_witnesses=sky_witnesses end
     if common then result.common_error_source='original_correlated_prepared_draws_not_measurement' end
+    if city_bias then result.multipath_source='original_outdoor_cell_bias_not_measurement' end
     return result
 end
 -- An optional bounded incremental consumer. Each candidate batch operates
@@ -106,6 +113,8 @@ function M.stream(initial)
     if not sensor then return nil,why end
     local common,reason=common_process(initial)
     if common==nil then return nil,reason end
+    local city_bias,mode_reason=city_mode(initial)
+    if city_bias==nil then return nil,mode_reason end
     local session=GSA.bus_observed_nav.new()
     local next_tick=1
     return {advance=function(epochs,draws)
@@ -116,11 +125,12 @@ function M.stream(initial)
             local result={source='prepared_modeled_navigation_replay_not_native_sensor',
                 observations={},estimates={},status=session.status}
             if common then result.common_error_source='original_correlated_prepared_draws_not_measurement' end
+            if city_bias then result.multipath_source='original_outdoor_cell_bias_not_measurement' end
             return result
         end
         local trial_sensor,trial_session=sensor.fork(),clone(session)
         local trial_common=common and common.fork() or false
-        local result,why=apply(epochs,draws,trial_sensor,trial_session,next_tick,trial_common)
+        local result,why=apply(epochs,draws,trial_sensor,trial_session,next_tick,trial_common,city_bias)
         if not result then return nil,why end
         next_tick=next_tick+#epochs
         sensor,session,common=trial_sensor,trial_session,trial_common
@@ -135,6 +145,8 @@ function M.run(epochs,initial,draws)
     if not sensor then return nil,why end
     local common,reason=common_process(initial)
     if common==nil then return nil,reason end
-    return apply(epochs,draws,sensor,GSA.bus_observed_nav.new(),1,common)
+    local city_bias,mode_reason=city_mode(initial)
+    if city_bias==nil then return nil,mode_reason end
+    return apply(epochs,draws,sensor,GSA.bus_observed_nav.new(),1,common,city_bias)
 end
 return M

@@ -32,7 +32,8 @@ end
 -- Combine the original sky geometry and autonomous receiver in offline replay.
 -- Incomplete collision evidence is not a modeled GNSS outage. Ground marks
 -- place the sky probe; the caller separately records the true receiver point
--- and its error draws. Never infer a multipath displacement from a material flag.
+-- and its error draws. A material flag alone is not a displacement; the optional
+-- original outdoor city model uses the exact cell hash and amplitude as well.
 function G.synthesize_from_sky_replay(t,truth,ground,trace,errors)
     if not finite(t) or t<0 or not vector(truth) then return nil,'invalid_synthesis_inputs' end
     local sky,why=GSA.bus_sky_replay.sample(ground,trace)
@@ -40,9 +41,17 @@ function G.synthesize_from_sky_replay(t,truth,ground,trace,errors)
     if sky.status~='modeled' then return nil,'incomplete_sky_replay',sky end
     if errors~=nil and type(errors)~='table' then return nil,'invalid_synthesis_inputs',sky end
     errors=errors or {}
+    local multipath=errors.multipath_enu_m
+    if errors.original_city_cell_bias~=nil then
+        if errors.original_city_cell_bias~=true or multipath~=nil then
+            return nil,'ambiguous_city_multipath_input',sky
+        end
+        multipath=GSA.originalCellMultipathReference.city_bias(truth,sky.near_reflective)
+        if not multipath then return nil,'invalid_city_multipath_cell',sky end
+    end
     local fix
     fix,why=G.synthesize(t,truth,{openness=sky.openness,signal_available=sky.signal_available,
-        multipath_enu_m=errors.multipath_enu_m},errors.common_enu_m,errors.unit_draw)
+        multipath_enu_m=multipath},errors.common_enu_m,errors.unit_draw)
     return fix,why,sky
 end
 

@@ -4,6 +4,7 @@ local A,M,Signals=GSA.bus_lane_adapter,GSA.bus_wagon_motion,GSA.bus_signal_lesso
 local Rays=GSA.bus_reconstruction_lesson
 local Readiness=GSA.bus_capture_readiness
 local plans,marked_vehicles,timed_vehicles={},{},{}
+local target_vehicles,target_elements={},{}
 local cmd='gsabuslane'
 -- Follow the two defined legs from the far Port end through the bend,
 -- then out along Waterfront. This is an optional training itinerary.
@@ -92,7 +93,18 @@ local function stop_timed(plan)
     if timed_vehicles[plan.vehicle]==plan then timed_vehicles[plan.vehicle]=nil end
     if timer and isTimer(timer) then killTimer(timer) end
 end
+local function clear_targets(plan)
+    if not plan or not plan.targets then return end
+    local targets=plan.targets
+    plan.targets=nil
+    if target_vehicles[plan.vehicle]==plan then target_vehicles[plan.vehicle]=nil end
+    for _,marker in ipairs(targets) do target_elements[marker]=nil end
+    for _,marker in ipairs(targets) do
+        if isElement(marker) then destroyElement(marker) end
+    end
+end
 local function clear_plan(player)
+    clear_targets(plans[player])
     stop_timed(plans[player])
     clear_marker(plans[player])
     plans[player]=nil
@@ -120,6 +132,48 @@ local function set_marker(player,plan,label,world)
         tell(player,label..': private practice radar dot opposite the modeled sign. Follow safe ground; this is not a mapped San Andreas road or survey capture.')
     end
     return true
+end
+
+-- Private visual practice targets at the actual projected sign centres.
+-- Coronas are guidance only: no marker-hit handling, sign detection,
+-- native visibility proof, capture, acceptance or campaign evidence.
+local function show_targets(player,plan,action)
+    if action==nil or action=='status' then
+        tell(player,plan.targets and 'Six private modeled sign-centre targets are shown.' or 'Modeled sign-centre targets are hidden.')
+        return
+    end
+    if action~='show' then tell(player,'Use /'..cmd..' targets show, targets status or targets clear.'); return end
+    if plan.targets then tell(player,'Six modeled sign-centre targets are already shown.'); return end
+    if target_vehicles[plan.vehicle] then tell(player,'This wagon already has private targets.'); return end
+    local targets={}
+    plan.targets=targets
+    target_vehicles[plan.vehicle]=plan
+    for _,id in ipairs(GSA.bus_lane.required_stop_ids()) do
+        local label=id:gsub('^bus_stop_',''):gsub('_','-')
+        local world=A.stop_world(plan.frame,label)
+        local marker=world and createMarker(world[1],world[2],world[3],'corona',0.8,95,215,235,180,player)
+        if not isElement(marker) or plans[player]~=plan or plan.targets~=targets
+            or getPlayerAccount(player)~=plan.account then
+            if isElement(marker) then destroyElement(marker) end
+            clear_targets(plan)
+            if isElement(player) and getPlayerAccount(player)==plan.account then
+                tell(player,'Modeled target markers unavailable; no partial target set kept.')
+            end
+            return
+        end
+        targets[#targets+1]=marker
+        target_elements[marker]=plan
+        if not setElementDimension(marker,plan.dimension) or not isElement(marker)
+            or plans[player]~=plan or plan.targets~=targets or getPlayerAccount(player)~=plan.account
+            or is_driver(player)~=plan.vehicle then
+            clear_targets(plan)
+            if isElement(player) and getPlayerAccount(player)==plan.account then
+                tell(player,'Modeled target markers unavailable; no partial target set kept.')
+            end
+            return
+        end
+    end
+    tell(player,'Six private modeled sign-centre targets shown, 6 m off the lane and 2 m above its authored level. Follow safe ground; no real stops, photos or credit.')
 end
 
 local function guide_world(plan,step)
@@ -594,6 +648,11 @@ addCommandHandler(cmd,function(player,_,action,label,stop,first,second)
         tell(player,'Practice radar dot cleared.')
         return
     end
+    if action=='targets' and label=='clear' then
+        clear_targets(plans[player])
+        tell(player,'Private modeled sign-centre targets cleared.')
+        return
+    end
     if action=='timed' and label=='stop' then
         stop_timed(plans[player])
         tell(player,'Timed practice stopped; temporary sweeps remain for review.')
@@ -604,9 +663,9 @@ addCommandHandler(cmd,function(player,_,action,label,stop,first,second)
         tell(player,'Modeled lane cleared.')
         return
     end
-    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy' and action~='stops' and action~='waypoint' and action~='marker' and action~='guide' and action~='preview' and action~='quality' and action~='record' and action~='timed' and action~='review' and action~='snapshot' and action~='readiness') then
+    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy' and action~='stops' and action~='waypoint' and action~='marker' and action~='guide' and action~='preview' and action~='quality' and action~='record' and action~='timed' and action~='targets' and action~='review' and action~='snapshot' and action~='readiness') then
         tell(player,'In your owned survey wagon on a clear, level outdoor site, use /'..cmd..' start.')
-        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint, marker, guide, preview, quality, record, timed, review, snapshot, readiness, layout, deadline or cancel. No campaign credit.')
+        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint, marker, guide, preview, quality, record, timed, targets, review, snapshot, readiness, layout, deadline or cancel. No campaign credit.')
         return
     end
     local vehicle=is_driver(player)
@@ -640,6 +699,7 @@ addCommandHandler(cmd,function(player,_,action,label,stop,first,second)
         tell(player,'This modeled lane belongs to the original wagon and dimension. Cancel to set another.')
         return
     end
+    if action=='targets' then show_targets(player,plan,label); return end
     if action=='timed' then timed_practice(player,plan,label); return end
     if action=='review' then review_sweeps(player,plan,label,stop,first,second); return end
     if action=='readiness' then capture_readiness(player,plan,vehicle,label); return end
@@ -789,15 +849,17 @@ end)
 for _,event in ipairs({'onPlayerLogin','onPlayerLogout','onPlayerQuit'}) do
     addEventHandler(event,root,function() clear_plan(source) end)
 end
-addEventHandler('onPlayerWasted',root,function() stop_timed(plans[source]) end)
+addEventHandler('onPlayerWasted',root,function() stop_timed(plans[source]); clear_targets(plans[source]) end)
 addEventHandler('onPlayerVehicleExit',root,function(vehicle)
     local plan=plans[source]
-    if plan and plan.vehicle==vehicle then stop_timed(plan); clear_marker(plan) end
+    if plan and plan.vehicle==vehicle then stop_timed(plan); clear_targets(plan); clear_marker(plan) end
 end)
 for _,event in ipairs({'onElementDimensionChange','onElementInteriorChange'}) do
     addEventHandler(event,root,function()
         -- The source may be the vehicle or its occupant. Clearing the
         -- marker does not reset the reference frame or a remembered view.
+        clear_targets(plans[source])
+        clear_targets(target_vehicles[source])
         stop_timed(plans[source])
         stop_timed(timed_vehicles[source])
         clear_marker(plans[source])
@@ -805,6 +867,15 @@ for _,event in ipairs({'onElementDimensionChange','onElementInteriorChange'}) do
     end)
 end
 addEventHandler('onElementDestroy',root,function()
+    clear_targets(target_vehicles[source])
+    local plan=target_elements[source]
+    if plan then
+        target_elements[source]=nil
+        -- The source is already being destroyed by the engine. Avoid
+        -- attempting to destroy it a second time during cleanup.
+        for i=#plan.targets,1,-1 do if plan.targets[i]==source then table.remove(plan.targets,i) end end
+        clear_targets(plan)
+    end
     stop_timed(timed_vehicles[source])
     clear_marker(marked_vehicles[source])
 end)

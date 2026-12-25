@@ -64,3 +64,18 @@ function A.waypoint_world(frame,label)
         frame.origin[2]-e*frame.nx+n*frame.ny,frame.origin[3]}
     return point(world) and world or nil
 end
+
+-- Inverse transform for the six fictional sign centres themselves, as
+-- opposed to the existing lane-centre practice waypoints.
+function A.stop_world(frame,label)
+    local target=GSA.bus_lane.reference_waypoint(label)
+    if not target or not valid_frame(frame) then return nil end
+    for _,stop in ipairs(GSA.bus_lane.reference_stops()) do
+        if stop.id==target.id then
+            local e,n,u=stop.center_enu_m[1]-E0,stop.center_enu_m[2]-N0,stop.center_enu_m[3]-U0
+            local world={frame.origin[1]+e*frame.ny+n*frame.nx,
+                frame.origin[2]-e*frame.nx+n*frame.ny,frame.origin[3]+u}
+            return point(world) and world or nil
+        end
+    end
+end

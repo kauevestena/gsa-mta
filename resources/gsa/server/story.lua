@@ -342,7 +342,7 @@ local capture_messages = {
 addCommandHandler('gsastorycapture', function(player)
     local account = activeAccount(player)
     if not account then return end
-    local survey, reason = loadSurvey(account)
+    local survey, reason, expected = loadSurvey(account)
     if not survey then tell(player, reason); return end
     if getElementDimension(player) ~= survey.dimension or getElementInterior(player) ~= survey.interior then
         tell(player, 'Return to the survey interior and dimension.')
@@ -359,7 +359,12 @@ addCommandHandler('gsastorycapture', function(player)
     end
     local image, rejected = A.capture(survey, {getElementPosition(player)}, {vx * 50, vy * 50, vz * 50})
     if not image then tell(player, capture_messages[rejected]); return end
-    if not setAccountData(account, survey_key, J.encode(survey)) then
+    -- Only report a recorded exposure when the same account can read
+    -- exactly the new bytes derived from its still-current field snapshot.
+    local bytes=J.encode(survey)
+    if getPlayerAccount(player)~=account or getAccountData(account,survey_key)~=expected
+        or getPlayerAccount(player)~=account or not setAccountData(account,survey_key,bytes)
+        or getAccountData(account,survey_key)~=bytes or getPlayerAccount(player)~=account then
         tell(player, 'Survey save failed. Retry the exposure.')
         return
     end

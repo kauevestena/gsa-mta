@@ -13,7 +13,8 @@ local key = 'gsa.story.hist01.v1'
 local fail_write = false
 local writes = 0
 local false_ack, conflict = nil,nil
-function GSA._verify_capture_commit(person,field_key,vehicle,handler,core)
+function GSA._verify_capture_commit(person,field_key,vehicle,handler,core,fragment)
+    fragment=fragment or "Capture save failed"
     local account=person.account
     local prior=account[field_key]
     local count=writes
@@ -24,7 +25,7 @@ function GSA._verify_capture_commit(person,field_key,vehicle,handler,core)
     false_ack={account=account,key=field_key}
     handler(person)
     false_ack=nil
-    assert(chat[#chat].message:find('Capture save failed',1,true) and account[field_key]==prior and writes==count,
+    assert(chat[#chat].message:find(fragment,1,true) and account[field_key]==prior and writes==count,
         'false capture acknowledgement: '..chat[#chat].message)
     local velocity=getElementVelocity
     getElementVelocity=function(element)
@@ -33,7 +34,7 @@ function GSA._verify_capture_commit(person,field_key,vehicle,handler,core)
     end
     handler(person)
     getElementVelocity=velocity
-    assert(chat[#chat].message:find('Capture save failed',1,true) and account[field_key]==newer and writes==count,
+    assert(chat[#chat].message:find(fragment,1,true) and account[field_key]==newer and writes==count,
         'stale capture overwrite: '..chat[#chat].message)
     account[field_key]=prior
     local other={}
@@ -43,7 +44,7 @@ function GSA._verify_capture_commit(person,field_key,vehicle,handler,core)
     end
     handler(person)
     getElementVelocity=velocity
-    assert(chat[#chat].message:find('Capture save failed',1,true) and account[field_key]==prior and next(other)==nil and writes==count,
+    assert(chat[#chat].message:find(fragment,1,true) and account[field_key]==prior and next(other)==nil and writes==count,
         'capture accepted after account change: '..chat[#chat].message)
     person.account=account
     -- Account changes during the expected-byte read must also fail.
@@ -59,7 +60,7 @@ function GSA._verify_capture_commit(person,field_key,vehicle,handler,core)
     end
     handler(person)
     getAccountData=read
-    assert(chat[#chat].message:find('Capture save failed',1,true) and account[field_key]==prior and next(other)==nil and writes==count)
+    assert(chat[#chat].message:find(fragment,1,true) and account[field_key]==prior and next(other)==nil and writes==count)
     person.account=account
 end
 local function verify_mask_commit_failure(person,field_key,handler,fragment)
@@ -1062,6 +1063,7 @@ commands.gsastorysite(surveyor)
 assert(survey_report().next_station[1] == 30)
 commands.gsastoryoffload(surveyor)
 assert(chat[#chat].message:find('Capture images before offloading',1,true))
+GSA._verify_capture_commit(surveyor,survey_key,surveyor,commands.gsastorycapture,GSA.story_survey,'Survey save failed')
 surveyor.dimension = 1
 commands.gsastorycapture(surveyor)
 assert(survey_report().images == 0)
@@ -1377,6 +1379,8 @@ commands.gsadrainsite(crew)
 commands.gsastory(crew, 'gsastory', 'hist-02')
 assert(chat[#chat].message:find('Next west view for manhole_01: east offset -2.0 m, north offset 0.0 m, up offset 0.0 m.', 1, true), chat[#chat].message)
 crew.x = -2
+GSA._verify_capture_commit(crew,drainage_survey_key,crew,commands.gsadraincapture,GSA.drainage)
+print('GSA_MTA_FOOT_CAPTURE_SNAPSHOT_PASS 2 8')
 commands.gsadraincapture(crew)
 do
     local before, saved = writes, crew.account[drainage_survey_key]

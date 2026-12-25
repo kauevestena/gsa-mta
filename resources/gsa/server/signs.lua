@@ -256,7 +256,7 @@ addCommandHandler('gsasignsoffload', function(player)
 end)
 
 addCommandHandler('gsasignsdeliver', function(player, _, language)
-    local survey = activeSurvey(player)
+    local survey, account, expected = activeSurvey(player)
     if not survey then return end
     local scooter=Vehicles.riddenBy(player,'scooter')
     if isPedDead(player) or not sameWorld(player,survey) or (scooter and not sameWorld(scooter,survey)) then
@@ -268,7 +268,8 @@ addCommandHandler('gsasignsdeliver', function(player, _, language)
             or 'Protected photos could not be verified. Offload again; field photos are kept.')
         return
     end
-    local outcome, qc = Story.deliver(player, A.contract_id, protected.report)
+    local outcome, qc = Story.deliver(player, A.contract_id, protected.report,
+        {account=account,key=key,raw=expected})
     if outcome == 'settled' then
         tell(player, 'Act 1 complete.')
         Story.tellActOneUnlocks(player)

@@ -268,7 +268,7 @@ addCommandHandler('gsasidewalkoffload', function(player)
 end)
 
 addCommandHandler('gsasidewalkdeliver', function(player)
-    local survey = activeSurvey(player)
+    local survey, account, expected = activeSurvey(player)
     if not survey then return end
     local bike=Vehicles.riddenBy(player,'bicycle')
     if not sameWorld(player,survey) or (bike and not sameWorld(bike,survey)) then
@@ -281,7 +281,8 @@ addCommandHandler('gsasidewalkdeliver', function(player)
         return
     end
     local report=protected.report
-    local outcome, qc = Story.deliver(player, W.contract_id, report)
+    local outcome, qc = Story.deliver(player, W.contract_id, report,
+        {account=account,key=key,raw=expected})
     if outcome == 'settled' then
         tell(player, 'Delivered HIST-03. Scooter purchase eligibility and HIST-04 unlocked.')
     elseif outcome == 'save_failed' then

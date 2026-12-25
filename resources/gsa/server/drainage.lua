@@ -339,7 +339,7 @@ addCommandHandler('gsadrainreview',function(player,_,recipe,extra)
 end)
 
 addCommandHandler('gsadraindeliver', function(player, _, language, recipe, extra)
-    local survey = activeSurvey(player)
+    local survey, account, expected = activeSurvey(player)
     if not survey then return end
     local lang = language and language:lower() or 'en'
     if extra or not recipeName(recipe) or (lang ~= 'en' and lang ~= 'pt') then
@@ -360,7 +360,8 @@ addCommandHandler('gsadraindeliver', function(player, _, language, recipe, extra
         return
     end
     local report, office_frames = protected.report, protected.frames
-    local outcome, qc = Story.deliver(player, D.contract_id, report)
+    local outcome, qc = Story.deliver(player, D.contract_id, report,
+        {account=account,key=survey_key,raw=expected})
     if outcome == 'settled' then
         Story.tellDrainageOfficeVoice(player, true, lang)
         tell(player, 'Delivered HIST-02. Bicycle purchase eligibility and HIST-03 unlocked.')

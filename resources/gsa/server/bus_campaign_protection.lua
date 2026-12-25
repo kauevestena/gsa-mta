@@ -1,0 +1,100 @@
+-- Server-only independent HIST-05 campaign registration marker.
+-- Call only from the scoped field host after exact durable store readback.
+-- This is not a mission accept, client event or reward/settlement operation.
+local M={}
+GSA.bus_campaign_protection=M
+local J=GSA.codec
+local function key(s)return type(s)=='string' and #s>0 and #s<=96 and not not s:match('^[%w_-]+$') end
+local function digest(s)return type(s)=='string' and #s==64 and not s:find('[^0-9a-f]') end
+local function stamp(s)return type(s)=='number' and s==s and s>=0 and s<math.huge end
+local function array(a)
+    if type(a)~='table' or a==J.null or a==J.empty_object then return false end
+    for k in pairs(a) do if type(k)~='number' or k%1~=0 or k<1 or k>#a then return false end end
+    for i=1,#a do if a[i]==nil then return false end end
+    return true
+end
+local function ids(a)
+    if not array(a) then return false end
+    local seen={}
+    for _,id in ipairs(a) do if not key(id) or seen[id] then return false end;seen[id]=true end
+    return true
+end
+local function account(player)
+    if not isElement(player) or getElementType(player)~='player' then return nil end
+    local a=getPlayerAccount(player)
+    return a and not isGuestAccount(a) and a or nil
+end
+local eligible={Aceito=true,Coletando=true,Retrabalho=true}
+function M.bind(player,assignment,current_assignment)
+    if not key(assignment) or type(current_assignment)~='function' then return nil end
+    local owner=account(player)
+    local career=owner and getAccountName(owner)
+    if not key(career) then return nil end
+    local prefix=tostring(#assignment)..'-'..assignment..'-'
+    local assignment_hash=hash('sha256',assignment)
+    if not digest(assignment_hash) then return nil end
+    local storage_key='gsa.hist05.protection.'..assignment_hash
+    local function active()
+        if account(player)~=owner or getAccountName(owner)~=career then return false end
+        local ok,a=pcall(current_assignment,player,owner)
+        return ok and type(a)=='table' and a.id==assignment and a.contract=='HIST-05'
+            and eligible[a.state_after_clock]==true and a.expired==false
+    end
+    local function read()
+        local bytes=getAccountData(owner,storage_key)
+        if bytes==false or bytes==nil then return {schema=1,career=career,assignment=assignment,batches={},protected_sample_ids={}},bytes end
+        if type(bytes)~='string' then return nil end
+        local ok,value=pcall(J.decode,bytes,true)
+        if not ok or type(value)~='table' or value.schema~=1 or value.career~=career or value.assignment~=assignment
+            or not array(value.batches) or not ids(value.protected_sample_ids) or J.encode(value)~=bytes then return nil end
+        local combined,batch_ids={},{}
+        for _,batch in ipairs(value.batches) do
+            if type(batch)~='table' or not key(batch.id) or batch.id:sub(1,#prefix)~=prefix or batch_ids[batch.id]
+                or not digest(batch.sha256) or not stamp(batch.protected_at_s) or not ids(batch.sample_ids) or #batch.sample_ids==0 then return nil end
+            batch_ids[batch.id]=true
+            for _,s in ipairs(batch.sample_ids) do combined[#combined+1]=s end
+        end
+        if J.encode(combined)~=J.encode(value.protected_sample_ids) then return nil end
+        return value,bytes
+    end
+    local function result(r)
+        return {id=r.id,contract='HIST-05',sha256=r.sha256,protected_at_s=r.protected_at_s,
+            protected_sample_ids=J.decode(J.encode(r.transition.protected_sample_ids),true)}
+    end
+    local function register(r)
+        if not active() or type(r)~='table' or r.contract~='HIST-05' or not key(r.id) or r.id:sub(1,#prefix)~=prefix
+            or not digest(r.sha256) or not stamp(r.protected_at_s) or type(r.transition)~='table'
+            or r.transition.pending_transfer_completed~=true or not ids(r.transition.protected_sample_ids)
+            or not ids(r.transition.pending_sample_ids) or #r.transition.pending_sample_ids~=0 or r.transition.storage_units_used~=0 then return nil end
+        local ledger,before=read()
+        if not ledger then return nil end
+        for _,batch in ipairs(ledger.batches) do
+            if batch.id==r.id then
+                if batch.sha256==r.sha256 and batch.protected_at_s==r.protected_at_s
+                    and J.encode(ledger.protected_sample_ids)==J.encode(r.transition.protected_sample_ids) and active() then return result(r) end
+                return nil
+            end
+        end
+        local proposed=r.transition.protected_sample_ids
+        local seen=ledger.protected_sample_ids
+        if #proposed<=#seen then return nil end
+        for i,id in ipairs(seen) do if proposed[i]~=id then return nil end end
+        local new={}
+        for i=#seen+1,#proposed do new[#new+1]=proposed[i] end
+        ledger.batches[#ledger.batches+1]={id=r.id,sha256=r.sha256,protected_at_s=r.protected_at_s,sample_ids=new}
+        ledger.protected_sample_ids=proposed
+        local raw=J.encode(ledger)
+        if not active() or getAccountData(owner,storage_key)~=before then return nil end
+        -- Never accept a boolean write ACK; read the same exact bytes back.
+        pcall(setAccountData,owner,storage_key,raw)
+        if not active() or getAccountData(owner,storage_key)~=raw then return nil end
+        return result(r)
+    end
+    return {register=register,inspect=function()
+        if not active() then return nil end
+        local value=read()
+        if not active() then return nil end
+        return value
+    end}
+end
+return M

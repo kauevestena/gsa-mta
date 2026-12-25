@@ -1342,6 +1342,13 @@ surveyor.vx = 1
 commands.gsastorycapture(surveyor)
 assert(survey_report().images == 1 and survey_report().valid_images == 0
     and not chat[#chat].message:find('Framing demo', 1, true))
+do
+local framing_before, framing_writes = surveyor.account[survey_key], writes
+commands.gsastoryframing(surveyor)
+assert(chat[#chat].recipient==surveyor and chat[#chat].message:find('0/80 distinct 2 m cells (0/320 m²)',1,true))
+assert(surveyor.account[survey_key]==framing_before and writes==framing_writes)
+end
+
 surveyor.vx = 0
 fail_write = true
 commands.gsastorycapture(surveyor)
@@ -1352,10 +1359,31 @@ commands.gsastorycapture(surveyor)
 assert(chat[#chat].recipient == surveyor and chat[#chat].message:find('full cell coverage', 1, true)
     and chat[#chat].message:find('Framing demo: 3/4 virtual columns; not survey coverage.', 1, true)
     and chat[#chat].message:find('Recenter at this station and stop.', 1, true))
+do
+local before_framing, before_writes=surveyor.account[survey_key],writes
+commands.gsastoryframing(surveyor)
+assert(chat[#chat].recipient==surveyor and chat[#chat].message:find('3/80 distinct 2 m cells (12/320 m²)',1,true))
+assert(surveyor.account[survey_key]==before_framing and writes==before_writes)
+end
+
 surveyor.x, surveyor.y = 30, 40
 commands.gsastorycapture(surveyor)
 assert(chat[#chat].recipient == surveyor and chat[#chat].message:find('Framing demo: 4/4 virtual columns', 1, true))
 assert(survey_report().images == 3 and survey_report().covered_cells == 1)
+do
+local saved_framing, framing_writes=surveyor.account[survey_key],writes
+commands.gsastoryframing(surveyor)
+assert(chat[#chat].recipient==surveyor and chat[#chat].message:find('4/80 distinct 2 m cells (16/320 m²)',1,true)
+    and chat[#chat].message:find('Includes pending and protected field exposures; not Office coverage',1,true))
+assert(#chat[#chat].message<=256 and surveyor.account[survey_key]==saved_framing and writes==framing_writes)
+commands.gsastoryframing(surveyor,'gsastoryframing','extra')
+assert(chat[#chat].message:find('without arguments',1,true))
+commands.gsastoryframing(another)
+assert(chat[#chat].recipient==another and not chat[#chat].message:find('4/80',1,true))
+assert(surveyor.account[survey_key]==saved_framing and writes==framing_writes)
+print('GSA_MTA_HIST01_FACADE_FRAMING_UNION_PASS 3')
+end
+
 local custody_before=surveyor.account[survey_key]
 local custody_writes=writes
 commands.gsastoryredact(surveyor)

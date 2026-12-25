@@ -1164,6 +1164,8 @@ do
     assert(writes == before and crew.account[drainage_survey_key] == saved)
     crew.z = 0
     commands.gsadrainredact(crew)
+    assert(chat[#chat].message:find('Upload your photos at the site anchor before privacy review',1,true))
+    assert(writes==before and crew.account[drainage_survey_key]==saved)
     before, saved = writes, crew.account[drainage_survey_key]
     local before_unprotected=#chat
     commands.gsadraindeliver(crew)
@@ -1183,6 +1185,27 @@ do
     fail_write=false
     offload(crew)
     assert(chat[#chat].message:find('Protected 1 photos',1,true))
+    do
+        local unreviewed=crew.account[drainage_survey_key]
+        local raw=GSA.codec.decode(unreviewed)
+        local corrupt=GSA.codec.decode(unreviewed)
+        corrupt.protection.digest=string.rep('0',64)
+        local clone={account={[key]=settled,[drainage_key]=crew.account[drainage_key],
+            [drainage_survey_key]=GSA.codec.encode(corrupt)}}
+        local broken=clone.account[drainage_survey_key]
+        local before_mask=writes
+        commands.gsadrainredact(clone)
+        assert(chat[#chat].message:find('Protected photos could not be verified',1,true)
+            and writes==before_mask and clone.account[drainage_survey_key]==broken)
+        fail_write=true
+        commands.gsadrainredact(crew)
+        fail_write=false
+        assert(chat[#chat].message:find('Privacy review save failed',1,true)
+            and crew.account[drainage_survey_key]==unreviewed)
+        commands.gsadrainredact(crew)
+        local reviewed=GSA.codec.decode(crew.account[drainage_survey_key])
+        assert(reviewed.redacted_through==1 and GSA.codec.encode(reviewed.protection)==GSA.codec.encode(raw.protection))
+    end
     before, saved = writes, crew.account[drainage_survey_key]
     offload(crew)
     assert(chat[#chat].message:find('already protected',1,true) and writes==before)
@@ -1222,6 +1245,7 @@ do
     assert(writes == before and crew.account[drainage_survey_key] == saved)
     crew.dimension = 0
 end
+print('GSA_MTA_HIST02_PROTECTED_MASK_PASS')
 print('GSA_MTA_HIST02_NEXT_STATION_GUIDE_PASS')
 crew.x = 2
 commands.gsadraincapture(crew)
@@ -1241,11 +1265,18 @@ for index = 2, 11 do
     crew.x = (index - 1) * 15 + 2
     commands.gsadraincapture(crew)
 end
+do
+local before_pending_mask=crew.account[drainage_survey_key]
 commands.gsadrainredact(crew)
+assert(crew.account[drainage_survey_key]==before_pending_mask
+    and chat[#chat].message:find('protected views already reviewed',1,true))
+end
 commands.gsadrainoffload(crew)
 assert(chat[#chat].message:find('Upload point (site anchor)',1,true))
 offload(crew)
 assert(chat[#chat].message:find('Protected 28 photos',1,true))
+assert(GSA.codec.decode(crew.account[drainage_survey_key]).redacted_through==1)
+commands.gsadrainredact(crew)
 local before_rain_rejection, saved_rain_log = writes, crew.account[drainage_survey_key]
 local invalid_before = #chat
 commands.gsadraindeliver(crew, 'gsadraindeliver', 'es')
@@ -1326,8 +1357,8 @@ do
         [drainage_survey_key] = saved_rain_log
     }}
     for _ = 29, GSA.drainage.capture_limit do commands.gsadraincapture(capped) end
-    commands.gsadrainredact(capped)
     offload(capped)
+    commands.gsadrainredact(capped)
     local before, saved = writes, capped.account[drainage_survey_key]
     commands.gsadraindeliver(capped)
     assert(chat[#chat].recipient == capped and chat[#chat].message:find('22/100 usable views', 1, true)
@@ -1353,6 +1384,7 @@ assert(chat[#chat].recipient == crew and chat[#chat].message:find(
 commands.gsadraincapture(crew)
 commands.gsadrainredact(crew)
 offload(crew)
+commands.gsadrainredact(crew)
 fail_write = true
 local before_failed_commit_reply = #chat
 commands.gsadraindeliver(crew, 'gsadraindeliver', 'pt')

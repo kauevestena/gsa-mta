@@ -3469,6 +3469,58 @@ do
     assert(gate.validate() and GSA.codec.encode(account)==original and writes==before)
     print('GSA_MTA_BUS_ACCEPTANCE_GATE_PASS 12')
 end
+do
+    -- Compose the real career gate with an actual canonical host account
+    -- record. No player command begins HIST-05, and no settlement exists.
+    for _,m in ipairs({'bus_lane','bus_assignment_clock'}) do dofile(resource..'/core/'..m..'.lua') end
+    dofile(resource..'/server/bus_assignment_host.lua')
+    dofile(resource..'/server/bus_campaign_protection.lua')
+    local Host=GSA.bus_assignment_host
+    local a=GSA.codec.decode(GSA.codec.encode(avenue.account))
+    local other=GSA.codec.decode(GSA.codec.encode(avenue.account))
+    local p={account=a}
+    local old_name,old_time=getAccountName,getTime
+    function getAccountName(account) return account==a and 'bus-test' or 'other-test' end
+    function getTime()return 23,59 end
+    local old_tick=tick
+    local k='gsa.story.hist05.assignment.v1'
+    local bind=assert(Host.bind(p))
+    local count=writes
+    assert(Host.active_for_account(a)==false and not bind.resume())
+    false_ack={account=a,key=k}
+    assert(select(2,bind.begin('bus-a'))=='unverified_assignment' and not a[k] and writes==count)
+    false_ack=nil
+    local opened=assert(bind.begin('bus-a'))
+    assert(opened.calendar_s==86340 and opened.state_after_clock=='Aceito' and opened.expired==false
+        and opened.status=='on_time' and writes==count+1 and Host.active_for_account(a))
+    local saved=a[k]
+    assert(not bind.begin('bus-b') and a[k]==saved and writes==count+1)
+    assert(bind.current_assignment(p,a).id=='bus-a' and not bind.current_assignment(p,other))
+    local adapter=assert(GSA.bus_campaign_protection.bind(p,'bus-a',bind.current_assignment))
+    assert(#adapter.inspect().batches==0)
+    commands.gsacitydrain(p,'gsacitydrain','start','7')
+    assert(chat[#chat].message:find('active Bus Corridor',1,true) and writes==count+1)
+    commands.gsauniversity(p,'gsauniversity','accept')
+    assert(chat[#chat].message:find('active Bus Corridor',1,true) and writes==count+1)
+    tick=tick+1000;assert(bind.advance().calendar_s==86400 and writes==count+2)
+    local resumed=assert(Host.bind(p))
+    tick=tick+990000
+    assert(resumed.resume().calendar_s==86400 and writes==count+2)
+    tick=tick+1000;assert(resumed.advance().calendar_s==86460)
+    assert(not bind.advance() and not adapter.inspect() and writes==count+3)
+    local exact=a[k]
+    p.account=other;assert(not resumed.advance() and not resumed.current_assignment(p,a));p.account=a
+    a[k]=exact..' ';assert(Host.active_for_account(a)==nil and not resumed.current_assignment(p,a))
+    commands.gsacitydrain(p,'gsacitydrain','start','7')
+    assert(chat[#chat].message:find('verify its saved record',1,true))
+    a[k]=exact
+    tick=tick+36*60*1000-2000
+    assert(resumed.advance().status=='late' and Host.active_for_account(a)==true)
+    tick=tick+1;assert(resumed.advance().expired and Host.active_for_account(a)==false)
+    assert(not resumed.begin('bus-b') and other[k]==nil)
+    getAccountName,getTime=old_name,old_time;tick=old_tick
+    print('GSA_MTA_BUS_HOST_ASSIGNMENT_PASS 11')
+end
 print('GSA_MTA_STORY_CAR_SHOP_PASS canonical car price, one paid receipt, authenticated deployment and cleanup')
 end)()
 

@@ -101,7 +101,21 @@ function M.open(player,assignment,store,done,route)
             if field.buffer.count()~=0 then return false end
             return release()
         end
-        finish({sample=sample,close=close})
+        local function motion_sample()
+            local current,why=sample()
+            if not current then return nil,why end
+            if route==nil then return nil,'route_declaration_required' end
+            local witness,error=routes.motion(route,vehicle,current.calendar_s)
+            if not witness or not same() then return nil,error or 'field_host_changed' end
+            if not routes.same_position(witness.route.native_position_m,current.route.native_position_m)
+                or witness.route.in_lane~=current.route.in_lane
+                or witness.route.place_and_time_pass~=current.route.place_and_time_pass
+                or witness.route.reason~=current.route.reason then return nil,'native_pose_changed' end
+            current.physical_pose=witness.physical_pose
+            current.pose_source=witness.source
+            return current
+        end
+        finish({sample=sample,motion_sample=motion_sample,close=close})
     end)
     if not started and not finished then finish(nil,'invalid_recovery_scope') end
     return started==true

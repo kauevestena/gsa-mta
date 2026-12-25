@@ -9,6 +9,12 @@ local tolerance=0.02 -- coordinate declaration roundoff; not a survey threshold
 local function finite(n)return type(n)=='number' and n==n and math.abs(n)<math.huge end
 local function point(p)return type(p)=='table' and #p==3 and finite(p[1]) and finite(p[2]) and finite(p[3]) end
 local function dimension(n)return finite(n) and n%1==0 and n>=0 and n<=65535 end
+function M.same_position(a,b)
+    if not point(a) or not point(b) then return false end
+    for i=1,3 do if math.abs(a[i]-b[i])>tolerance then return false end end
+    return true
+end
+
 local function matches(frame,world,reference)
     local actual=A.to_reference(frame,world)
     return actual and math.abs(actual[1]-reference[1])<=tolerance
@@ -50,5 +56,34 @@ function M.read(token,vehicle,calendar_s)
     return {route_id='port_waterfront_bus_corridor',dimension=route.dimension,
         native_position_m=world,reference_enu_m=reference,in_lane=B.contains(reference),
         place_and_time_pass=passed,reason=reason}
+end
+-- Optional physical vehicle witness for the existing declared lane. This
+-- remains native game truth, not a GNSS estimate, shutter or camera image.
+-- Calendar seconds are never returned as a physical sensor timestamp.
+function M.motion(token,vehicle,calendar_s)
+    local location=M.read(token,vehicle,calendar_s)
+    if not location then return nil,'invalid_route_sample' end
+    local route=registered[token]
+    local matrix=getElementMatrix(vehicle,false)
+    local velocity={getElementVelocity(vehicle)}
+    if not M.matches_world(token,vehicle) then return nil,'field_route_changed' end
+    local motion,why=GSA.bus_wagon_motion.read(route.frame,matrix,velocity,calendar_s%86400)
+    if not motion then return nil,why end
+    local final=M.read(token,vehicle,calendar_s)
+    if not final then return nil,'field_route_changed' end
+    if not M.same_position(motion.position_enu_m,location.reference_enu_m)
+        or not M.same_position(final.native_position_m,location.native_position_m) then
+        return nil,'native_pose_changed'
+    end
+    -- Declaration roundoff never expands the original inclusive lane
+    -- or clock gate. Reject a sample straddling its exact boundary.
+    local pass,reason=GSA.bus_lane.capture_location(motion.position_enu_m,calendar_s%86400)
+    if GSA.bus_lane.contains(motion.position_enu_m)~=location.in_lane
+        or pass~=location.place_and_time_pass or reason~=location.reason
+        or final.in_lane~=location.in_lane or final.place_and_time_pass~=location.place_and_time_pass
+        or final.reason~=location.reason then return nil,'native_pose_crosses_route_gate' end
+    motion.time_s=nil
+    return {route=location,physical_pose=motion,calendar_s=calendar_s,
+        source='native_game_vehicle_truth_not_navigation_or_shutter'}
 end
 return M

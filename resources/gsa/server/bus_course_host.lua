@@ -73,6 +73,14 @@ function M.open(player,handle,store,done)
             if not current then cancel(player);return nil,why end
             current.mount_requested=true
             return current
+        end,motion_sample=function()
+            if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
+            local current,why=lease.motion_sample()
+            -- A transient invalid pose is not evidence and need not end
+            -- an otherwise valid course. It cannot emit a mount or photo.
+            if not current then return nil,why end
+            current.mount_requested=true
+            return current
         end,close=function()return release(p,s)end})
     end,p.route)
     if not started and not finished then finished=true;release(p,s);done(nil,'field_host_failed') end

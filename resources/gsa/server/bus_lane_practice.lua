@@ -459,7 +459,18 @@ local function review_batch(player,plan,sweeps,first,second)
     fraction('Detached keep all',kept)
     fraction('Detached prune rejected',pruned)
     if not pruned.prune_applied then tell(player,'All rejected: the original selection retains the full failed batch.') end
-    tell(player,'Intermediate fraction only, not independent accuracy, reconstruction, privacy or Office approval.')
+    local solved=0
+    for _,row in ipairs(review.geometry) do
+        if row.estimate_enu_m then
+            solved=solved+1
+            local p=row.estimate_enu_m
+            tell(player,string.format('%s detached estimate: E %.2f m / N %.2f m / U %.2f m; acute convergence %.2f°; ray separation %.3f m.',
+                row.target_id,p[1],p[2],p[3],math.deg(row.convergence_rad),row.ray_separation_m))
+            tell(player,'Decoded selected samples: '..table.concat(row.sample_ids,' + '))
+        end
+    end
+    tell(player,string.format('Detached selected geometry: %d/6 stops have an example pair of modeled forward rays within 250 m.',solved))
+    tell(player,'This is modeled reconstruction and intermediate fraction only, not independent accuracy, privacy or Office approval.')
     tell(player,'Prepared active-contract and WiFi example only. The original 10 m horizontal upload rule passes; no real contract, upload, protected receipt, cleared buffer, autonomy change or credit.')
 end
 

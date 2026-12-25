@@ -118,7 +118,7 @@ function M.open(player,assignment,store,done,route)
         end
         -- Only a new trusted native clock sample may extend the short-lived
         -- physical witness. No synthetic 100 Hz IMU or camera epochs.
-        local previous_tick, elapsed_ms=nil,0
+        local previous_tick, elapsed_ms, previous_pose=nil,0,nil
         local function timed_motion_sample()
             local current,why=motion_sample()
             if not current then return nil,why end
@@ -135,6 +135,17 @@ function M.open(player,assignment,store,done,route)
             previous_tick=window.end_ms
             current.physical_clock={elapsed_ms=elapsed_ms,delta_ms=delta,
                 source='native_server_tick_not_sensor_epoch'}
+            local pose=current.physical_pose
+            if previous_pose then
+                local interval,why=GSA.bus_inertial_truth.interval(previous_pose,pose,delta)
+                current.kinematic_interval=interval
+                current.kinematic_status=interval and 'interval_model_only' or why
+            else
+                current.kinematic_status='first_physical_sample'
+            end
+            -- A caller's result must not rewrite the next derivative.
+            previous_pose={velocity_enu_mps={pose.velocity_enu_mps[1],pose.velocity_enu_mps[2],pose.velocity_enu_mps[3]},
+                body_to_map_xyzw={pose.body_to_map_xyzw[1],pose.body_to_map_xyzw[2],pose.body_to_map_xyzw[3],pose.body_to_map_xyzw[4]}}
             return current
         end
         finish({sample=sample,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,close=close})

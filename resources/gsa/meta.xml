@@ -60,6 +60,7 @@
     <script src="core/bus_photo_office_product.lua" type="server" />
     <script src="core/bus_lane_adapter.lua" type="server" />
     <script src="core/bus_wagon_motion.lua" type="server" />
+    <script src="core/bus_inertial_truth.lua" type="server" />
     <script src="core/bus_reference_thumbnail.lua" type="server" />
     <script src="core/bus_reference_sweep.lua" type="server" />
     <script src="core/bus_reconstruction_lesson.lua" type="server" />

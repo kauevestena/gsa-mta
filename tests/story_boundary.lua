@@ -3524,7 +3524,7 @@ end
 do
     -- Native API double, genuine paid car deployment/accepted assignment.
     -- Only an empty reconciled store is needed to establish the guard.
-    for _,m in ipairs({'bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_wagon_motion'}) do dofile(resource..'/core/'..m..'.lua') end
+    for _,m in ipairs({'bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_wagon_motion','bus_inertial_truth'}) do dofile(resource..'/core/'..m..'.lua') end
     dofile(resource..'/server/bus_route_declaration.lua')
     dofile(resource..'/server/bus_field_host.lua')
     local Host=GSA.bus_assignment_host
@@ -3765,8 +3765,35 @@ do
     local third=assert(lease.timed_motion_sample())
     assert(third.physical_clock.elapsed_ms==37 and third.physical_clock.delta_ms==27
         and third.native_tick_window.end_ms==(tick%4294967296))
-    assert(lease.close() and Course.unconfigure(course) and not lease.timed_motion_sample())
     print('GSA_MTA_BUS_COURSE_PHYSICAL_CLOCK_PASS 10')
+    assert(first.kinematic_status=='first_physical_sample' and first.kinematic_interval==nil)
+    assert(second.kinematic_interval.source=='native_interval_kinematic_model_not_imu'
+        and second.kinematic_interval.delta_ms==10 and second.kinematic_interval.ideal_specific_force_body_mps2[3]==9.80665)
+    assert(third.kinematic_interval.delta_ms==27)
+    third.physical_pose.velocity_enu_mps[1]=9999
+    tick=tick+10
+    local fourth=assert(lease.timed_motion_sample())
+    assert(fourth.kinematic_interval.linear_acceleration_enu_mps2[1]==0)
+    local I=GSA.bus_inertial_truth
+    local old={velocity_enu_mps={0,0,0},body_to_map_xyzw={0,0,0,1}}
+    local same={velocity_enu_mps={0,.04,0},body_to_map_xyzw={0,0,0,1}}
+    local accelerated=assert(I.interval(old,same,20))
+    assert(math.abs(accelerated.ideal_specific_force_body_mps2[1]-2)<1e-9
+        and math.abs(accelerated.ideal_specific_force_body_mps2[2])<1e-9
+        and math.abs(accelerated.ideal_specific_force_body_mps2[3]-9.80665)<1e-9)
+    local rotated={velocity_enu_mps={0,0,0},body_to_map_xyzw={0,0,-math.sin(.05),math.cos(.05)}}
+    local turn=assert(I.interval(old,rotated,100))
+    assert(math.abs(turn.interval_angular_velocity_body_rps[3]+1)<1e-8)
+    for i=1,4 do rotated.body_to_map_xyzw[i]=-rotated.body_to_map_xyzw[i] end
+    local negated=assert(I.interval(old,rotated,100))
+    assert(math.abs(negated.interval_angular_velocity_body_rps[3]-turn.interval_angular_velocity_body_rps[3])<1e-9)
+    rotated.body_to_map_xyzw={0,0,1,0}
+    local ambiguous,why=I.interval(old,rotated,100)
+    assert(not ambiguous and why=='ambiguous_half_turn')
+    assert(not I.interval(old,same,0) and not I.interval(old,same,math.huge))
+    assert(not I.interval(old,{velocity_enu_mps={0,0,0},body_to_map_xyzw={0,0,0,2}},10))
+    assert(lease.close() and Course.unconfigure(course) and not lease.timed_motion_sample())
+    print('GSA_MTA_BUS_COURSE_INERTIAL_INTERVAL_PASS 10')
     getElementMatrix,getElementVelocity=old_matrix,old_velocity
     triggerClientEvent=old_trigger
     calls=0;assert(Field.open(p,assignment,store,done));flush();assert(calls==1 and lease)

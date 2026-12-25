@@ -820,3 +820,92 @@ do
     assert(player.account.race=='unchanged' and visitor.account.race=='other')
     print('GSA_MTA_BUS_TIMED_REHEARSAL_PASS 24')
 end
+
+
+-- Real MTA visual-marker API boundary: the six projected original sign
+-- centres are separate from the opposite lane-centre radar waypoints.
+do
+    local created={}
+    local fail_at,fail_dim_at,switch_at=nil,nil,nil
+    local account=player.account
+    local original_dimension=setElementDimension
+    function createMarker(x,y,z,kind,size,r,g,b,a,visible_to)
+        assert(kind=='corona' and size==0.8 and r==95 and g==215 and b==235 and a==180 and visible_to==player)
+        if fail_at and #created+1==fail_at then return false end
+        local marker={x=x,y=y,z=z,visible_to=visible_to,index=#created+1}
+        created[#created+1]=marker
+        if switch_at and #created==switch_at then player.account={other=true} end
+        return marker
+    end
+    setElementDimension=function(marker,dimension)
+        if marker.index and marker.index==fail_dim_at then return false end
+        return original_dimension(marker,dimension)
+    end
+    local function active()
+        local n=0
+        for _,marker in ipairs(created) do if not marker.destroyed then n=n+1 end end
+        return n
+    end
+    hour,minute=10,0
+    wagon.point=at(0,0);wagon.forward={-.8,.6,0,0};wagon.right=nil;wagon.up=1;wagon.vx=0
+    player.vehicle,player.owned,player.seat=wagon,wagon,0
+    wagon.dimension,player.dimension,wagon.interior,player.interior=4,4,0,0
+    ask(player,'start','Modeled corner set')
+    ask_command(visitor,'targets','show','wagon you own')
+    assert(active()==0)
+    ask_command(player,'targets','status','hidden')
+    fail_at=3
+    ask_command(player,'targets','show','no partial target set kept')
+    assert(#created==2 and active()==0)
+    fail_at=nil;fail_dim_at=5
+    ask_command(player,'targets','show','no partial target set kept')
+    assert(#created==5 and active()==0)
+    fail_dim_at=nil
+    ask_command(player,'guide','start','Practice point 1/7')
+    local guide=blips[#blips]
+    ask_command(player,'targets','show','Six private modeled sign-centre targets shown','6 m off the lane','2 m above','no real stops')
+    assert(active()==6 and #created==11 and not guide.destroyed)
+    local labels={'port-01','port-02','port-03','waterfront-01','waterfront-02','waterfront-03'}
+    local expected=GSA.bus_lane.reference_stops()
+    for i,label in ipairs(labels) do
+        local marker=created[5+i]
+        local target=assert(A.stop_world(frame,label))
+        assert(marker.dimension==4 and marker.visible_to==player)
+        -- The live frame was set at at(0,0), whose z is 3.2, not 3.
+        assert(math.abs(marker.x-target[1])<1e-9 and math.abs(marker.y-target[2])<1e-9
+            and math.abs(marker.z-target[3]-.2)<1e-9)
+        local ref=A.to_reference(frame,target)
+        assert(math.abs(ref[1]-expected[i].center_enu_m[1])<1e-9 and math.abs(ref[2]-expected[i].center_enu_m[2])<1e-9
+            and math.abs(ref[3]-expected[i].center_enu_m[3])<1e-9)
+    end
+    assert(not A.stop_world(frame,'not-a-stop') and not A.stop_world({},'port-01'))
+    ask_command(player,'targets','show','already shown');assert(#created==11)
+    ask_command(player,'targets','status','are shown')
+    ask_command(visitor,'targets','clear','cleared');assert(active()==6)
+    ask_command(player,'targets','clear','cleared');assert(active()==0 and not guide.destroyed)
+    ask_command(player,'targets','show','shown')
+    -- Removing one marker externally retires the entire private set.
+    local lost=created[#created];lost.destroyed=true;source=lost;events.onElementDestroy();source=nil
+    assert(active()==0)
+    ask_command(player,'targets','show','shown')
+    source=wagon;events.onElementDimensionChange();source=nil;assert(active()==0)
+    ask_command(player,'targets','show','shown')
+    source=player;events.onPlayerVehicleExit(wagon);source=nil;assert(active()==0)
+    ask_command(player,'targets','show','shown')
+    source=player;events.onPlayerWasted();source=nil;assert(active()==0)
+    ask_command(player,'targets','show','shown')
+    source=player;events.onPlayerLogout();source=nil;assert(active()==0)
+    ask(player,'check','start first')
+    assert(player.account==account and account.race=='unchanged' and visitor.account.race=='other')
+    ask(player,'start','Modeled corner set')
+    switch_at=#created+2
+    local before_messages=#lines
+    handlers.gsabuslane(player,'gsabuslane','targets','show')
+    assert(active()==0 and #lines==before_messages and player.account~=account)
+    player.account=account;switch_at=nil
+    ask_command(player,'targets','show','shown')
+    ask_command(player,'targets','clear','cleared');assert(active()==0)
+    ask(player,'cancel','Modeled lane cleared')
+    setElementDimension=original_dimension
+    print('GSA_MTA_BUS_PRIVATE_SIGN_TARGETS_PASS 6')
+end

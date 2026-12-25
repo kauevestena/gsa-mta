@@ -1,7 +1,8 @@
 -- Host-only exclusive field-session boundary. This binds an already
 -- accepted account assignment, its verified protected sequence seed and
 -- the currently ridden purchased survey car. No native acquisition,
--- route projection, capture command, settlement or pending-loss recovery.
+-- capture command, settlement or pending-loss recovery. An optional trusted
+-- route declaration adds only a native vehicle place/time sample.
 local M={}
 GSA.bus_field_host=M
 local careers,vehicles={},{}
@@ -20,13 +21,17 @@ local function driven(player)
     return vehicle
 end
 
-function M.open(player,assignment,store,done)
+function M.open(player,assignment,store,done,route)
     if type(done)~='function' then return false end
     local owner=account(player)
     local career=owner and getAccountName(owner)
     local vehicle=owner and driven(player)
     if not career then done(nil,'login_required');return false end
     if not vehicle then done(nil,'owned_driver_required');return false end
+    local routes=GSA.bus_route_declaration
+    if route~=nil and (not routes or not routes.matches_world(route,vehicle)) then
+        done(nil,'invalid_route_declaration');return false
+    end
     if type(store)~='table' or type(store.career_scope)~='function' or store.career_scope()~=career then
         done(nil,'invalid_career_store');return false
     end
@@ -54,6 +59,7 @@ function M.open(player,assignment,store,done)
         return careers[career]==record and vehicles[vehicle]==record and account(player)==owner
             and getAccountName(owner)==career and driven(player)==vehicle and store.career_scope()==career
             and GSA.bus_assignment_host.bound_to(player,assignment) and GSA.bus_calendar_session.handle(player)==assignment
+            and (route==nil or routes.matches_world(route,vehicle))
     end
     local function finish(value,reason)
         if finished then return end
@@ -73,7 +79,7 @@ function M.open(player,assignment,store,done)
         end
         local field=GSA.bus_field_admission.from_protected_seed({career_id=career,assignment_id=id},seed)
         if not field then return finish(nil,'invalid_protected_sequence') end
-        -- Field coordinator remains private. Later native route/camera
+        -- Field coordinator remains private. Later native camera
         -- integration must use this lease, not issue a second buffer.
         local function sample()
             if not same() then return nil,'field_host_changed' end
@@ -81,8 +87,13 @@ function M.open(player,assignment,store,done)
             if not current or current.expired or current.id~=id or not same() then
                 return nil,why or 'field_host_changed'
             end
+            local location
+            if route~=nil then
+                location=routes.read(route,vehicle,current.calendar_s)
+                if not location or not same() then return nil,'field_route_changed' end
+            end
             return {career_id=career,assignment_id=id,calendar_s=current.calendar_s,
-                lane_open=current.lane_open,status=current.status,pending_count=field.buffer.count()}
+                lane_open=current.lane_open,status=current.status,pending_count=field.buffer.count(),route=location}
         end
         local function close()
             -- Never erase a nonempty buffer; a future host must reconcile

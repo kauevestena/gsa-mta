@@ -3524,7 +3524,8 @@ end
 do
     -- Native API double, genuine paid car deployment/accepted assignment.
     -- Only an empty reconciled store is needed to establish the guard.
-    for _,m in ipairs({'bus_photo_buffer','bus_field_admission'}) do dofile(resource..'/core/'..m..'.lua') end
+    for _,m in ipairs({'bus_photo_buffer','bus_field_admission','bus_lane_adapter'}) do dofile(resource..'/core/'..m..'.lua') end
+    dofile(resource..'/server/bus_route_declaration.lua')
     dofile(resource..'/server/bus_field_host.lua')
     local Host=GSA.bus_assignment_host
     local Field=GSA.bus_field_host
@@ -3589,7 +3590,61 @@ do
     -- field session. A new field lease must not reanchor it.
     tick=tick+1000;assert(assignment.advance().calendar_s==36120)
     calls=0;assert(Field.open(p,assignment,store,done));flush();assert(calls==1 and lease)
-    assert(lease.sample().calendar_s==36120)
+    assert(lease.sample().calendar_s==36120 and lease.sample().route==nil)
+    assert(lease.close())
+    -- A declared rotated rigid map frame is independent of car/player
+    -- position. These API-double coordinates are not native map placement.
+    local Routes=GSA.bus_route_declaration
+    local map={id='port_waterfront_bus_corridor',dimension=5,interior=0,
+        corner={100,200,10},port_end={330,200,10},waterfront_end={100,-30,10},stops={}}
+    for i=1,3 do
+        local offset=90+40*i
+        map.stops[string.format('bus_stop_port_%02d',i)]={100+offset,194,12}
+        map.stops[string.format('bus_stop_waterfront_%02d',i)]={106,200-offset,12}
+    end
+    local wrong=GSA.codec.decode(GSA.codec.encode(map));wrong.port_end[1]=329
+    assert(not Routes.declare(wrong))
+    wrong=GSA.codec.decode(GSA.codec.encode(map));wrong.waterfront_end[2]=-31
+    assert(not Routes.declare(wrong))
+    wrong=GSA.codec.decode(GSA.codec.encode(map));wrong.stops.bus_stop_port_01[2]=200
+    assert(not Routes.declare(wrong))
+    wrong=GSA.codec.decode(GSA.codec.encode(map));wrong.stops.bus_stop_port_01=nil
+    assert(not Routes.declare(wrong))
+    wrong=GSA.codec.decode(GSA.codec.encode(map));wrong.interior=1
+    assert(not Routes.declare(wrong))
+    local route=assert(Routes.declare(map))
+    -- Caller mutation cannot relocate the registered map or alter identity.
+    map.corner[1]=900;map.dimension=99;route.frame={};route.dimension=99
+    assert(not Field.open(p,assignment,store,done,{} ) and reason=='invalid_route_declaration')
+    p.dimension=6;car.dimension=6
+    assert(not Field.open(p,assignment,store,done,route) and reason=='invalid_route_declaration')
+    p.dimension=5;car.dimension=5
+    car.x,car.y,car.z=230,200,11
+    calls=0;assert(Field.open(p,assignment,store,done,route));flush();assert(calls==1 and lease)
+    local place=assert(lease.sample()).route
+    assert(place.reference_enu_m[1]==500900 and place.reference_enu_m[2]==7401030
+        and place.reference_enu_m[3]==101 and place.native_position_m[1]==230
+        and place.in_lane and place.place_and_time_pass)
+    -- A returned result is detached; the actual car, not the caller's
+    -- position or a previous sample, is read on each invocation.
+    place.reference_enu_m[1]=0;place.native_position_m[1]=0
+    car.y=197.75;assert(lease.sample().route.place_and_time_pass)
+    car.y=197.749;local outside=lease.sample().route
+    assert(not outside.in_lane and not outside.place_and_time_pass and outside.reason=='use_bus_lane')
+    car.y=200
+    local closed=Routes.read(route,car,57600)
+    assert(closed.in_lane and not closed.place_and_time_pass and closed.reason=='survey_window_closed')
+    assert(Routes.read(route,car,86400+36000).place_and_time_pass)
+    p.dimension=6;car.dimension=6;assert(not lease.sample());p.dimension=5;car.dimension=5
+    local old_position=getElementPosition
+    getElementPosition=function(element)
+        if element==car then p.seat=1 end
+        return old_position(element)
+    end
+    assert(not lease.sample());getElementPosition=old_position;p.seat=0
+    assert(lease.close())
+    print('GSA_MTA_BUS_DECLARED_NATIVE_ROUTE_PASS 15')
+    calls=0;assert(Field.open(p,assignment,store,done));flush();assert(calls==1 and lease)
     tick=tick+36*60*1000+1
     assert(not lease.sample() and lease.close())
     assert(not Field.open(p,assignment,store,done))

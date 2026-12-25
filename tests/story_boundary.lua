@@ -1956,11 +1956,37 @@ end
 -- Restore the test fixture's field bytes before the existing full-route oracle.
 do
     local old=avenue.account[signs_key]
+    do
+        local before_mask=writes
+        commands.gsasignsredact(avenue)
+        assert(chat[#chat].message:find('Upload your photos at the site anchor before privacy review',1,true)
+            and writes==before_mask and avenue.account[signs_key]==old)
+    end
     local x,y,z=campaign_scooter.x,campaign_scooter.y,campaign_scooter.z
     campaign_scooter.x,campaign_scooter.y,campaign_scooter.z=0,0,0
     commands.gsasignsoffload(avenue)
     assert(chat[#chat].message:find('Protected 4 photos',1,true))
-    commands.gsasignsredact(avenue)
+    do
+        local unreviewed=avenue.account[signs_key]
+        local raw=GSA.codec.decode(unreviewed)
+        local corrupt=GSA.codec.decode(unreviewed)
+        corrupt.protection.digest=string.rep('0',64)
+        local clone={account={[key]=settled,[drainage_key]=avenue.account[drainage_key],
+            [hist03_key]=avenue.account[hist03_key],[hist04_key]=avenue.account[hist04_key],
+            [signs_key]=GSA.codec.encode(corrupt)}}
+        local broken=clone.account[signs_key]
+        local before_mask=writes
+        commands.gsasignsredact(clone)
+        assert(chat[#chat].message:find('Protected photos could not be verified',1,true)
+            and writes==before_mask and clone.account[signs_key]==broken)
+        fail_write=true
+        commands.gsasignsredact(avenue)
+        fail_write=false
+        assert(chat[#chat].message:find('Review save failed',1,true) and avenue.account[signs_key]==unreviewed)
+        commands.gsasignsredact(avenue)
+        local reviewed=GSA.codec.decode(avenue.account[signs_key])
+        assert(reviewed.redacted_through==4 and GSA.codec.encode(reviewed.protection)==GSA.codec.encode(raw.protection))
+    end
     local protected_save=avenue.account[signs_key]
     local old_campaign=avenue.account[hist04_key]
     local before_writes=writes
@@ -1981,6 +2007,12 @@ do
     local pending_save=avenue.account[signs_key]
     local pending=GSA.codec.decode(pending_save)
     assert(pending.protection.bytes==GSA.codec.decode(protected_save).protection.bytes)
+    do
+        local before_mask=writes
+        commands.gsasignsredact(avenue)
+        assert(chat[#chat].message:find('Current protected images already reviewed',1,true)
+            and writes==before_mask and avenue.account[signs_key]==pending_save)
+    end
     local first=#chat
     before_writes=writes
     commands.gsasignsdeliver(avenue,'gsasignsdeliver','pt')
@@ -2072,6 +2104,7 @@ assert(chat[#chat].message:find('Protected 44 photos',1,true))
 commands.gsasignsdeliver(avenue)
 assert(chat[#chat].message:find('Review the current images', 1, true) and Shop.inspect(avenue).balance == 159)
 commands.gsasignsredact(avenue)
+print('GSA_MTA_HIST04_PROTECTED_MASK_PASS')
 print('GSA_MTA_HIST04_PROTECTED_STORY_PASS')
 print('GSA_MTA_HIST04_STORY_VOICES_PASS 3')
 print('PASS HIST-04 readiness guidance: private spacing recovery, glare shortfall and exact 85% without bypassing review')

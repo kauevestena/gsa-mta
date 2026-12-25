@@ -183,11 +183,19 @@ end)
 addCommandHandler('gsasignsredact', function(player)
     local survey, account = activeSurvey(player)
     if not survey then return end
-    local count = #survey.exposures
-    if count == 0 then tell(player, 'Capture images before privacy review.'); return end
-    if count == survey.redacted_through then tell(player, 'Current images already reviewed.'); return end
+    local protected, reason = Custody.open(survey, survey.protection, digest)
+    if not protected then
+        tell(player, reason == 'offload_first' and 'Upload your photos at the site anchor before privacy review. /gsasignsoffload'
+            or 'Protected photos could not be verified. Your field photos are kept.')
+        return
+    end
+    local count = #protected.exposures
+    if (survey.redacted_through or 0) >= count then
+        tell(player, 'Current protected images already reviewed.')
+        return
+    end
     survey.redacted_through = count
-    tell(player, save(account, survey) and 'Privacy mask applied to the current synthetic images.' or 'Review save failed. Retry.')
+    tell(player, save(account, survey) and 'Privacy mask applied to the protected synthetic images.' or 'Review save failed. Retry.')
 end)
 
 addCommandHandler('gsasignsoffload', function(player)

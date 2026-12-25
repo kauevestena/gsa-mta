@@ -758,16 +758,18 @@ fail_write = true
 assert(Story.start(player, 'calm') == 'save_failed')
 assert(player.account[key] == nil)
 fail_write = false
-false_ack={account=player.account,key=key}
-assert(Story.start(player,'calm')=='save_failed' and player.account[key]==nil and writes==0)
-false_ack=nil
-local competing=P.new('ordinary','HIST-01')
-assert(P.start(competing)=='started')
-local competing_save=GSA.codec.encode(competing)
-conflict={account=player.account,key=key,reads=0,replacement=competing_save}
-assert(Story.start(player,'calm')=='save_failed' and player.account[key]==competing_save and writes==0)
-conflict=nil
-player.account[key]=nil
+do
+    false_ack={account=player.account,key=key}
+    assert(Story.start(player,'calm')=='save_failed' and player.account[key]==nil and writes==0)
+    false_ack=nil
+    local competing=P.new('ordinary','HIST-01')
+    assert(P.start(competing)=='started')
+    local competing_save=GSA.codec.encode(competing)
+    conflict={account=player.account,key=key,reads=0,replacement=competing_save}
+    assert(Story.start(player,'calm')=='save_failed' and player.account[key]==competing_save and writes==0)
+    conflict=nil
+    player.account[key]=nil
+end
 do
     local original,other=player.account,{}
     local read=getAccountData

@@ -310,9 +310,21 @@ function M.open(player,assignment,store,done,route)
         local function modeled_reference_attempt(tick,resources,states,occluded,environment)
             return project_modeled_reference(tick,occluded,environment,true,resources,states)
         end
+        local function modeled_packet_preview(tick,resources,states,occluded,environment)
+            local committed,why=modeled_reference_attempt(tick,resources,states,occluded,environment)
+            if not committed then return nil,why end
+            local packet,error=GSA.bus_reference_packet.preview(committed.reference,
+                committed.calendar_bracket_s[2],committed.scheduler_tick/30)
+            if not packet then return nil,error end
+            -- No packet rows, sequence allocation, photo IDs or buffer writes.
+            return {source='committed_modeled_packet_preview_not_photo_or_receipt',
+                virtual_tick=tick,scheduler_tick=committed.scheduler_tick,
+                calendar_bracket_s=committed.calendar_bracket_s,
+                navigation_quality=committed.navigation_quality,packet=packet}
+        end
         finish({sample=sample,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,
             virtual_truth_sample=virtual_truth_sample,modeled_navigation_sample=modeled_navigation_sample,
-            modeled_reference_sweep=modeled_reference_sweep,modeled_reference_attempt=modeled_reference_attempt,close=close})
+            modeled_reference_sweep=modeled_reference_sweep,modeled_reference_attempt=modeled_reference_attempt,modeled_packet_preview=modeled_packet_preview,close=close})
     end)
     if not started and not finished then finish(nil,'invalid_recovery_scope') end
     return started==true

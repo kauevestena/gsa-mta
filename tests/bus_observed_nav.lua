@@ -19,7 +19,8 @@ local raw={solution='observed',position_enu_m={500901.25,7401029.5,101},sigma_m=
 assert(B.update(nav,row(T-0.1,raw)))
 assert(not B.at_shutter(nav,T-0.1)) -- GNSS position alone has not observed heading.
 raw.position_enu_m[1]=1 -- The accepted record no longer aliases caller input.
-assert(B.update(nav,row(T,{solution='unavailable'},math.pi/2-0.05)))
+assert(B.update(nav,row(T-.05,{solution='observed',position_enu_m={500901.25,7401029.5,101},sigma_m=1.4},math.pi/2-0.05)))
+assert(B.update(nav,row(T,{solution='unavailable'})))
 local estimate=assert(B.at_shutter(nav,T))
 assert(estimate.position_enu_m[1]==500901.25 and estimate.position_enu_m[2]==7401029.5)
 assert(estimate.last_gnss_age_s>0 and estimate.position_sigma_m>=1.40)
@@ -48,6 +49,7 @@ assert(B.update(nav,row(T+0.04,{solution='unavailable'},nil,0.01)))
 assert(B.at_shutter(nav,T+0.04).last_gnss_age_s>estimate.last_gnss_age_s)
 assert(not B.reference_sweep(nav,physical,no_block)) -- No reuse of last shutter's pose.
 local late=B.new()
+assert(B.update(late,row(57599.8,{solution='observed',position_enu_m={500900,7401030,100},sigma_m=1.4})))
 assert(B.update(late,row(57600,{solution='observed',position_enu_m={500900,7401030,100},sigma_m=1.4},math.pi/2)))
 local timed=J.decode(J.encode(physical)); timed.time_s=57600
 local closed,why=B.reference_sweep(late,timed,no_block)
@@ -58,6 +60,7 @@ print('GSA_MTA_BUS_OBSERVED_NAVIGATION_PASS')
 local separate=B.new()
 local sec=2.125
 local realtime=J.decode(J.encode(physical)); realtime.time_s=sec
+assert(B.update(separate,row(sec-.25,{solution='observed',position_enu_m={500901.25,7401029.5,101},sigma_m=1.4})))
 assert(B.update(separate,row(sec-.125,{solution='observed',position_enu_m={500901.25,7401029.5,101},sigma_m=1.4},math.pi/2)))
 assert(B.update(separate,row(sec,{solution='unavailable'})))
 local opened=assert(B.reference_sweep_at_calendar(separate,realtime,36000,no_block))
@@ -96,6 +99,8 @@ assert(modeled.time_s==4.25 and modeled.dop==3 and modeled.sigma_m==4.5)
 assert(modeled.position_enu_m[1]==500902.75 and modeled.position_enu_m[2]==7401029.25 and modeled.position_enu_m[3]==100.75)
 assert(modeled.truth_enu_m==nil and modeled.unit_draw==nil and modeled.multipath_enu_m==nil)
 local receiver=B.new()
+local prior_fix=J.decode(J.encode(modeled));prior_fix.time_s=4.05
+assert(B.update(receiver,row(4.05,prior_fix)))
 assert(B.update(receiver,row(4.25,modeled,math.pi/2)))
 local estimate_actual=assert(B.at_shutter(receiver,4.25))
 assert(J.encode(estimate_actual.position_enu_m)==J.encode(modeled.position_enu_m))
@@ -216,12 +221,18 @@ local replay=B.new()
 local first=row(0,fix)
 first.heading_observation=assert(G.synthesize_heading(0,0,{0,1,0},fix,0))
 assert(B.update(replay,first))
-near(assert(B.at_shutter(replay,0)).position_enu_m[1],17.45)
-local second=row(.2,actual_outage)
-second.heading_observation=assert(G.synthesize_heading(.2,0,{0,1,0},actual_outage,nil))
-assert(second.heading_observation.solution=='unavailable' and B.update(replay,second))
-near(assert(B.at_shutter(replay,.2)).last_gnss_age_s,.2)
-assert(not B.at_shutter(replay,.4))
+assert(not B.at_shutter(replay,0) and replay.status=='waiting_velocity')
+local second_fix=assert(G.synthesize_from_sky_replay(.2,truth,ground,skyline(4),errors))
+local second=row(.2,second_fix)
+second.heading_observation=assert(G.synthesize_heading(.2,0,{0,1,0},second_fix,0))
+assert(B.update(replay,second))
+near(assert(B.at_shutter(replay,.2)).position_enu_m[1],17.45)
+local second_outage=J.decode(J.encode(actual_outage));second_outage.time_s=.4
+local third=row(.4,second_outage)
+third.heading_observation=assert(G.synthesize_heading(.4,0,{0,1,0},second_outage,nil))
+assert(third.heading_observation.solution=='unavailable' and B.update(replay,third))
+near(assert(B.at_shutter(replay,.4)).last_gnss_age_s,.2)
+assert(not B.at_shutter(replay,.6))
 print('GSA_MTA_BUS_GNSS_SKY_CHAIN_PASS')
 
 -- Original Level 3 cadence: first IMU at 0.01, first GNSS/heading at
@@ -257,8 +268,8 @@ for tick=1,80 do
     local state=assert(Clock.step(timeline,tick,imu,source))
     statuses[state]()
     if tick==19 then assert(not Clock.at_shutter(timeline,t)) end
-    if tick==20 or tick==80 then near(assert(Clock.at_shutter(timeline,t)).last_gnss_age_s,0) end
-    if tick==40 or tick==60 then near(assert(Clock.at_shutter(timeline,t)).last_gnss_age_s,t-.2) end
+    if tick==80 then near(assert(Clock.at_shutter(timeline,t)).last_gnss_age_s,0) end
+    if tick==20 or tick==40 or tick==60 then assert(not Clock.at_shutter(timeline,t)) end
 end
 assert(nfix==2 and outages==1 and missing==1 and inertial==76 and timeline.next_tick==81)
 assert(not Clock.at_shutter(timeline,.805)) -- no unrecorded physical pose
@@ -276,8 +287,8 @@ end
 for tick=1,80 do
     local t=tick*.01
     local packet=nil
-    if tick==20 or tick==80 or tick==40 then
-        local q=assert(G.synthesize_from_sky_replay(t,physical.position_enu_m,ground,skyline(tick==40 and 3 or 32),errors))
+    if tick==20 or tick==40 or tick==60 or tick==80 then
+        local q=assert(G.synthesize_from_sky_replay(t,physical.position_enu_m,ground,skyline(tick==60 and 3 or 32),errors))
         packet={gnss=q,heading_observation=assert(G.synthesize_heading(t,math.pi/2,{1,0,0},q,0))}
     end
     assert(Clock.step(timed_rig,tick,imu,packet))
@@ -299,7 +310,7 @@ for tick=1,80 do
             -- and game calendar 10:00 are three distinct inputs.
             local a=assert(Clock.reference_attempt(timed_rig,'car',capture,36000,30,resources,states,no_block,environment))
             assert(a.source=='original_reference_simulation' and a.second_of_day==36000 and #a.faces==4)
-            assert(a.estimated_body_pose.time_s==.5 and a.navigation_quality.last_gnss_age_s>=.29)
+            assert(a.estimated_body_pose.time_s==.5 and a.navigation_quality.last_gnss_age_s>=.09)
             assert(a.outcomes.storage_units_used==4 and a.outcomes.shutter and a.outcomes.saturated_dropped_count==1)
             assert(a.outcomes.reject_reasons.right=='sensor_sequence_exhausted' and a.outcomes.reject_reasons.back=='sensor_queue_saturated')
             local full=assert(Clock.reference_sweep(timed_rig,capture,36000,no_block,environment))
@@ -335,7 +346,7 @@ for tick=1,80 do
     end
     if tick==19 or tick%20==0 then
         local capture=J.decode(J.encode(physical)); capture.time_s=t
-        if tick==19 then
+        if tick==19 or tick==20 then
             local fail,why=Clock.reference_sweep(timed_rig,capture,36000,no_block,environment)
             assert(not fail and why=='navigation_not_initialized')
         else
@@ -344,7 +355,7 @@ for tick=1,80 do
             assert(#a.faces==6 and a.second_of_day==36000)
             assert(a.estimated_body_pose.time_s==t and J.encode(a.estimated_body_pose.position_enu_m)==J.encode(v.position_enu_m))
             assert(J.encode(a.estimated_body_pose.position_enu_m)~=J.encode(capture.position_enu_m))
-            near(a.navigation_quality.last_gnss_age_s,(tick==20 or tick==80) and 0 or t-.2)
+            near(a.navigation_quality.last_gnss_age_s,(tick==40 or tick==80) and 0 or t-.4)
             near(a.navigation_quality.position_sigma_m,v.position_sigma_m)
             assert(a.navigation_quality.accepted==nil)
             captured[tick]=a
@@ -363,9 +374,8 @@ for tick=1,80 do
         end
     end
 end
-assert(J.encode(captured[20].faces)==J.encode(captured[40].faces))
 assert(J.encode(captured[40].faces)==J.encode(captured[60].faces))
-assert(captured[60].navigation_quality.position_sigma_m>captured[20].navigation_quality.position_sigma_m)
+assert(captured[60].navigation_quality.position_sigma_m>captured[40].navigation_quality.position_sigma_m)
 assert(captured[80].navigation_quality.position_sigma_m<captured[60].navigation_quality.position_sigma_m)
 local R=GSA.bus_reference_sweep
 local ray,camera_face=nil,nil
@@ -396,6 +406,7 @@ end
 local front=assert(C.panoramic_rig('car'))[1]
 for _,heading in ipairs({0,math.pi/2,math.pi,3*math.pi/2}) do
     local state=B.new()
+    assert(B.update(state,row(.0,{solution='observed',position_enu_m={500900,7401030,100},sigma_m=1.4})))
     assert(B.update(state,row(.2,{solution='observed',position_enu_m={500900,7401030,100},sigma_m=1.4},heading)))
     local pose=assert(B.at_shutter(state,.2))
     local forward={math.sin(heading),math.cos(heading),0}
@@ -414,3 +425,38 @@ for _,heading in ipairs({0,math.pi/2,math.pi,3*math.pi/2}) do
     near3(S.rotate(rolled.body_to_map_xyzw,{1,0,0}),forward)
 end
 print('GSA_MTA_BUS_CANONICAL_NAVIGATION_AXES_PASS 4')
+
+-- Direct conformance to the original initialization fixture, not a new
+-- RTK gate: heading and two fresh measured positions are mandatory.
+local input_file=assert(io.open(path..'/../../tests/fixtures/original-navigation-initialization.json','rb'))
+local initial=J.decode(input_file:read('*a'));input_file:close()
+assert(initial.earlier_fix_age_limit_ms==1000)
+for _,case in ipairs(initial.cases) do
+    local state=B.new()
+    if case.earlier_fix~=J.null then
+        local p=case.earlier_fix
+        assert(B.update(state,row(p.time_ms/1000,{solution='observed',position_enu_m=p.enu_m,sigma_m=1.5,dop=2})))
+    end
+    local current=case.current_fix
+    local heading=case.heading_time_ms~=J.null and math.pi/2 or nil
+    assert(B.update(state,row(current.time_ms/1000,{solution='observed',position_enu_m=current.enu_m,sigma_m=1.5,dop=2},heading)))
+    assert(state.status==case.status,case.id)
+    local pose=B.at_shutter(state,current.time_ms/1000)
+    if case.velocity_enu_mps==J.null then
+        assert(not pose and not state.nav.initialized)
+    else
+        assert(pose and state.nav.initialized)
+        near3(state.nav.velocity_enu_mps,case.velocity_enu_mps)
+        near3(pose.position_enu_m,current.enu_m)
+        near3(S.rotate(pose.body_to_map_xyzw,{1,0,0}),{1,0,0})
+        near(state.nav.P[1][1],2.25);near(state.nav.P[4][4],4.5)
+    end
+end
+local stale=B.new()
+assert(B.update(stale,row(0,{solution='observed',position_enu_m={1,2,3},sigma_m=1},0)))
+assert(not B.at_shutter(stale,0))
+assert(B.update(stale,row(.2,{solution='observed',position_enu_m={1,2,3},sigma_m=1})))
+assert(stale.status=='waiting_heading' and not B.at_shutter(stale,.2))
+local before=J.encode(stale)
+assert(not B.update(stale,row(.3,{solution='unavailable'},0)) and J.encode(stale)==before)
+print('GSA_MTA_BUS_ORIGINAL_NAVIGATION_INITIALIZATION_PASS 4')

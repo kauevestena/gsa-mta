@@ -17,7 +17,7 @@ local session=Clock.new()
 local N=GSA.navigation
 for tick=1,50 do
     local packet=nil
-    if tick==20 then
+    if tick==20 or tick==40 then
         local t=tick*.01
         packet={gnss={time_s=t,solution='observed',position_enu_m={500901,7401029.5,101},sigma_m=1.4},
             heading_observation={time_s=t,solution='observed',heading_cw_from_north_rad=math.pi/2,sigma_rad=.05}}

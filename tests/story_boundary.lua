@@ -3644,6 +3644,48 @@ do
     assert(not lease.sample());getElementPosition=old_position;p.seat=0
     assert(lease.close())
     print('GSA_MTA_BUS_DECLARED_NATIVE_ROUTE_PASS 15')
+    -- Private server course host wraps the same authenticated field and
+    -- dispatches assets only to the actual driver, never accepts client ack.
+    local old_trigger,old_handler=triggerClientEvent,addEventHandler
+    local events,dispatch,fail_dispatch={},{},false
+    addEventHandler=function(n,_,fn)events[n]=fn;return true end
+    triggerClientEvent=function(to,event,origin,...)
+        assert(to==p and origin==resourceRoot)
+        dispatch[#dispatch+1]={event,...}
+        return not fail_dispatch
+    end
+    dofile(resource..'/server/bus_course_host.lua')
+    addEventHandler=old_handler
+    local Course=GSA.bus_course_host
+    local corner,port,waterfront={100,200,10},{330,200,10},{100,-30,10}
+    assert(not Course.configure(0,corner,port,waterfront))
+    assert(not Course.configure(5,corner,port,{100,-31,10}))
+    local course=assert(Course.configure(5,corner,port,waterfront))
+    assert(not Course.configure(5,corner,port,waterfront))
+    corner[1]=999;port[1]=999;waterfront[2]=999
+    p.dimension=6;car.dimension=6
+    assert(not Course.open(p,course,store,done) and reason=='invalid_private_course')
+    p.dimension=5;car.dimension=5
+    calls=0;assert(Course.open(p,course,store,done) and calls==0)
+    assert(not Course.unconfigure(course))
+    assert(not Course.open(p,course,store,function(v,e)assert(not v and e=='invalid_private_course')end))
+    flush();assert(calls==1 and lease and #dispatch==1)
+    local mount=dispatch[1]
+    assert(mount[1]=='gsa:busCourseMount' and mount[2][1]==100 and mount[3][1]==330 and mount[4][2]==-30 and mount[5]==5)
+    local sample=assert(lease.sample())
+    assert(sample.mount_requested and sample.route.in_lane and sample.route.place_and_time_pass)
+    assert(lease.close() and dispatch[2][1]=='gsa:busCourseUnmount' and not lease.sample())
+    fail_dispatch=true;calls=0
+    assert(Course.open(p,course,store,done));flush();assert(calls==1 and not lease and reason=='mount_dispatch_failed')
+    fail_dispatch=false;calls=0
+    assert(Course.open(p,course,store,done))
+    source=p;events.onPlayerLogout();source=nil;flush()
+    assert(calls==1 and not lease and reason=='field_host_changed')
+    calls=0;assert(Course.open(p,course,store,done));flush();assert(calls==1 and lease)
+    source=p;events.onPlayerQuit();source=nil
+    assert(not lease.sample() and Course.unconfigure(course))
+    triggerClientEvent=old_trigger
+    print('GSA_MTA_BUS_SERVER_COURSE_HOST_PASS 12')
     calls=0;assert(Field.open(p,assignment,store,done));flush();assert(calls==1 and lease)
     tick=tick+36*60*1000+1
     assert(not lease.sample() and lease.close())

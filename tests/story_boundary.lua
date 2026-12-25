@@ -3744,10 +3744,30 @@ do
     car.y=197.75;mode='lane_edge';local edge,edge_reason=lease.motion_sample()
     assert(not edge and edge_reason=='native_pose_crosses_route_gate' and lease.sample().route.in_lane)
     car.y=200;mode='driver_changed';assert(not lease.motion_sample());p.seat=0;mode='valid'
-    assert(lease.motion_sample() and lease.close() and Course.unconfigure(course))
-    assert(not lease.motion_sample())
-    getElementMatrix,getElementVelocity=old_matrix,old_velocity
+    assert(lease.motion_sample())
     print('GSA_MTA_BUS_COURSE_PHYSICAL_POSE_PASS 10')
+    assert(Routes.native_tick_delta(2147483647,-2147483648)==1)
+    assert(Routes.native_tick_delta(4294967295,0)==1)
+    assert(Routes.native_tick_delta(-1,0)==1)
+    assert(not Routes.native_tick_delta(10,9) and not Routes.native_tick_delta(0,2147483648))
+    assert(not Routes.native_tick_delta(0,math.huge) and not Routes.native_tick_delta(0,0.1))
+    local first=assert(lease.timed_motion_sample())
+    assert(first.physical_clock.elapsed_ms==0 and first.physical_clock.delta_ms==nil
+        and first.native_tick_window.span_ms==0 and first.physical_pose.time_s==nil
+        and first.physical_clock.source=='native_server_tick_not_sensor_epoch')
+    local duplicate,duplicate_reason=lease.timed_motion_sample()
+    assert(not duplicate and duplicate_reason=='duplicate_native_tick')
+    tick=tick+10
+    local second=assert(lease.timed_motion_sample())
+    assert(second.physical_clock.elapsed_ms==10 and second.physical_clock.delta_ms==10)
+    mode='mirrored';tick=tick+10;assert(not lease.timed_motion_sample())
+    mode='valid';tick=tick+17
+    local third=assert(lease.timed_motion_sample())
+    assert(third.physical_clock.elapsed_ms==37 and third.physical_clock.delta_ms==27
+        and third.native_tick_window.end_ms==(tick%4294967296))
+    assert(lease.close() and Course.unconfigure(course) and not lease.timed_motion_sample())
+    print('GSA_MTA_BUS_COURSE_PHYSICAL_CLOCK_PASS 10')
+    getElementMatrix,getElementVelocity=old_matrix,old_velocity
     triggerClientEvent=old_trigger
     calls=0;assert(Field.open(p,assignment,store,done));flush();assert(calls==1 and lease)
     tick=tick+36*60*1000+1

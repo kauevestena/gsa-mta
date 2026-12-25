@@ -113,9 +113,31 @@ function M.open(player,assignment,store,done,route)
                 or witness.route.reason~=current.route.reason then return nil,'native_pose_changed' end
             current.physical_pose=witness.physical_pose
             current.pose_source=witness.source
+            current.native_tick_window=witness.native_tick_window
             return current
         end
-        finish({sample=sample,motion_sample=motion_sample,close=close})
+        -- Only a new trusted native clock sample may extend the short-lived
+        -- physical witness. No synthetic 100 Hz IMU or camera epochs.
+        local previous_tick, elapsed_ms=nil,0
+        local function timed_motion_sample()
+            local current,why=motion_sample()
+            if not current then return nil,why end
+            local window=current.native_tick_window
+            local delta
+            if previous_tick~=nil then
+                local gap,error=routes.native_tick_delta(previous_tick,window.begin_ms)
+                if gap==nil then return nil,error end
+                delta,error=routes.native_tick_delta(previous_tick,window.end_ms)
+                if delta==nil then return nil,error end
+                if delta==0 then return nil,'duplicate_native_tick' end
+                elapsed_ms=elapsed_ms+delta
+            end
+            previous_tick=window.end_ms
+            current.physical_clock={elapsed_ms=elapsed_ms,delta_ms=delta,
+                source='native_server_tick_not_sensor_epoch'}
+            return current
+        end
+        finish({sample=sample,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,close=close})
     end)
     if not started and not finished then finish(nil,'invalid_recovery_scope') end
     return started==true

@@ -36,8 +36,24 @@ function M.declare(d)
     for _,stop in ipairs(layout.stop_signs) do
         if not point(d.stops[stop.id]) or not matches(frame,d.stops[stop.id],stop.center_enu_m) then return nil end
     end
+    -- Optional trusted map declarations must place every original
+    -- ordinary city upload anchor in this same rigid ENU frame. The
+    -- course geometry alone cannot imply upload near a lane or stop.
+    local upload_anchors
+    if d.upload_anchors~=nil then
+        if type(d.upload_anchors)~='table' or not GSA.bus_photo_offload then return nil end
+        local original=GSA.bus_photo_offload.original_anchors()
+        local count=0
+        for _ in pairs(d.upload_anchors) do count=count+1 end
+        if count~=#original then return nil end
+        for _,row in ipairs(original) do
+            if not point(d.upload_anchors[row.object_id])
+                or not matches(frame,d.upload_anchors[row.object_id],row.position_enu) then return nil end
+        end
+        upload_anchors=original
+    end
     local token={}
-    registered[token]={frame=frame,dimension=d.dimension}
+    registered[token]={frame=frame,dimension=d.dimension,upload_anchors=upload_anchors}
     return token
 end
 function M.matches_world(token,vehicle)
@@ -56,6 +72,19 @@ function M.read(token,vehicle,calendar_s)
     return {route_id='port_waterfront_bus_corridor',dimension=route.dimension,
         native_position_m=world,reference_enu_m=reference,in_lane=B.contains(reference),
         place_and_time_pass=passed,reason=reason}
+end
+-- Detached location read only, based on the original ENU centers,
+-- not the declaration tolerance or supplied client coordinates.
+-- A trusted declaration is not proof that native geometry streamed.
+function M.unload_location(token,vehicle)
+    local route=registered[token]
+    if not route or not route.upload_anchors then return nil,'upload_anchors_not_declared' end
+    local location=M.read(token,vehicle,0)
+    if not location then return nil,'invalid_route_sample' end
+    local near,why=GSA.bus_photo_offload.near(location.reference_enu_m,route.upload_anchors)
+    if near==nil then return nil,why end
+    return {source='declared_original_upload_location_not_custody',near=near,
+        reference_enu_m=location.reference_enu_m,native_position_m=location.native_position_m}
 end
 -- Native server ticks can cross the signed or unsigned 32-bit boundary.
 -- A backwards/reset jump is not a physical elapsed interval.

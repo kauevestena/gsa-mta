@@ -65,6 +65,7 @@ vehicle=false; open('unused'); assert(not active)
 open(); assert(active and active.score().state=='ready')
 text={}; paint()
 local shown=table.concat(text,'|')
+assert(shown:find('Gold target: 20.00 s',1,true) and not shown:find('Practice best:',1,true))
 for _,m in ipairs({'Closed-course diagram','CALDO DE CANA','CAFÉ DO PARQUE','OFICINA PEDAL','Backspace Close'}) do
     assert(shown:find(m,1,true),m)
 end
@@ -108,6 +109,20 @@ for _,direction in ipairs({1,-1}) do
     miss.offset=0
     assert(math.abs(run.missed_gate().offset-3.3*direction)<1e-9)
 end
+-- No gold target while timing is underway, before a practice record exists.
+press('r',true)
+press('w',true)
+for i=1,180 do
+    tick(dt)
+    if active.score().state=='riding' then break end
+end
+assert(active.score().state=='riding')
+text={};paint()
+assert(not table.concat(text,'|'):find('Gold target:',1,true))
+press('w',false)
+press('r',true)
+text={};paint()
+assert(table.concat(text,'|'):find('Gold target: 20.00 s',1,true) and writes==0)
 local misses,qualified,best=0,0,nil
 local bank_witnesses=0
 for i, trace in ipairs(fixture.traces) do
@@ -144,6 +159,11 @@ for i, trace in ipairs(fixture.traces) do
         best=best and math.min(best,trace.outcome.seconds) or trace.outcome.seconds
         assert(table.concat(text,'|'):find(('Practice best: %.2f s'):format(best),1,true))
     end
+    if trace.outcome.state~='finished' and not best then
+        assert(table.concat(text,'|'):find('Gold target: 20.00 s',1,true))
+    else
+        assert(not table.concat(text,'|'):find('Gold target:',1,true))
+    end
     local after=writes
     local terminal_bank=active.body_bank()
     for _=1,12 do tick(dt); paint() end
@@ -171,11 +191,13 @@ dofile(base..'/client/park_preview.lua') -- Same private files, new client-scrip
 open()
 text={}; listeners.onClientRender()
 assert(table.concat(text,'|'):find(('Practice best: %.2f s'):format(best),1,true) and writes==1)
+assert(not table.concat(text,'|'):find('Gold target:',1,true))
 print('GSA_MTA_PARK_PREVIEW_PERSISTED_BEST_PASS')
 dead=true; listeners.onClientPreRender(dt)
 listeners.onClientKey('w',true); assert(blocked==before)
 text={}; listeners.onClientRender(); assert(#text==0)
 assert(bank_witnesses>0)
 print('GSA_MTA_PARK_PREVIEW_BODY_BANK_DISPLAY_PASS 2')
+print('GSA_MTA_PARK_PREVIEW_GOLD_TARGET_PASS 4')
 print('GSA_MTA_PARK_PREVIEW_HEAD_DISPLAY_PASS')
 print('GSA_MTA_PARK_CLIENT_PREVIEW_PASS 2')

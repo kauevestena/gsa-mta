@@ -2514,6 +2514,30 @@ assert(Shop.buy(avenue,'car')=='insufficient_funds' and not avenue.account[car_k
 assert(writes==before_car_purchase)
 commands.gsastoryshop(avenue)
 assert(chat[#chat].recipient==avenue and chat[#chat].message:find('Survey car: 4428 Coords. You need 3369 more Coords.',1,true))
+do
+    local function localized(person, lang, expected)
+        local before, old_writes = #chat, writes
+        local account = person.account and GSA.codec.encode(person.account)
+        commands.gsastoryshop(person,'gsastoryshop',lang)
+        assert(#chat==before+#expected)
+        for i,line in ipairs(expected) do
+            assert(chat[before+i].recipient==person and chat[before+i].message=='[GSA Shop] '..line,
+                chat[before+i].message)
+        end
+        assert(writes==old_writes and (not account or GSA.codec.encode(person.account)==account))
+    end
+    localized(avenue,'pt', {'Saldo da campanha: 1059 Coords.',
+        'Bicicleta: veículo próprio. /gsastorybike','Motoneta: veículo próprio. /gsastoryscooter',
+        'Carro Sedã: 4428 Coords. Faltam 3369 Coords.'})
+    localized({account={}},'pt-BR', {'Saldo da campanha: 250 Coords.',
+        'Bicicleta: entregue HIST-02 para desbloquear a compra.',
+        'Motoneta: entregue HIST-03 para desbloquear a compra.',
+        'Carro Sedã: entregue HIST-04 para desbloquear a compra.'})
+    localized(guest,'pt',{'Entre na sua conta para usar a loja da campanha.'})
+    localized(avenue,'xx',{'Usage / Uso: /gsastoryshop [en|pt]'})
+    local corrupted={account={['gsa.story.bicycle.v1']='bad'}}
+    localized(corrupted,'pt',{'Não foi possível verificar um recibo de compra.'})
+end
 bus_practice_handoff(avenue,'4428 Coords','3369 more','/gsacitydrain offers')
 -- Run the same ten University contracts used by their independent
 -- boundary test, using its separate globals. Only the produced records
@@ -2624,6 +2648,13 @@ local verified=assert(GSA.drainage_commission.earned(avenue.account))
 assert(verified.coords==1242 and verified.city_hall_reputation==4)
 local exact=assert(Shop.inspect(avenue,'car'))
 assert(exact.price==4428 and exact.balance==5301 and exact.eligible and not exact.owned)
+do
+    local old_writes, before = writes,#chat
+    commands.gsastoryshop(avenue,'gsastoryshop','pt')
+    assert(#chat==before+4 and writes==old_writes)
+    assert(chat[before+1].message=='[GSA Shop] Saldo da campanha: 5301 Coords.')
+    assert(chat[#chat].message=='[GSA Shop] Carro Sedã: 4428 Coords. /gsastorybuy car')
+end
 bus_practice_handoff(avenue,'/gsastorybuy car','No purchase was made.')
 fail_write=true
 assert(Shop.buy(avenue,'car')=='save_failed' and not avenue.account[car_key])
@@ -2672,6 +2703,14 @@ assert(chat[#chat].message:find('Purchase not verified. Check /gsastoryshop befo
 getAccountData,setAccountData=read_ownership,exact_write
 local after=assert(Shop.inspect(avenue,'car'))
 assert(after.owned and after.price==4428 and after.balance==873)
+do
+    local old_writes, before = writes,#chat
+    commands.gsastoryshop(avenue,'gsastoryshop','pt')
+    assert(#chat==before+4 and writes==old_writes)
+    assert(chat[before+1].message=='[GSA Shop] Saldo da campanha: 873 Coords.')
+    assert(chat[#chat].message=='[GSA Shop] Carro Sedã: veículo próprio. /gsastorycar')
+    print('GSA_MTA_STORY_SHOP_LOCALIZED_PASS 7')
+end
 bus_practice_handoff(avenue,'Practice only','/gsastorycar','/gsabuslane start')
 local bus_start_chat,bus_start_writes=#chat,writes
 commands.gsastorystart(avenue,'gsastorystart','hist-05','calm')

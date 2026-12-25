@@ -116,26 +116,63 @@ local function tell(player, message)
     outputChatBox('[GSA Shop] ' .. message, player, 180, 230, 255)
 end
 
-addCommandHandler('gsastoryshop', function(player)
+-- Keep the original PT-BR platform names: Bicicleta, Motoneta, Carro Sedã.
+-- The same verified portfolio drives both languages; no account write here.
+local pt_titles = {bicycle = 'Bicicleta', scooter = 'Motoneta', car = 'Carro Sedã'}
+local shop_text = {
+    en = {
+        balance = 'Campaign balance: %d Coords.',
+        owned = '%s owned. %s',
+        locked = '%s: deliver %s to unlock purchase.',
+        reputation = '%s: requires %d global reputation.',
+        shortfall = '%s: %d Coords. You need %d more Coords.',
+        buy = '%s: %d Coords. /gsastorybuy %s',
+        errors = messages
+    },
+    pt = {
+        balance = 'Saldo da campanha: %d Coords.',
+        owned = '%s: veículo próprio. %s',
+        locked = '%s: entregue %s para desbloquear a compra.',
+        reputation = '%s: exige %d de reputação global.',
+        shortfall = '%s: %d Coords. Faltam %d Coords.',
+        buy = '%s: %d Coords. /gsastorybuy %s',
+        errors = {
+            login_required = 'Entre na sua conta para usar a loja da campanha.',
+            invalid_save = 'Não foi possível carregar o progresso da campanha.',
+            invalid_receipt = 'Não foi possível verificar um recibo de compra.',
+            invalid_drainage_award = 'Não foi possível verificar o crédito da Prefeitura.',
+            invalid_university_award = 'Não foi possível verificar o crédito da Universidade.'
+        }
+    }
+}
+
+addCommandHandler('gsastoryshop', function(player, _, locale, extra)
+    if not isElement(player) or getElementType(player) ~= 'player' then return end
+    local lang = locale and locale:lower() or 'en'
+    if lang == 'pt-br' then lang = 'pt' elseif lang == 'en-us' then lang = 'en' end
+    local words = shop_text[lang]
+    if not words or extra then tell(player, 'Usage / Uso: /gsastoryshop [en|pt]'); return end
     local portfolio, _, reason = loadPortfolio(player)
     if not portfolio then
-        if reason ~= 'player_required' then tell(player, messages[reason]) end
+        if reason ~= 'player_required' then
+            tell(player, words.errors[reason] or (lang == 'pt' and 'Loja indisponível.' or 'Shop unavailable.'))
+        end
         return
     end
-    tell(player, string.format('Campaign balance: %d Coords.', portfolio.balance))
+    tell(player, string.format(words.balance, portfolio.balance))
     for _, entry in ipairs(catalog) do
         local offer = portfolio.offers[entry.id]
+        local title = lang == 'pt' and pt_titles[entry.id] or entry.title
         if offer.owned then
-            tell(player, string.format('%s owned. %s', entry.title, entry.deploy))
+            tell(player, string.format(words.owned, title, entry.deploy))
         elseif not offer.unlocked then
-            tell(player, string.format('%s: deliver %s to unlock purchase.', entry.title, entry.mission))
+            tell(player, string.format(words.locked, title, entry.mission))
         elseif not offer.reputation_met then
-            tell(player, string.format('%s: requires %d global reputation.', entry.title, entry.reputation))
+            tell(player, string.format(words.reputation, title, entry.reputation))
         elseif entry.id == 'car' and portfolio.balance < offer.price then
-            tell(player, string.format('%s: %d Coords. You need %d more Coords.',
-                entry.title, offer.price, offer.price - portfolio.balance))
+            tell(player, string.format(words.shortfall, title, offer.price, offer.price - portfolio.balance))
         else
-            tell(player, string.format('%s: %d Coords. /gsastorybuy %s', entry.title, offer.price, entry.id))
+            tell(player, string.format(words.buy, title, offer.price, entry.id))
         end
     end
 end)

@@ -2501,6 +2501,60 @@ assert(chat[#chat].message:find('Review the current images', 1, true))
 commands.gsasidewalkredact(rider)
 print('GSA_MTA_HIST03_PROTECTED_MASK_PASS')
 print('GSA_MTA_HIST03_STORY_OFFLOAD_PASS')
+do
+    local person={account=GSA.codec.decode(GSA.codec.encode(rider.account)),dimension=0,interior=0}
+    local W,C=GSA.sidewalk,GSA.sidewalk_story_custody
+    local field=GSA.codec.decode(person.account[sidewalk_key])
+    local digest=function(bytes)return hash('sha256',bytes) end
+    local original=assert(C.review(field,field.protection,digest))
+    local good=original.report
+    assert(good.usable_images>0 and good.control_count==2 and good.feature_count==8)
+    for i=1,8 do
+        local a=field.anchor
+        local frame=assert(W.capture(field,{a[1]+23,a[2],a[3]},{50,0,0}))
+        assert(not frame.pixel)
+    end
+    -- Protected receipt stays unchanged until explicit protected offload.
+    local old=C.review(field,field.protection,digest,true)
+    assert(old.pending_count==8 and old.report.usable_images==good.usable_images)
+    field.protection=assert(C.seal(field,digest))
+    local raw=GSA.codec.encode(field)
+    person.account[sidewalk_key]=raw
+    local all=assert(C.review(field,field.protection,digest))
+    local pruned=assert(C.review(field,field.protection,digest,true))
+    assert(all.report.valid_image_fraction<0.80 and pruned.report.valid_image_fraction==1
+        and pruned.report.feature_count==good.feature_count and pruned.report.control_count==good.control_count
+        and pruned.report.relative_rmse_m==good.relative_rmse_m and pruned.report.usable_images==good.usable_images
+        and pruned.pruned_count==all.report.images-all.report.usable_images)
+    local before,campaign=writes,person.account[hist03_key]
+    commands.gsasidewalkreview(person,'gsasidewalkreview','all')
+    assert(chat[#chat].message:find(('%d/%d usable survey images'):format(all.report.usable_images,all.report.images),1,true))
+    commands.gsasidewalkreview(person,'gsasidewalkreview','prune-rejected')
+    assert(chat[#chat].message:find(('%d/%d usable survey images'):format(pruned.report.usable_images,pruned.report.images),1,true))
+    assert(person.account[sidewalk_key]==raw and person.account[hist03_key]==campaign and writes==before)
+    commands.gsasidewalkdeliver(person)
+    assert(chat[#chat].message:find('80% of survey images',1,true)
+        and person.account[sidewalk_key]==raw and person.account[hist03_key]==campaign and writes==before)
+    commands.gsasidewalkdeliver(person,'gsasidewalkdeliver','prune-rejected','extra')
+    assert(chat[#chat].message:find('80% of survey images',1,true) and person.account[hist03_key]==campaign)
+    commands.gsasidewalkdeliver(person,'gsasidewalkdeliver','prune-rejected')
+    -- No new valid images since the previous mask: all existing valid
+    -- thumbnail indices remain reviewed; rejected synthetic frames have no pixels.
+    assert(chat[#chat].message:find('HIST-04 unlocked',1,true) and person.account[sidewalk_key]==raw)
+    local paid=person.account[hist03_key]
+    local reward=P.view(P.restore(paid))
+    assert(reward.story_coords==700 and reward.story_xp==125 and reward.story_reputation==2)
+    commands.gsasidewalkdeliver(person,'gsasidewalkdeliver','prune-rejected')
+    assert(person.account[hist03_key]==paid and person.account[sidewalk_key]==raw)
+    local rejected=W.new({0,0,0},0,0)
+    assert(not assert(W.capture(rejected,{23,0,0},{50,0,0})).pixel)
+    rejected.protection=assert(C.seal(rejected,digest))
+    local failed=assert(C.review(rejected,rejected.protection,digest,true))
+    assert(failed.report.images==1 and failed.report.usable_images==0 and failed.pruned_count==0
+        and failed.report.valid_image_fraction==0)
+    print('GSA_MTA_HIST03_EXPLICIT_PRUNE_PASS 8')
+end
+
 
 
 source = rider

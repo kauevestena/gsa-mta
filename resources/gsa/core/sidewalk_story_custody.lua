@@ -45,9 +45,18 @@ function C.open(field,protection,sha256)
     protected.redacted_through=math.min(field.redacted_through or 0,#protected.exposures)
     return protected
 end
-function C.review(field,protection,sha256)
+function C.review(field,protection,sha256,prune_rejected)
     local protected,reason=C.open(field,protection,sha256)
     if not protected then return nil,reason end
-    return {report=W.report(protected,W.build(protected)),protected_count=#protected.exposures,
+    local report=W.report(protected,W.build(protected))
+    -- Preserve the adaptation's separate published-control observation
+    -- model. Only rejected survey frames leave the image denominator.
+    local pruned=0
+    if prune_rejected==true and report.usable_images>0 then
+        pruned=report.images-report.usable_images
+        report.images=report.usable_images
+        report.valid_image_fraction=1
+    end
+    return {report=report,protected_count=#protected.exposures,pruned_count=pruned,
         pending_count=#field.exposures-#protected.exposures},nil
 end

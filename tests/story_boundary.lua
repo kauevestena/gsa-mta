@@ -202,6 +202,51 @@ local function verify_mask_commit_failure(person,field_key,handler,fragment)
     conflict=nil
     assert(chat[#chat].message:find(fragment,1,true) and person.account[field_key]==newer and writes==count)
     person.account[field_key]=prior
+    local account, other = person.account, {}
+    local read=getAccountData
+    -- Switch account during the expected-byte read, after the first
+    -- owner check. Never write to the old account in this boundary.
+    local function check_switch(index)
+        local reads=0
+        getAccountData=function(a,k)
+            local value=read(a,k)
+            if a==account and k==field_key then
+                reads=reads+1
+                if reads==index then person.account=other end
+            end
+            return value
+        end
+        handler(person)
+        getAccountData=read
+        assert(chat[#chat].message:find(fragment,1,true) and person.account==other and next(other)==nil,
+            'privacy account switch accepted: '..chat[#chat].message)
+        person.account=account
+    end
+    check_switch(2)
+    assert(account[field_key]==prior and writes==count)
+    -- An account change during read-back may leave the old-account write
+    -- committed; report it as unverified rather than claiming success.
+    check_switch(3)
+    assert(writes==count+1 and account[field_key]~=prior)
+    local reviewed=account[field_key]
+    local r=GSA.codec.decode(reviewed)
+    local before=GSA.codec.decode(prior)
+    assert(r.redacted_through>=(before.redacted_through or 0))
+    r.redacted_through=before.redacted_through
+    assert(GSA.codec.encode(r)==prior)
+    -- The idempotent 'already reviewed' path also requires the exact
+    -- current field snapshot and matching account before speaking.
+    local extra=GSA.codec.decode(reviewed)
+    extra.exposures[#extra.exposures+1]=GSA.codec.decode(GSA.codec.encode(extra.exposures[#extra.exposures]))
+    local newer_reviewed=GSA.codec.encode(extra)
+    conflict={account=account,key=field_key,reads=0,replacement=newer_reviewed}
+    handler(person)
+    conflict=nil
+    assert(chat[#chat].message:find(fragment,1,true) and account[field_key]==newer_reviewed and writes==count+1)
+    account[field_key]=reviewed
+    check_switch(2)
+    assert(account[field_key]==reviewed and writes==count+1)
+    account[field_key]=prior
 end
 local function verify_offload_commit_failure(person,field_key,handler)
     local prior=person.account[field_key]
@@ -2465,6 +2510,7 @@ do
         fail_write=false
         assert(chat[#chat].message:find('Review save failed',1,true) and avenue.account[signs_key]==unreviewed)
         verify_mask_commit_failure(avenue,signs_key,commands.gsasignsredact,'Review save failed')
+        print('GSA_MTA_STORY_MASK_ACCOUNT_SNAPSHOT_PASS 4 16')
         commands.gsasignsredact(avenue)
         local reviewed=GSA.codec.decode(avenue.account[signs_key])
         assert(reviewed.redacted_through==4 and GSA.codec.encode(reviewed.protection)==GSA.codec.encode(raw.protection))

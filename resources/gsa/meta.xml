@@ -76,6 +76,7 @@
     <script src="core/drainage.lua" type="server" />
     <script src="core/drainage_story_custody.lua" type="server" />
     <script src="core/optional_contract_clock.lua" type="server" />
+    <script src="core/bus_assignment_clock.lua" type="server" />
     <script src="core/park_photo_review.lua" type="server" />
     <script src="core/drainage_calendar.lua" type="server" />
     <script src="core/drainage_receipt.lua" type="server" />
@@ -207,6 +208,7 @@
     <script src="server/tunnel_chunk_store.lua" type="server" />
     <script src="server/bus_photo_store.lua" type="server" />
     <script src="server/bus_campaign_protection.lua" type="server" />
+    <script src="server/bus_assignment_clock.lua" type="server" />
     <script src="server/viaduct_chunk_store.lua" type="server" />
     <script src="server/finale_chunk_staging.lua" type="server" />
     <script src="server/finale_campaign_protection.lua" type="server" />

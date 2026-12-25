@@ -479,6 +479,8 @@ jobs:
           ${{ matrix.lua }} tests/hist02_rain_onset.lua resources/gsa
           shared-weather/fixtures/hist-02-rain-onset/cases.json
       - run: ${{ matrix.lua }} tests/hist02_drainage_calendar.lua resources/gsa
+      - name: Account-bound continuous Bus Corridor calendar
+        run: ${{ matrix.lua }} tests/bus_assignment_clock.lua
       - run: ${{ matrix.lua }} tests/hist02_live_clock.lua resources/gsa
       - run: ${{ matrix.lua }} tests/hist02_story_custody.lua resources/gsa
       - run: ${{ matrix.lua }} tests/hist03_story_custody.lua resources/gsa

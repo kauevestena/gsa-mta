@@ -259,13 +259,53 @@ end
 -- A deliberately temporary log of reference sweeps, driven by distinct
 -- player-requested modeled shutter events. Retakes remain distinct IDs,
 -- and even failed or non-stop faces stay in the selected sweep.
-local function review_sweeps(player,plan,action)
+-- Choose a pair from the player's own bounded reference log, not the
+-- prepared worked examples. No inferred world-truth coordinates or new
+-- capture, protected receipt, confirmed target, or Office job is created.
+local function review_pair(player,sweeps,selected,stop,first,second)
+    local target
+    for _,id in ipairs(GSA.bus_lane.required_stop_ids()) do
+        if stop==id:gsub('^bus_stop_',''):gsub('_','-') then target=id; break end
+    end
+    if not target or type(first)~='string' or type(second)~='string' then
+        tell(player,'Use review pair <port-01 to port-03|waterfront-01 to waterfront-03> <face ID> <face ID>. Copy IDs from review geometry.')
+        return
+    end
+    local a,b=first:match('^([^/]+)/'),second:match('^([^/]+)/')
+    if a and b and a==b then
+        tell(player,'Choose faces from two distinct modeled shutter events. A second face at one shutter is not a second vehicle viewpoint.')
+        return
+    end
+    local result,reason=GSA.bus_inventory.reconstruct_reference_pair(sweeps,selected,first,second,target)
+    if not result then
+        local message=({
+            coincident_views='The modeled camera positions coincide. Move along the lane and reframe.',
+            insufficient_parallax='The smaller crossing angle is below 5°. Move and obtain another separated view.',
+            behind_ray='The closest intersection lies behind a camera. Reframe both views toward the sign.',
+            reference_ray_range_exceeded='At least one closest-point ray distance exceeds the original 250 m limit.',
+            reference_capture_quality_rejected='A chosen modeled face failed capture quality. Select an eligible face.',
+            reference_target_not_observed='A chosen face does not observe this modeled stop.',
+            unknown_reference_face='A chosen face ID is not in the temporary log. Use review geometry.',
+            reference_face_not_selected='A chosen face ID is not in the temporary log selection. Use review geometry.',
+        })[reason] or 'This reference pair cannot be solved.'
+        tell(player,'Modeled pair not resolved: '..message)
+        return
+    end
+    local p=result.enu_m
+    tell(player,string.format('%s modeled estimate: E %.2f m / N %.2f m / U %.2f m in original reference ENU.',
+        stop,p[1],p[2],p[3]))
+    tell(player,string.format('Acute convergence %.2f°; closest ray separation %.3f m. Both forward rays meet the 250 m bound.',
+        math.deg(result.convergence_rad),result.ray_separation_m))
+    tell(player,'Ray separation is not independent accuracy. No confirmed feature, Office approval, saved product or Coords.')
+end
+
+local function review_sweeps(player,plan,action,stop,first,second)
     if action=='clear' then
         plan.practice_sweeps=nil
         tell(player,'Temporary sweep log cleared; modeled lane, marker and remembered framing unchanged.')
         return
-    elseif action~=nil and action~='geometry' and action~='prune' then
-        tell(player,'Use review, review geometry, review prune or review clear.'); return
+    elseif action~=nil and action~='geometry' and action~='prune' and action~='pair' then
+        tell(player,'Use review, review geometry, review prune, review pair or review clear.'); return
     end
     local sweeps=plan.practice_sweeps or {}
     if #sweeps==0 then tell(player,'No temporary modeled sweeps. Use record clean, glare or blocked inside the open lane.'); return end
@@ -281,6 +321,7 @@ local function review_sweeps(player,plan,action)
             end
         end
     end
+    if action=='pair' then review_pair(player,sweeps,selected,stop,first,second); return end
     if action=='prune' then
         local keep,_,applied=GSA.bus_photo_office_selection.select_sample_ids(samples,true)
         local full=GSA.bus_inventory.scope_reference(sweeps,selected)
@@ -422,7 +463,7 @@ local function compare_framing(player,saved,view,labels,frame,world,rays,stored_
     end
     tell(player,'A different face at the same point is not a wider baseline. Planning only; no image quality or credit.')
 end
-addCommandHandler(cmd,function(player,_,action,label)
+addCommandHandler(cmd,function(player,_,action,label,stop,first,second)
     if not isElement(player) or getElementType(player)~='player' then return end
     if action=='layout' then original_layout(player,label); return end
     if action=='deadline' then deadline_preview(player,label); return end
@@ -472,7 +513,7 @@ addCommandHandler(cmd,function(player,_,action,label)
         tell(player,'This modeled lane belongs to the original wagon and dimension. Cancel to set another.')
         return
     end
-    if action=='review' then review_sweeps(player,plan,label); return end
+    if action=='review' then review_sweeps(player,plan,label,stop,first,second); return end
     if action=='readiness' then capture_readiness(player,plan,vehicle,label); return end
     if action=='signals' then
         tell(player,'Signal examples only: modeled sky, not your current fix or campaign progress.')

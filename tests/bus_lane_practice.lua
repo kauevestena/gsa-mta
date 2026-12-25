@@ -227,6 +227,30 @@ ask_command(player,'review','geometry','port-02: no acceptable modeled pair','0/
 ask_command(player,'record','clean','Temporary modeled sweep 4/24')
 hour,minute=16,0
 ask_command(player,'review','geometry','port-02: modeled pair','practice-1/','practice-4/','1/6 stops','90% face fraction','No confirmed features or credit')
+local function pair(p,stop,first,second,...)
+    local before=#lines
+    handlers.gsabuslane(p,'gsabuslane','review','pair',stop,first,second)
+    local got=''
+    for i=before+1,#lines do assert(lines[i][1]==p); got=got..' '..lines[i][2] end
+    for _,phrase in ipairs({...}) do assert(got:find(phrase,1,true),got..' lacked '..phrase) end
+    return got
+end
+local face1='practice-1/camera-360-right'
+local face2='practice-2/camera-360-right'
+local face3='practice-3/camera-360-right'
+local face4='practice-4/camera-360-right'
+pair(player,'port-02',face1,face1,'two distinct modeled shutter events')
+pair(player,'port-02',face1,face2,'positions coincide')
+pair(player,'port-02',face1,face3,'failed capture quality')
+pair(player,'waterfront-03',face1,face4,'does not observe')
+pair(player,'port-02',face1,'practice-99/camera-360-left','not in the temporary log')
+pair(player,'not-a-stop',face1,face4,'Use review pair')
+pair(visitor,'port-02',face1,face4,'wagon you own')
+local one=pair(player,'port-02',face1,face4,'modeled estimate: E 500906.00 m / N 7401070.00 m / U 102.00 m','Acute convergence','closest ray separation 0.000 m','Ray separation is not independent accuracy','No confirmed feature')
+assert(one==pair(player,'port-02',face4,face1,'modeled estimate'))
+ask(player,'review','4/24 sweeps')
+print('GSA_MTA_BUS_PLAYER_SELECTED_PAIR_PASS')
+
 ask_command(player,'review','prune','Keep all: 24 selected modeled faces; 3/4 stop-bearing','Preview prune rejected: 3 selected modeled faces; 3/3 stop-bearing','Pruned selection geometry: 1/6 stops','Original temporary log unchanged')
 ask_command(visitor,'review','prune','wagon you own')
 ask(player,'review','4/24 sweeps')
@@ -237,6 +261,13 @@ ask_command(player,'review','clear','Temporary sweep log cleared')
 hour,minute=10,0
 ask_command(player,'record','glare','Temporary modeled sweep 1/24')
 ask_command(player,'review','prune','Keep all: 6 selected modeled faces; 0/1 stop-bearing','Preview prune rejected: 6 selected modeled faces; 0/1 stop-bearing','No passing modeled faces','Pruned selection geometry: 0/6 stops')
+ask_command(player,'review','clear','Temporary sweep log cleared')
+pair(player,'port-02',face1,face4,'No temporary modeled sweeps')
+wagon.point=at(0,170)
+ask_command(player,'record','clean','Temporary modeled sweep 1/24')
+wagon.point=at(0,170.3)
+ask_command(player,'record','clean','Temporary modeled sweep 2/24')
+pair(player,'port-02',face1,face2,'smaller crossing angle is below 5°')
 ask_command(player,'review','clear','Temporary sweep log cleared')
 print('GSA_MTA_BUS_PRUNING_PREVIEW_PASS')
 ask_command(player,'snapshot','last','No reference snapshot yet')

@@ -2,7 +2,7 @@ local harness=dofile("tests/bus_photo_store_callbacks.lua")
 for _,name in ipairs({'codec','science','navigation','camera','panoramic_visibility','panoramic_quality','bus_lane',
     'bus_reference_thumbnail','bus_reference_sweep','bus_capture_readiness','bus_sweep_outcomes',
     'bus_observed_nav','bus_observation_clock','bus_photo_offload','bus_photo_batch','bus_reference_packet',
-    'bus_photo_buffer','bus_photo_recovery','bus_photo_office_selection','bus_photo_office_product','bus_inventory','bus_photo_office_scope'}) do
+    'bus_photo_buffer','bus_field_admission','bus_photo_recovery','bus_photo_office_selection','bus_photo_office_product','bus_inventory','bus_photo_office_scope'}) do
     dofile('resources/gsa/core/'..name..'.lua')
 end
 local J,M,Clock=GSA.codec,GSA.bus_reference_packet,GSA.bus_observation_clock
@@ -143,3 +143,49 @@ local skipped=assert(Clock.reference_attempt(session,'car',physical,36000,29,res
 assert(#assert(M.prepare(skipped,122400,sequences))==0)
 print('GSA_MTA_BUS_REFERENCE_PACKET_IDENTITY_PASS 4')
 print('GSA_MTA_BUS_REFERENCE_PACKET_PREPARE_PASS 4')
+
+-- Trusted field coordinator allocates independent sequence numbers only
+-- after atomic admission. Use observed modeled nav, not ideal body truth.
+do
+    local admission=GSA.bus_field_admission.new()
+    local queues={front=0,right=1,back=1,left=0,up=0,down=0}
+    local r=assert(admission:admit(session,'car',physical,122400,30,resources,queues,function()return false end,environment))
+    assert(r.sample_count==4 and r.storage_units_used==1598 and admission.buffer.count()==4)
+    local rows=admission.buffer.pending_snapshot()
+    assert(rows[1].sample_id=='camera-360-front_000000' and rows[2].sample_id=='camera-360-left_000000'
+        and rows[1].navigation_source_time_s==.5 and rows[1].timestamp_s==122400
+        and rows[1].camera_packet.estimated_pose.position_enu_m[1]~=physical.position_enu_m[1])
+    assert(not admission:admit(session,'car',physical,122400,30,resources,queues,function()return false end,environment))
+    for tick=51,100 do assert(Clock.step(session,tick,{accel_body_mps2={0,0,N.gravity_mps2},gyro_body_rps={0,0,0}},nil)) end
+    local later=J.decode(J.encode(physical));later.time_s=1
+    local full={gimbalina_fled=false,remaining_autonomy_s=10,used_storage_units=1598}
+    assert(select(2,admission:admit(session,'car',later,122401,60,full,queues,function()return false end,environment))=='virtual_storage_full')
+    local free={gimbalina_fled=false,remaining_autonomy_s=10,used_storage_units=4}
+    local pause=assert(admission.buffer:lease_pending('field'))
+    assert(select(2,admission:admit(session,'car',later,122401,60,free,queues,function()return false end,environment))=='offloading')
+    assert(admission.buffer.count()==4 and pause.current())
+    -- Independent session for successive captured face ordinals:
+    local next=GSA.bus_field_admission.new()
+    local ready={gimbalina_fled=false,remaining_autonomy_s=10,used_storage_units=0}
+    local one=assert(next:admit(session,'car',later,122401,60,ready,queues,function()return false end,environment))
+    assert(one.sample_count==4 and next.buffer.count()==4)
+    for tick=101,150 do assert(Clock.step(session,tick,{accel_body_mps2={0,0,N.gravity_mps2},gyro_body_rps={0,0,0}},nil)) end
+    local last=J.decode(J.encode(later));last.time_s=1.5
+    queues.right=0;queues.back=0
+    local two=assert(next:admit(session,'car',last,122402,90,free,queues,function()return false end,environment))
+    local all=next.buffer.pending_snapshot()
+    assert(two.sample_count==6 and two.storage_units_used==10 and #all==10 and all[5].sample_id=='camera-360-front_000001'
+        and all[6].sample_id=='camera-360-right_000000' and all[7].sample_id=='camera-360-back_000000')
+    assert(free.used_storage_units==4 and next.buffer.count()==10)
+    local no_nav=J.decode(J.encode(last)); no_nav.time_s=1.51
+    local ten={gimbalina_fled=false,remaining_autonomy_s=10,used_storage_units=10}
+    assert(select(2,next:admit(session,'car',no_nav,122403,91,ten,queues,function()return false end,environment))=='wait_navigation')
+    assert(Clock.step(session,151,{accel_body_mps2={0,0,N.gravity_mps2},gyro_body_rps={0,0,0}},nil))
+    local off=assert(next:admit(session,'car',no_nav,122403,91,ten,queues,function()return false end,environment))
+    assert(off.sample_count==0 and off.storage_units_used==10 and next.buffer.count()==10)
+    for tick=152,200 do assert(Clock.step(session,tick,{accel_body_mps2={0,0,N.gravity_mps2},gyro_body_rps={0,0,0}},nil)) end
+    local end_pose=J.decode(J.encode(last));end_pose.time_s=2
+    assert(next:admit(session,'car',end_pose,122404,120,ten,queues,function()return false end,environment).sample_count==6)
+    assert(next.buffer.pending_snapshot()[11].sample_id=='camera-360-front_000002')
+    print('GSA_MTA_BUS_FIELD_ADMISSION_PASS 8')
+end

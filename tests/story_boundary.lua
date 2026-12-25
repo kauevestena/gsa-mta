@@ -13,6 +13,55 @@ local key = 'gsa.story.hist01.v1'
 local fail_write = false
 local writes = 0
 local false_ack, conflict = nil,nil
+function GSA._verify_capture_commit(person,field_key,vehicle,handler,core)
+    local account=person.account
+    local prior=account[field_key]
+    local count=writes
+    local pending=GSA.codec.decode(prior)
+    local capture=assert(core.capture(pending,{getElementPosition(vehicle)},{0,0,0}))
+    local newer=GSA.codec.encode(pending)
+    assert(newer~=prior and capture.feature_id)
+    false_ack={account=account,key=field_key}
+    handler(person)
+    false_ack=nil
+    assert(chat[#chat].message:find('Capture save failed',1,true) and account[field_key]==prior and writes==count,
+        'false capture acknowledgement: '..chat[#chat].message)
+    local velocity=getElementVelocity
+    getElementVelocity=function(element)
+        if element==vehicle then account[field_key]=newer end
+        return velocity(element)
+    end
+    handler(person)
+    getElementVelocity=velocity
+    assert(chat[#chat].message:find('Capture save failed',1,true) and account[field_key]==newer and writes==count,
+        'stale capture overwrite: '..chat[#chat].message)
+    account[field_key]=prior
+    local other={}
+    getElementVelocity=function(element)
+        if element==vehicle then person.account=other end
+        return velocity(element)
+    end
+    handler(person)
+    getElementVelocity=velocity
+    assert(chat[#chat].message:find('Capture save failed',1,true) and account[field_key]==prior and next(other)==nil and writes==count,
+        'capture accepted after account change: '..chat[#chat].message)
+    person.account=account
+    -- Account changes during the expected-byte read must also fail.
+    local read=getAccountData
+    local reads=0
+    getAccountData=function(a,k)
+        local value=read(a,k)
+        if a==account and k==field_key then
+            reads=reads+1
+            if reads==2 then person.account=other end
+        end
+        return value
+    end
+    handler(person)
+    getAccountData=read
+    assert(chat[#chat].message:find('Capture save failed',1,true) and account[field_key]==prior and next(other)==nil and writes==count)
+    person.account=account
+end
 local function verify_mask_commit_failure(person,field_key,handler,fragment)
     local prior=person.account[field_key]
     local count=writes
@@ -1811,6 +1860,7 @@ assert(not GSA.story_vehicles.riddenBy(rider, 'bicycle'))
 rider.account = riding_account
 -- The preview for a later segment must not navigate to the route's earliest gap.
 survey_bike.x, survey_bike.y = 198, 2
+GSA._verify_capture_commit(rider,sidewalk_key,survey_bike,commands.gsasidewalkcapture,GSA.sidewalk)
 commands.gsasidewalkcapture(rider)
 assert(chat[#chat].message:find('sidewalk_seg_08 pass 2 saved', 1, true))
 survey_bike.x, survey_bike.y = 100, 2
@@ -2152,6 +2202,9 @@ local campaign_scooter = vehicles[#vehicles]
 campaign_scooter.driver = avenue
 campaign_scooter.z = 0
 campaign_scooter.x = 16.5
+GSA._verify_capture_commit(avenue,signs_key,campaign_scooter,commands.gsasignscapture,GSA.signs)
+print('GSA_MTA_STORY_CAPTURE_SNAPSHOT_PASS 2 8')
+GSA._verify_capture_commit=nil
 fail_write = true
 commands.gsasignscapture(avenue)
 assert(chat[#chat].message:find('Capture save failed', 1, true)

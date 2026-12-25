@@ -143,7 +143,7 @@ addCommandHandler('gsasignssite', function(player, _, intent)
 end)
 
 addCommandHandler('gsasignscapture', function(player)
-    local survey, account = activeSurvey(player)
+    local survey, account, expected = activeSurvey(player)
     if not survey then return end
     local scooter = Vehicles.riddenBy(player, 'scooter')
     if not scooter or isPedDead(player) or not sameWorld(player, survey) or not sameWorld(scooter, survey) then
@@ -158,7 +158,14 @@ addCommandHandler('gsasignscapture', function(player)
     local position = {getElementPosition(scooter)}
     local frame, reason = A.capture(survey, position, {vx * 50, vy * 50, vz * 50})
     if not frame then tell(player, messages[reason]); return end
-    if not save(account, survey) then tell(player, 'Capture save failed. Retry the exposure.'); return end
+    -- An exposure is successful only if the loaded field snapshot is still
+    -- current and the same account can read back exactly the recorded bytes.
+    local bytes=J.encode(survey)
+    if getPlayerAccount(player)~=account or getAccountData(account,key)~=expected
+        or getPlayerAccount(player)~=account or not setAccountData(account,key,bytes)
+        or getAccountData(account,key)~=bytes or getPlayerAccount(player)~=account then
+        tell(player, 'Capture save failed. Retry the exposure.'); return
+    end
     if frame.pixel then
         tell(player, string.format('%s %s view saved.', frame.feature_id, frame.side))
     elseif frame.retake then

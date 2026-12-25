@@ -5,13 +5,98 @@ GSA.bus_field_admission=M
 local faces={'front','right','back','left','up','down'}
 local max_sequence=9007199254740991
 local function whole(n)return type(n)=='number' and n>=0 and n<=max_sequence and n%1==0 end
-function M.new()
+-- Bind the owned session to a trusted server host for this transfer.
+-- The host supplies its current identity/contract snapshot, scoped native
+-- store, hash and independently verifiable campaign-registration callback.
+-- This never calls a client event or guesses that custody equals registration.
+local function key(s)return type(s)=='string' and #s>=1 and #s<=96 and not not s:match('^[%w_-]+$') end
+local function transfer(buffer,owner,batch_id,calendar_s,host,done)
+    if type(done)~='function' then return false end
+    local finished=false
+    local lease
+    local function finish(result,why)
+        if finished then return end
+        finished=true
+        if not result and lease and lease.current() then lease.pause() end
+        done(result,why)
+    end
+    if not owner or not key(batch_id)
+        or type(host)~='table' or type(host.snapshot)~='function' or type(host.valid)~='function' or type(host.owner)~='function'
+        or type(host.register)~='function' or type(host.store)~='table' or type(host.store.career_scope)~='function' or type(host.hash)~='function' then
+        return finish(nil,'invalid_field_host')
+    end
+    -- A length prefix prevents ambiguous assignment/batch namespaces.
+    batch_id=tostring(#owner.assignment_id)..'-'..owner.assignment_id..'-'..batch_id
+    if not key(batch_id) then return finish(nil,'invalid_field_batch_id') end
+    local J=GSA.codec
+    local store=host.store
+    local function snapshot()
+        if host.store~=store then return nil end
+        local read_owner,current=pcall(host.owner)
+        local read_store,career=pcall(store.career_scope)
+        if not read_owner or type(current)~='table' or current.career_id~=owner.career_id
+            or current.assignment_id~=owner.assignment_id or not read_store or career~=owner.career_id then return nil end
+        local ok,valid=pcall(host.valid)
+        if not ok or valid~=true then return nil end
+        local read,state=pcall(host.snapshot)
+        if not read or type(state)~='table' or state.storage_units_used~=buffer.count() then return nil end
+        local encoded,raw=pcall(J.encode,state)
+        if not encoded then return nil end
+        local decoded,value=pcall(J.decode,raw,true)
+        if not decoded or type(value)~='table' then return nil end
+        value.pending_sample_ids=buffer.pending_ids()
+        return value,J.encode(value)
+    end
+    local state,canonical=snapshot()
+    if not state then return finish(nil,'field_host_changed') end
+    local ready,why=GSA.bus_photo_offload.preflight(state)
+    if not ready then return finish(nil,why) end
+    if not GSA.bus_photo_offload.transition(state,'NotFound') then return finish(nil,'invalid_offload_resources') end
+    lease,why=buffer:lease_pending(batch_id)
+    if not lease then return finish(nil,why) end
+    local leased,source=lease.inputs(state,calendar_s)
+    if not leased then return finish(nil,'invalid_field_transfer') end
+    local function valid()
+        if not lease.current() then return false end
+        local _,current=snapshot()
+        return current~=nil and current==canonical
+    end
+    local called,started=pcall(GSA.bus_photo_async.protect,leased,source,store,host.hash,valid,function(receipt,err)
+        if finished then return end
+        if not receipt then return finish(nil,err) end
+        if not valid() then return finish(nil,'field_host_changed') end
+        local count,reason=lease.release_verified(receipt,function(exact)
+            -- The host must actually register the exact verified receipt
+            -- and return the exact identity from authoritative readback. Never infer it
+            -- from the photo store acknowledgement.
+            local encoded=J.encode(exact)
+            local ok,confirmed=pcall(host.register,J.decode(encoded,true))
+            -- Do not accept a bare success flag or another batch's receipt.
+            return ok and type(confirmed)=='table' and confirmed.id==exact.id
+                and confirmed.contract==exact.contract and confirmed.sha256==exact.sha256
+                and confirmed.protected_at_s==exact.protected_at_s
+                and type(confirmed.protected_sample_ids)=='table'
+                and J.encode(confirmed.protected_sample_ids)==J.encode(exact.transition.protected_sample_ids)
+        end)
+        if not count then return finish(nil,reason) end
+        finish({receipt=receipt,released_count=count})
+    end)
+    if not called or (not started and not finished) then finish(nil,'field_transfer_failed') end
+    return called and started==true
+end
+
+function M.new(owner)
+    if owner~=nil then
+        if type(owner)~='table' or not key(owner.career_id) or not key(owner.assignment_id) then return nil end
+        owner={career_id=owner.career_id,assignment_id=owner.assignment_id}
+    end
     local buffer=GSA.bus_photo_buffer.new()
     local next_sequence={}
     for _,face in ipairs(faces) do next_sequence[face]=0 end
     local last_tick,last_time=-1,-1
     return {
         buffer=buffer,
+        offload=function(_,batch_id,calendar_s,host,done)return transfer(buffer,owner,batch_id,calendar_s,host,done)end,
         admit=function(_,navigation,platform,physical,calendar_s,tick,resources,queues,occluded,environment)
             if not whole(tick) or tick<=last_tick or type(physical)~='table'
                 or type(physical.time_s)~='number' or physical.time_s~=physical.time_s

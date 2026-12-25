@@ -2,7 +2,7 @@ local harness=dofile("tests/bus_photo_store_callbacks.lua")
 for _,name in ipairs({'codec','science','navigation','camera','panoramic_visibility','panoramic_quality','bus_lane',
     'bus_reference_thumbnail','bus_reference_sweep','bus_capture_readiness','bus_sweep_outcomes',
     'bus_observed_nav','bus_observation_clock','bus_photo_offload','bus_photo_batch','bus_reference_packet',
-    'bus_photo_buffer','bus_field_admission','bus_photo_recovery','bus_photo_office_selection','bus_photo_office_product','bus_inventory','bus_photo_office_scope'}) do
+    'bus_photo_buffer','bus_photo_async','bus_field_admission','bus_photo_recovery','bus_photo_office_selection','bus_photo_office_product','bus_inventory','bus_photo_office_scope'}) do
     dofile('resources/gsa/core/'..name..'.lua')
 end
 local J,M,Clock=GSA.codec,GSA.bus_reference_packet,GSA.bus_observation_clock
@@ -165,7 +165,8 @@ do
     assert(select(2,admission:admit(session,'car',later,122401,60,free,queues,function()return false end,environment))=='offloading')
     assert(admission.buffer.count()==4 and pause.current())
     -- Independent session for successive captured face ordinals:
-    local next=GSA.bus_field_admission.new()
+    local owner={career_id='qa_field_offload',assignment_id='field-session'}
+    local next=assert(GSA.bus_field_admission.new(owner))
     local ready={gimbalina_fled=false,remaining_autonomy_s=10,used_storage_units=0}
     local one=assert(next:admit(session,'car',later,122401,60,ready,queues,function()return false end,environment))
     assert(one.sample_count==4 and next.buffer.count()==4)
@@ -188,4 +189,62 @@ do
     assert(next:admit(session,'car',end_pose,122404,120,ten,queues,function()return false end,environment).sample_count==6)
     assert(next.buffer.pending_snapshot()[11].sample_id=='camera-360-front_000002')
     print('GSA_MTA_BUS_FIELD_ADMISSION_PASS 8')
+    -- Field admission and asynchronous custody compose without test-side
+    -- manual leasing. A separate host-confirmed campaign receipt is still
+    -- required before the actual captured records can leave this buffer.
+    local field_store=assert(harness.bind('qa_field_offload'))
+    local field_state={position_enu={0,0,0},anchors={{object_class='wifi_hotspot',object_id='corner',position_enu={0,0,4}}},
+        active_contract=true,state_after_clock='Coletando',storage_units_used=16,remaining_autonomy_s=10,
+        protected_sample_ids={},gimbalina_fled=false,gimbalina_has_fled_to_safety=false}
+    local authorized=true
+    local registration=false
+    local registrations=0
+    local host={store=field_store,hash=checksum,
+        snapshot=function()return field_state end,valid=function()return authorized end,owner=function()return owner end,
+        register=function(receipt)
+            registrations=registrations+1
+            if not registration then return false end
+            local same=assert(harness.payloads['qa_field_offload/13-field-session-field-1'])
+            assert(same.digest==receipt.sha256 and same.payload~=nil)
+            if registration=='wrong' then return {id=receipt.id,contract=receipt.contract,sha256=string.rep('0',64)} end
+            return {id=receipt.id,contract=receipt.contract,sha256=receipt.sha256,
+                protected_at_s=receipt.protected_at_s,protected_sample_ids=receipt.transition.protected_sample_ids}
+        end}
+    local count,reply,err=0,nil,nil
+    local function done(r,e)count=count+1;reply,err=r,e end
+    field_state.position_enu={10.01,0,0}
+    next:offload('bad',122405,host,done)
+    assert(count==1 and err=='upload_location' and next.buffer.count()==16)
+    field_state.position_enu={10,0,0}
+    count=0
+    assert(next:offload('field-1',122405,host,done))
+    authorized=false
+    harness.flush()
+    assert(count==1 and err=='lease_lost' and registrations==0 and next.buffer.count()==16)
+    authorized=true;count=0
+    owner.career_id='another-career'
+    next:offload('field-1',122406,host,done)
+    assert(count==1 and err=='field_host_changed' and next.buffer.count()==16)
+    owner.career_id='qa_field_offload'
+    count=0
+    assert(next:offload('field-1',122406,host,done))
+    harness.flush()
+    assert(count==1 and err=='campaign_unverified' and registrations==1 and next.buffer.count()==16)
+    local retained=assert(harness.payloads['qa_field_offload/13-field-session-field-1'])
+    local payload_before=retained.payload
+    count=0
+    next:offload('other',122407,host,done)
+    assert(count==1 and err=='resolve_prior_offload' and next.buffer.count()==16)
+    registration='wrong';count=0
+    assert(next:offload('field-1',122408,host,done))
+    harness.flush()
+    assert(count==1 and err=='campaign_unverified' and next.buffer.count()==16 and registrations==2)
+    registration=true;count=0
+    assert(next:offload('field-1',122409,host,done))
+    harness.flush()
+    assert(count==1 and err==nil and reply.released_count==16 and next.buffer.count()==0 and registrations==3)
+    assert(reply.receipt.custody_status=='IdempotentNoOp' and reply.receipt.protected_at_s==122406
+        and reply.receipt.transition.remaining_autonomy_s==10 and reply.receipt.transition.storage_units_used==0
+        and harness.payloads['qa_field_offload/13-field-session-field-1'].payload==payload_before and field_state.storage_units_used==16)
+    print('GSA_MTA_BUS_FIELD_ASYNC_CUSTODY_PASS 7')
 end

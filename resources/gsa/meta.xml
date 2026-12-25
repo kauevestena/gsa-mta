@@ -3,6 +3,7 @@
     <script src="core/codec.lua" type="server" />
     <script src="core/science.lua" type="server" />
     <script src="core/collectible_coordinates.lua" type="server" />
+    <script src="server/collectible_coordinate_reference.lua" type="server" />
     <script src="core/navigation.lua" type="server" />
     <script src="core/calibration.lua" type="server" />
     <script src="core/lidar.lua" type="server" />

@@ -239,7 +239,7 @@ end
 local function check_packet(p,index,expected_time,expected_clock,expected_pass,expected_mode)
     local before=#lines
     local original=GSA.bus_reference_packet.prepare
-    local seen=0
+    local seen,details=0,{}
     GSA.bus_reference_packet.prepare=function(attempt,calendar,sequences)
         seen=seen+1
         assert(attempt.estimated_body_pose.time_s==expected_time and calendar==expected_clock)
@@ -248,6 +248,8 @@ local function check_packet(p,index,expected_time,expected_clock,expected_pass,e
         local good=0
         for _,row in ipairs(rows) do
             if row.quality_pass then good=good+1 end
+            details[#details+1]=string.format('%s: %s, %d stops',row.sensor_id:gsub('^camera%-360%-',''),
+                row.quality_pass and 'pass' or 'fail',#row.observed_features)
             assert(row.timestamp_s==expected_clock and row.navigation_source_time_s==expected_time
                 and row.camera_packet.estimated_pose.time_s==expected_clock
                 and row.sequence==tonumber(index) and #row.camera_packet.thumbnail_rgb_base64==147456
@@ -261,8 +263,11 @@ local function check_packet(p,index,expected_time,expected_clock,expected_pass,e
     GSA.bus_reference_packet.prepare=original
     local got=''
     for j=before+1,#lines do assert(lines[j][1]==p);got=got..' '..lines[j][2] end
-    assert(seen==1 and got:find('663552 raw bytes',1,true) and got:find(expected_mode,1,true)
+    assert(seen==1 and got:find('663552 raw bytes; 884736 base64 bytes',1,true) and got:find(expected_mode,1,true)
+        and got:find('Base64 size excludes other packet metadata',1,true)
+        and got:find(table.concat(details,'; ',1,3),1,true) and got:find(table.concat(details,'; ',4,6),1,true)
         and got:find('No upload, protection, privacy approval or credit',1,true),got)
+    assert(not got:find('camera-360-front_000001',1,true))
 end
 -- A failed face remains in the detached packet, even after the lane closes.
 check_packet(player,'3',0,36000,0,'zero-relative physical epoch')
@@ -888,6 +893,7 @@ do
     check_packet(player,'1',.5,36000,1,'0.500 s; game clock is separate')
     check_packet(player,'2',2.5,36060,1,'2.500 s; game clock is separate')
     print('GSA_MTA_BUS_PLAYER_PACKET_PREVIEW_PASS 3')
+    print('GSA_MTA_BUS_PLAYER_PACKET_FACE_DIAGNOSTICS_PASS 3')
     ask_command(player,'record','clean','Stop timed practice')
     ask_command(player,'review','geometry','port-02: modeled pair','1/6 stops')
     ask_command(player,'timed','stop','temporary sweeps remain')

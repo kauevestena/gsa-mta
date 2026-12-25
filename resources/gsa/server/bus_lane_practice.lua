@@ -368,24 +368,32 @@ end
 -- Preview one detached packet from the player's own temporary modeled
 -- shutters. The ordinal is a practice identifier, not an allocated camera
 -- sequence. Ideal reference pose is never observed GNSS/IMU evidence.
-local function prepare_packet(sweep,n)
+local function prepared_attempt(sweep)
     local obs=sweep.observation
-    local attempts,sequences={},{}
+    local attempts={}
     for _,face in ipairs(obs.faces) do
         local id=face.sensor_id:gsub('^camera%-360%-','')
         local features={}
         for _,f in ipairs(face.features) do features[#features+1]=f.target_id end
         attempts[id]={sequence_exhausted=false,pending_queue_count=0,
             quality_passed=face.technical_quality.passed,feature_ids=features}
-        sequences[id]=n
     end
     -- This is the prepared all-schedulers-ready branch, not a claim that
     -- navigation, storage or a real shutter scheduler has passed preflight.
     local outcomes=GSA.bus_sweep_outcomes.reduce(0,attempts)
     if not outcomes then return nil end
-    local attempt={source=obs.source,second_of_day=obs.second_of_day,
+    return {source=obs.source,second_of_day=obs.second_of_day,
         estimated_body_pose=obs.estimated_body_pose,faces=obs.faces,outcomes=outcomes}
-    local rows=GSA.bus_reference_packet.prepare(attempt,obs.second_of_day,sequences)
+end
+
+local function prepare_packet(sweep,n)
+    local attempt=prepared_attempt(sweep)
+    if not attempt then return nil end
+    local sequences={}
+    for _,face in ipairs(attempt.faces) do
+        sequences[face.sensor_id:gsub('^camera%-360%-','')]=n
+    end
+    local rows=GSA.bus_reference_packet.prepare(attempt,attempt.second_of_day,sequences)
     if not rows or #rows~=6 then return nil end
     return rows
 end
@@ -398,19 +406,24 @@ local function review_packet(player,sweeps,index)
     local sweep=n and sweeps[n]
     if not sweep then tell(player,'That modeled sweep is not in the temporary log.'); return end
     local obs=sweep.observation
-    local rows=prepare_packet(sweep,n)
-    if not rows then tell(player,'Modeled packet could not be prepared.');return end
-    local raw_bytes,passing,feature_faces=0,0,0
-    for _,row in ipairs(rows) do
-        local thumbnail=row.camera_packet.thumbnail
-        raw_bytes=raw_bytes+thumbnail.width*thumbnail.height*3
-        if row.quality_pass then passing=passing+1 end
-        if #row.observed_features>0 then feature_faces=feature_faces+1 end
+    local attempt=prepared_attempt(sweep)
+    local packet=attempt and GSA.bus_reference_packet.preview(attempt,obs.second_of_day,n)
+    if not packet or packet.face_count~=6 then tell(player,'Modeled packet could not be prepared.');return end
+    local passing,feature_faces,details=0,0,{}
+    for _,face in ipairs(packet.faces) do
+        if face.quality_pass then passing=passing+1 end
+        if face.feature_count>0 then feature_faces=feature_faces+1 end
+        details[#details+1]=string.format('%s: %s, %d stops',face.sensor_id:gsub('^camera%-360%-',''),
+            face.quality_pass and 'pass' or 'fail',face.feature_count)
     end
     local clock=obs.second_of_day
     tell(player,string.format('Prepared modeled sweep %d: %d/6 technically passing faces; %d/6 stop-bearing faces.',
         n,passing,feature_faces))
-    tell(player,string.format('Six RGB8 thumbnails, 256x144 each, %d raw bytes. Acquisition game time %02d:%02d.',raw_bytes,math.floor(clock/3600),math.floor(clock/60)%60))
+    tell(player,table.concat(details,'; ',1,3))
+    tell(player,table.concat(details,'; ',4,6))
+    tell(player,string.format('Six RGB8 thumbnails, 256x144 each, %d raw bytes; %d base64 bytes.',
+        packet.raw_rgb_bytes,packet.encoded_rgb_bytes))
+    tell(player,string.format('Acquisition game time %02d:%02d. Base64 size excludes other packet metadata.',math.floor(clock/3600),math.floor(clock/60)%60))
     if sweep.timed then
         tell(player,string.format('Physical elapsed time in that practice session: %.3f s; game clock is separate.',obs.estimated_body_pose.time_s))
     else

@@ -16,9 +16,9 @@ local survey_key = 'gsa.story.hist01.survey.v1'
 
 local function readCampaign(account, mission_id, variant)
     local raw = getAccountData(account, keys[mission_id])
-    if not raw then return P.new(variant, mission_id) end
+    if not raw then return P.new(variant, mission_id), raw end
     local ok, campaign = pcall(P.restore, raw)
-    if ok and campaign.mission_id == mission_id then return campaign end
+    if ok and campaign.mission_id == mission_id then return campaign, raw end
 end
 
 function Story.load(player, mission_id, variant)
@@ -32,14 +32,26 @@ function Story.load(player, mission_id, variant)
     end
     local previous, prerequisite = nil, P.prerequisite(mission_id)
     if prerequisite then
-        local predecessor, _, reason = Story.load(player, prerequisite)
+        local predecessor, predecessor_account, reason = Story.load(player, prerequisite)
         if not predecessor then return nil, nil, reason end
+        if predecessor_account ~= account then return nil, nil, 'login_required' end
         previous = predecessor
         if not P.is_unlocked(mission_id, previous) then return nil, nil, 'mission_locked' end
     end
-    local campaign = readCampaign(account, mission_id, variant)
+    local campaign, raw = readCampaign(account, mission_id, variant)
     if not campaign then return nil, nil, 'invalid_save' end
-    return campaign, account, nil, previous
+    return campaign, account, nil, previous, raw
+end
+
+-- The persisted bytes are the authority for acceptance, settlement and
+-- the local forecast. A true API acknowledgement alone is not a receipt.
+local function saveCampaign(account, campaign, expected, player)
+    local key = keys[campaign.mission_id]
+    local bytes = J.encode(campaign)
+    return (not player or getPlayerAccount(player) == account)
+        and getAccountData(account, key) == expected
+        and setAccountData(account, key, bytes) == true
+        and getAccountData(account, key) == bytes
 end
 
 local function loadCampaign(player, variant)
@@ -66,7 +78,7 @@ end
 function Story.start(player, variant, mission_id)
     variant = variant or 'ordinary'
     if variant ~= 'ordinary' and variant ~= 'calm' then return 'invalid_variant' end
-    local campaign, account, reason, previous = Story.load(player, mission_id, variant)
+    local campaign, account, reason, previous, raw = Story.load(player, mission_id, variant)
     if not campaign then return reason end
     local platform = required_platforms[campaign.mission_id]
     if platform then
@@ -85,7 +97,7 @@ function Story.start(player, variant, mission_id)
             campaign.drainage_calendar = timer.seed()
             if not campaign.drainage_calendar then return 'save_failed' end
         end
-        if not setAccountData(account, keys[campaign.mission_id], J.encode(campaign)) then return 'save_failed' end
+        if not saveCampaign(account, campaign, raw, player) then return 'save_failed' end
         if timer and campaign.drainage_calendar then timer.attach(player, account, campaign.drainage_calendar) end
     end
     return outcome
@@ -105,24 +117,24 @@ function Story.storeDrainageCalendar(account, expected, value)
         local sampled = calendar.sample(expected, 0, delta)
         if not sampled or sampled.rain_started_online_ms ~= value.rain_started_online_ms then return false end
     end
-    local current = readCampaign(account, 'HIST-02', 'ordinary')
+    local current, raw = readCampaign(account, 'HIST-02', 'ordinary')
     if not current or current.state ~= 'active' or current.variant ~= 'ordinary'
         or not calendar.valid(current.drainage_calendar)
         or J.encode(current.drainage_calendar) ~= J.encode(expected) then return false end
     current.drainage_calendar = value
-    return setAccountData(account, keys['HIST-02'], J.encode(current)) == true
+    return saveCampaign(account, current, raw)
 end
 
 
 function Story.deliver(player, contract, report)
     local product = products[contract]
-    local campaign, account, reason = Story.load(player, product and product.mission or 'HIST-01')
+    local campaign, account, reason, _, raw = Story.load(player, product and product.mission or 'HIST-01')
     if not campaign then return reason end
     local evaluate = product and product.evaluate or Q.evaluate
     local qc = evaluate(report)
     local outcome = P.deliver(campaign, contract, qc.status == 'approved')
     if outcome == 'qc_failed' then return outcome, qc end
-    if outcome == 'settled' and not setAccountData(account, keys[campaign.mission_id], J.encode(campaign)) then
+    if outcome == 'settled' and not saveCampaign(account, campaign, raw, player) then
         return 'save_failed'
     end
     return outcome

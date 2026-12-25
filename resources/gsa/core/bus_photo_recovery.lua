@@ -62,22 +62,8 @@ function M.reopen_prepared(row,manifest,hash)
         or (row.stage~='offloading' and row.stage~='protected') or not clock(row.saved_at_s)
         or type(row.bytes)~='string' or not hex(row.sha256) or type(hash)~='function'
         or digest(hash,row.bytes)~=row.sha256 then return nil,'corrupt_payload' end
-    -- A canonical serialized empty object must stay {}, not become [].
-    local decoded,payload=pcall(J.decode,row.bytes,true)
-    if not decoded or type(payload)~='table' or type(payload.metadata)~='table'
-        or type(payload.photos)~='table' then return nil,'invalid_payload' end
-    local encoded,canonical=pcall(J.encode,payload)
-    if not encoded or canonical~=row.bytes then return nil,'noncanonical_payload' end
-    local meta=GSA.bus_photo_batch.metadata({batch_id=row.id,contract_id=row.contract,
-        calendar_receipt_s=row.saved_at_s,pending_photos=payload.photos})
-    if not meta then return nil,'invalid_metadata' end
-    meta.calendar_receipt_s=nil
-    if J.encode(meta)~=J.encode(payload.metadata) then return nil,'metadata_mismatch' end
-    local seen={}
-    for _,photo in ipairs(payload.photos) do
-        if seen[photo.sample_id] then return nil,'duplicate_photo' end
-        seen[photo.sample_id]=true
-    end
+    local payload,reason=GSA.bus_photo_batch.decode_payload(row.bytes,row.id,row.contract,row.saved_at_s)
+    if not payload then return nil,reason end
     local projection,why=M.project({action='recover',event_time_s=row.saved_at_s,entry={
         id=row.id,contract=row.contract,stage=row.stage=='protected' and 'Protected' or 'Offloading',
         payload_text=row.bytes,payload_sha256=row.sha256,protected_at_s=row.stage=='protected' and row.saved_at_s or nil,

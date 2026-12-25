@@ -65,6 +65,29 @@ function M.prepare(state,source)
         calendar_time_s=source.calendar_receipt_s}
 end
 
+-- Canonical detached bytes can be decoded without claiming receipt or
+-- protection. The native recovery path independently verifies custody first
+-- and uses this same metadata/identity validation.
+function M.decode_payload(bytes,batch_id,contract_id,calendar_receipt_s)
+    if type(bytes)~='string' then return nil,'invalid_payload' end
+    local decoded,payload=pcall(J.decode,bytes,true)
+    if not decoded or type(payload)~='table' or type(payload.metadata)~='table'
+        or type(payload.photos)~='table' then return nil,'invalid_payload' end
+    local encoded,canonical=pcall(J.encode,payload)
+    if not encoded or canonical~=bytes then return nil,'noncanonical_payload' end
+    local meta=M.metadata({batch_id=batch_id,contract_id=contract_id,
+        calendar_receipt_s=calendar_receipt_s,pending_photos=payload.photos})
+    if not meta then return nil,'invalid_metadata' end
+    meta.calendar_receipt_s=nil
+    if J.encode(meta)~=J.encode(payload.metadata) then return nil,'metadata_mismatch' end
+    local seen={}
+    for _,photo in ipairs(payload.photos) do
+        if seen[photo.sample_id] then return nil,'duplicate_photo' end
+        seen[photo.sample_id]=true
+    end
+    return payload
+end
+
 local function digest(hash,bytes)
     local ok,v=pcall(hash,bytes)
     if ok and type(v)=='string' and #v==64 and not v:find('[^0-9a-f]') then return v end

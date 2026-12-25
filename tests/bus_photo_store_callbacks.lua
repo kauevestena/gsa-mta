@@ -29,6 +29,27 @@ local function result(sql,p)
         assert(p[8]==p[1] and p[9]==p[2])
         payloads[id]={contract=p[3],payload=p[4],digest=p[5],octets=p[6],staged_at=p[7]}
         return {},1
+    elseif sql:match('AS batch_text,MAX%(has_payload%)') then
+        assert(p[1]==p[4] and p[2]==p[5] and p[3]==p[6] and p[2]==#p[3])
+        local prefix=p[1]..'/'..p[3]
+        local result={}
+        for id in pairs(payloads) do
+            if id:sub(1,#prefix)==prefix then
+                result[id]={batch_text='b:'..id:sub(#p[1]+2),has_payload=1,has_manifest=0}
+            end
+        end
+        for id in pairs(manifests) do
+            if id:sub(1,#prefix)==prefix then
+                local entry=result[id] or {batch_text='b:'..id:sub(#p[1]+2),has_payload=0}
+                entry.has_manifest=1;result[id]=entry
+            end
+        end
+        local out={}
+        for _,r in pairs(result) do out[#out+1]=r end
+        table.sort(out,function(a,b)return a.batch_text<b.batch_text end)
+        while #out>4097 do out[#out]=nil end
+        if fault=='inventory_bad' then out[1]={batch_text='b:wrong',has_payload=1,has_manifest=1} end
+        return out,0
     elseif sql:match('LEFT JOIN photo_manifest') then
         local id=k(p[1],p[2])
         local r=payloads[id];if not r then return {},0 end
@@ -126,6 +147,30 @@ assert(call(b.stage,{id='numeric',contract='HIST-05',stage='offloading',bytes=nu
 assert(call(b.commit,'numeric',numeric,numeric_digest,21,function()return true end))
 assert(select(2,call(b.read_protected,'numeric')).bytes==numeric)
 assert(select(2,call(b.read_manifest,'numeric')).sha256==numeric_digest)
+-- Exact assignment namespace: no SQL wildcard interpretation, no other
+-- career, no implicit claim that an orphan manifest is protected.
+local function seed(store,id,committed)
+    assert(call(store.stage,{id=id,contract='HIST-05',stage='offloading',bytes=bytes,sha256=digest,saved_at_s=25}))
+    if committed then assert(call(store.commit,id,bytes,digest,26,function()return true end)) end
+end
+seed(a,'3-a_b-01',true);seed(a,'3-a_b-02',false)
+seed(a,'3-axb-01',true);seed(a,'4-a_bx-01',true);seed(b,'3-a_b-01',true)
+manifests['career-a/3-a_b-03']={contract='HIST-05',digest=digest,saved_at=26}
+local listed,inventory=call(a.list_assignment,'a_b')
+assert(listed and #inventory==3)
+assert(inventory[1].id=='3-a_b-01' and inventory[1].has_payload and inventory[1].has_manifest)
+assert(inventory[2].id=='3-a_b-02' and inventory[2].has_payload and not inventory[2].has_manifest)
+assert(inventory[3].id=='3-a_b-03' and not inventory[3].has_payload and inventory[3].has_manifest)
+assert(#select(2,call(b.list_assignment,'a_b'))==1 and #select(2,call(a.list_assignment,'nope'))==0)
+assert(not call(a.list_assignment,'invalid id'))
+fault='inventory_bad';assert(not call(a.list_assignment,'a_b'))
+fault=nil
+for i=1,4097 do payloads['career-a/4-many-'..i]={} end
+assert(not call(a.list_assignment,'many'))
+for i=1,4097 do payloads['career-a/4-many-'..i]=nil end
+fault='query_error'
+assert(not call(a.list_assignment,'a_b'))
+print('GSA_MTA_BUS_ASSIGNMENT_INVENTORY_PASS 8')
 fault='query_error'
 assert(not call(b.read,'batch'))
 assert(invocations>=19)

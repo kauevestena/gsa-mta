@@ -39,6 +39,7 @@ GSA.story_vehicles={riddenBy=function(p,profile)
 end}
 function isElement(p) return type(p)=='table' and not p.destroyed end
 function getElementType(p) return 'player' end
+function isPedDead(p) return p.dead==true end
 function getPedOccupiedVehicle(p) return p.vehicle end
 function getPedOccupiedVehicleSeat(p) return p.seat end
 function getPlayerAccount(p) return p.account end
@@ -676,3 +677,105 @@ assert(not M.read(frame,level,{0,0,0},36000))
 assert(not M.read(frame,bank,{false,0,0},36000) and not M.read(frame,bank,{0,0,0},86400))
 print('GSA_MTA_BUS_WAGON_PHYSICAL_POSE_PASS')
 
+
+
+-- Automatic timed rehearsal uses elapsed host ticks, never game minutes,
+-- never invents missed samples, and cannot survive a stopped session.
+do
+    local now,timer=1000,nil
+    local fail_timer=false
+    function getTickCount() return now end
+    function setTimer(callback,interval,repeats)
+        assert(interval==500 and repeats==0)
+        if fail_timer then return false end
+        assert(not timer or timer.killed)
+        timer={callback=callback};return timer
+    end
+    function isTimer(t) return type(t)=='table' and not t.killed end
+    function killTimer(t) assert(isTimer(t));t.killed=true;return true end
+    local function advance(ms)
+        now=now+ms
+        timer.callback() -- explicitly including a stale queued callback
+    end
+    ask(player,'cancel','Modeled lane cleared')
+    hour,minute=10,0
+    wagon.point=at(0,0);wagon.forward={-.8,.6,0,0};wagon.right=nil;wagon.up=1;wagon.vx=0
+    player.vehicle,player.owned,player.seat=wagon,wagon,0
+    wagon.dimension,player.dimension,wagon.interior,player.interior=4,4,0,0
+    ask(player,'start','Modeled corner set')
+    wagon.point=at(0,170)
+    ask_command(visitor,'timed','start','wagon you own')
+    fail_timer=true
+    ask_command(player,'timed','start','timer unavailable')
+    fail_timer=false
+    ask_command(player,'timed','start','2 Hz (500 ms)','missed callbacks not backfilled')
+    ask_command(player,'timed','start','already running')
+    advance(499)
+    ask_command(player,'timed','status','running; 0/24')
+    advance(1)
+    ask_command(player,'timed','status','running; 1/24')
+    advance(0)
+    hour,minute=10,1
+    advance(0)
+    ask_command(player,'timed','status','running; 1/24')
+    wagon.point=at(0,174)
+    advance(2000)
+    ask_command(player,'timed','status','running; 2/24')
+    ask_command(player,'record','clean','Stop timed practice')
+    ask_command(player,'review','geometry','port-02: modeled pair','1/6 stops')
+    ask_command(player,'timed','stop','temporary sweeps remain')
+    local stale=timer
+    assert(stale.killed)
+    ask_command(player,'timed','start','started')
+    now=now+500;stale.callback()
+    ask_command(player,'timed','status','running; 2/24')
+    timer.callback()
+    ask_command(player,'timed','status','running; 3/24')
+    hour,minute=16,0;advance(500)
+    assert(timer.killed)
+    ask_command(player,'timed','status','stopped; 3/24')
+    ask_command(player,'timed','start','inside the open modeled lane')
+    hour,minute=10,0
+    ask_command(player,'timed','start','started')
+    wagon.point=at(10,174);advance(500)
+    assert(timer.killed)
+    ask_command(player,'timed','status','stopped; 3/24')
+    wagon.point=at(0,174)
+    ask_command(player,'timed','start','started')
+    now=now-1;timer.callback()
+    assert(timer.killed)
+    ask_command(player,'timed','status','stopped; 3/24')
+    ask_command(player,'timed','start','started')
+    source=player;events.onPlayerVehicleExit(wagon);source=nil
+    assert(timer.killed)
+    ask_command(player,'timed','status','stopped; 3/24')
+    ask_command(player,'timed','start','started')
+    local old=player.account;local messages=#lines
+    player.account={other=true};advance(500)
+    assert(timer.killed and #lines==messages)
+    player.account=old
+    ask_command(player,'timed','status','stopped; 3/24')
+    ask_command(player,'timed','start','started')
+    player.dead=true;advance(500);assert(timer.killed);player.dead=false
+    ask_command(player,'timed','start','started')
+    source=player;events.onPlayerWasted();source=nil;assert(timer.killed)
+    ask_command(player,'timed','start','started')
+    source=wagon;events.onElementDimensionChange();source=nil
+    assert(timer.killed)
+    ask_command(player,'timed','start','started')
+    for _=4,24 do advance(500) end
+    assert(timer.killed)
+    ask_command(player,'timed','status','stopped; 24/24')
+    ask_command(player,'timed','start','log is full')
+    ask_command(player,'review','clear','Temporary sweep log cleared')
+    ask_command(player,'timed','start','started')
+    ask_command(player,'review','clear','Temporary sweep log cleared')
+    assert(timer.killed)
+    ask_command(player,'timed','status','stopped; 0/24')
+    ask_command(player,'timed','start','started')
+    source=player;events.onPlayerLogout();source=nil
+    assert(timer.killed)
+    ask(player,'check','start first')
+    assert(player.account.race=='unchanged' and visitor.account.race=='other')
+    print('GSA_MTA_BUS_TIMED_REHEARSAL_PASS 24')
+end

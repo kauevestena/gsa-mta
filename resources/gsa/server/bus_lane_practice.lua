@@ -3,7 +3,7 @@
 local A,M,Signals=GSA.bus_lane_adapter,GSA.bus_wagon_motion,GSA.bus_signal_lesson
 local Rays=GSA.bus_reconstruction_lesson
 local Readiness=GSA.bus_capture_readiness
-local plans,marked_vehicles={},{}
+local plans,marked_vehicles,timed_vehicles={},{},{}
 local cmd='gsabuslane'
 -- Follow the two defined legs from the far Port end through the bend,
 -- then out along Waterfront. This is an optional training itinerary.
@@ -85,7 +85,15 @@ local function clear_marker(plan)
         plan.marker=nil
     end
 end
+local function stop_timed(plan)
+    if not plan or not plan.timed then return end
+    local timer=plan.timed.timer
+    plan.timed=nil
+    if timed_vehicles[plan.vehicle]==plan then timed_vehicles[plan.vehicle]=nil end
+    if timer and isTimer(timer) then killTimer(timer) end
+end
 local function clear_plan(player)
+    stop_timed(plans[player])
     clear_marker(plans[player])
     plans[player]=nil
 end
@@ -215,7 +223,7 @@ local function capture_readiness(player,plan,vehicle,label)
 end
 -- Use the actual modeled wagon pose/motion, but deliberately prepared
 -- lighting/lens conditions. No image, privacy or native line-of-sight evidence.
-local function quality_preview(player,motion,sec,label)
+local function quality_preview(player,motion,sec,label,quiet)
     local environments={
         clean={math.pi/3,0.02,0},
         glare={0,0.02,0},
@@ -229,7 +237,11 @@ local function quality_preview(player,motion,sec,label)
             lens_obstruction_fraction=example[3]}
     end
     local observation=GSA.bus_reference_sweep.preview_quality_reference(motion,sec,per_face)
-    if not observation then tell(player,'The reference panorama quality could not be evaluated.'); return end
+    if not observation then
+        if not quiet then tell(player,'The reference panorama quality could not be evaluated.') end
+        return
+    end
+    if quiet then return observation end
     tell(player,string.format('Prepared %s conditions on all six faces: sun angle %.0f degrees, base clipping %.0f%%, lens obstruction %.0f%%.',
         label or 'clean',math.deg(example[1]),100*example[2],100*example[3]))
     local selected={}
@@ -301,6 +313,7 @@ end
 
 local function review_sweeps(player,plan,action,stop,first,second)
     if action=='clear' then
+        stop_timed(plan)
         plan.practice_sweeps=nil
         tell(player,'Temporary sweep log cleared; modeled lane, marker and remembered framing unchanged.')
         return
@@ -378,17 +391,78 @@ local function review_sweeps(player,plan,action,stop,first,second)
         '. No reconstructed positions, check RMSE, privacy, format, mission approval or credit.')
 end
 
-local function record_sweep(player,plan,motion,sec,label)
+local function record_sweep(player,plan,motion,sec,label,quiet)
     local sweeps=plan.practice_sweeps or {}
     if #sweeps>=practice_sweep_limit then
         tell(player,'Temporary practice log is full (24 sweeps). Review or review clear; this is not vehicle storage.')
         return
     end
-    local observation=quality_preview(player,motion,sec,label)
+    local observation=quality_preview(player,motion,sec,label,quiet)
     if not observation then return end
     sweeps[#sweeps+1]={id='practice-'..(#sweeps+1),observation=observation}
     plan.practice_sweeps=sweeps
-    tell(player,string.format('Temporary modeled sweep %d/%d remembered. Use review. No images or vehicle storage.',#sweeps,practice_sweep_limit))
+    if not quiet then tell(player,string.format('Temporary modeled sweep %d/%d remembered. Use review. No images or vehicle storage.',#sweeps,practice_sweep_limit)) end
+    return true
+end
+
+-- Bounded automatic *rehearsal* at the original 2 Hz target cadence.
+-- Do not backfill delayed timer callbacks, synthesize navigation, or debit
+-- actual storage. Neither game-clock advancement nor manual record is a tick.
+local function timed_tick(player,plan,session)
+    if plans[player]~=plan or plan.timed~=session then return end
+    local function pause(reason)
+        stop_timed(plan)
+        if isElement(player) and getPlayerAccount(player)==plan.account then
+            tell(player,'Timed practice stopped: '..reason..'. Review the temporary log; no capture or credit.')
+        end
+    end
+    if not isElement(player) or getPlayerAccount(player)~=plan.account
+        or isPedDead(player) or is_driver(player)~=plan.vehicle then pause('original driver or wagon unavailable'); return end
+    local vehicle=plan.vehicle
+    if getElementDimension(vehicle)~=plan.dimension or getElementDimension(player)~=plan.dimension
+        or getElementInterior(vehicle)~=0 or getElementInterior(player)~=0 then
+        pause('left the original outdoor dimension'); return
+    end
+    local now=getTickCount()
+    if not finite(now) or now<plan.timed.last_ms then pause('physical clock unavailable or reset'); return end
+    if now-plan.timed.last_ms<500 then return end
+    local hour,minute=getTime()
+    local view=A.read(plan.frame,position(vehicle),hour,minute)
+    if not view or not view.location_and_time_pass then pause('outside open modeled lane'); return end
+    local sec=hour*3600+minute*60
+    local motion=M.read(plan.frame,getElementMatrix(vehicle,false),{getElementVelocity(vehicle)},sec)
+    if not motion or getPlayerAccount(player)~=plan.account then pause('wagon motion unavailable'); return end
+    if #(plan.practice_sweeps or {})>=practice_sweep_limit then pause('temporary log full'); return end
+    plan.timed.last_ms=now
+    if not record_sweep(player,plan,motion,sec,'clean',true) then pause('reference projection unavailable'); return end
+    if #(plan.practice_sweeps or {})>=practice_sweep_limit then pause('temporary log full') end
+end
+
+local function timed_practice(player,plan,action)
+    if action=='status' or action==nil then
+        tell(player,string.format('Timed practice %s; %d/%d temporary modeled sweeps. No actual navigation, photos or credit.',
+            plan.timed and 'running' or 'stopped',#(plan.practice_sweeps or {}),practice_sweep_limit))
+        return
+    end
+    if action~='start' then tell(player,'Use /'..cmd..' timed start, timed status or timed stop.'); return end
+    if plan.timed then tell(player,'Timed practice already running.'); return end
+    if #(plan.practice_sweeps or {})>=practice_sweep_limit then
+        tell(player,'Temporary practice log is full. Use review or review clear.'); return
+    end
+    local hour,minute=getTime()
+    local view=A.read(plan.frame,position(plan.vehicle),hour,minute)
+    local now=getTickCount()
+    if isPedDead(player) or not view or not view.location_and_time_pass or not finite(now) then
+        tell(player,'Start timed practice inside the open modeled lane with a valid physical clock.'); return
+    end
+    if timed_vehicles[plan.vehicle] then tell(player,'Another timed practice is using this wagon.'); return end
+    local session={last_ms=now}
+    plan.timed=session
+    local timer=setTimer(function() timed_tick(player,plan,session) end,500,0)
+    if not timer then plan.timed=nil; tell(player,'Timed practice timer unavailable.'); return end
+    plan.timed.timer=timer
+    timed_vehicles[plan.vehicle]=plan
+    tell(player,'Timed clean-scene rehearsal started: target 2 Hz (500 ms), missed callbacks not backfilled. No actual navigation or photos.')
 end
 
 local function show_framing(player,labels)
@@ -472,14 +546,19 @@ addCommandHandler(cmd,function(player,_,action,label,stop,first,second)
         tell(player,'Practice radar dot cleared.')
         return
     end
+    if action=='timed' and label=='stop' then
+        stop_timed(plans[player])
+        tell(player,'Timed practice stopped; temporary sweeps remain for review.')
+        return
+    end
     if action=='cancel' then
         clear_plan(player)
         tell(player,'Modeled lane cleared.')
         return
     end
-    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy' and action~='stops' and action~='waypoint' and action~='marker' and action~='guide' and action~='preview' and action~='quality' and action~='record' and action~='review' and action~='snapshot' and action~='readiness') then
+    if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy' and action~='stops' and action~='waypoint' and action~='marker' and action~='guide' and action~='preview' and action~='quality' and action~='record' and action~='timed' and action~='review' and action~='snapshot' and action~='readiness') then
         tell(player,'In your owned survey wagon on a clear, level outdoor site, use /'..cmd..' start.')
-        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint, marker, guide, preview, quality, record, review, snapshot, readiness, layout, deadline or cancel. No campaign credit.')
+        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint, marker, guide, preview, quality, record, timed, review, snapshot, readiness, layout, deadline or cancel. No campaign credit.')
         return
     end
     local vehicle=is_driver(player)
@@ -513,6 +592,7 @@ addCommandHandler(cmd,function(player,_,action,label,stop,first,second)
         tell(player,'This modeled lane belongs to the original wagon and dimension. Cancel to set another.')
         return
     end
+    if action=='timed' then timed_practice(player,plan,label); return end
     if action=='review' then review_sweeps(player,plan,label,stop,first,second); return end
     if action=='readiness' then capture_readiness(player,plan,vehicle,label); return end
     if action=='signals' then
@@ -607,6 +687,7 @@ addCommandHandler(cmd,function(player,_,action,label,stop,first,second)
         tell(player,'Use /'..cmd..' snapshot to remember this framing, snapshot last to review it, snapshot compare, snapshot second then snapshot pair, or snapshot clear.')
         return
     end
+    if action=='record' and plan.timed then tell(player,'Stop timed practice before manual record.'); return end
     if action=='preview' or action=='snapshot' or action=='quality' or action=='record' then
         local hour,minute=getTime()
         local world=position(vehicle)
@@ -660,19 +741,23 @@ end)
 for _,event in ipairs({'onPlayerLogin','onPlayerLogout','onPlayerQuit'}) do
     addEventHandler(event,root,function() clear_plan(source) end)
 end
+addEventHandler('onPlayerWasted',root,function() stop_timed(plans[source]) end)
 addEventHandler('onPlayerVehicleExit',root,function(vehicle)
     local plan=plans[source]
-    if plan and plan.vehicle==vehicle then clear_marker(plan) end
+    if plan and plan.vehicle==vehicle then stop_timed(plan); clear_marker(plan) end
 end)
 for _,event in ipairs({'onElementDimensionChange','onElementInteriorChange'}) do
     addEventHandler(event,root,function()
         -- The source may be the vehicle or its occupant. Clearing the
         -- marker does not reset the reference frame or a remembered view.
+        stop_timed(plans[source])
+        stop_timed(timed_vehicles[source])
         clear_marker(plans[source])
         clear_marker(marked_vehicles[source])
     end)
 end
 addEventHandler('onElementDestroy',root,function()
+    stop_timed(timed_vehicles[source])
     clear_marker(marked_vehicles[source])
 end)
 

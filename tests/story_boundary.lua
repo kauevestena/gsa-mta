@@ -277,6 +277,35 @@ local function verify_offload_commit_failure(person,field_key,handler)
     assert(chat[#chat].message:find('Offload save not verified',1,true) and person.account==other
         and original_account[field_key]==prior and next(other)==nil and writes==count)
     person.account=original_account
+    -- The original owner must still be in session after the expected
+    -- bytes are read, and when the successful write is read back.
+    for transition=2,3 do
+        local reads=0
+        getAccountData=function(account,name)
+            local value=read_account(account,name)
+            if account==original_account and name==field_key then
+                reads=reads+1
+                if reads==transition then person.account=other end
+            end
+            return value
+        end
+        handler(person)
+        getAccountData=read_account
+        assert(chat[#chat].message:find('Offload save not verified',1,true) and person.account==other and next(other)==nil,
+            'offload account switch accepted: '..chat[#chat].message)
+        person.account=original_account
+        if transition==2 then
+            assert(original_account[field_key]==prior and writes==count)
+        else
+            assert(writes==count+1 and original_account[field_key]~=prior)
+            local sealed=GSA.codec.decode(original_account[field_key])
+            local original=GSA.codec.decode(prior)
+            assert(sealed.protection)
+            sealed.protection=original.protection
+            assert(GSA.codec.encode(sealed)==prior)
+            original_account[field_key]=prior
+        end
+    end
 end
 local function verify_idempotent_offload_snapshot(person,field_key,handler)
     local prior=person.account[field_key]
@@ -290,6 +319,22 @@ local function verify_idempotent_offload_snapshot(person,field_key,handler)
     conflict=nil
     assert(chat[#chat].message:find('Offload save not verified',1,true) and person.account[field_key]==newer and writes==count)
     person.account[field_key]=prior
+    local account,other=person.account,{}
+    local read=getAccountData
+    local reads=0
+    getAccountData=function(a,k)
+        local value=read(a,k)
+        if a==account and k==field_key then
+            reads=reads+1
+            if reads==2 then person.account=other end
+        end
+        return value
+    end
+    handler(person)
+    getAccountData=read
+    assert(chat[#chat].message:find('Offload save not verified',1,true) and person.account==other
+        and account[field_key]==prior and next(other)==nil and writes==count)
+    person.account=account
 end
 local report = {
     delivery_format = 'gsa_bundle_v1', format_valid = true, privacy_redacted = true,
@@ -2492,6 +2537,7 @@ do
     commands.gsasignsoffload(avenue)
     assert(chat[#chat].message:find('Protected 4 photos',1,true))
     verify_idempotent_offload_snapshot(avenue,signs_key,commands.gsasignsoffload)
+    print('GSA_MTA_STORY_OFFLOAD_ACCOUNT_SNAPSHOT_PASS 4 12')
     do
         local unreviewed=avenue.account[signs_key]
         local raw=GSA.codec.decode(unreviewed)

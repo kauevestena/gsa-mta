@@ -142,7 +142,7 @@ local capture_messages = {
 }
 
 addCommandHandler('gsasidewalkcapture', function(player)
-    local survey, account = activeSurvey(player)
+    local survey, account, expected = activeSurvey(player)
     if not survey then return end
     local bike = Vehicles.riddenBy(player, 'bicycle')
     if not bike or isPedDead(player) or not sameWorld(player, survey) or not sameWorld(bike, survey) then
@@ -156,7 +156,14 @@ addCommandHandler('gsasidewalkcapture', function(player)
     end
     local frame, reason = W.capture(survey, {getElementPosition(bike)}, {vx * 50, vy * 50, vz * 50})
     if not frame then tell(player, capture_messages[reason]); return end
-    if not save(account, survey) then tell(player, 'Capture save failed. Retry the exposure.'); return end
+    -- An exposure is successful only if the loaded field snapshot is still
+    -- current and the same account can read back exactly the recorded bytes.
+    local bytes=J.encode(survey)
+    if getPlayerAccount(player)~=account or getAccountData(account,key)~=expected
+        or getPlayerAccount(player)~=account or not setAccountData(account,key,bytes)
+        or getAccountData(account,key)~=bytes or getPlayerAccount(player)~=account then
+        tell(player, 'Capture save failed. Retry the exposure.'); return
+    end
     if frame.pixel then
         tell(player, string.format('%s pass %d saved.', frame.feature_id, frame.pass))
     else

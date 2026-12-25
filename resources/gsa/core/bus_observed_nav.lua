@@ -23,7 +23,7 @@ local function clone(v)
 end
 function B.new()
     -- The survey car uses MEMS; do not add the higher-platform DMI.
-    return {nav=N.new('mems')}
+    return {nav=N.new('mems'),status='waiting_gnss'}
 end
 
 function B.update(session,row)
@@ -36,7 +36,8 @@ function B.update(session,row)
     if fix~=nil then
         if type(fix)~='table' or (fix.solution~='observed' and fix.solution~='unavailable')
             or (fix.solution=='observed' and (not vec(fix.position_enu_m)
-                or not finite(fix.sigma_m) or fix.sigma_m<=0)) then return nil,'invalid_gnss_sample' end
+                or not finite(fix.sigma_m) or fix.sigma_m<=0
+                or (fix.dop~=nil and (not finite(fix.dop) or fix.dop<=0)))) then return nil,'invalid_gnss_sample' end
     end
     if fix and fix.time_s~=nil and fix.time_s~=row.time_s then return nil,'gnss_epoch_mismatch' end
     local bearing=row.heading_cw_from_north_rad
@@ -54,8 +55,44 @@ function B.update(session,row)
             bearing=measurement.heading_cw_from_north_rad
         end
     end
-    if bearing~=nil and not finite(bearing) then return nil,'invalid_heading_sample' end
+    if bearing~=nil and (not finite(bearing) or not fix or fix.solution~='observed') then return nil,'invalid_heading_sample' end
     local nav=clone(session.nav)
+    local previous=session.previous_fix
+    local current_fix=fix and fix.solution=='observed' and {time_s=row.time_s,
+        position_enu_m=clone(fix.position_enu_m),sigma_m=fix.sigma_m,dop=fix.dop} or nil
+    local status=session.status
+    -- Original LiveNavigationEstimator waits for a current observed
+    -- position AND heading, plus a previous fresh measured GNSS fix.
+    -- Do not initialize velocity or yaw from vehicle/spawn truth.
+    if not nav.initialized then
+        nav.time_s=row.time_s
+        if fix then
+            if not current_fix then status='waiting_gnss'
+            elseif bearing==nil then status='waiting_heading'
+            else
+                local dt=previous and row.time_s-previous.time_s or 0
+                if dt<=0 or dt>1 then status='waiting_velocity'
+                else
+                    local function sigma(p)return math.max(.5,p.sigma_m*math.max(1,(p.dop or 1)*.5))end
+                    local pos_sigma,prior_sigma=sigma(current_fix),sigma(previous)
+                    local velocity_sigma=math.max(2,math.sqrt(pos_sigma^2+prior_sigma^2)/dt)
+                    local ok,why=N.update_gnss(nav,{time_s=row.time_s,position_enu_m=current_fix.position_enu_m,
+                        sigma_m=pos_sigma,solution='navigation'})
+                    if not ok then return nil,why end
+                    nav.velocity_enu_mps=GSA.science.scale(GSA.science.sub(current_fix.position_enu_m,previous.position_enu_m),1/dt)
+                    if not vec(nav.velocity_enu_mps) then return nil,'invalid_initial_velocity' end
+                    for i=4,6 do nav.P[i][i]=velocity_sigma^2 end
+                    ok,why=N.update_heading(nav,bearing,0)
+                    if not ok then return nil,why end
+                    status='running'
+                end
+            end
+        end
+        session.nav=nav
+        if current_fix then session.previous_fix=current_fix end
+        session.status=status
+        return true
+    end
     local ok,why=N.predict_imu(nav,{time_s=row.time_s,specific_force_body_mps2=to_native(row.accel_body_mps2),
         angular_rate_body_rps=to_native(row.gyro_body_rps)})
     if not ok then return nil,why end
@@ -69,6 +106,7 @@ function B.update(session,row)
         if not ok then return nil,why end
     end
     session.nav=nav
+    if current_fix then session.previous_fix=current_fix end
     return true
 end
 

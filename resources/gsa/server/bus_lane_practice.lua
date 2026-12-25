@@ -223,7 +223,7 @@ local function capture_readiness(player,plan,vehicle,label)
 end
 -- Use the actual modeled wagon pose/motion, but deliberately prepared
 -- lighting/lens conditions. No image, privacy or native line-of-sight evidence.
-local function quality_preview(player,motion,sec,label,quiet)
+local function quality_preview(player,motion,sec,label,quiet,physical_time_s)
     local environments={
         clean={math.pi/3,0.02,0},
         glare={0,0.02,0},
@@ -236,7 +236,7 @@ local function quality_preview(player,motion,sec,label,quiet)
         per_face['camera-360-'..suffix]={sun_angle_rad=example[1],base_clipping_fraction=example[2],
             lens_obstruction_fraction=example[3]}
     end
-    local observation=GSA.bus_reference_sweep.preview_quality_reference(motion,sec,per_face)
+    local observation=GSA.bus_reference_sweep.preview_quality_reference(motion,sec,per_face,physical_time_s)
     if not observation then
         if not quiet then tell(player,'The reference panorama quality could not be evaluated.') end
         return
@@ -311,17 +311,65 @@ local function review_pair(player,sweeps,selected,stop,first,second)
     tell(player,'Ray separation is not independent accuracy. No confirmed feature, Office approval, saved product or Coords.')
 end
 
+-- Preview one detached packet from the player's own temporary modeled
+-- shutters. The ordinal is a practice identifier, not an allocated camera
+-- sequence. Ideal reference pose is never observed GNSS/IMU evidence.
+local function review_packet(player,sweeps,index)
+    if type(index)~='string' or not index:match('^%d+$') then
+        tell(player,'Use review packet <sweep number from the temporary log>.'); return
+    end
+    local n=tonumber(index)
+    local sweep=n and sweeps[n]
+    if not sweep then tell(player,'That modeled sweep is not in the temporary log.'); return end
+    local obs=sweep.observation
+    local attempts,sequences={},{}
+    for _,face in ipairs(obs.faces) do
+        local id=face.sensor_id:gsub('^camera%-360%-','')
+        local features={}
+        for _,f in ipairs(face.features) do features[#features+1]=f.target_id end
+        attempts[id]={sequence_exhausted=false,pending_queue_count=0,
+            quality_passed=face.technical_quality.passed,feature_ids=features}
+        sequences[id]=n
+    end
+    -- This is the prepared all-schedulers-ready branch, not a claim that
+    -- navigation, storage or a real shutter scheduler has passed preflight.
+    local outcomes=GSA.bus_sweep_outcomes.reduce(0,attempts)
+    if not outcomes then tell(player,'Modeled packet outcomes unavailable.'); return end
+    local attempt={source=obs.source,second_of_day=obs.second_of_day,
+        estimated_body_pose=obs.estimated_body_pose,faces=obs.faces,outcomes=outcomes}
+    local rows=GSA.bus_reference_packet.prepare(attempt,obs.second_of_day,sequences)
+    if not rows or #rows~=6 then tell(player,'Modeled packet could not be prepared.');return end
+    local raw_bytes,passing,feature_faces=0,0,0
+    for _,row in ipairs(rows) do
+        local thumbnail=row.camera_packet.thumbnail
+        raw_bytes=raw_bytes+thumbnail.width*thumbnail.height*3
+        if row.quality_pass then passing=passing+1 end
+        if #row.observed_features>0 then feature_faces=feature_faces+1 end
+    end
+    local clock=obs.second_of_day
+    tell(player,string.format('Prepared modeled sweep %d: %d/6 technically passing faces; %d/6 stop-bearing faces.',
+        n,passing,feature_faces))
+    tell(player,string.format('Six RGB8 thumbnails, 256x144 each, %d raw bytes. Acquisition game time %02d:%02d.',raw_bytes,math.floor(clock/3600),math.floor(clock/60)%60))
+    if sweep.timed then
+        tell(player,string.format('Physical elapsed time in that practice session: %.3f s; game clock is separate.',obs.estimated_body_pose.time_s))
+    else
+        tell(player,'Manual isolated framing uses a zero-relative physical epoch.')
+    end
+    tell(player,'Ideal modeled pose and prepared sequence IDs, not observed navigation or native photos. No upload, protection, privacy approval or credit.')
+end
+
 local function review_sweeps(player,plan,action,stop,first,second)
     if action=='clear' then
         stop_timed(plan)
         plan.practice_sweeps=nil
         tell(player,'Temporary sweep log cleared; modeled lane, marker and remembered framing unchanged.')
         return
-    elseif action~=nil and action~='geometry' and action~='prune' and action~='pair' then
-        tell(player,'Use review, review geometry, review prune, review pair or review clear.'); return
+    elseif action~=nil and action~='geometry' and action~='prune' and action~='pair' and action~='packet' then
+        tell(player,'Use review, review geometry, review prune, review pair, review packet or review clear.'); return
     end
     local sweeps=plan.practice_sweeps or {}
     if #sweeps==0 then tell(player,'No temporary modeled sweeps. Use record clean, glare or blocked inside the open lane.'); return end
+    if action=='packet' then review_packet(player,sweeps,stop); return end
     local selected,seen,usable,samples={},{},{},{}
     for _,sweep in ipairs(sweeps) do
         for _,face in ipairs(sweep.observation.faces) do
@@ -391,15 +439,15 @@ local function review_sweeps(player,plan,action,stop,first,second)
         '. No reconstructed positions, check RMSE, privacy, format, mission approval or credit.')
 end
 
-local function record_sweep(player,plan,motion,sec,label,quiet)
+local function record_sweep(player,plan,motion,sec,label,quiet,physical_time_s)
     local sweeps=plan.practice_sweeps or {}
     if #sweeps>=practice_sweep_limit then
         tell(player,'Temporary practice log is full (24 sweeps). Review or review clear; this is not vehicle storage.')
         return
     end
-    local observation=quality_preview(player,motion,sec,label,quiet)
+    local observation=quality_preview(player,motion,sec,label,quiet,physical_time_s)
     if not observation then return end
-    sweeps[#sweeps+1]={id='practice-'..(#sweeps+1),observation=observation}
+    sweeps[#sweeps+1]={id='practice-'..(#sweeps+1),observation=observation,timed=physical_time_s~=nil}
     plan.practice_sweeps=sweeps
     if not quiet then tell(player,string.format('Temporary modeled sweep %d/%d remembered. Use review. No images or vehicle storage.',#sweeps,practice_sweep_limit)) end
     return true
@@ -434,7 +482,7 @@ local function timed_tick(player,plan,session)
     if not motion or getPlayerAccount(player)~=plan.account then pause('wagon motion unavailable'); return end
     if #(plan.practice_sweeps or {})>=practice_sweep_limit then pause('temporary log full'); return end
     plan.timed.last_ms=now
-    if not record_sweep(player,plan,motion,sec,'clean',true) then pause('reference projection unavailable'); return end
+    if not record_sweep(player,plan,motion,sec,'clean',true,(now-plan.timed.started_ms)/1000) then pause('reference projection unavailable'); return end
     if #(plan.practice_sweeps or {})>=practice_sweep_limit then pause('temporary log full') end
 end
 
@@ -456,7 +504,7 @@ local function timed_practice(player,plan,action)
         tell(player,'Start timed practice inside the open modeled lane with a valid physical clock.'); return
     end
     if timed_vehicles[plan.vehicle] then tell(player,'Another timed practice is using this wagon.'); return end
-    local session={last_ms=now}
+    local session={last_ms=now,started_ms=now}
     plan.timed=session
     local timer=setTimer(function() timed_tick(player,plan,session) end,500,0)
     if not timer then plan.timed=nil; tell(player,'Timed practice timer unavailable.'); return end

@@ -63,7 +63,7 @@ end
 -- zero is relative to this isolated exposure; calendar gating is separate.
 -- The default result remains labels only. The explicit practice option
 -- also returns ephemeral ideal rays for the angle lesson, never QC or photos.
-local function preview_observation(wagon_pose,second_of_day,environment_by_face)
+local function preview_observation(wagon_pose,second_of_day,environment_by_face,physical_time_s)
     if type(wagon_pose)~='table' then return nil,'invalid_panoramic_pose' end
     local position=wagon_pose.position_enu_m
     local wagon_rotation=wagon_pose.body_to_map_xyzw
@@ -74,7 +74,7 @@ local function preview_observation(wagon_pose,second_of_day,environment_by_face)
     -- The original roof rig uses +X as forward; native MTA wagon motion
     -- uses +Y. This adapter rotation stays out of the shared rig/estimator.
     local orientation=GSA.science.compose_rotation(wagon_rotation,rig_axes_to_wagon)
-    local snapshot={time_s=0,position_enu_m=position,body_to_map_xyzw=orientation,
+    local snapshot={time_s=physical_time_s or 0,position_enu_m=position,body_to_map_xyzw=orientation,
         velocity_enu_mps=wagon_pose.velocity_enu_mps}
     local ideal={position_enu_m=position,body_to_map_xyzw=orientation}
     return R.observe_at_calendar('car',snapshot,ideal,second_of_day,function() return false end,environment_by_face)
@@ -82,9 +82,10 @@ end
 
 -- Prepared environmental inputs are deliberately separate from native pose and
 -- calendar data. The clear-scene model has no native visibility or image proof.
-function R.preview_quality_reference(wagon_pose,second_of_day,environment_by_face)
+function R.preview_quality_reference(wagon_pose,second_of_day,environment_by_face,physical_time_s)
     if type(environment_by_face)~='table' then return nil,'invalid_camera_quality_inputs' end
-    return preview_observation(wagon_pose,second_of_day,environment_by_face)
+    if physical_time_s~=nil and (not finite(physical_time_s) or physical_time_s<0) then return nil,'invalid_reference_time' end
+    return preview_observation(wagon_pose,second_of_day,environment_by_face,physical_time_s)
 end
 
 function R.preview_clear_reference(wagon_pose,second_of_day,include_practice_rays)

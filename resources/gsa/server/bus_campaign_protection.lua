@@ -151,7 +151,75 @@ function M.bind(player,assignment,current_assignment)
         end
         step(1);return true
     end
-    return {register=register,office_recipe=function(store,prune,done)
+    -- A reconnect must not infer an empty buffer from a protected-only
+    -- query. Discover every durable batch in this assignment, compare it
+    -- to the independent account registry, verify exact payload/manifest
+    -- and then rediscover the inventory before returning a read-only seed.
+    -- Any staged, orphaned or unregistered batch requires reconciliation.
+    local function recovery_scope(store,done)
+        if type(done)~='function' then return false end
+        local finished=false
+        local function finish(value,why)
+            if finished then return end
+            finished=true;done(value,why)
+        end
+        if type(store)~='table' or type(store.career_scope)~='function' or store.career_scope()~=career
+            or type(store.list_assignment)~='function' or type(store.read)~='function'
+            or type(store.read_manifest)~='function' then
+            finish(nil,'invalid_recovery_scope');return false
+        end
+        local initial=active()
+        local ledger,bytes=read()
+        if not initial or not ledger then finish(nil,'invalid_recovery_scope');return false end
+        local phase,revision=initial.state_after_clock,initial.revision
+        local function unchanged()
+            local a=active()
+            return not finished and a and a.state_after_clock==phase and a.revision==revision
+                and store.career_scope()==career and getAccountData(owner,storage_key)==bytes
+        end
+        local function inventory(rows)
+            if not array(rows) then return nil,'unverified_recovery_inventory' end
+            local expected,seen={},{}
+            for _,batch in ipairs(ledger.batches) do expected[batch.id]=true end
+            for _,row in ipairs(rows) do
+                if type(row)~='table' or not key(row.id) or row.id:sub(1,#prefix)~=prefix or #row.id==#prefix
+                    or type(row.has_payload)~='boolean' or type(row.has_manifest)~='boolean' or seen[row.id] then
+                    return nil,'unverified_recovery_inventory'
+                end
+                seen[row.id]=true
+                if not expected[row.id] or not row.has_payload or not row.has_manifest then
+                    return nil,'unresolved_photo_custody'
+                end
+            end
+            for id in pairs(expected) do if not seen[id] then return nil,'unverified_recovery_inventory' end end
+            return J.encode(rows)
+        end
+        store.list_assignment(assignment,function(ok,rows)
+            if not unchanged() then return finish(nil,'recovery_scope_changed') end
+            if not ok then return finish(nil,'unverified_recovery_inventory') end
+            local before,why=inventory(rows)
+            if not before then return finish(nil,why) end
+            -- Use the same strict registered row+manifest+ordered-photo
+            -- checks as Office; no quality selection or campaign mutation.
+            office_read(store,false,function(result,reason)
+                if not unchanged() then return finish(nil,'recovery_scope_changed') end
+                if not result then return finish(nil,reason) end
+                store.list_assignment(assignment,function(good,again)
+                    if not unchanged() then return finish(nil,'recovery_scope_changed') end
+                    if not good then return finish(nil,'unverified_recovery_inventory') end
+                    local after,error=inventory(again)
+                    if not after then return finish(nil,error) end
+                    if before~=after then return finish(nil,'recovery_scope_changed') end
+                    finish(result)
+                end)
+            end,function(_,machine)
+                return {assignment_id=assignment,career_id=career,batch_ids=machine,
+                    protected_sample_ids=J.decode(J.encode(ledger.protected_sample_ids),true)}
+            end)
+        end)
+        return true
+    end
+    return {register=register,recovery_scope=recovery_scope,office_recipe=function(store,prune,done)
         return office_read(store,prune,done,GSA.bus_photo_office_selection.from_prepared)
     end,office_review=function(store,prune,done)
         return office_read(store,prune,done,GSA.bus_photo_office_scope.review_prepared)

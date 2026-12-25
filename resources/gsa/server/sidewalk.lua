@@ -267,14 +267,36 @@ addCommandHandler('gsasidewalkoffload', function(player)
     tell(player,string.format('Protected %d photos. Offload does not approve delivery.',#survey.exposures))
 end)
 
-addCommandHandler('gsasidewalkdeliver', function(player)
+-- Read-only Office recipe comparison, bound to the exact protected field revision.
+addCommandHandler('gsasidewalkreview', function(player, _, ...)
+    local n,mode=select('#',...),...
+    local survey,account,expected=activeSurvey(player)
+    if not survey then return end
+    if n>1 or (n==1 and mode~='all' and mode~='prune-rejected') then
+        tell(player,'Use /gsasidewalkreview all or prune-rejected.');return
+    end
+    local result,why=Custody.review(survey,survey.protection,digest,mode=='prune-rejected')
+    if getPlayerAccount(player)~=account or getAccountData(account,key)~=expected
+        or getPlayerAccount(player)~=account then return end
+    if not result then
+        tell(player,why=='offload_first' and 'Offload first. No protected photos reviewed.' or 'Protected photos could not be verified. No review.')
+        return
+    end
+    local report=result.report
+    tell(player,('Modeled survey selection: %d/%d usable survey images, %d pruned, %d controls, %d pending photos. No delivery or reward.'):format(
+        report.usable_images,report.images,result.pruned_count,report.control_count,result.pending_count))
+end)
+
+addCommandHandler('gsasidewalkdeliver', function(player, _, ...)
+    local n,mode=select('#',...),...
+    local prune=n==1 and mode=='prune-rejected'
     local survey, account, expected = activeSurvey(player)
     if not survey then return end
     local bike=Vehicles.riddenBy(player,'bicycle')
     if not sameWorld(player,survey) or (bike and not sameWorld(bike,survey)) then
         tell(player,'Return to the dimension and interior where you set the route.');return
     end
-    local protected,reason=Custody.review(survey,survey.protection,digest)
+    local protected,reason=Custody.review(survey,survey.protection,digest,prune)
     if not protected then
         tell(player,reason=='offload_first' and 'Upload your photos at the site anchor before processing. /gsasidewalkoffload'
             or 'Protected photos could not be verified. Offload again; field photos are kept.')

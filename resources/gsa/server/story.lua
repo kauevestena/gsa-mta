@@ -420,17 +420,20 @@ addCommandHandler('gsastoryoffload', function(player)
             'Offload could not be verified. Your field photos are kept.')
         return
     end
+    -- A receipt or an already-protected response must refer to the same
+    -- currently logged-in account and exact field bytes, after the read.
+    if getPlayerAccount(player)~=account or getAccountData(account,survey_key)~=expected
+        or getPlayerAccount(player)~=account then
+        tell(player,'Offload save not verified. Check status before retrying.'); return
+    end
     if survey.protection and survey.protection.bytes == receipt.bytes and survey.protection.digest == receipt.digest then
-        if getPlayerAccount(player) ~= account or getAccountData(account, survey_key) ~= expected then
-            tell(player, 'Offload save not verified. Check status before retrying.'); return
-        end
         tell(player, 'Current field photos already protected.')
         return
     end
     survey.protection = receipt
     local bytes = J.encode(survey)
-    if getPlayerAccount(player) ~= account or getAccountData(account, survey_key) ~= expected or not setAccountData(account, survey_key, bytes)
-        or getAccountData(account, survey_key) ~= bytes then
+    if setAccountData(account,survey_key,bytes)~=true or getAccountData(account,survey_key)~=bytes
+        or getPlayerAccount(player)~=account then
         tell(player, 'Offload save not verified. Check status before retrying.')
         return
     end

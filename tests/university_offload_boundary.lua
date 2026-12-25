@@ -1,6 +1,6 @@
 local root = assert(arg[1])
 for _, m in ipairs({'codec', 'science', 'camera', 'platform', 'quality', 'facades',
-    'story_images', 'story_survey', 'story_bundle', 'sidewalk', 'progression', 'drainage', 'signs'}) do dofile(root..'/core/'..m..'.lua') end
+    'story_images', 'story_survey', 'story_bundle', 'story_photo_custody', 'sidewalk', 'progression', 'drainage', 'signs'}) do dofile(root..'/core/'..m..'.lua') end
 local J = GSA.codec
 local key = 'gsa.university.commission.loop_b_3.v1'
 local key7 = 'gsa.university.commission.loop_b_7.v1'

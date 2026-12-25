@@ -343,6 +343,7 @@ def main():
     run(args.lua, str(ROOT / "tests/facades.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/hud_boundary.lua"), str(resource))
     landmark_args = [str(args.landmark_catalog.resolve())] if args.landmark_catalog else []
+    run(args.lua, str(ROOT / "tests/hist01_story_custody.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/story_boundary.lua"), str(resource), *landmark_args)
     run(args.lua, str(ROOT / "tests/drainage.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/sidewalk.lua"), str(resource))

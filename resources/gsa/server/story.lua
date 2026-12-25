@@ -1,6 +1,6 @@
 -- Account-backed campaign entry. Story delivery is callable only by server Lua.
 local P, J, Q, A = GSA.progression, GSA.codec, GSA.story_images, GSA.story_survey
-local B = GSA.story_bundle
+local B, Custody = GSA.story_bundle, GSA.story_photo_custody
 local Story = {}
 GSA.story = Story
 
@@ -240,12 +240,61 @@ local function adviseFacade(player, survey, report)
     end
 end
 
+local function digest(bytes)
+    local value = hash('sha256', bytes)
+    return type(value) == 'string' and value:lower() or nil
+end
+
+local function atUploadPoint(player, survey)
+    if isPedDead(player) or getPedOccupiedVehicle(player)
+        or getElementDimension(player) ~= survey.dimension or getElementInterior(player) ~= survey.interior then
+        return false
+    end
+    local x, y, z = getElementPosition(player)
+    return (x-survey.anchor[1])^2 + (y-survey.anchor[2])^2 <= 2.5^2
+        and math.abs(z-survey.anchor[3]) <= 1.5
+end
+
+local function showUploadPoint(player, survey)
+    if getElementDimension(player) ~= survey.dimension or getElementInterior(player) ~= survey.interior then
+        tell(player, 'Return to the interior and dimension where you set up the survey to offload.')
+        return
+    end
+    local x, y, z = getElementPosition(player)
+    tell(player, string.format('Upload point (site anchor): east %.1f m, north %.1f m, up %.1f m. Offload on foot: /gsastoryoffload.',
+        survey.anchor[1]-x, survey.anchor[2]-y, survey.anchor[3]-z))
+end
+
+local function protectedPhotos(player, survey)
+    local field, reason = Custody.open(survey, survey.protection, digest)
+    if not field then
+        if reason == 'offload_first' then
+            tell(player, 'Offload the field photos before Office review or delivery.')
+            showUploadPoint(player, survey)
+        else
+            tell(player, 'Protected photos could not be verified. Your field photos are kept.')
+        end
+    end
+    return field
+end
+
 local function showSurvey(player, survey)
     local report = A.inspect(survey)
     tell(player, string.format('Synthetic facades %d/%d, full support cells %d/%d, usable images %d/%d.',
         #report.feature_ids, #Q.facade_ids, report.covered_cells, #Q.facade_ids, report.valid_images, report.images))
+    local protected = survey.protection and Custody.open(survey, survey.protection, digest)
+    if survey.protection and not protected then
+        tell(player, 'Protected photos could not be verified. Your field photos are kept.')
+        return
+    end
+    local count = protected and #protected.exposures or 0
+    tell(player, string.format('Protected photos %d; pending field photos %d.', count, #survey.exposures-count))
     if not adviseFacade(player, survey, report) then
-        tell(player, 'Review the images with /gsastoryredact, then submit them with /gsastorydeliver.')
+        if count < #survey.exposures then
+            showUploadPoint(player, survey)
+        elseif count > 0 then
+            tell(player, 'Review the protected images with /gsastoryredact, then submit them with /gsastorydeliver.')
+        end
     end
 end
 
@@ -253,7 +302,7 @@ addCommandHandler('gsastorysite', function(player, _, intent)
     local account = activeAccount(player)
     if not account then return end
     if getAccountData(account, survey_key) and intent ~= 'relocate' then
-        tell(player, 'Site already set. Use /gsastorysite relocate to move it here and discard exposures.')
+        tell(player, 'Site already set. Use /gsastorysite relocate to move it here and discard exposures and their protection.')
         return
     end
     if isPedDead(player) or getPedOccupiedVehicle(player) then
@@ -271,7 +320,7 @@ end)
 
 local capture_messages = {
     outside_route = 'Return to the survey route along the starting east-west line.',
-    capture_limit = 'Image limit reached. Use /gsastoryreset confirm to clear exposures and keep the site.',
+    capture_limit = 'Image limit reached. Use /gsastoryreset confirm to clear exposures and their protection and keep the site.',
     frame_unavailable = 'Camera position or motion unavailable.',
     motion_blur = 'Image blurred. Stop or slow down and retry.'
 }
@@ -315,7 +364,7 @@ addCommandHandler('gsastoryreset', function(player, _, confirmation)
     local account = activeAccount(player)
     if not account then return end
     if confirmation ~= 'confirm' then
-        tell(player, 'Use /gsastoryreset confirm to clear exposures and keep the site.')
+        tell(player, 'Use /gsastoryreset confirm to clear exposures and their protection and keep the site.')
         return
     end
     local survey, reason = loadSurvey(account)
@@ -323,8 +372,38 @@ addCommandHandler('gsastoryreset', function(player, _, confirmation)
     if #survey.exposures == 0 then tell(player, 'No exposures to clear.'); return end
     survey.exposures = {}
     survey.redacted_through = nil
+    survey.protection = nil
     tell(player, setAccountData(account, survey_key, J.encode(survey))
         and 'Exposures cleared. Survey site kept.' or 'Save failed. Exposures kept.')
+end)
+
+-- The setup anchor is the portable synthetic upload point, not a field
+-- camera station substitute. A privacy recipe cannot create raw custody.
+addCommandHandler('gsastoryoffload', function(player)
+    local account = activeAccount(player)
+    if not account then return end
+    local survey, reason = loadSurvey(account)
+    if not survey then tell(player, reason); return end
+    if not atUploadPoint(player, survey) then showUploadPoint(player, survey); return end
+    local receipt, problem = Custody.seal(survey, digest)
+    if not receipt then
+        tell(player, problem == 'no_field_evidence' and 'Capture images before offloading.' or
+            'Offload could not be verified. Your field photos are kept.')
+        return
+    end
+    if survey.protection and survey.protection.bytes == receipt.bytes and survey.protection.digest == receipt.digest then
+        tell(player, 'Current field photos already protected.')
+        return
+    end
+    local expected = getAccountData(account, survey_key)
+    survey.protection = receipt
+    local bytes = J.encode(survey)
+    if getAccountData(account, survey_key) ~= expected or not setAccountData(account, survey_key, bytes)
+        or getAccountData(account, survey_key) ~= bytes then
+        tell(player, 'Offload save not verified. Check status before retrying.')
+        return
+    end
+    tell(player, string.format('Protected %d photos. Offload does not approve delivery.', #survey.exposures))
 end)
 
 addCommandHandler('gsastoryredact', function(player)
@@ -332,12 +411,13 @@ addCommandHandler('gsastoryredact', function(player)
     if not account then return end
     local survey, reason = loadSurvey(account)
     if not survey then tell(player, reason); return end
-    local count = #survey.exposures
-    if count == 0 then tell(player, 'Capture images before privacy review.'); return end
-    if survey.redacted_through == count then tell(player, 'Current exposures already reviewed.'); return end
+    local protected = protectedPhotos(player, survey)
+    if not protected then return end
+    local count = #protected.exposures
+    if (survey.redacted_through or 0) >= count then tell(player, 'Current protected exposures already reviewed.'); return end
     survey.redacted_through = count
     tell(player, setAccountData(account, survey_key, J.encode(survey))
-        and 'Privacy mask applied to the current synthetic thumbnails.' or 'Privacy review save failed. Retry.')
+        and 'Privacy mask applied to the protected synthetic thumbnails.' or 'Privacy review save failed. Retry.')
 end)
 
 local delivery_messages = {
@@ -352,7 +432,19 @@ addCommandHandler('gsastorydeliver', function(player)
     if not account then return end
     local survey, reason = loadSurvey(account)
     if not survey then tell(player, reason); return end
-    local report = B.report(survey, B.build(survey))
+    local protected = protectedPhotos(player, survey)
+    if not protected then return end
+    if #protected.exposures < #survey.exposures then
+        tell(player, string.format('%d field photos still pending offload.', #survey.exposures-#protected.exposures))
+        showUploadPoint(player, survey)
+        return
+    end
+    local result = Custody.review(survey, survey.protection, digest)
+    if not result then
+        tell(player, 'Protected photos could not be verified. Your field photos are kept.')
+        return
+    end
+    local report = result.report
     local outcome, qc = Story.deliver(player, B.contract_id, report)
     if outcome == 'qc_failed' and getElementDimension(player) == survey.dimension
         and getElementInterior(player) == survey.interior then

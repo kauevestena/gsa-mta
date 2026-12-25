@@ -26,15 +26,15 @@ end}
 GSA.bus_campaign_protection={bind=function(who,id,read)
     assert(who==p and id==state.id and read==handle.current_assignment)
     return {inspect=function()return {batches=has_batches and {{} } or {}} end,
-        office_review=function(store,prune,done)
+        office_fraction=function(store,prune,done)
             reviews=reviews+1
             queue[#queue+1]=function()
                 if result_fail then done(nil,result_fail);return end
                 local selected,eligible={},{}
                 for i=1,prune and 13 or 15 do selected[i]=i end
                 for i=1,prune and 9 or 11 do eligible[i]=i end
-                done({scope={full_selected_sweep_ids=selected,fraction_face_ids=eligible,
-                    valid_face_count=9,valid_image_fraction=9/#eligible}})
+                done({full_selected_sweep_ids=selected,fraction_face_ids=eligible,
+                    valid_face_count=9,valid_image_fraction=9/#eligible})
             end
         end}
 end}

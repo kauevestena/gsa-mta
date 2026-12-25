@@ -383,8 +383,8 @@ addCommandHandler('gsastoryframing', function(player, _, ...)
     local account = activeAccount(player)
     if not account then return end
     local n, mode = select('#', ...), ...
-    if n>1 or (n==1 and mode~='next') then
-        tell(player, 'Use /gsastoryframing without arguments or /gsastoryframing next.')
+    if n>1 or (n==1 and mode~='next' and mode~='protected') then
+        tell(player, 'Use /gsastoryframing without arguments, next or protected.')
         return
     end
     local survey, reason, raw = loadSurvey(account)
@@ -393,8 +393,24 @@ addCommandHandler('gsastoryframing', function(player, _, ...)
         return
     end
     local framing = A.inspect_framing(survey)
+    local protected, protected_framing
+    if mode=='protected' and survey.protection then
+        protected=Custody.open(survey,survey.protection,digest)
+        if protected then protected_framing=A.inspect_framing(protected) end
+    end
     if getPlayerAccount(player)~=account or getAccountData(account,survey_key)~=raw
         or getPlayerAccount(player)~=account then return end
+    if mode=='protected' then
+        if survey.protection and not protected then
+            tell(player, 'Protected photos could not be verified. No protected framing result; field photos are kept.')
+            return
+        end
+        local cells=protected_framing and protected_framing.covered_cells or 0
+        local count=protected and #protected.exposures or 0
+        tell(player, ('Virtual framing: field %d/80; verified protected %d/80 cells; %d pending-only cells. Photos: %d protected, %d pending. Not Office evidence or mission acceptance.')
+            :format(framing.covered_cells,cells,framing.covered_cells-cells,count,#survey.exposures-count))
+        return
+    end
     if mode=='next' then
         if framing.first_incomplete then
             tell(player, ('Virtual framing: %s missing west-to-east columns %s (1–4). Recenter and stop for a modeled retake. Not Office evidence.')

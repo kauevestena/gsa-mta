@@ -119,7 +119,7 @@ function M.open(player,assignment,store,done,route)
         -- Only a new trusted native clock sample may extend the short-lived
         -- physical witness. No synthetic 100 Hz IMU or camera epochs.
         local previous_tick, elapsed_ms, previous_pose=nil,0,nil
-        local function timed_motion_sample()
+        local function read_timed_motion()
             local current,why=motion_sample()
             if not current then return nil,why end
             local window=current.native_tick_window
@@ -148,7 +148,44 @@ function M.open(player,assignment,store,done,route)
                 body_to_map_xyzw={pose.body_to_map_xyzw[1],pose.body_to_map_xyzw[2],pose.body_to_map_xyzw[3],pose.body_to_map_xyzw[4]}}
             return current
         end
-        finish({sample=sample,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,close=close})
+        -- Opt in at the start of a lease; a consumer must not interleave
+        -- physical-clock readings with a separate virtual epoch stream.
+        -- The actual clock continues to describe physical witness intervals.
+        local timed_mode,virtual_resampler,virtual_failure
+        local function timed_motion_sample()
+            if timed_mode=='virtual' then return nil,'virtual_clock_mode_active' end
+            local current,why=read_timed_motion()
+            if current then timed_mode='physical' end
+            return current,why
+        end
+        local function virtual_truth_sample()
+            if not same() then return nil,'field_host_changed' end
+            if timed_mode=='physical' then return nil,'physical_clock_mode_active' end
+            if virtual_failure then return nil,virtual_failure end
+            local current,why=read_timed_motion()
+            if not current then return nil,why end
+            timed_mode='virtual'
+            local epochs={}
+            if not virtual_resampler then
+                virtual_resampler,why=GSA.bus_truth_resampler.new(current)
+                if not virtual_resampler then
+                    virtual_failure=why;return nil,why
+                end
+            else
+                epochs,why=virtual_resampler.advance(current)
+                if not epochs then
+                    -- A consumed physical gap cannot be patched by a later
+                    -- invented witness. End only the virtual stream; the
+                    -- private route and independent calendar remain valid.
+                    virtual_failure=why;return nil,why
+                end
+            end
+            current.virtual_truth_epochs=epochs
+            current.virtual_truth_source='original_bounded_virtual_truth_interpolation_not_observation'
+            return current
+        end
+        finish({sample=sample,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,
+            virtual_truth_sample=virtual_truth_sample,close=close})
     end)
     if not started and not finished then finish(nil,'invalid_recovery_scope') end
     return started==true

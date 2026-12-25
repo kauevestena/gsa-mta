@@ -3524,7 +3524,7 @@ end
 do
     -- Native API double, genuine paid car deployment/accepted assignment.
     -- Only an empty reconciled store is needed to establish the guard.
-    for _,m in ipairs({'bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_wagon_motion','bus_inertial_truth'}) do dofile(resource..'/core/'..m..'.lua') end
+    for _,m in ipairs({'bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_wagon_motion','bus_inertial_truth','bus_truth_resampler'}) do dofile(resource..'/core/'..m..'.lua') end
     dofile(resource..'/server/bus_route_declaration.lua')
     dofile(resource..'/server/bus_field_host.lua')
     local Host=GSA.bus_assignment_host
@@ -3792,7 +3792,38 @@ do
     assert(not ambiguous and why=='ambiguous_half_turn')
     assert(not I.interval(old,same,0) and not I.interval(old,same,math.huge))
     assert(not I.interval(old,{velocity_enu_mps={0,0,0},body_to_map_xyzw={0,0,0,2}},10))
-    assert(lease.close() and Course.unconfigure(course) and not lease.timed_motion_sample())
+    local mixed,mixed_why=lease.virtual_truth_sample()
+    assert(not mixed and mixed_why=='physical_clock_mode_active')
+    assert(lease.close())
+    opened()
+    local start=assert(lease.virtual_truth_sample())
+    assert(start.mount_requested and start.physical_clock.elapsed_ms==0 and #start.virtual_truth_epochs==0
+        and start.virtual_truth_source=='original_bounded_virtual_truth_interpolation_not_observation')
+    local mixed_physical,physical_why=lease.timed_motion_sample()
+    assert(not mixed_physical and physical_why=='virtual_clock_mode_active')
+    tick=tick+25
+    local bounded=assert(lease.virtual_truth_sample())
+    assert(#bounded.virtual_truth_epochs==2 and bounded.virtual_truth_epochs[2].tick==2
+        and bounded.virtual_truth_epochs[1].accel_body_mps2==nil and bounded.pending_count==0)
+    bounded.virtual_truth_epochs[2].position_enu_m[1]=9999
+    tick=tick+175
+    local next_batch=assert(lease.virtual_truth_sample())
+    assert(#next_batch.virtual_truth_epochs==18 and next_batch.virtual_truth_epochs[1].tick==3
+        and next_batch.virtual_truth_epochs[18].gnss_due and next_batch.virtual_truth_epochs[1].position_enu_m[1]~=9999)
+    local rejected,duplicate=lease.virtual_truth_sample()
+    assert(not rejected and duplicate=='duplicate_native_tick')
+    tick=tick+251
+    local missing,missing_why=lease.virtual_truth_sample()
+    assert(not missing and missing_why=='physical_gap_exceeds_original_bound')
+    tick=tick+10
+    local again,again_why=lease.virtual_truth_sample()
+    assert(not again and again_why==missing_why and lease.sample().pending_count==0)
+    assert(lease.close() and not lease.virtual_truth_sample())
+    opened()
+    assert(#assert(lease.virtual_truth_sample()).virtual_truth_epochs==0)
+    source=car;events.onElementDimensionChange();source=nil
+    assert(not lease.virtual_truth_sample() and Course.unconfigure(course))
+    print('GSA_MTA_BUS_COURSE_BOUNDED_VIRTUAL_STREAM_PASS 9')
     print('GSA_MTA_BUS_COURSE_INERTIAL_INTERVAL_PASS 10')
     getElementMatrix,getElementVelocity=old_matrix,old_velocity
     triggerClientEvent=old_trigger

@@ -69,6 +69,22 @@ assert(shown:find('Gold target: 20.00 s',1,true) and not shown:find('Practice be
 for _,m in ipairs({'Closed-course diagram','CALDO DE CANA','CAFÉ DO PARQUE','OFICINA PEDAL','Backspace Close'}) do
     assert(shown:find(m,1,true),m)
 end
+-- Original HUD floors the percentage. Near misses must not look like
+-- a passing 95% even when one-decimal rounding would show 95.0.
+local actual_score=active.score
+for _,case in ipairs({{0,0,0},{1899,2000,94},{1900,2000,95},{1901,2000,95}}) do
+    active.score=function()
+        local r=actual_score()
+        r.stable,r.samples=case[1],case[2]
+        return r
+    end
+    text={};paint()
+    local label=('%d%% steady (95%% needed)'):format(case[3])
+    assert(table.concat(text,'|'):find(label,1,true),label)
+end
+active.score=actual_score
+assert(active.score().samples==0 and active.score().stable==0)
+print('GSA_MTA_PARK_PREVIEW_STEADINESS_DISPLAY_PASS 4')
 local before = blocked
 press('w',true); press('w',false); assert(blocked==before+1)
 press('w',true); focused=false; focus(false); tick(dt); focused=true; focus(true)

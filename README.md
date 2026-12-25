@@ -251,6 +251,8 @@ Use `/gsagimbalina corn`, `retreat`, or `office` to read a prepared example of t
 
 Use `/gsagimbalina attitude [en|pt]` for four prepared examples from the [original head-attitude reference](https://github.com/kauevestena/gsa-spec/blob/162284c4893ebdd96caa082c912709678d02b8cf/specs/gimbalina-head-attitude.md). The original 45° per-axis compensation leaves 4.9°/−4.9° steady, but 5.1° fails; two 4° residuals still pass independently. At stress 80, a 49° pitch becomes 6.5° residual at the prepared phase and fails. The actual shared Park Sprint model and scorer calculate these outcomes without changing Gimbalina, player motion, camera, inventory or rewards.
 
+Use `/gsagimbalina bank [en|pt]` for four prepared examples from the same original reference. A bicycle heading crossing +179° to −179° turns only +2° (not −358°); the resulting bank is +10.01°. When straight, bank relaxes from +14.32° to +11.77°. The handcart and bicycle approach use bounded steering tilt instead (−3.09° and +8.02°). These examples call the shared Park Sprint bank model, not the live GTA vehicle or camera.
+
 `/gsagimbalinalab start en` (or `pt`) opens an interactive, private state-machine rehearsal. Try `horn`, `pothole`, `dog`, `fireworks`, `corn`, `wait 9.999`, `rest 0.001`, `office`, `status` or `stop` with `/gsagimbalinalab`. Time advances only on `wait` or `rest`; the three-decimal display distinguishes 4.999 s from the five-second retreat threshold. It uses the original recovery core and never changes real corn stock, camera or campaign.
 
 Use `/gsafleetlooks` or `/gsafleetlooks pt` to read the original fleet’s nine paints, stickers and horns. The Coords amounts are catalog references only. No item can be bought or equipped from this command.

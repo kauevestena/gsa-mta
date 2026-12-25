@@ -34,6 +34,18 @@ WHERE career=? AND batch=? AND contract='HIST-05'
  AND digest=? AND octets=? AND length(CAST(payload AS BLOB))=octets AND payload=? ]]
 local read_manifest=[[
 SELECT contract,'h:'||digest AS digest_text,saved_at FROM photo_manifest WHERE career=? AND batch=? ]]
+-- Scope includes orphan manifests deliberately. An unregistered or
+-- incomplete batch must remain discoverable after a failed transfer.
+local assignment_inventory=[[
+SELECT 'b:'||batch AS batch_text,MAX(has_payload) AS has_payload,MAX(has_manifest) AS has_manifest
+FROM (
+ SELECT batch,1 AS has_payload,0 AS has_manifest FROM photo_payloads
+ WHERE career=? AND substr(batch,1,?)=?
+ UNION ALL
+ SELECT batch,0 AS has_payload,1 AS has_manifest FROM photo_manifest
+ WHERE career=? AND substr(batch,1,?)=?
+)
+GROUP BY batch ORDER BY batch LIMIT 4097 ]]
 local visible=[[
 SELECT 'p:'||p.payload AS payload_text,'h:'||p.digest AS digest_text,p.octets,p.staged_at,m.saved_at FROM photo_payloads p
 JOIN photo_manifest m ON p.career=m.career AND p.batch=m.batch
@@ -67,6 +79,28 @@ local function bind(db,career)
     if not key(career) then return nil end
     local api={}
     function api.career_scope() return career end
+    -- This is discovery only, not proof of payload, manifest, or campaign
+    -- registration. Never truncate the list into a falsely complete view.
+    function api.list_assignment(assignment,done)
+        if not key(assignment) or #assignment>48 then return done(false) end
+        local prefix=tostring(#assignment)..'-'..assignment..'-'
+        query(db,function(ok,rows)
+            if not ok or #rows>4096 then return done(false) end
+            local out,seen={},{}
+            for _,r in ipairs(rows) do
+                if type(r)~='table' then return done(false) end
+                local id=unprefix(r.batch_text,'b:')
+                if not key(id) or id:sub(1,#prefix)~=prefix or #id==#prefix
+                    or seen[id]
+                    or (r.has_payload~=0 and r.has_payload~=1)
+                    or (r.has_manifest~=0 and r.has_manifest~=1)
+                    or r.has_payload+r.has_manifest==0 then return done(false) end
+                out[#out+1]={id=id,has_payload=r.has_payload==1,has_manifest=r.has_manifest==1}
+                seen[id]=true
+            end
+            done(true,out)
+        end,assignment_inventory,career,#prefix,prefix,career,#prefix,prefix)
+    end
     function api.read(id,done)
         if not key(id) then return done(false) end
         query(db,function(ok,rows)

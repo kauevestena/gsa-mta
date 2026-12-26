@@ -51,6 +51,13 @@ local function finite_vector(v,n)
     return true
 end
 function S.transform(input,sensor_time)
+    if type(input)~='table' then return nil,'invalid_mount' end
+    if not finite_vector(input.lever_arm_body_m,3) or not finite_vector(input.sensor_to_body_xyzw,4) then
+        return nil,'invalid_mount'
+    end
+    local mount_norm=dot(input.sensor_to_body_xyzw,input.sensor_to_body_xyzw)
+    if not finite(mount_norm) or mount_norm<=0 then return nil,'invalid_mount' end
+    if not finite_vector(input.sensor_point_m,3) then return nil,'invalid_sensor_point' end
     local offset=input.estimated_time_offset_s
     if type(sensor_time)~='number' or type(offset)~='number' then return nil,'outside_trajectory' end
     local t=sensor_time+offset

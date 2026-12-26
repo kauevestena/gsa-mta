@@ -25,6 +25,15 @@ local pLever = assert(K.georeference(trajConst, leverMount, {0, 0, 0}, 0.0))
 near(pLever[1], 0.10, 1e-9)
 print('PASS calibration analytical checks: boresight, time offset and lever arm')
 
+local p_invalid,why=K.georeference(trajConst,nil,{0,0,0},1)
+assert(not p_invalid and why=='invalid_mount')
+p_invalid,why=K.georeference(trajConst,{lever_arm_body_m={0,0,0},time_offset_s=0,sensor_to_body_xyzw={0,0,0,0}},{0,0,0},1)
+assert(not p_invalid and why=='invalid_mount')
+p_invalid,why=K.georeference(trajConst,leverMount,nil,1)
+assert(not p_invalid and why=='invalid_sensor_point')
+print('GSA_MTA_CALIBRATION_MOUNT_BOUNDARY_PASS 3')
+
+
 -- 7-parameter perturbed multi-plane variable-speed recovery and revision custody.
 local rig = K.new_rig('rig-car-1', {0.30, 0.0, 1.15}, {0, 0, 0, 1})
 rig.physical = K.mount_params(

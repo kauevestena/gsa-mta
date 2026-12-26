@@ -349,6 +349,7 @@ def main():
     run(args.lua, str(ROOT / "tests/hist01_story_custody.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/hist01_vehicle_loss_plan.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/deployed_vehicle_identity.lua"), str(resource))
+    run(args.lua, str(ROOT / "tests/confirmed_vehicle_loss.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/story_boundary.lua"), str(resource), *landmark_args)
     run(args.lua, str(ROOT / "tests/drainage.lua"), str(resource))
     run(args.lua, str(ROOT / "tests/sidewalk.lua"), str(resource))

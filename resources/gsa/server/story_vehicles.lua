@@ -30,6 +30,67 @@ function Vehicles.isDeployedVehicle(player, platform, vehicle)
         and not deployment.retiring and getPlayerAccount(player) == owner
 end
 
+-- A native explosion notification is cancelable. Only a later server
+-- observation of the actual blown state may certify that exact deployment.
+-- This is not a recovery transaction, and never discards or restores data.
+function Vehicles.isConfirmedVehicleLoss(player, platform, vehicle)
+    if not Vehicles.isDeployedVehicle(player, platform, vehicle) then return false end
+    local deployment = deployments[player]
+    if deployment ~= nil and deployment.loss_watch == true and deployment.loss_confirmed == true
+        and isVehicleBlown(vehicle) == true and deployments[player] == deployment
+        and Vehicles.isDeployedVehicle(player, platform, vehicle) then
+        -- Stable within this deployment; future transaction owners can
+        -- correlate duplicate reads without treating a respawn as a new car.
+        return true, deployment.loss_serial
+    end
+    return false
+end
+
+local function clearLoss(deployment)
+    -- A pending callback cannot certify a newer deployment or respawn.
+    deployment.loss_pending = nil
+    deployment.loss_confirmed = nil
+    local timer = deployment.loss_timer
+    deployment.loss_timer = nil
+    if timer and isTimer(timer) then killTimer(timer) end
+end
+
+local function watchLoss(player, deployment)
+    local vehicle, platform = deployment.vehicle, deployment.platform
+    local function current()
+        return deployments[player] == deployment and deployment.loss_watch == true
+            and Vehicles.isDeployedVehicle(player, platform, vehicle)
+    end
+    local function exploded()
+        -- The engine event source is the vehicle; the optional sender
+        -- parameter is deliberately irrelevant to deployment ownership.
+        if source ~= vehicle or not current() or deployment.loss_pending or deployment.loss_confirmed then return end
+        local pending = {}
+        deployment.loss_pending = pending
+        local timer = setTimer(function()
+            if deployment.loss_pending ~= pending then return end
+            deployment.loss_pending = nil
+            deployment.loss_timer = nil
+            if current() and isVehicleBlown(vehicle) == true and current() then
+                deployment.loss_serial = (deployment.loss_serial or 0) + 1
+                deployment.loss_confirmed = true
+            end
+        end, 50, 1)
+        if not timer then
+            if deployment.loss_pending == pending then deployment.loss_pending = nil end
+            return
+        end
+        deployment.loss_timer = timer
+    end
+    local function respawned()
+        if source == vehicle and deployments[player] == deployment then clearLoss(deployment) end
+    end
+    -- Keep existing deployment behavior if displaying this optional
+    -- witness cannot be installed. Either missing handler denies loss.
+    deployment.loss_watch = addEventHandler('onVehicleExplode', vehicle, exploded, false) == true
+        and addEventHandler('onVehicleRespawn', vehicle, respawned, false) == true
+end
+
 local function tell(player, message)
     outputChatBox('[GSA Shop] ' .. message, player, 180, 230, 255)
 end
@@ -46,6 +107,7 @@ local function retire(player)
         if deployments[player] == deployment then deployment.retiring = nil end
         return false
     end
+    if deployment then clearLoss(deployment) end
     if deployments[player] == deployment then deployments[player] = nil end
     return true
 end
@@ -101,7 +163,9 @@ local function deploy(player, platform)
         tell(player, failure)
         return
     end
-    deployments[player] = {vehicle = vehicle, account = account, platform = platform}
+    local deployment = {vehicle = vehicle, account = account, platform = platform}
+    deployments[player] = deployment
+    watchLoss(player, deployment)
     tell(player, 'Campaign ' .. platform .. (platform == 'car' and ' deployed four metres east.' or ' deployed two metres east.'))
 end
 

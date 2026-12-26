@@ -49,6 +49,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: kauevestena/gsa-spec
+          ref: 0e7170f442f18c8e74a212d258672802d82e0bb4
+          path: shared-countermeasure-score
+          sparse-checkout: fixtures/original-territory-countermeasure-score
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
           ref: 37290f938c5739dbeb6516455595b16559c3914b
           path: shared-spec
           persist-credentials: false
@@ -355,6 +362,8 @@ jobs:
       - run: ${{ matrix.lua }} tests/original_territory_zones.lua resources/gsa shared-territory-zones/fixtures/original-territory-zones/0.1.0/catalog.json
       - run: echo "60e476d8b65c51927f3d034ab5416f2e7f0c09ecf20f1e6ba5c77b4368e14554  shared-territory-context/fixtures/original-territory-survey-context/0.1.0/catalog.json" | sha256sum --check
       - run: ${{ matrix.lua }} tests/original_territory_survey_context.lua resources/gsa shared-territory-context/fixtures/original-territory-survey-context/0.1.0/catalog.json
+      - run: echo "b3d0d57d0efbb08f0813eeef53b759093c56030c78daeddb743434abe44472d9  shared-countermeasure-score/fixtures/original-territory-countermeasure-score/0.1.0/trace.json" | sha256sum --check
+      - run: ${{ matrix.lua }} tests/original_countermeasure_score.lua resources/gsa shared-countermeasure-score/fixtures/original-territory-countermeasure-score/0.1.0/trace.json
       - run: ${{ matrix.lua }} tests/collectible_coordinates.lua resources/gsa tests/fixtures/original-collectible-coordinates.json
       - run: ${{ matrix.lua }} tests/original_fleet_quotes.lua resources/gsa tests/fixtures/original-fleet-quotes.json
       - run: echo "9287dda1af5b872d2e9831417f7909f577f6cb8ec693cc584c5ccb99bfdeafed  tests/fixtures/original-fleet-service-quotes.json" | sha256sum --check

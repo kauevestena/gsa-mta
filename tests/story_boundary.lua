@@ -4336,6 +4336,23 @@ do
     tick=tick+250;assert(lease.modeled_navigation_sample(nil,prepare))
     tick=tick+250;assert(lease.modeled_navigation_sample(nil,prepare))
     assert(lease.modeled_reference_sweep(50,clear,env))
+    -- A visibility callback can advance the independent assignment clock
+    -- into the next day's open window. The old pose must not become a
+    -- current reference merely because both clock readings say open.
+    ;(function()
+        local next_day=false
+        local _,rolled=lease.modeled_reference_sweep(50,function()
+            if not next_day then tick=tick+24*60*getMinuteDuration();next_day=true end
+            return false
+        end,env)
+        assert(next_day and rolled=='reference_calendar_not_open' and lease.sample().lane_open)
+        local _,old_sweep=lease.modeled_reference_sweep(50,clear,env)
+        local _,old_attempt=lease.modeled_reference_attempt(50,budget,states,clear,env)
+        local _,old_packet=lease.modeled_packet_preview(50,budget,states,clear,env)
+        assert(old_sweep=='reference_calendar_not_open' and old_attempt==old_sweep and old_packet==old_sweep
+            and lease.sample().pending_count==0)
+        print('GSA_MTA_BUS_COURSE_REFERENCE_REOPEN_PASS 4')
+    end)()
     -- The independent assignment calendar crosses the real six-hour
     -- survey-window bound while the old virtual reference still exists.
     tick=tick+6*60*getMinuteDuration()

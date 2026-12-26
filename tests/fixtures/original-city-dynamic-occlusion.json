@@ -1,0 +1,390 @@
+{
+  "schema_version": "0.1.0",
+  "scope": "original_city_dynamic_aabb_prepared_reference_not_mission_gate",
+  "source": {
+    "original_revision": "1f7aa32c804eb4b7e59c6071059f27b480e4560a",
+    "adapter": {
+      "path": "src/Gsa.Engine/World/CityEarlyHazardsAndAutoCapture.cs",
+      "blob": "6ef3d9ba2f79de51e7251a9f55fafad3563c73f2",
+      "lines": [
+        336,
+        358
+      ]
+    },
+    "ray_box": {
+      "path": "src/Gsa.Core/Sensors/Camera/CameraVisibilityEvaluator.cs",
+      "blob": "2ab490d49625c645aa7c3e0a3e42d9f53468df3a",
+      "lines": [
+        168,
+        196
+      ]
+    }
+  },
+  "rules": {
+    "min_ray_length_m": 0.0001,
+    "strict_start_margin_m": 0.1,
+    "strict_endpoint_margin_m": 0.1,
+    "parallel_unit_direction_epsilon": 1e-12,
+    "commerce_car_size_enu_m": [
+      4,
+      1.9,
+      1.55
+    ],
+    "commerce_car_center_height_m": 0.8,
+    "marathon_size_enu_m": [
+      3.2,
+      3.2,
+      1.8
+    ],
+    "marathon_center_height_m": 0.9
+  },
+  "cases": [
+    {
+      "id": "no_dynamic_objects",
+      "origin_enu_m": [
+        0,
+        0,
+        1
+      ],
+      "endpoint_enu_m": [
+        10,
+        0,
+        1
+      ],
+      "commerce_car_positions_enu_m": [],
+      "active_marathon_center_enu_m": null,
+      "expected_occluded": false
+    },
+    {
+      "id": "car_middle",
+      "origin_enu_m": [
+        0,
+        0,
+        1
+      ],
+      "endpoint_enu_m": [
+        10,
+        0,
+        1
+      ],
+      "commerce_car_positions_enu_m": [
+        [
+          5,
+          0,
+          0
+        ]
+      ],
+      "active_marathon_center_enu_m": null,
+      "expected_occluded": true
+    },
+    {
+      "id": "parallel_outside_car_width",
+      "origin_enu_m": [
+        0,
+        0,
+        1
+      ],
+      "endpoint_enu_m": [
+        10,
+        0,
+        1
+      ],
+      "commerce_car_positions_enu_m": [
+        [
+          5,
+          0.96,
+          0
+        ]
+      ],
+      "active_marathon_center_enu_m": null,
+      "expected_occluded": false
+    },
+    {
+      "id": "parallel_inside_car_width",
+      "origin_enu_m": [
+        0,
+        0,
+        1
+      ],
+      "endpoint_enu_m": [
+        10,
+        0,
+        1
+      ],
+      "commerce_car_positions_enu_m": [
+        [
+          5,
+          0.94,
+          0
+        ]
+      ],
+      "active_marathon_center_enu_m": null,
+      "expected_occluded": true
+    },
+    {
+      "id": "camera_inside_car",
+      "origin_enu_m": [
+        0,
+        0,
+        1
+      ],
+      "endpoint_enu_m": [
+        10,
+        0,
+        1
+      ],
+      "commerce_car_positions_enu_m": [
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "active_marathon_center_enu_m": null,
+      "expected_occluded": false
+    },
+    {
+      "id": "start_09cm",
+      "origin_enu_m": [
+        0,
+        0,
+        1
+      ],
+      "endpoint_enu_m": [
+        10,
+        0,
+        1
+      ],
+      "commerce_car_positions_enu_m": [
+        [
+          2.09,
+          0,
+          0
+        ]
+      ],
+      "active_marathon_center_enu_m": null,
+      "expected_occluded": false
+    },
+    {
+      "id": "start_11cm",
+      "origin_enu_m": [
+        0,
+        0,
+        1
+      ],
+      "endpoint_enu_m": [
+        10,
+        0,
+        1
+      ],
+      "commerce_car_positions_enu_m": [
+        [
+          2.11,
+          0,
+          0
+        ]
+      ],
+      "active_marathon_center_enu_m": null,
+      "expected_occluded": true
+    },
+    {
+      "id": "endpoint_09cm",
+      "origin_enu_m": [
+        0,
+        0,
+        1
+      ],
+      "endpoint_enu_m": [
+        10,
+        0,
+        1
+      ],
+      "commerce_car_positions_enu_m": [
+        [
+          11.91,
+          0,
+          0
+        ]
+      ],
+      "active_marathon_center_enu_m": null,
+      "expected_occluded": false
+    },
+    {
+      "id": "endpoint_11cm",
+      "origin_enu_m": [
+        0,
+        0,
+        1
+      ],
+      "endpoint_enu_m": [
+        10,
+        0,
+        1
+      ],
+      "commerce_car_positions_enu_m": [
+        [
+          11.89,
+          0,
+          0
+        ]
+      ],
+      "active_marathon_center_enu_m": null,
+      "expected_occluded": true
+    },
+    {
+      "id": "over_car",
+      "origin_enu_m": [
+        0,
+        0,
+        1.58
+      ],
+      "endpoint_enu_m": [
+        10,
+        0,
+        1.58
+      ],
+      "commerce_car_positions_enu_m": [
+        [
+          5,
+          0,
+          0
+        ]
+      ],
+      "active_marathon_center_enu_m": null,
+      "expected_occluded": false
+    },
+    {
+      "id": "through_car_top",
+      "origin_enu_m": [
+        0,
+        0,
+        1.57
+      ],
+      "endpoint_enu_m": [
+        10,
+        0,
+        1.57
+      ],
+      "commerce_car_positions_enu_m": [
+        [
+          5,
+          0,
+          0
+        ]
+      ],
+      "active_marathon_center_enu_m": null,
+      "expected_occluded": true
+    },
+    {
+      "id": "active_marathon",
+      "origin_enu_m": [
+        0,
+        0,
+        1
+      ],
+      "endpoint_enu_m": [
+        10,
+        0,
+        1
+      ],
+      "commerce_car_positions_enu_m": [],
+      "active_marathon_center_enu_m": [
+        5,
+        1.59,
+        0
+      ],
+      "expected_occluded": true
+    },
+    {
+      "id": "outside_marathon",
+      "origin_enu_m": [
+        0,
+        0,
+        1
+      ],
+      "endpoint_enu_m": [
+        10,
+        0,
+        1
+      ],
+      "commerce_car_positions_enu_m": [],
+      "active_marathon_center_enu_m": [
+        5,
+        1.61,
+        0
+      ],
+      "expected_occluded": false
+    },
+    {
+      "id": "second_car_blocks",
+      "origin_enu_m": [
+        0,
+        0,
+        1
+      ],
+      "endpoint_enu_m": [
+        10,
+        0,
+        1
+      ],
+      "commerce_car_positions_enu_m": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          5,
+          0,
+          0
+        ]
+      ],
+      "active_marathon_center_enu_m": null,
+      "expected_occluded": true
+    },
+    {
+      "id": "near_zero",
+      "origin_enu_m": [
+        0,
+        0,
+        1
+      ],
+      "endpoint_enu_m": [
+        9e-05,
+        0,
+        1
+      ],
+      "commerce_car_positions_enu_m": [
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "active_marathon_center_enu_m": null,
+      "expected_occluded": false
+    },
+    {
+      "id": "diagonal_car",
+      "origin_enu_m": [
+        0,
+        0,
+        1
+      ],
+      "endpoint_enu_m": [
+        10,
+        10,
+        1
+      ],
+      "commerce_car_positions_enu_m": [
+        [
+          5,
+          5,
+          0
+        ]
+      ],
+      "active_marathon_center_enu_m": null,
+      "expected_occluded": true
+    }
+  ]
+}

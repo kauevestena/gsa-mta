@@ -5,6 +5,7 @@ local file=assert(io.open(source,'rb'))
 local fixture=GSA.codec.decode(file:read('*a'));file:close()
 local Z=GSA.originalTerritoryZones
 assert(fixture.scope=='original_region_filtered_zone_membership_only')
+assert(fixture.source.revision=='1f7aa32c804eb4b7e59c6071059f27b480e4560a' and fixture.source.blob=='5541f92d766a5f6a7485dcb22b16a40527af2a10')
 assert(#fixture.zones==13 and #fixture.probes==17)
 local function ids(rows)
     local result={}

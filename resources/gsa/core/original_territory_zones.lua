@@ -1,5 +1,5 @@
 -- Original GSA source rectangle membership, not placement on the MTA map.
--- Shared gsa-spec 928f0ca4275bbf4eaf238a8d2af4f4670aa0629c.
+-- Shared gsa-spec 0e3e7653825d908e499fe9e9bad83d1b790ae6ea.
 GSA = GSA or {}
 local Z={}
 GSA.originalTerritoryZones=Z

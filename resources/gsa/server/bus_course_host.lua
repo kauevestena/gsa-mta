@@ -205,13 +205,29 @@ cancel=function(player)
     -- Geometry is never custody. Remove the private presentation even
     -- when a future nonempty field buffer prevents releasing its lease.
     if s.requested and isElement(player) then
-        triggerClientEvent(player,'gsa:busCourseUnmount',resourceRoot)
+        -- Latch before dispatch so a nested cancellation cannot send a
+        -- duplicate unmount. The pending field still owns its lease.
         s.requested=false
+        triggerClientEvent(player,'gsa:busCourseUnmount',resourceRoot)
     end
     if s.field then
-        for _,p in pairs(layouts) do if p.session==s then release(p,s);break end end
+        for _,p in pairs(layouts) do if p.session==s then return release(p,s) end end
     end
+    return false
 end
+
+-- A prior native exit may already have unmounted the assets while the
+-- nonempty field kept the reservation. Only the exact applied loss,
+-- not merely the explosion or an empty-looking client, can finish it.
+function M.complete_confirmed_loss(player,vehicle,serial)
+    local s=players[player]
+    if not s or not s.field or s.vehicle~=vehicle then return false end
+    local field=s.field
+    if not Field.is_applied_native_loss(player,vehicle,serial)
+        or players[player]~=s or s.field~=field or s.vehicle~=vehicle then return false end
+    return cancel(player)==true
+end
+
 addEventHandler('onPlayerQuit',root,function()cancel(source)end)
 addEventHandler('onPlayerLogout',root,function()cancel(source)end)
 addEventHandler('onPlayerWasted',root,function()cancel(source)end)

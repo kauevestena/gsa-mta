@@ -5,11 +5,12 @@ for _,m in ipairs({'codec','bus_photo_buffer','bus_photo_offload','bus_photo_bat
 end
 local B,J=GSA.bus_photo_buffer,GSA.codec
 local pending=B.new()
+assert(pending.latest_timestamp()==nil)
 local one={sample_id='a',sensor_id='cam_l',timestamp_s=2,quality_pass=false,packet={raw='a',empty=J.empty_object,unknown=J.null}}
 local two={sample_id='b',sensor_id='cam_r',timestamp_s=1.5,quality_pass=true,packet={raw='b'}}
 assert(select(2,pending:append(one,0))=='capacity')
 assert(pending:append(one,2)==1)
-assert(pending:append(two,1)==1)
+assert(pending:append(two,1)==1 and pending.latest_timestamp()==2)
 assert(select(2,pending:append(one,1))=='duplicate_photo')
 one.packet.raw='mutated';assert(pending.pending_snapshot()[1].packet.raw=='a')
 assert(J.encode(pending.pending_snapshot()[1].packet)=='{\"empty\":{},\"raw\":\"a\",\"unknown\":null}')
@@ -40,7 +41,7 @@ local wrong=J.decode(J.encode(receipt));wrong.transition.protected_sample_ids[2]
 assert(select(2,retry.release_verified(wrong,function()return true end))=='receipt_mismatch')
 assert(pending.count()==2)
 assert(retry.release_verified(receipt,function(row)return row.id=='batch' end)==2)
-assert(pending.count()==0 and not retry.current())
+assert(pending.count()==0 and pending.latest_timestamp()==nil and not retry.current())
 assert(select(2,pending:append(two,1))=='duplicate_photo')
 assert(select(2,retry.release_verified(receipt,function()return true end))=='stale_lease')
 local group=B.new()

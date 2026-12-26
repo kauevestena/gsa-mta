@@ -53,6 +53,30 @@ near(edges[1].enu_m[1],0,1e-9);near(edges[2].enu_m[1],12,1e-9)
 print('GSA_MTA_LIDAR_INVALID_TIME_PASS 5')
 
 
+-- The original estimated trajectory owns strictly increasing finite poses.
+-- Missing or malformed trajectories must never crash or fabricate a point.
+local function pose(t, xyz, q)
+    return {time_s=t,position_enu_m=xyz or {0,0,0},body_to_map_xyzw=q or {0,0,0,1}}
+end
+local function unavailable(trajectory)
+    local ret=L.georeference(rawNadir,trajectory,mount)
+    assert(#ret==1 and ret[1].valid==false and ret[1].reason=='outside_trajectory' and ret[1].enu_m==nil)
+end
+unavailable({})
+unavailable(nil)
+unavailable({pose(0),pose(1),pose(1),pose(2)})
+unavailable({pose(0),pose(1.5),pose(1.2),pose(2)})
+unavailable({pose(0),pose(0/0),pose(2)})
+unavailable({pose(0),pose(1,{math.huge,0,0}),pose(2)})
+unavailable({pose(0),pose(1,nil,{0,0,0,0}),pose(2)})
+local exact_single=L.georeference(rawNadir,{pose(1,{6,0,0})},mount)
+assert(exact_single[1].valid)
+near(exact_single[1].enu_m[1],6,1e-9)
+near(exact_single[1].enu_m[3],0,1e-9)
+local dropped_no_pose=L.acquire('profiler_l4',{},mount,ground,singleRay)
+assert(#dropped_no_pose==1 and dropped_no_pose[1].dropped and dropped_no_pose[1].reason=='pose_unavailable')
+print('GSA_MTA_LIDAR_TRAJECTORY_BOUNDARY_PASS 9')
+
 -- FPS-independent scheduling: 60 Hz vs 12 Hz vs single chunk produce identical rays.
 local whole = L.schedule('profiler_l4', 0, 1.0)
 assert(#whole == 1000)

@@ -44,6 +44,12 @@ local function slerp(a,b,t)
     else local th=math.acos(d); w,z=math.sin((1-t)*th)/math.sin(th),math.sin(t*th)/math.sin(th) end
     return unit({w*a[1]+z*b[1],w*a[2]+z*b[2],w*a[3]+z*b[3],w*a[4]+z*b[4]})
 end
+local function finite(x) return type(x)=='number' and x==x and math.abs(x)<math.huge end
+local function finite_vector(v,n)
+    if type(v)~='table' or #v~=n then return false end
+    for i=1,n do if not finite(v[i]) then return false end end
+    return true
+end
 function S.transform(input,sensor_time)
     local offset=input.estimated_time_offset_s
     if type(sensor_time)~='number' or type(offset)~='number' then return nil,'outside_trajectory' end
@@ -52,15 +58,32 @@ function S.transform(input,sensor_time)
     -- Reject invalid corrected time before interpolation, as in the original ray georeferencer.
     if t~=t or t==math.huge or t==-math.huge then return nil,'outside_trajectory' end
     local tr=input.trajectory
-    if t<tr[1].time_s or t>tr[#tr].time_s then return nil,'outside_trajectory' end
-    local a,b=tr[1],tr[1]
-    for i=2,#tr do
-        b=tr[i]; if t<=b.time_s then break end; a=b
+    if type(tr)~='table' or #tr==0 then return nil,'outside_trajectory' end
+    -- Match the original trajectory constructor's finite, strictly increasing
+    -- pose invariant. Never interpolate across malformed or missing samples.
+    local previous,a,b
+    for i=1,#tr do
+        local pose=tr[i]
+        if type(pose)~='table' or not finite(pose.time_s)
+            or not finite_vector(pose.position_enu_m,3)
+            or not finite_vector(pose.body_to_map_xyzw,4) then return nil,'outside_trajectory' end
+        local norm=dot(pose.body_to_map_xyzw,pose.body_to_map_xyzw)
+        if not finite(norm) or norm<=0 then return nil,'outside_trajectory' end
+        if previous then
+            local interval=pose.time_s-previous.time_s
+            if not finite(interval) or interval<=0 then return nil,'outside_trajectory' end
+        end
+        if not b and i>1 and t<=pose.time_s then a,b=previous,pose end
+        previous=pose
     end
+    if #tr==1 and t==tr[1].time_s then a,b=tr[1],tr[1] end
+    if not b or t<tr[1].time_s then return nil,'outside_trajectory' end
     local f=a.time_s==b.time_s and 0 or (t-a.time_s)/(b.time_s-a.time_s)
     local p=add(a.position_enu_m,scale(sub(b.position_enu_m,a.position_enu_m),f))
     local q=slerp(a.body_to_map_xyzw,b.body_to_map_xyzw,f)
-    return add(p,rotate(q,add(input.lever_arm_body_m,rotate(input.sensor_to_body_xyzw,input.sensor_point_m))))
+    local point=add(p,rotate(q,add(input.lever_arm_body_m,rotate(input.sensor_to_body_xyzw,input.sensor_point_m))))
+    if not finite_vector(point,3) then return nil,'outside_trajectory' end
+    return point
 end
 -- The synchronous pulse packet has one timestamp and zero mount time offset.
 -- Precompute the same single-pose interpolation and unit quaternions as

@@ -183,6 +183,19 @@ local function new_session(owner,next_sequence,calendar_floor)
             or resources.used_storage_units<buffer.count() or type(queues)~='table' then
             return nil,'invalid_or_stale_field_attempt'
         end
+        -- Snapshot the validated scalar budget and epoch before invoking
+        -- the ownership or visibility callbacks. These callbacks can
+        -- modify their caller's tables, but not this admission's inputs.
+        local function copy_vector(v)
+            if type(v)~='table' then return v end
+            local out={};for k,x in pairs(v) do out[k]=x end;return out
+        end
+        physical={time_s=physical.time_s,position_enu_m=copy_vector(physical.position_enu_m),
+            velocity_enu_mps=copy_vector(physical.velocity_enu_mps),
+            body_to_map_xyzw=copy_vector(physical.body_to_map_xyzw)}
+        resources={used_storage_units=resources.used_storage_units,
+            remaining_autonomy_s=resources.remaining_autonomy_s,gimbalina_fled=resources.gimbalina_fled}
+        local input={physical_time_s=physical.time_s,used_storage_units=resources.used_storage_units}
         local states={}
         for _,id in ipairs(faces) do
             if not whole(queues[id]) then return nil,'invalid_sensor_queue' end
@@ -204,10 +217,10 @@ local function new_session(owner,next_sequence,calendar_floor)
             attempt,why=GSA.bus_observation_clock.reference_attempt(navigation,platform,physical,calendar_s%86400,
                 tick,resources,states,occluded,environment)
         end
-        return attempt,why
+        return attempt,why,input
     end
     local function admit(navigation,platform,physical,calendar_s,tick,resources,queues,occluded,environment,committed,guard)
-        local attempt,why=checked_attempt(navigation,platform,physical,calendar_s,tick,resources,queues,occluded,environment,committed,guard)
+        local attempt,why,input=checked_attempt(navigation,platform,physical,calendar_s,tick,resources,queues,occluded,environment,committed,guard)
         if not attempt then return nil,why end
         local rows,reason=GSA.bus_reference_packet.prepare(attempt,calendar_s,next_sequence)
         if not rows then return nil,reason end
@@ -226,9 +239,9 @@ local function new_session(owner,next_sequence,calendar_floor)
         end
         -- Calendar is independent of physical time and may remain equal
         -- across sensor epochs, but cannot run backward in this session.
-        last_tick,last_time,last_calendar=tick,physical.time_s,calendar_s
+        last_tick,last_time,last_calendar=tick,input.physical_time_s,calendar_s
         return {source='original_reference_simulation',outcomes=attempt.outcomes,
-            sample_count=#rows,storage_units_used=resources.used_storage_units+#rows}
+            sample_count=#rows,storage_units_used=input.used_storage_units+#rows}
     end
     local function preview(navigation,platform,physical,calendar_s,tick,resources,queues,occluded,environment,guard)
         local attempt,why=checked_attempt(navigation,platform,physical,calendar_s,tick,resources,queues,occluded,environment,true,guard)

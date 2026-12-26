@@ -229,6 +229,32 @@ do
         and admitted.sensors.back.next_sequence==0 and admitted.sensors.left.next_sequence==1)
     assert(admitted.remaining_autonomy_s==nil and admitted.gimbalina_fled==nil and admitted.storage_units_used==nil)
     print('GSA_MTA_BUS_COMMITTED_ADMISSION_GUARD_PASS 5')
+    -- A visibility adapter must not rewrite an already validated budget
+    -- or shutter epoch when it runs during a modeled acquisition.
+    local function copy(v)return J.decode(J.encode(v)) end
+    for _,mode in ipairs({'visibility','ownership'}) do
+        local detached=GSA.bus_field_admission.new()
+        local body,budget=copy(physical),copy(resources)
+        local function mutate()
+            body.time_s=9;body.position_enu_m[1]=0
+            budget.used_storage_units=1600;budget.remaining_autonomy_s=0
+        end
+        local snapshot=assert(detached:admit_committed(estimate,'car',body,122400,30,budget,queues,
+            function()
+                if mode=='visibility' then mutate() end
+                return false
+            end,environment,function()
+                if mode=='ownership' then mutate() end
+                return true
+            end))
+        assert(J.encode(snapshot)==J.encode(r))
+        assert(J.encode(detached.buffer.pending_snapshot())==J.encode(rows))
+        local marks=detached.watermarks()
+        assert(marks.last_physical_time_s==.5 and marks.last_scheduler_tick==30 and marks.pending_count==4)
+        assert(body.time_s==9 and budget.used_storage_units==1600)
+    end
+    print('GSA_MTA_BUS_ADMISSION_INPUT_SNAPSHOT_PASS 2')
+
     for tick=51,100 do assert(Clock.step(session,tick,{accel_body_mps2={0,0,N.gravity_mps2},gyro_body_rps={0,0,0}},nil)) end
     local later=J.decode(J.encode(physical));later.time_s=1
     local full={gimbalina_fled=false,remaining_autonomy_s=10,used_storage_units=1598}

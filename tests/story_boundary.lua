@@ -4256,10 +4256,28 @@ do
         assert(not lease.modeled_course_admit(50,budget,queues,env) and owned.buffer.count()==1)
         local captured=owned.buffer.pending_snapshot()[1]
         assert(captured.source=='original_reference_simulation' and captured.sensor_id=='camera-360-front')
+        -- The next ordinary reference sweep uses automatic queue draining
+        -- (original CityBusCorridor) without accepting any backlog input.
+        tick=tick+250;assert(lease.modeled_navigation_sample(nil,prepare))
+        tick=tick+250;assert(lease.modeled_navigation_sample(nil,prepare))
+        assert(not lease.modeled_course_auto_drained_admit(50,budget,env))
+        assert(not lease.modeled_course_auto_drained_admit(100,budget,nil))
+        assert(owned.buffer.count()==1)
+        local ordinary=assert(lease.modeled_course_auto_drained_admit(100,budget,env))
+        assert(ordinary.scheduler_tick==60 and ordinary.admitted.sample_count==6
+            and ordinary.admitted.outcomes.saturated_dropped_count==0 and owned.buffer.count()==7)
+        local pending=owned.buffer.pending_snapshot()
+        assert(pending[2].sensor_id=='camera-360-front' and pending[2].sequence==captured.sequence+1)
+        for i,face in ipairs({'right','back','left','up','down'}) do
+            assert(pending[i+2].sensor_id=='camera-360-'..face and pending[i+2].sample_id=='camera-360-'..face..'_000000')
+        end
+        budget.used_storage_units=7
+        assert(not lease.modeled_course_auto_drained_admit(100,budget,env) and owned.buffer.count()==7)
+        print('GSA_MTA_BUS_AUTO_DRAINED_COURSE_PASS 6')
         getElementMatrix,getElementVelocity=old_matrix,old_velocity
         print('GSA_MTA_BUS_MODELED_ADMISSION_HOST_PASS 4')
         car.x,car.y,car.z=-349,650,300
-        assert(not lease.modeled_course_offload('away',resources,complete) and err=='upload_location' and owned.buffer.count()==1)
+        assert(not lease.modeled_course_offload('away',resources,complete) and err=='upload_location' and owned.buffer.count()==7)
         car.x=-360
         resources.remaining_autonomy_s=3600
         assert(not lease.modeled_course_offload('wrong-balance',resources,complete) and err=='invalid_modeled_autonomy_balance')
@@ -4268,16 +4286,16 @@ do
         assert(lease.modeled_course_offload('batch-a',resources,complete) and count==0)
         assert(not lease.modeled_autonomy_step(3,.25,{1,0,0}))
         assert(not lease.close())
-        transfer_state('in_flight',1,'batch-a')
+        transfer_state('in_flight',7,'batch-a')
         -- The staged write can complete after the vehicle has left the
         -- original radius. Keep all pending samples and require the same
         -- batch identity for reconciliation.
         table.remove(queued,1)()
         car.x=-349
         flush()
-        assert(count==1 and not result and err=='lease_lost' and owned.buffer.count()==1 and not lease.close())
+        assert(count==1 and not result and err=='lease_lost' and owned.buffer.count()==7 and not lease.close())
         car.x=-360
-        transfer_state('retry_required',1,'batch-a')
+        transfer_state('retry_required',7,'batch-a')
         assert(not lease.modeled_course_offload('another-batch',resources,complete) and err=='resolve_prior_offload')
         result,err,count=nil,nil,0
         -- Even a committed photo row cannot release the buffer when the
@@ -4291,11 +4309,11 @@ do
         flush()
         setAccountData=set_data
         assert(count==1 and not result and err=='campaign_unverified'
-            and owned.buffer.count()==1 and not getAccountData(a,key) and not lease.close())
+            and owned.buffer.count()==7 and not getAccountData(a,key) and not lease.close())
         result,err,count=nil,nil,0
         assert(lease.modeled_course_offload('batch-a',resources,complete) and count==0)
         flush()
-        assert(count==1 and result and result.released_count==1 and not err
+        assert(count==1 and result and result.released_count==7 and not err
             and result.receipt.custody_status=='IdempotentNoOp'
             and result.receipt.transition.remaining_autonomy_s==3599.75
             and owned.buffer.count()==0 and getAccountData(a,key))

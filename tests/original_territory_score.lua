@@ -5,6 +5,7 @@ local handle=assert(io.open(source,'rb'))
 local trace=GSA.codec.decode(handle:read('*a'));handle:close()
 local T=GSA.originalTerritoryScore
 assert(trace.scope=='original_score_and_idle_state_only')
+assert(trace.source.revision=='1f7aa32c804eb4b7e59c6071059f27b480e4560a' and trace.source.blob=='5541f92d766a5f6a7485dcb22b16a40527af2a10')
 assert(#trace.steps==17 and #trace.zones==2)
 local service=assert(T.new(trace.zones))
 for i,row in ipairs(trace.steps) do

@@ -4725,6 +4725,28 @@ do
     calls=0;assert(Course.open(p,c2,store,done));flush();assert(calls==1 and lease)
     local after=writes
     assert(lease.upload_location().near and writes==after and not lease.sample().lane_open)
+    local upload_clock=a['gsa.story.hist05.assignment.v1']
+    local uploaded_writes=writes
+    local function upload_readout(person,language,...)
+        local before=#chat
+        commands.gsabusuploadstatus(person,'gsabusuploadstatus',language)
+        local result=''
+        for i=before+1,#chat do assert(chat[i].recipient==person);result=result..' '..chat[i].message end
+        for _,phrase in ipairs({...}) do assert(result:find(phrase,1,true),result..' missing '..phrase) end
+        assert(writes==uploaded_writes and a['gsa.story.hist05.assignment.v1']==upload_clock)
+    end
+    upload_readout(p,'en','Within the original 10 m horizontal upload radius','Pending records: 0','no upload or custody receipt')
+    upload_readout(p,'pt','Dentro do raio horizontal original de 10 m','sem envio ou recibo de custódia')
+    car.x=-349;upload_readout(p,'en','Outside the original 10 m horizontal upload radius');car.x=-360
+    upload_readout({account=other},'en','No verified private course')
+    p.seat=1;upload_readout(p,'en','No verified private course');p.seat=0
+    local original_position=getElementPosition
+    getElementPosition=function(element)if element==car then p.account=other end;return original_position(element)end
+    assert(not Course.upload_status(p));getElementPosition=original_position;p.account=a
+    local messages_before=#chat;commands.gsabusuploadstatus(nil,'gsabusuploadstatus','en');assert(#chat==messages_before)
+    assert(writes==uploaded_writes and a['gsa.story.hist05.assignment.v1']==upload_clock)
+    print('GSA_MTA_BUS_NATIVE_UPLOAD_STATUS_PASS 7')
+
     p.seat=1;assert(not lease.upload_location());p.seat=0
     assert(lease.close() and not lease.upload_location() and Course.unconfigure(c2))
     print('GSA_MTA_BUS_COURSE_UPLOAD_LOCATION_PASS 4')

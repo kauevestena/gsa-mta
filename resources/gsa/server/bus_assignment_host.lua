@@ -126,8 +126,22 @@ function M.bind(player)
         if not record or raw~=expected or not same() then return nil end
         return witness(record)
     end
+    -- Recovery may inspect the exact expired bytes this handle committed,
+    -- including after its active calendar closes. An unrelated canonical
+    -- record with the same ID is not evidence of that immutable anchor.
+    local function expired_snapshot(p,a,id)
+        if p~=player or a~=owner or account(player)~=owner or getAccountName(owner)~=name
+            or not expected or not key(id) then return nil end
+        local anchor=expected
+        local record,raw=read(owner)
+        if not record or record.id~=id or raw~=anchor or not C.view(record.clock).expired
+            or account(player)~=owner or getAccountName(owner)~=name
+            or getAccountData(owner,KEY)~=anchor or expected~=anchor
+            or account(player)~=owner or getAccountName(owner)~=name then return nil end
+        return witness(record)
+    end
     local handle={begin=begin,resume=resume,advance=advance,current_assignment=current,finish=finish}
-    handles[handle]={player=player,owner=owner,name=name,begin=begin,resume=resume,advance=advance,current_assignment=current,finish=finish,valid=same,invalidate=function()closed=true end}
+    handles[handle]={player=player,owner=owner,name=name,begin=begin,resume=resume,advance=advance,current_assignment=current,finish=finish,valid=same,invalidate=function()closed=true end,expired_snapshot=expired_snapshot}
     return handle
 end
 -- The field host may use only the already-running, authentic calendar
@@ -147,16 +161,9 @@ function M.expired_loss_snapshot(player,owner,handle,id)
     if not h or h.player~=player or h.owner~=owner or account(player)~=owner
         or getAccountName(owner)~=h.name or not key(id)
         or handle.current_assignment~=h.current_assignment then return nil end
-    local record,raw=read(owner)
-    if not record or record.id~=id then return nil end
-    local clock=C.view(record.clock)
-    if not clock or not clock.expired or account(player)~=owner
-        or getAccountName(owner)~=h.name or getAccountData(owner,KEY)~=raw
-        or account(player)~=owner or getAccountName(owner)~=h.name
-        or handle.current_assignment~=h.current_assignment then return nil end
-    return {id=record.id,contract='HIST-05',variant='ordinary',state_after_clock=record.phase,
-        revision=record.revision,expired=true,calendar_s=clock.calendar_s,
-        due_s=clock.due_s,expires_s=clock.expires_s,status=clock.status,lane_open=clock.lane_open}
+    local snapshot=h.expired_snapshot(player,owner,id)
+    if handle.current_assignment~=h.current_assignment then return nil end
+    return snapshot
 end
 -- Native lifecycle handlers use registry-bound closures; never trust a
 -- method replaced on the exposed table. Invalidate without charging a

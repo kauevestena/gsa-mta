@@ -1,6 +1,7 @@
 -- Private read-only Office views of the current trusted assignment.
 -- No acceptance, acquisition, upload, recipe mutation, privacy or payment.
 local pending={}
+local J=GSA.codec
 local function account(player)
     if not isElement(player) or getElementType(player)~='player' then return nil end
     local a=getPlayerAccount(player)
@@ -11,6 +12,7 @@ local words={
         missing='No active verified Bus Corridor assignment.',
         empty='Upload protected reference photos before Office review.',
         busy='Office preview is already running.',
+        changed='Protected photos changed or became unavailable. Run the preview again.',
         fail='Protected Office preview unavailable; no data or approval changed.',
         report='Reference Office %s: %d selected faces; %d/%d eligible faces pass capture quality (%.1f%%).',
         geometry='Reference geometry: %d/%d stops have a qualifying two-view reconstruction.',
@@ -22,6 +24,7 @@ local words={
         missing='Nenhuma missão ativa de corredor verificada.',
         empty='Envie fotos de referência protegidas antes da revisão no escritório.',
         busy='A prévia do escritório já está em execução.',
+        changed='As fotos protegidas mudaram ou ficaram indisponíveis. Execute a prévia novamente.',
         fail='Prévia protegida indisponível; nenhum dado ou aprovação foi alterado.',
         report='Escritório de referência %s: %d faces selecionadas; %d/%d elegíveis passam na qualidade (%.1f%%).',
         geometry='Geometria de referência: %d/%d paradas têm reconstrução válida com duas vistas.',
@@ -48,22 +51,36 @@ local function preview(player,command,recipe,language,extra)
     local ledger=protection and protection.inspect()
     if not ledger then tell(t.fail);return end
     if #ledger.batches==0 then tell(t.empty);return end
+    -- The assignment revision describes the assignment, not its photo
+    -- custody. A new protected retake may leave that revision unchanged.
+    -- Freeze the exact registered photo set from the invocation.
+    local ledger_bytes=J.encode(ledger)
     local token={}
     pending[player]=token
     local function same_scope()
         if account(player)~=owner or getAccountName(owner)~=career
             or GSA.bus_calendar_session.handle(player)~=handle then return false end
         local current=handle.current_assignment(player,owner)
-        return current and current.id==assignment_id and current.revision==revision and not current.expired
+        return current and current.id==assignment_id and current.contract=='HIST-05'
+            and current.revision==revision and not current.expired
     end
-    local function same() return pending[player]==token and same_scope() end
+    local function same()
+        if pending[player]~=token or not same_scope() then return false end
+        local latest=protection.inspect()
+        return latest~=nil and J.encode(latest)==ledger_bytes
+            and pending[player]==token and same_scope()
+    end
     local finished=false
     local function finish(db,result,why)
         if finished then return end
         finished=true
         if db and isElement(db) then destroyElement(db) end
         local function clear() if pending[player]==token then pending[player]=nil end end
-        if not same() then clear();return end
+        local function stale()
+            if pending[player]==token and same_scope() then tell(t.changed) end
+            clear()
+        end
+        if not same() then stale();return end
         if not result then tell(why=='upload_first' and t.empty or t.fail);clear();return end
         local s=geometry and result.scope or result
         tell(string.format(t.report,recipe,#s.full_selected_sweep_ids,s.valid_face_count,
@@ -73,16 +90,15 @@ local function preview(player,command,recipe,language,extra)
             for _,row in ipairs(result.geometry) do if row.sample_ids then count=count+1 end end
             tell(string.format(t.geometry,count,#result.geometry))
             for _,row in ipairs(result.geometry) do
-                if not same() then clear();return end
+                if not same() then stale();return end
                 if row.sample_ids then
                     tell(string.format(t.solved,row.target_id,math.deg(row.convergence_rad),row.ray_separation_m))
                 else tell(string.format(t.missing_pair,row.target_id)) end
             end
-            if not same() then clear();return end
+            if not same() then stale();return end
             tell(t.accuracy)
         end
-        if same() then tell(t.limit) end
-        clear()
+        if same() then tell(t.limit);clear() else stale() end
     end
     GSA.bus_photo_store.open(function(ok,bind,db)
         if not ok or not same() then finish(db,nil);return end

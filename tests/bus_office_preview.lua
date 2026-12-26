@@ -9,8 +9,11 @@ local current_owner=owner
 local handle={current_assignment=function()return state end}
 local active=true
 local has_batches=true
+local batch_ids={"A","B"}
+local ledger_available=true
 local result_fail=nil
 GSA={bus_calendar_session={handle=function(who)return active and who==p and handle or nil end}}
+dofile('resources/gsa/core/codec.lua')
 root={}
 function isElement(e)return type(e)=='table' and e.kind~=nil end
 function getElementType(e)return e.kind end
@@ -37,7 +40,12 @@ GSA.bus_campaign_protection={bind=function(who,id,read)
                     valid_face_count=9,valid_image_fraction=9/#eligible})
             end
         end
-    return {inspect=function()return {batches=has_batches and {{} } or {}} end,
+    return {inspect=function()
+        if not ledger_available then return nil end
+        local rows={}
+        if has_batches then for i,id in ipairs(batch_ids) do rows[i]={id=id} end end
+        return {batches=rows}
+    end,
         office_fraction=fraction,
         office_review=function(store,prune,done)
             geometry_reviews=geometry_reviews+1
@@ -94,3 +102,23 @@ assert(#messages==n and geometry_reviews==5);on_destroy=nil
 result_fail='unverified_office_batch';geom();flush();assert(contains('unavailable') and geometry_reviews==6)
 assert(opens==12 and closes==12 and reviews==11)
 print('GSA_MTA_BUS_OFFICE_GEOMETRY_PREVIEW_PASS 6')
+
+-- A fresh retake replaces the protected selection while the ordinary
+-- assignment revision remains identical. Do not display the old preview.
+result_fail=nil
+local unchanged_revision=state.revision
+geom();n=#messages;batch_ids={"A","B","C"};flush()
+assert(#messages==n+1 and contains("Protected photos changed") and geometry_reviews==6 and closes==13)
+assert(state.revision==unchanged_revision)
+geom();table.remove(queue,1)();n=#messages;batch_ids={"A","D","C"};flush()
+assert(#messages==n+1 and contains("Protected photos changed") and geometry_reviews==7 and closes==14)
+cmd();table.remove(queue,1)();n=#messages;on_destroy=function()batch_ids={"A","D","E"}end;flush()
+assert(#messages==n+1 and contains("Protected photos changed") and reviews==13 and closes==15)
+on_destroy=nil
+cmd();table.remove(queue,1)();n=#messages;ledger_available=false;flush()
+assert(#messages==n+1 and contains("became unavailable") and reviews==14 and closes==16)
+ledger_available=true
+-- A fresh invocation sees the new registered set; it is not blocked.
+geom('all','en');flush();assert(contains('5/6 stops',8) and contains('not native camera'))
+assert(geometry_reviews==8 and reviews==15 and opens==17 and closes==17)
+print('GSA_MTA_BUS_OFFICE_FRESHNESS_PASS 5')

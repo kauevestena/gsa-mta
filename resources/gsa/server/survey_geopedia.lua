@@ -530,6 +530,22 @@ local text = {
             'Se o pessoal do Cimento fechar o pátio, acione a rota calma ou volte depois do alerta.',
             'Arquivo de leitura. Não inicia um encontro nem muda o modo.'},
     },
+    ['impact'] = {
+        en = {'Original MMS | Automotive rack impact',
+            'Closing speed is not the player vehicle change in speed. A fresh automotive contact at 0.75 m/s or more uses delta-v = 0.65 x closing speed.',
+            'Original threshold: 3.0 x (1 + 0.10 x Defensive Driving rank), rank clamped 0-3. At or above it, the physical rack becomes misaligned.',
+            'Below threshold: damage = 1.5 x delta-v. At or above: 12.5 x (delta-v - threshold + 1). Round to two decimals; accumulated damage is capped at 100.',
+            'Example: closing speed 4.8 m/s gives delta-v 3.12 m/s. Rank 0: 14.00 damage; rank 1: 4.68 damage and no new misalignment.',
+            'A first qualifying impact sets yaw to 0.01 rad only if zero. Existing nonzero yaw is retained; later small hits do not repair it.',
+            'Native GTA health loss is not this measured delta-v. Read-only original reference; no native damage, custody, calibration or survey changes.'},
+        pt = {'MMS original | Impacto no suporte automotivo',
+            'Velocidade de aproximação não é a variação de velocidade do carro. Novo contato automotivo a partir de 0,75 m/s usa delta-v = 0,65 x aproximação.',
+            'Limiar original: 3,0 x (1 + 0,10 x nível de Direção Defensiva), nível limitado de 0 a 3. No limiar ou acima, há desalinhamento físico.',
+            'Abaixo do limiar: dano = 1,5 x delta-v. No limiar ou acima: 12,5 x (delta-v - limiar + 1). Duas casas decimais; dano acumulado limitado a 100.',
+            'Exemplo: aproximação de 4,8 m/s dá delta-v de 3,12 m/s. Nível 0: dano 14,00; nível 1: dano 4,68 e sem novo desalinhamento.',
+            'Primeiro impacto qualificado fixa guinada de 0,01 rad apenas se zero. Mantém guinada não nula; impacto pequeno posterior não repara.',
+            'Perda de vida nativa do GTA não é delta-v medido. Arquivo de leitura; não altera dano, custódia, calibração ou levantamento.'},
+    },
     ['traffic'] = {
         en = {'Original São Datum | Erratic traffic',
             'Unsteady driver nearby. Slow down and give them room.',
@@ -833,7 +849,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     if extra or not text[key] or (locale and not selected) then
         tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note|coverage-note|checks-note|territory-meter')
         tell(player, 'Original references: traffic|timing-note|mentors|radio-original|dmi-zupt|drift|navigation-map|dispatch-phone|lidar-occlusion|lidar-returns|lidar-preview|gnss-base|dgnss-sky [en|pt]')
-        tell(player, 'Mount and navigation references: rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note|navigation-start [en|pt]')
+        tell(player, 'Mount and navigation references: impact|rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note|navigation-start [en|pt]')
         tell(player, 'Original localized station subtitles: radio-geodesy-short|radio-multipath|radio-carrier [en|pt]; park photo survey: parkphoto [en|pt]; display: sepia [en|pt]')
         tell(player, 'Original dialogue: field-dispatch|workshop-voices|test-track|port-foreman [en|pt]')
         tell(player, 'Original faction palettes: /gsafactionidentity [id] [en|pt]')
@@ -859,7 +875,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_parallax(player, lines)
     elseif key == 'relative' then
         show_relative(player, lines, selected == 'pt')
-    elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'traffic' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'parkphoto' or key == 'sepia' or key == 'marks' or key == 'waterfront'
+    elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'traffic' or key == 'impact' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'parkphoto' or key == 'sepia' or key == 'marks' or key == 'waterfront'
             or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'navigation-map' or key == 'navigation-start' or key == 'dispatch-phone'
             or key == 'lidar-occlusion' or key == 'lidar-preview' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' or key == 'exposure' or key == 'frame-height-note' or key == 'overlap-note' or key == 'coverage-note' or key == 'checks-note' or key == 'territory-meter' or key == 'dgnss-sky'
             or key == 'radio-geodesy-short' or key == 'radio-multipath' or key == 'radio-carrier' or key == 'workshop-voices' or key == 'field-dispatch' then

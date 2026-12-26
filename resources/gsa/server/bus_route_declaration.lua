@@ -83,7 +83,19 @@ function M.unload_location(token,vehicle)
     if not location then return nil,'invalid_route_sample' end
     local near,why=GSA.bus_photo_offload.near(location.reference_enu_m,route.upload_anchors)
     if near==nil then return nil,why end
+    -- Every declared anchor matches an original eligible manifest object.
+    -- Keep the unrounded horizontal distance and deterministic source-order
+    -- tie resolution; the existing inclusive radius predicate is authority.
+    local best,best_sq
+    for _,anchor in ipairs(route.upload_anchors) do
+        local e=location.reference_enu_m[1]-anchor.position_enu[1]
+        local n=location.reference_enu_m[2]-anchor.position_enu[2]
+        local squared=e*e+n*n
+        if best_sq==nil or squared<best_sq then best,best_sq=anchor.object_id,squared end
+    end
+    if not best or not finite(best_sq) or near~=(best_sq<=100) then return nil,'invalid_upload_location' end
     return {source='declared_original_upload_location_not_custody',near=near,
+        nearest_anchor_id=best,horizontal_distance_m=math.sqrt(best_sq),
         reference_enu_m=location.reference_enu_m,native_position_m=location.native_position_m}
 end
 -- Native server ticks can cross the signed or unsigned 32-bit boundary.

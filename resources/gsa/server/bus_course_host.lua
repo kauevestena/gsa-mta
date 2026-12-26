@@ -184,14 +184,17 @@ function M.upload_status(player)
         return nil,why or 'course_unavailable'
     end
     return {source='native_vehicle_original_upload_location_not_custody',
-        near=current.near,pending_count=current.pending_count}
+        near=current.near,pending_count=current.pending_count,
+        nearest_anchor_id=current.nearest_anchor_id,horizontal_distance_m=current.horizontal_distance_m}
 end
 local upload_labels={
     en={missing='No verified private course or declared upload anchors.',
         near='Within the original 10 m horizontal upload radius.',far='Outside the original 10 m horizontal upload radius.',
+        nearest='Nearest: %s (%.1f m horizontal).',
         pending='Pending records: %d. Location only; no upload or custody receipt.'},
     pt={missing='Nenhum percurso privado verificado ou ponto de envio declarado.',
         near='Dentro do raio horizontal original de 10 m para envio.',far='Fora do raio horizontal original de 10 m para envio.',
+        nearest='Mais próximo: %s (%.1f m na horizontal).',
         pending='Registros pendentes: %d. Somente localização; sem envio ou recibo de custódia.'}
 }
 addCommandHandler('gsabusuploadstatus',function(player,_,language,extra)
@@ -201,7 +204,12 @@ addCommandHandler('gsabusuploadstatus',function(player,_,language,extra)
     if not t or extra~=nil then tell('Use /gsabusuploadstatus [en|pt].');return end
     local row=M.upload_status(player)
     if not row then tell(t.missing);return end
-    tell((row.near and t.near or t.far)..' '..string.format(t.pending,row.pending_count))
+    local names=language=='pt' and {office_entry='Entrada do escritório',unload_point='Ponto sul',
+        unload_point_north='Ponto norte',wifi_zone_office='Wi-Fi do escritório'}
+        or {office_entry='Office entrance',unload_point='Southern unload',unload_point_north='Northern unload',wifi_zone_office='Office Wi-Fi'}
+    local name=names[row.nearest_anchor_id]
+    if not name or type(row.horizontal_distance_m)~='number' then tell(t.missing);return end
+    tell((row.near and t.near or t.far)..' '..string.format(t.nearest,name,row.horizontal_distance_m)..' '..string.format(t.pending,row.pending_count))
 end)
 local labels={
     en={unavailable='No verified active private course. /gsabuslane remains a separate practice.',

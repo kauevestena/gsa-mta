@@ -4059,9 +4059,24 @@ do
     assert(not assert(Routes.unload_location(with_upload,car)).near)
     car.x,car.y,car.z=-360,650,300
     local near=assert(Routes.unload_location(with_upload,car))
-    assert(near.near and near.reference_enu_m[1]==500450 and near.reference_enu_m[2]==7400440)
+    assert(near.near and near.reference_enu_m[1]==500450 and near.reference_enu_m[2]==7400440
+        and near.nearest_anchor_id=='unload_point_north' and near.horizontal_distance_m==10)
     near.reference_enu_m[1]=0
     assert(Routes.unload_location(with_upload,car).near)
+    -- Same-distance Office entrance and Wi-Fi midpoint resolves in
+    -- original manifest order; southern anchor and nearest Wi-Fi are exact.
+    do
+    car.x,car.y,car.z=-795.5,868,300
+    local tie=assert(Routes.unload_location(with_upload,car))
+    assert(tie.near and tie.nearest_anchor_id=='office_entry' and tie.horizontal_distance_m==.5)
+    car.x=-796
+    local wifi=assert(Routes.unload_location(with_upload,car))
+    assert(wifi.near and wifi.nearest_anchor_id=='wifi_zone_office' and wifi.horizontal_distance_m==0)
+    car.x,car.y=-798,875
+    local south=assert(Routes.unload_location(with_upload,car))
+    assert(south.near and south.nearest_anchor_id=='unload_point' and south.horizontal_distance_m==0)
+    end
+    car.x,car.y,car.z=-360,650,300
     car.y=649.999;assert(not Routes.unload_location(with_upload,car).near)
     car.dimension=6;assert(not Routes.unload_location(with_upload,car));car.dimension=5
     print('GSA_MTA_BUS_DECLARED_UPLOAD_LOCATION_PASS 9')
@@ -4735,9 +4750,9 @@ do
         for _,phrase in ipairs({...}) do assert(result:find(phrase,1,true),result..' missing '..phrase) end
         assert(writes==uploaded_writes and a['gsa.story.hist05.assignment.v1']==upload_clock)
     end
-    upload_readout(p,'en','Within the original 10 m horizontal upload radius','Pending records: 0','no upload or custody receipt')
-    upload_readout(p,'pt','Dentro do raio horizontal original de 10 m','sem envio ou recibo de custódia')
-    car.x=-349;upload_readout(p,'en','Outside the original 10 m horizontal upload radius');car.x=-360
+    upload_readout(p,'en','Within the original 10 m horizontal upload radius','Northern unload (10.0 m horizontal)','Pending records: 0','no upload or custody receipt')
+    upload_readout(p,'pt','Dentro do raio horizontal original de 10 m','Ponto norte (10.0 m na horizontal)','sem envio ou recibo de custódia')
+    car.x=-349;upload_readout(p,'en','Outside the original 10 m horizontal upload radius','Northern unload (14.9 m horizontal)');car.x=-360
     upload_readout({account=other},'en','No verified private course')
     p.seat=1;upload_readout(p,'en','No verified private course');p.seat=0
     local original_position=getElementPosition
@@ -4746,6 +4761,7 @@ do
     local messages_before=#chat;commands.gsabusuploadstatus(nil,'gsabusuploadstatus','en');assert(#chat==messages_before)
     assert(writes==uploaded_writes and a['gsa.story.hist05.assignment.v1']==upload_clock)
     print('GSA_MTA_BUS_NATIVE_UPLOAD_STATUS_PASS 7')
+    print('GSA_MTA_BUS_NEAREST_UPLOAD_ANCHOR_PASS 6')
 
     p.seat=1;assert(not lease.upload_location());p.seat=0
     assert(lease.close() and not lease.upload_location() and Course.unconfigure(c2))

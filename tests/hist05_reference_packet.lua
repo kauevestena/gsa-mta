@@ -210,9 +210,24 @@ do
     local ready={gimbalina_fled=false,remaining_autonomy_s=10,used_storage_units=0}
     local one=assert(next:admit(session,'car',later,122401,60,ready,queues,function()return false end,environment))
     assert(one.sample_count==4 and next.buffer.count()==4)
+    local same_time=GSA.bus_field_admission.new()
+    assert(same_time:admit_committed(assert(Clock.at_shutter(session,later.time_s)),
+        'car',later,122401,60,ready,queues,function()return false end,environment,owned).sample_count==4)
     for tick=101,150 do assert(Clock.step(session,tick,{accel_body_mps2={0,0,N.gravity_mps2},gyro_body_rps={0,0,0}},nil)) end
     local last=J.decode(J.encode(later));last.time_s=1.5
     queues.right=0;queues.back=0
+    local before_calendar=J.encode(next.buffer.pending_snapshot())
+    assert(select(2,next:admit(session,'car',last,122400.9,90,free,queues,
+        function()error('backward calendar must be rejected before visibility')end,environment))=='invalid_or_stale_field_attempt')
+    assert(J.encode(next.buffer.pending_snapshot())==before_calendar)
+    local last_estimate=assert(Clock.at_shutter(session,last.time_s))
+    assert(select(2,same_time:admit_committed(last_estimate,'car',last,122400.9,90,free,queues,
+        function()return false end,environment,owned))=='invalid_or_stale_field_attempt')
+    assert(same_time.buffer.count()==4)
+    assert(same_time:admit_committed(last_estimate,'car',last,122401,90,free,queues,
+        function()return false end,environment,owned).sample_count==6)
+    assert(same_time.buffer.pending_snapshot()[5].timestamp_s==122401
+        and same_time.buffer.pending_snapshot()[5].sample_id=='camera-360-front_000001')
     local two=assert(next:admit(session,'car',last,122402,90,free,queues,function()return false end,environment))
     local all=next.buffer.pending_snapshot()
     assert(two.sample_count==6 and two.storage_units_used==10 and #all==10 and all[5].sample_id=='camera-360-front_000001'
@@ -226,7 +241,11 @@ do
     assert(off.sample_count==0 and off.storage_units_used==10 and next.buffer.count()==10)
     for tick=152,200 do assert(Clock.step(session,tick,{accel_body_mps2={0,0,N.gravity_mps2},gyro_body_rps={0,0,0}},nil)) end
     local end_pose=J.decode(J.encode(last));end_pose.time_s=2
+    assert(select(2,next:admit(session,'car',end_pose,122402.9,120,ten,queues,
+        function()return false end,environment))=='invalid_or_stale_field_attempt')
+    assert(next.buffer.count()==10)
     assert(next:admit(session,'car',end_pose,122404,120,ten,queues,function()return false end,environment).sample_count==6)
+    print('GSA_MTA_BUS_FIELD_CALENDAR_ORDER_PASS 4')
     assert(next.buffer.pending_snapshot()[11].sample_id=='camera-360-front_000002')
     print('GSA_MTA_BUS_FIELD_ADMISSION_PASS 8')
     -- Field admission and asynchronous custody compose without test-side

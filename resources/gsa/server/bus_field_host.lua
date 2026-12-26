@@ -27,6 +27,13 @@ local function driven(player)
     return vehicle
 end
 
+-- A voluntary replacement must not retire the exact native element
+-- while its private field is opening or held. Its own host must close
+-- the reconciled buffer first. Forced native logout/quit stays separate.
+function M.can_voluntarily_retire(vehicle)
+    return vehicle~=nil and vehicles[vehicle]==nil
+end
+
 -- The course may have unmounted on native exit. A nonempty private
 -- field lease persists independently of that caller; never require the
 -- destroyed car to be occupied merely to inspect its pending custody.

@@ -18,6 +18,7 @@ function getElementDimension(e)return e.dimension end
 function setElementDimension(e,d)e.dimension=d;return true end
 function getVehicleOccupant(e,index)return index==0 and e.driver or nil end
 local fail_hook
+local after_create
 function addEventHandler(name,target,fn)
     if name==fail_hook then return false end
     events[target]=events[target] or {};events[target][name]=fn;return true
@@ -27,7 +28,7 @@ function outputChatBox()end
 function cancelEvent()end
 function createVehicle(model,x,y,z)
     local v={kind='vehicle',model=model,x=x,y=y,z=z,blown=false}
-    created[#created+1]=v;return v
+    created[#created+1]=v;if after_create then after_create(v) end;return v
 end
 function destroyElement(v)v.removed=true;return true end
 local fail_timer
@@ -86,3 +87,19 @@ fail_hook='onVehicleRespawn';commands.gsastorycar(player);local partial=created[
 assert(V.isDeployedVehicle(player,'car',partial));partial.blown=true
 event(partial,'onVehicleExplode',peer);assert(#timers==7 and not loss(partial))
 print('GSA_MTA_CONFIRMED_VEHICLE_LOSS_PASS 16')
+-- Voluntary replacement may not invalidate a private car field lease;
+-- check again after native vehicle creation before retiring the old car.
+fail_hook=nil
+local blocked=true
+GSA.bus_field_host={can_voluntarily_retire=function(v)return v~=partial or not blocked end}
+commands.gsastorycar(player)
+assert(#created==3 and not partial.removed and V.isDeployedVehicle(player,'car',partial))
+commands.gsastorybike(player)
+assert(#created==3 and V.isDeployedVehicle(player,'car',partial))
+blocked=false;after_create=function()blocked=true end
+commands.gsastorycar(player)
+assert(#created==4 and created[4].removed and not partial.removed and V.isDeployedVehicle(player,'car',partial))
+after_create=nil;blocked=false
+commands.gsastorycar(player)
+assert(#created==5 and partial.removed and V.isDeployedVehicle(player,'car',created[5]))
+print('GSA_MTA_VOLUNTARY_FIELD_RETIRE_PASS 4')

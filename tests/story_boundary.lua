@@ -3800,8 +3800,10 @@ do
     assert(not Field.open(p,assignment,store,done) and reason=='invalid_assignment')
     assignment.advance=advance
     calls=0;assert(Field.open(p,assignment,store,done) and calls==0)
+    assert(not Field.can_voluntarily_retire(car) and Field.can_voluntarily_retire({}))
     assert(not Field.open(p,assignment,store,function(v,e)assert(not v and e=='field_session_exists')end))
     p.account=other;flush();assert(calls==1 and not lease and reason=='field_host_changed')
+    assert(Field.can_voluntarily_retire(car))
     p.account=a;calls=0
     assert(Field.open(p,assignment,store,done));flush()
     assert(calls==1 and lease and not reason)
@@ -4271,8 +4273,14 @@ do
         native('onVehicleExplode');car.blown=true;fire()
         assert(#queued>0 and not Course.complete_confirmed_loss(p,car,3) and buffer.count()==1)
         assert(not Course.complete_confirmed_loss(p,{},3))
+        local vehicle_count=#vehicles
+        commands.gsastorycar(p)
+        assert(#vehicles==vehicle_count and not Field.can_voluntarily_retire(car)
+            and GSA.story_vehicles.isDeployedVehicle(p,'car',car) and buffer.count()==1)
         local clock,prior_writes=a['gsa.story.hist05.assignment.v1'],writes
         flush()
+        assert(Field.can_voluntarily_retire(car))
+        print('GSA_MTA_BUS_FIELD_RETIRE_GUARD_PASS 4')
         assert(buffer.count()==0 and #dispatch==before+1 and not lease.close() and not Course.status(p))
         assert(Course.unconfigure(course) and a['gsa.story.hist05.assignment.v1']==clock and writes==prior_writes)
         assert(not Course.complete_confirmed_loss(p,car,3))

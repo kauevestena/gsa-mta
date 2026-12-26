@@ -63,6 +63,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: kauevestena/gsa-spec
+          ref: f6e16d316c0c7a0fe312b72d3812e36d45303a6e
+          path: shared-van-rig
+          sparse-checkout: fixtures/original-van-rig
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
           ref: 37290f938c5739dbeb6516455595b16559c3914b
           path: shared-spec
           persist-credentials: false
@@ -373,6 +380,8 @@ jobs:
       - run: ${{ matrix.lua }} tests/original_countermeasure_score.lua resources/gsa shared-countermeasure-score/fixtures/original-territory-countermeasure-score/0.1.0/trace.json
       - run: echo "1b0b3477dc86c3efcef36665610de7ec67d7d41dc092c66d8686c912c8cffc2c  shared-calm-policy/fixtures/original-calm-policy/0.1.0/trace.json" | sha256sum --check
       - run: ${{ matrix.lua }} tests/original_calm_policy.lua resources/gsa shared-calm-policy/fixtures/original-calm-policy/0.1.0/trace.json
+      - run: echo "1802b50fd4cd138eefb278b625bcd42d771d4ef7fe62ff8bef1c155561a04677  shared-van-rig/fixtures/original-van-rig/0.1.0/cases.json" | sha256sum --check
+      - run: ${{ matrix.lua }} tests/original_van_rig.lua resources/gsa shared-van-rig/fixtures/original-van-rig/0.1.0/cases.json
       - run: ${{ matrix.lua }} tests/collectible_coordinates.lua resources/gsa tests/fixtures/original-collectible-coordinates.json
       - run: ${{ matrix.lua }} tests/original_fleet_quotes.lua resources/gsa tests/fixtures/original-fleet-quotes.json
       - run: echo "9287dda1af5b872d2e9831417f7909f577f6cb8ec693cc584c5ccb99bfdeafed  tests/fixtures/original-fleet-service-quotes.json" | sha256sum --check

@@ -173,6 +173,36 @@ function M.status(player)
         reference_enu_m=copy(route.reference_enu_m),in_lane=route.in_lane,lane_open=current.lane_open,
         place_and_time_pass=route.place_and_time_pass,pending_count=current.pending_count}
 end
+-- Native position and committed assignment only. An upload-location
+-- pass is independent of the capture lane window and is not a receipt.
+function M.upload_status(player)
+    local s=players[player]
+    if not s or s.cancelled or not s.requested or not s.field then return nil,'course_unavailable' end
+    local field=s.field
+    local current,why=field.upload_location()
+    if not current or players[player]~=s or s.cancelled or not s.requested or s.field~=field then
+        return nil,why or 'course_unavailable'
+    end
+    return {source='native_vehicle_original_upload_location_not_custody',
+        near=current.near,pending_count=current.pending_count}
+end
+local upload_labels={
+    en={missing='No verified private course or declared upload anchors.',
+        near='Within the original 10 m horizontal upload radius.',far='Outside the original 10 m horizontal upload radius.',
+        pending='Pending records: %d. Location only; no upload or custody receipt.'},
+    pt={missing='Nenhum percurso privado verificado ou ponto de envio declarado.',
+        near='Dentro do raio horizontal original de 10 m para envio.',far='Fora do raio horizontal original de 10 m para envio.',
+        pending='Registros pendentes: %d. Somente localização; sem envio ou recibo de custódia.'}
+}
+addCommandHandler('gsabusuploadstatus',function(player,_,language,extra)
+    if not isElement(player) or getElementType(player)~='player' then return end
+    local function tell(message)outputChatBox('[GSA Bus] '..message,player,180,230,255)end
+    local t=upload_labels[language or 'en']
+    if not t or extra~=nil then tell('Use /gsabusuploadstatus [en|pt].');return end
+    local row=M.upload_status(player)
+    if not row then tell(t.missing);return end
+    tell((row.near and t.near or t.far)..' '..string.format(t.pending,row.pending_count))
+end)
 local labels={
     en={unavailable='No verified active private course. /gsabuslane remains a separate practice.',
         position='Native vehicle in reference ENU: E %.2f / N %.2f / U %.2f m.',

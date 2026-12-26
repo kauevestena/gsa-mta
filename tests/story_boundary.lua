@@ -4141,6 +4141,85 @@ do
     assert(writes==before_writes and a['gsa.story.hist05.assignment.v1']==before_clock)
     assert(lease.close() and not lease.upload_location())
     print('GSA_MTA_BUS_FIELD_UPLOAD_LOCATION_PASS 7')
+    ;(function()
+        -- Isolated native API double for modeled packet custody. A trusted
+        -- server test may seed its own private buffer; no client evidence.
+        for _,m in ipairs({'bus_photo_batch','bus_photo_async'}) do dofile(resource..'/core/'..m..'.lua') end
+        local constructor=GSA.bus_field_admission.from_protected_seed
+        local owned
+        GSA.bus_field_admission.from_protected_seed=function(...)
+            owned=constructor(...);return owned
+        end
+        local rows,manifests={},{}
+        local function later(fn)queued[#queued+1]=fn end
+        local mock={career_scope=store.career_scope,
+            list_assignment=function(_,cb)later(function()cb(true,{})end)end,
+            read=function(id,cb)later(function()cb(true,rows[id])end)end,
+            stage=function(row,cb)later(function()rows[row.id]=row;cb(true)end)end,
+            commit=function(id,bytes,sha,stamp,guard,cb)later(function()
+                assert(rows[id].bytes==bytes and rows[id].sha256==sha and guard())
+                rows[id].stage='protected';rows[id].saved_at_s=stamp
+                manifests[id]={id=id,contract='HIST-05',sha256=sha,committed_at_s=stamp}
+                cb(true)
+            end)end,
+            read_manifest=function(id,cb)later(function()cb(true,manifests[id])end)end,
+            read_protected=function(id,cb)later(function()
+                local row=rows[id]
+                cb(true,{id=id,contract=row.contract,bytes=row.bytes,sha256=row.sha256,protected_at_s=row.saved_at_s})
+            end)end}
+        local key='gsa.hist05.protection.'..hash('sha256','field-host-a')
+        local before=getAccountData(a,key)
+        assert(not before)
+        car.x,car.y,car.z=-360,650,300
+        calls=0;assert(Field.open(p,assignment,mock,done,with_upload));flush();assert(calls==1 and lease and owned)
+        GSA.bus_field_admission.from_protected_seed=constructor
+        local resources={remaining_autonomy_s=250,gimbalina_fled=false,gimbalina_has_fled_to_safety=false}
+        local result,err,count
+        local function complete(v,e)result,err,count=v,e,(count or 0)+1 end
+        assert(not lease.modeled_offload('empty',resources,complete) and err=='nothing_to_upload')
+        local stamp=lease.peek().calendar_s
+        assert(owned.buffer:append({sample_id='camera-360-front_000000',sensor_id='camera-360-front',
+            timestamp_s=stamp,quality_pass=true,packet={raw='reference-only'}},2)==1)
+        car.x=-349
+        assert(not lease.modeled_offload('away',resources,complete) and err=='upload_location' and owned.buffer.count()==1)
+        car.x=-360
+        result,err,count=nil,nil,0
+        assert(lease.modeled_offload('batch-a',resources,complete) and count==0)
+        assert(not lease.close())
+        -- The staged write can complete after the vehicle has left the
+        -- original radius. Keep all pending samples and require the same
+        -- batch identity for reconciliation.
+        table.remove(queued,1)()
+        car.x=-349
+        flush()
+        assert(count==1 and not result and err=='lease_lost' and owned.buffer.count()==1 and not lease.close())
+        car.x=-360
+        assert(not lease.modeled_offload('another-batch',resources,complete) and err=='resolve_prior_offload')
+        result,err,count=nil,nil,0
+        -- Even a committed photo row cannot release the buffer when the
+        -- independent account registration write is unverified.
+        local set_data=setAccountData
+        setAccountData=function(owner,k,value)
+            if k==key then return false end
+            return set_data(owner,k,value)
+        end
+        assert(lease.modeled_offload('batch-a',resources,complete) and count==0)
+        flush()
+        setAccountData=set_data
+        assert(count==1 and not result and err=='campaign_unverified'
+            and owned.buffer.count()==1 and not getAccountData(a,key) and not lease.close())
+        result,err,count=nil,nil,0
+        assert(lease.modeled_offload('batch-a',resources,complete) and count==0)
+        flush()
+        assert(count==1 and result and result.released_count==1 and not err
+            and result.receipt.custody_status=='IdempotentNoOp'
+            and result.receipt.transition.remaining_autonomy_s==250
+            and owned.buffer.count()==0 and getAccountData(a,key))
+        assert(lease.close())
+        -- Restore only this disposable account's test protection ledger.
+        a[key]=before
+        print('GSA_MTA_BUS_MODELED_UPLOAD_HOST_PASS 7')
+    end)()
     -- Caller mutation cannot relocate the registered map or alter identity.
     map.corner[1]=900;map.dimension=99;route.frame={};route.dimension=99
     assert(not Field.open(p,assignment,store,done,{} ) and reason=='invalid_route_declaration')

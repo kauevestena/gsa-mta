@@ -341,6 +341,94 @@ function M.open(player,assignment,store,done,route)
             witness.pending_count=field.buffer.count()
             return witness
         end
+        -- A trusted server-only bridge for the modeled buffer. The native
+        -- upload point and committed clock are independently read; autonomy
+        -- and hazard values are explicitly prepared, never client evidence.
+        local transfer_busy=false
+        local unresolved_transfer
+        local function modeled_offload(batch_id,resources,done)
+            if type(done)~='function' then return false end
+            local answered=false
+            local function reply(result,why)
+                if answered then return end
+                answered=true;transfer_busy=false
+                local _,blocked=field.buffer.inspect_pending_loss()
+                if result or blocked~='resolve_prior_offload' then unresolved_transfer=nil end
+                done(result,why)
+            end
+            if transfer_busy then done(nil,'field_transfer_busy');return false end
+            if type(batch_id)~='string' or not batch_id:match('^[%w_-]+$') or #batch_id>64
+                or type(resources)~='table' or type(resources.remaining_autonomy_s)~='number'
+                or resources.remaining_autonomy_s~=resources.remaining_autonomy_s
+                or resources.remaining_autonomy_s<0 or resources.remaining_autonomy_s>=math.huge
+                or type(resources.gimbalina_fled)~='boolean'
+                or type(resources.gimbalina_has_fled_to_safety)~='boolean' then
+                done(nil,'invalid_modeled_offload_resources');return false
+            end
+            local current,reason=sample()
+            if not current then done(nil,reason);return false end
+            local location,why=upload_location()
+            if not location or not location.near then done(nil,why or 'upload_location');return false end
+            if field.buffer.count()==0 then done(nil,'nothing_to_upload');return false end
+            local J=GSA.codec
+            local pending=field.buffer.pending_ids()
+            local ledger=protection.inspect()
+            if not ledger or not same() then done(nil,'field_host_changed');return false end
+            local prior=unresolved_transfer
+            if prior and (prior.batch_id~=batch_id or J.encode(prior.pending)~=J.encode(pending)) then
+                done(nil,'resolve_prior_offload');return false
+            end
+            if not prior then
+                prior={batch_id=batch_id,pending=pending,protected=ledger.protected_sample_ids}
+            end
+            local protected_after={}
+            for _,sample_id in ipairs(prior.protected) do protected_after[#protected_after+1]=sample_id end
+            for _,sample_id in ipairs(prior.pending) do protected_after[#protected_after+1]=sample_id end
+            local prefix=J.encode(prior.protected)
+            local complete=J.encode(protected_after)
+            local function registry_matches(value)
+                if not value then return false end
+                local encoded=J.encode(value.protected_sample_ids)
+                -- A callback can fail after successfully registering the
+                -- exact batch. Keep its pre-transfer prefix for the retry;
+                -- register() still rechecks the existing manifest/identity.
+                if encoded==prefix then return true end
+                local last=value.batches and value.batches[#value.batches]
+                return unresolved_transfer==prior and encoded==complete and last~=nil
+                    and last.id==tostring(#id)..'-'..id..'-'..batch_id
+                    and J.encode(last.sample_ids)==J.encode(prior.pending)
+            end
+            if not registry_matches(ledger) then done(nil,'field_protection_changed');return false end
+            local prepared={remaining_autonomy_s=resources.remaining_autonomy_s,
+                gimbalina_fled=resources.gimbalina_fled,
+                gimbalina_has_fled_to_safety=resources.gimbalina_has_fled_to_safety}
+            local function snapshot()
+                local here=upload_location()
+                local live=assignment.current_assignment(player,owner)
+                local registered=protection.inspect()
+                if not here or not here.near or not live or live.expired or live.id~=id
+                    or not same() or not registry_matches(registered)
+                    or here.calendar_s~=live.calendar_s or J.encode(field.buffer.pending_ids())~=J.encode(prior.pending) then
+                    return nil
+                end
+                return {active_contract=true,state_after_clock=live.state_after_clock,
+                    position_enu=here.reference_enu_m,anchors=GSA.bus_photo_offload.original_anchors(),
+                    pending_sample_ids=field.buffer.pending_ids(),protected_sample_ids=prior.protected,
+                    storage_units_used=field.buffer.count(),remaining_autonomy_s=prepared.remaining_autonomy_s,
+                    gimbalina_fled=prepared.gimbalina_fled,gimbalina_has_fled_to_safety=prepared.gimbalina_has_fled_to_safety}
+            end
+            transfer_busy=true
+            unresolved_transfer=prior
+            local host={store=store,owner=function()return {career_id=career,assignment_id=id} end,
+                valid=same,snapshot=snapshot,hash=function(bytes)return hash('sha256',bytes) end,
+                register=function(receipt)
+                    if not same() then return nil end
+                    return protection.register(receipt)
+                end}
+            local ok,started=pcall(field.offload,field,batch_id,location.calendar_s,host,reply)
+            if not ok or (not started and not answered) then reply(nil,'field_transfer_failed');return false end
+            return started==true
+        end
         local function close()
             -- Never erase a nonempty buffer; a future host must reconcile
             -- it before releasing the lease, even if vehicle/account changed.
@@ -608,7 +696,7 @@ function M.open(player,assignment,store,done,route)
             marks.committed_calendar_s=current.calendar_s
             return marks
         end
-        finish({sample=sample,peek=peek,admission_watermarks=admission_watermarks,upload_location=upload_location,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,
+        finish({sample=sample,peek=peek,admission_watermarks=admission_watermarks,upload_location=upload_location,modeled_offload=modeled_offload,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,
             virtual_truth_sample=virtual_truth_sample,modeled_navigation_sample=modeled_navigation_sample,
             modeled_reference_sweep=modeled_reference_sweep,modeled_reference_attempt=modeled_reference_attempt,modeled_owned_attempt=modeled_owned_attempt,modeled_packet_preview=modeled_packet_preview,close=close})
     end)

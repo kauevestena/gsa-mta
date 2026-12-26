@@ -1057,3 +1057,42 @@ do
     assert(#blips==before and guest.account.guest)
     print('GSA_MTA_BUS_ORIGINAL_UPLOAD_LESSON_PASS 2 5')
 end
+
+do
+    local R=GSA.bus_capture_readiness
+    local rows={
+        {'mounted-moving','car',3600,0.016666666666666666,{0.2,0,0},3599.983333333333},
+        {'mounted-still','car',20,0.5,{0,0,0},20},
+        {'mounted-vertical-only','car',20,0.5,{0,0,1},20},
+        {'reverse','car',20,0.25,{-0.4,0,0},19.75},
+        {'diagonal','car',20,0.25,{0.3,0.4,0},19.75},
+        {'walking-does-not-drain','on_foot',20,0.5,{0.5,0,0},20},
+        {'exact-motion-epsilon','car',20,0.25,{1e-9,0,0},20},
+        {'above-motion-epsilon','car',20,0.25,{1.01e-9,0,0},19.75},
+        {'below-motion-epsilon','car',20,0.25,{9.9e-10,0,0},20},
+        {'exhaustion-clamps','car',0.1,0.25,{0.5,0,0},0},
+        {'subnanosecond-clamps','car',0.2500000005,0.25,{0.5,0,0},0},
+        {'no-refill-at-zero','car',0,0.25,{0.5,0,0},0},
+        {'kombi-moving','kombi',3600,0.25,{0.5,0,0},3599.75},
+        {'pickup-moving','pickup',4200,0.25,{0.5,0,0},4199.75},
+        {'van-moving','van',5400,0.25,{0.5,0,0},5399.75}
+    }
+    for _,v in ipairs(rows) do
+        assert(math.abs(assert(R.mounted_autonomy_step(v[2],v[3],v[4],v[5]))-v[6])<1e-10,v[1])
+    end
+    for _,p in ipairs({{'car',3600,1600},{'kombi',3600,4000},{'pickup',4200,8000},{'van',5400,16000}}) do
+        local r=assert(R.profile_resources(p[1]));assert(r.autonomy_s==p[2] and r.capacity_units==p[3])
+        r.autonomy_s=0;assert(R.profile_resources(p[1]).autonomy_s==p[2])
+    end
+    assert(not R.mounted_autonomy_step('car',20,0,{1,0,0}))
+    assert(not R.mounted_autonomy_step('car',20,1,{math.huge,0,0}))
+    assert(not R.mounted_autonomy_step('not_a_mode',20,1,{1,0,0}))
+    assert(not R.mounted_autonomy_step('car',-1,1,{1,0,0}))
+    lines={};handlers.gsabusautonomy(visitor,'gsabusautonomy','en')
+    local en='';for _,line in ipairs(lines) do assert(line[1]==visitor);en=en..line[2]..'\n' end
+    assert(en:find('3600 s initial autonomy',1,true) and en:find('19.75 s',1,true) and en:find('20.00 s',1,true))
+    lines={};handlers.gsabusautonomy(visitor,'gsabusautonomy','pt')
+    local pt='';for _,line in ipairs(lines) do assert(line[1]==visitor);pt=pt..line[2]..'\n' end
+    assert(pt:find('3600 s',1,true) and pt:find('19,75 s',1,true) and pt:find('20,00 s',1,true))
+    print('GSA_MTA_BUS_MOUNTED_AUTONOMY_PASS 15 4 4 2')
+end

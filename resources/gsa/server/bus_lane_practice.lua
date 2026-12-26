@@ -1025,3 +1025,25 @@ addCommandHandler('gsabusfractionpractice',function(player, _, language)
     tell(player,pt and 'Isto não avalia privacidade, formato, reconstrução, checagens ou entrega.'
         or 'This does not assess privacy, format, reconstruction, independent checks or delivery.')
 end)
+
+-- Prepared original physical-step arithmetic, not a native resource reading.
+addCommandHandler('gsabusautonomy',function(player,_,language,extra)
+    if not isElement(player) or getElementType(player)~='player' then return end
+    if extra~=nil or (language and language~='en' and language~='pt') then
+        return tell(player,'Use /gsabusautonomy [en|pt].')
+    end
+    local pt=language=='pt'
+    tell(player,pt and 'Exercício: autonomia física, sem leitura de recursos nativos.'
+        or 'Reference exercise: physical autonomy, not native resource readings.')
+    local car=Readiness.profile_resources('car')
+    tell(player,string.format(pt and 'Carro: %d s de autonomia inicial e %d unidades de armazenamento.'
+        or 'Car: %d s initial autonomy and %d storage units.',car.autonomy_s,car.capacity_units))
+    local moving=Readiness.mounted_autonomy_step('car',20,.25,{.3,.4,0})
+    local still=Readiness.mounted_autonomy_step('car',20,.25,{0,0,1})
+    local text=string.format(pt and 'Passo de 0,25 s: deslocamento horizontal de 0,50 m: %.2f s restantes; somente vertical: %.2f s.'
+        or '0.25 s step: 0.50 m horizontal displacement leaves %.2f s; vertical only leaves %.2f s.',moving,still)
+    if pt then text=text:gsub('%.(%d%d)',',%1') end
+    tell(player,text)
+    tell(player,pt and 'O tempo físico de movimento é debitado, não a distância nem o relógio da cidade. O envio libera armazenamento sem recarregar autonomia.'
+        or 'Debit moving physical time, not distance or city calendar. Offload clears storage without refilling autonomy.')
+end)

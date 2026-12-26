@@ -337,7 +337,7 @@ do
         if mode=='lost_ack' then return false end
         return true
     end
-    local assignment_state={id='field-session',contract='HIST-05',state_after_clock='Coletando',expired=false}
+    local assignment_state={id='field-session',contract='HIST-05',variant='ordinary',state_after_clock='Coletando',expired=false}
     local adapter=assert(GSA.bus_campaign_protection.bind(player,'field-session',function()return assignment_state end))
     assert(#adapter.inspect().batches==0)
     local empty_calls=0
@@ -623,6 +623,49 @@ do
     assert(select(2,recovery())=='unresolved_photo_custody' and listed==2)
     field_store.list_assignment=real_list;harness.payloads[orphan]=nil
     assert(J.encode(assert(recovery()).protected_sample_ids)==J.encode(second.protected_sample_ids) and account.data[k]==ledger_bytes)
+    -- Loss-only custody discovery never reopens ordinary Office or
+    -- reconnect admission after expiry. The exact native ordinal must
+    -- remain valid throughout both inventories and every row/manifest.
+    local destroyed={}
+    local loss_serial=3
+    local confirmed=true
+    GSA.story_vehicles={isConfirmedVehicleLoss=function(p,platform,vehicle)
+        if p==player and platform=='car' and vehicle==destroyed and confirmed and p.account==account then
+            return true,loss_serial
+        end
+        return false
+    end}
+    local function loss_recovery(vehicle,serial,change,store)
+        local calls,value,why=0,nil,nil
+        adapter.loss_recovery_scope(store or field_store,vehicle,serial,function(r,e)
+            calls=calls+1;value,why=r,e
+        end)
+        if change then change() end
+        harness.flush()
+        assert(calls==1)
+        return value,why
+    end
+    assignment_state.expired=true
+    local lost_seed=assert(loss_recovery(destroyed,3))
+    assert(J.encode(lost_seed.protected_sample_ids)==J.encode(second.protected_sample_ids))
+    assert(select(2,recovery())=='invalid_recovery_scope' and select(2,office(false))=='invalid_office_scope')
+    assert(adapter.inspect()==nil and account.data[k]==ledger_bytes)
+    assert(select(2,loss_recovery({},3))=='invalid_recovery_scope')
+    assert(select(2,loss_recovery(destroyed,2))=='invalid_recovery_scope')
+    assert(select(2,loss_recovery(destroyed,3,function()confirmed=false end))=='recovery_scope_changed')
+    confirmed=true
+    assert(select(2,loss_recovery(destroyed,3,function()loss_serial=4 end))=='recovery_scope_changed')
+    assert(select(2,loss_recovery(destroyed,4,function()player.account=guest end))=='recovery_scope_changed')
+    player.account=account
+    harness.payloads[orphan]={contract='HIST-05',payload='staged',digest=checksum('staged'),octets=6,staged_at=122413}
+    assert(select(2,loss_recovery(destroyed,4))=='unresolved_photo_custody')
+    harness.payloads[orphan]=nil
+    assert(select(2,loss_recovery(destroyed,4,nil,other_store))=='invalid_recovery_scope')
+    assert(J.encode(assert(loss_recovery(destroyed,4)).protected_sample_ids)==J.encode(second.protected_sample_ids))
+    assert(account.data[k]==ledger_bytes and harness.payloads[mid].payload==saved_payload)
+    assignment_state.expired=false
+    GSA.story_vehicles=nil
+    print('GSA_MTA_BUS_CONFIRMED_LOSS_INVENTORY_SCOPE_PASS 8')
     -- Per-face sequence watermarks derive from the exact protected photo
     -- IDs, not batch counts. The first two sweeps had no right/back faces.
     local fresh_seed=assert(recovery())

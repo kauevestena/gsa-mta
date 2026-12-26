@@ -41,6 +41,25 @@ function M.bind(player,assignment,current_assignment)
             and eligible[a.state_after_clock]==true and a.expired==false then return a end
         return false
     end
+    -- Custody survives expiry. This separate read guard is available only
+    -- for an exact, still-confirmed native vehicle-loss ordinal. Ordinary
+    -- Office reads, registration and reconnect admission keep active().
+    local function loss_active(vehicle,serial)
+        if not stamp(serial) or serial<1 or serial%1~=0
+            or account(player)~=owner or getAccountName(owner)~=career then return false end
+        local vehicles=GSA.story_vehicles
+        if not vehicles or type(vehicles.isConfirmedVehicleLoss)~='function' then return false end
+        local function confirmed()
+            local ok,valid,ordinal=pcall(vehicles.isConfirmedVehicleLoss,player,'car',vehicle)
+            return ok and valid==true and ordinal==serial
+        end
+        if not confirmed() then return false end
+        local ok,a=pcall(current_assignment,player,owner)
+        if ok and type(a)=='table' and a.id==assignment and a.contract=='HIST-05'
+            and a.variant=='ordinary' and eligible[a.state_after_clock]==true and type(a.expired)=='boolean'
+            and account(player)==owner and getAccountName(owner)==career and confirmed() then return a end
+        return false
+    end
     local function read()
         local bytes=getAccountData(owner,storage_key)
         if bytes==false or bytes==nil then return {schema=1,career=career,assignment=assignment,batches={},protected_sample_ids={}},bytes end
@@ -94,7 +113,8 @@ function M.bind(player,assignment,current_assignment)
     -- Office is read-only: every account-marked batch needs matching
     -- durable payload, separate manifest, receipt time and ordered samples.
     -- A changed account/assignment or ledger invalidates the entire request.
-    local function office_read(store,prune,done,resolve,with_sequences)
+    local function office_read(store,prune,done,resolve,with_sequences,scope)
+        scope=scope or active
         if type(done)~='function' then return false end
         local finished=false
         local function finish(value,why)
@@ -105,13 +125,13 @@ function M.bind(player,assignment,current_assignment)
             or type(store.read)~='function' or type(store.read_manifest)~='function' or type(prune)~='boolean' then
             finish(nil,'invalid_office_scope');return false
         end
-        local initial=active()
+        local initial=scope()
         if not initial then finish(nil,'invalid_office_scope');return false end
         local ledger,bytes=read()
         if not ledger then finish(nil,'invalid_office_scope');return false end
         local state,revision=initial.state_after_clock,initial.revision
         local function unchanged()
-            local a=active()
+            local a=scope()
             return not finished and a and a.state_after_clock==state and a.revision==revision
                 and store.career_scope()==career and getAccountData(owner,storage_key)==bytes
         end
@@ -165,7 +185,8 @@ function M.bind(player,assignment,current_assignment)
     -- to the independent account registry, verify exact payload/manifest
     -- and then rediscover the inventory before returning a read-only seed.
     -- Any staged, orphaned or unregistered batch requires reconciliation.
-    local function recovery_scope(store,done)
+    local function recovery_scope(store,done,scope)
+        scope=scope or active
         if type(done)~='function' then return false end
         local finished=false
         local function finish(value,why)
@@ -177,12 +198,12 @@ function M.bind(player,assignment,current_assignment)
             or type(store.read_manifest)~='function' then
             finish(nil,'invalid_recovery_scope');return false
         end
-        local initial=active()
+        local initial=scope()
         local ledger,bytes=read()
         if not initial or not ledger then finish(nil,'invalid_recovery_scope');return false end
         local phase,revision=initial.state_after_clock,initial.revision
         local function unchanged()
-            local a=active()
+            local a=scope()
             return not finished and a and a.state_after_clock==phase and a.revision==revision
                 and store.career_scope()==career and getAccountData(owner,storage_key)==bytes
         end
@@ -227,11 +248,15 @@ function M.bind(player,assignment,current_assignment)
                 return {assignment_id=assignment,career_id=career,batch_ids=machine,
                     protected_sample_ids=J.decode(J.encode(ledger.protected_sample_ids),true),next_sequence=sequences,
                     protected_photo_identities=identities,last_protected_calendar_s=calendar_floor}
-            end,true)
+            end,true,scope)
         end)
         return true
     end
-    return {register=register,recovery_scope=recovery_scope,office_recipe=function(store,prune,done)
+    return {register=register,recovery_scope=function(store,done)
+        return recovery_scope(store,done)
+    end,loss_recovery_scope=function(store,vehicle,serial,done)
+        return recovery_scope(store,done,function()return loss_active(vehicle,serial)end)
+    end,office_recipe=function(store,prune,done)
         return office_read(store,prune,done,GSA.bus_photo_office_selection.from_prepared)
     end,office_review=function(store,prune,done)
         return office_read(store,prune,done,GSA.bus_photo_office_scope.review_prepared)

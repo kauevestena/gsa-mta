@@ -4187,7 +4187,19 @@ do
         car.x,car.y,car.z=-360,650,300
         calls=0;assert(Course.open(p,handle,mock,done));flush();assert(calls==1 and lease and owned)
         GSA.bus_field_admission.from_protected_seed=constructor
-        local resources={remaining_autonomy_s=250,gimbalina_fled=false,gimbalina_has_fled_to_safety=false}
+        assert(not lease.modeled_autonomy_status())
+        local initial=assert(lease.modeled_autonomy_start())
+        assert(initial.remaining_autonomy_s==3600 and initial.step_index==0 and initial.used_storage_units==0)
+        assert(not lease.modeled_autonomy_start())
+        assert(not lease.modeled_autonomy_step(2,.25,{.3,.4,0}))
+        local moved=assert(lease.modeled_autonomy_step(1,.25,{.3,.4,0}))
+        assert(moved.remaining_autonomy_s==3599.75 and moved.step_index==1)
+        moved.remaining_autonomy_s=0
+        assert(not lease.modeled_autonomy_step(1,.25,{.3,.4,0}))
+        assert(not lease.modeled_autonomy_step(2,-.25,{.3,.4,0}))
+        local still=assert(lease.modeled_autonomy_step(2,.25,{0,0,1}))
+        assert(still.remaining_autonomy_s==3599.75 and still.step_index==2)
+        local resources={remaining_autonomy_s=3599.75,gimbalina_fled=false,gimbalina_has_fled_to_safety=false}
         local result,err,count
         local function complete(v,e)result,err,count=v,e,(count or 0)+1 end
         assert(not lease.modeled_course_offload('empty',resources,complete) and err=='nothing_to_upload')
@@ -4234,7 +4246,10 @@ do
         local budget={remaining_autonomy_s=250,gimbalina_fled=false,used_storage_units=1}
         assert(select(2,lease.modeled_course_admit(50,budget,queues,env))=='invalid_owned_storage_count')
         budget.used_storage_units=0
+        assert(select(2,lease.modeled_course_admit(50,budget,queues,env))=='invalid_modeled_autonomy_balance')
+        budget.remaining_autonomy_s=3599.75
         local admitted=assert(lease.modeled_course_admit(50,budget,queues,env))
+        assert(lease.modeled_autonomy_status().used_storage_units==1)
         assert(admitted.source=='committed_modeled_capture_not_native_image_or_receipt'
             and admitted.scheduler_tick==30 and admitted.admitted.sample_count==1 and owned.buffer.count()==1)
         budget.used_storage_units=1
@@ -4246,8 +4261,12 @@ do
         car.x,car.y,car.z=-349,650,300
         assert(not lease.modeled_course_offload('away',resources,complete) and err=='upload_location' and owned.buffer.count()==1)
         car.x=-360
+        resources.remaining_autonomy_s=3600
+        assert(not lease.modeled_course_offload('wrong-balance',resources,complete) and err=='invalid_modeled_autonomy_balance')
+        resources.remaining_autonomy_s=3599.75
         result,err,count=nil,nil,0
         assert(lease.modeled_course_offload('batch-a',resources,complete) and count==0)
+        assert(not lease.modeled_autonomy_step(3,.25,{1,0,0}))
         assert(not lease.close())
         transfer_state('in_flight',1,'batch-a')
         -- The staged write can complete after the vehicle has left the
@@ -4278,10 +4297,14 @@ do
         flush()
         assert(count==1 and result and result.released_count==1 and not err
             and result.receipt.custody_status=='IdempotentNoOp'
-            and result.receipt.transition.remaining_autonomy_s==250
+            and result.receipt.transition.remaining_autonomy_s==3599.75
             and owned.buffer.count()==0 and getAccountData(a,key))
         transfer_state('idle',0,nil)
+        local final=assert(lease.modeled_autonomy_status())
+        assert(final.remaining_autonomy_s==3599.75 and final.step_index==2 and final.used_storage_units==0)
         assert(lease.close() and Course.unconfigure(handle))
+        assert(not lease.modeled_autonomy_status())
+        print('GSA_MTA_BUS_MODELED_AUTONOMY_LEDGER_PASS 10')
         assert(not lease.modeled_transfer_status() and not Course.upload_status(p))
         print('GSA_MTA_BUS_MODELED_TRANSFER_STATUS_PASS 5')
         triggerClientEvent=old_trigger

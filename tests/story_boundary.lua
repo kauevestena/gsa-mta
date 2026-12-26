@@ -4102,7 +4102,36 @@ do
     assert(select(2,lease.upload_location())=='native_pose_changed')
     getElementPosition=read_position
     assert(not lease.upload_location().near)
-    car.y=650;reads=0
+    do
+    -- Two consistent-authority reads must also agree which original
+    -- anchor is nearest, even when both are inside the same 10 m gate.
+    car.x,car.y=-795.499,868
+    reads=0
+    getElementPosition=function(element)
+        if element==car then
+            reads=reads+1
+            if reads==2 then car.x=-795.501 end
+        end
+        return read_position(element)
+    end
+    assert(select(2,lease.upload_location())=='native_pose_changed')
+    getElementPosition=read_position
+    local wifi=assert(lease.upload_location())
+    assert(wifi.near and wifi.nearest_anchor_id=='wifi_zone_office')
+    -- Stable movement toward the same anchor (within declaration
+    -- tolerance) returns the second actual read, not a rounded distance.
+    reads=0
+    getElementPosition=function(element)
+        if element==car then reads=reads+1;if reads==2 then car.x=-795.502 end end
+        return read_position(element)
+    end
+    local stable=assert(lease.upload_location())
+    assert(stable.near and stable.nearest_anchor_id=='wifi_zone_office'
+        and stable.horizontal_distance_m<wifi.horizontal_distance_m)
+    getElementPosition=read_position
+    print('GSA_MTA_BUS_NEAREST_UPLOAD_CONSISTENCY_PASS 3')
+    end
+    car.x,car.y,car.z=-360,650,300;reads=0
     getElementPosition=function(element)
         if element==car then reads=reads+1;if reads==2 then p.account=other end end
         return read_position(element)

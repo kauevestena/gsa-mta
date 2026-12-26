@@ -31,6 +31,7 @@ end
 function B.new()
     local pending,seen={},{}
     local active,unresolved=nil,nil
+    local revision={}
     local function snapshot()
         return clone(pending)
     end
@@ -64,6 +65,7 @@ function B.new()
             pending[#pending+1]=raw
             seen[raw.sample_id]=true
         end
+        revision={}
         return #next_records
     end
     return {
@@ -84,6 +86,27 @@ function B.new()
         append_group=function(_,records,free_vehicle_units)
             return append_group(records,free_vehicle_units)
         end,
+        -- Read-only custody preflight for a confirmed loss coordinator.
+        -- An in-flight or disputed offload must be reconciled first. The
+        -- witness expires on every successful buffer transition, including
+        -- a lease that later leaves the same visible count.
+        inspect_pending_loss=function()
+            if active then return nil,'offloading' end
+            if unresolved then return nil,'resolve_prior_offload' end
+            local generation=revision
+            local captured=snapshot()
+            if not captured then return nil,'invalid_photo_payload' end
+            local function current()
+                return revision==generation and not active and not unresolved
+            end
+            return {
+                count=#captured,current=current,
+                snapshot=function()
+                    if not current() then return nil,'stale_loss_witness' end
+                    return clone(captured)
+                end
+            }
+        end,
         lease_pending=function(_,batch_id)
             if not id(batch_id) then return nil,'invalid_transfer' end
             if active then return nil,'offloading' end
@@ -91,6 +114,7 @@ function B.new()
             if #pending==0 then return nil,'empty' end
             local token={}
             active=token
+            revision={}
             local function current() return active==token end
             local count=#pending
             local immutable_ids=ids()
@@ -108,6 +132,7 @@ function B.new()
                 pause=function()
                     if not current() then return false end
                     active,unresolved=nil,batch_id
+                    revision={}
                     return true
                 end,
                 -- Only an authoritative server coordinator can confirm the
@@ -133,6 +158,7 @@ function B.new()
                     if not checked or registered~=true then return nil,'campaign_unverified' end
                     if not current() then return nil,'stale_lease' end
                     active,unresolved,pending=nil,nil,{}
+                    revision={}
                     return count
                 end
             }

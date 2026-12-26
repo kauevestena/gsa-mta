@@ -1,0 +1,49 @@
+{
+  "schema_version": "0.1.0",
+  "scope": "original_vehicle_accident_coordinator_prepared_reference_not_native_death_gate",
+  "source": {
+    "revision": "1f7aa32c804eb4b7e59c6071059f27b480e4560a",
+    "blobs": {
+      "VehicleAccidentRecoveryCoordinator.cs": "014115b664c1026b6c8f74a0890019bede41efff",
+      "VehicleAccidentRecoveryTests.cs": "cb4509ba81edb8b185ea86d66f1a76744bdc3833",
+      "BatchCustodyStore.cs": "e35517f7ecda0d793476a0232066428fc484a0e6",
+      "ContractStateMachine.cs": "8da36db87e72c4958d671fe5059f16308dfc9f3a",
+      "BicycleAndScooterMobility.cs": "d70c16bc9273791eb3f7ed9e5a92d5103a941711",
+      "LocomotionSimulator.cs": "8f5df83f6003d5558c80f63bf43391606761a2f4"
+    }
+  },
+  "active_states": ["Aceito","Coletando","ProntoProcessar","Processando","EmCQ","Retrabalho","ProntoEntregar"],
+  "default_reset": {
+    "summary_key": "mobility.recovery.safe_office_reposition",
+    "safe_position_enu_m": [500020.0,7400010.0,100.0],
+    "heading_rad": 0.0,
+    "forward_speed_mps": 0.0,
+    "velocity_enu_mps": [0.0,0.0,0.0],
+    "damage_points": 0.0,
+    "destroyed": false,
+    "locomotion_autonomy": "mounted_profile_physical_autonomy",
+    "used_virtual_storage": 0,
+    "gimbalina_fled": false
+  },
+  "custody_cases": [
+    {"id":"scooter_original","entries":[["batch_protected","Protected"],["batch_pending","Buffered"]],"manifest":["batch_protected"],"expected_lost":["batch_pending"],"expected_protected":["batch_protected"]},
+    {"id":"sorted_and_staged","entries":[["zeta","Protected"],["alpha","Protected"],["temp","Offloading"],["buffer","Buffered"]],"manifest":["zeta","alpha"],"expected_lost":["temp","buffer"],"expected_protected":["alpha","zeta"]},
+    {"id":"committed_offloading","entries":[["committed","Offloading"],["pending","Offloading"]],"manifest":["committed"],"expected_lost":["pending"],"expected_protected":["committed"]},
+    {"id":"already_lost","entries":[["lost","Lost"],["protected","Protected"]],"manifest":["protected"],"expected_lost":[],"expected_protected":["protected"]},
+    {"id":"empty","entries":[],"manifest":[],"expected_lost":[],"expected_protected":[]}
+  ],
+  "contract_inputs": [["protected","ProtectedOffloaded"],["pending_a","PendingField"],["prior","Discarded"],["pending_b","PendingField"]],
+  "contract_cases": [
+    {"id":"before_expiry","state":"Coletando","time":35,"expiry":50,"status":"Executed","after":"Coletando","discarded":["pending_a","pending_b"],"events":["PendingBatchDiscarded","PendingBatchDiscarded"]},
+    {"id":"exact_expiry","state":"Retrabalho","time":50,"expiry":50,"status":"Executed","after":"Retrabalho","discarded":["pending_a","pending_b"],"events":["PendingBatchDiscarded","PendingBatchDiscarded"]},
+    {"id":"after_expiry","state":"Processando","time":50.001,"expiry":50,"status":"Executed","after":"Expirado","discarded":["pending_a","pending_b"],"events":["ContractExpired"]},
+    {"id":"already_expired","state":"Expirado","time":55,"expiry":50,"status":"RejectedExpired","after":"Expirado","discarded":[],"events":[]},
+    {"id":"inactive","state":"Entregue","time":35,"expiry":50,"status":"RejectedInvalidState","after":"Entregue","discarded":[],"events":[]},
+    {"id":"no_contract","state":null,"time":35,"expiry":50,"status":null,"after":null,"discarded":[],"events":[]}
+  ],
+  "mode_cases": [
+    {"id":"original_scooter","mode":"Scooter","mounted":"Scooter","expected":"Scooter"},
+    {"id":"previous_mount","mode":"OnFoot","mounted":"Bicycle","expected":"Bicycle"},
+    {"id":"handcart","mode":"Handcart","mounted":"Handcart","expected":"Handcart"}
+  ]
+}

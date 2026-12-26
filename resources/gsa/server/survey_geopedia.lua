@@ -530,6 +530,22 @@ local text = {
             'Se o pessoal do Cimento fechar o pátio, acione a rota calma ou volte depois do alerta.',
             'Arquivo de leitura. Não inicia um encontro nem muda o modo.'},
     },
+    ['recovery'] = {
+        en = {'Original MMS | Safe vehicle recovery',
+            'Original vehicle loss: buffered or unfinished offload entries without a committed manifest are lost. Committed protected batches stay safe; an old loss is not counted again.',
+            'The contract incident checks expiry first. At exact expiry, an active contract discards pending field batches but retains its state. Strictly after expiry it becomes expired.',
+            'An inactive or already expired contract rejects the incident; no contract means no incident result. None prevents the original safe mobility recovery.',
+            'Original safe Office ENU position is supplied; previously mounted mode returns, heading and speed are zero, damage is cleared. This is not a new vehicle purchase.',
+            'The original locomotion counter refills to its mounted profile, virtual storage clears and GimbalinaFled resets. This does not decide the separate automotive counter.',
+            'Read-only reference. Native GTA player death is a different event; this page does not teleport, reset a live vehicle, change custody, approve a survey or pay Coords.'},
+        pt = {'MMS original | Recuperação segura do veículo',
+            'Perda do veículo: lotes em campo ou em transferência sem manifesto confirmado são perdidos. Lotes protegidos permanecem; perdas antigas não contam novamente.',
+            'O contrato avalia a expiração primeiro. No instante exato, um contrato ativo descarta lotes de campo e mantém o estado. Após esse instante, expira.',
+            'Contrato inativo ou já expirado rejeita o incidente; sem contrato, não há resultado. Nada disso impede a recuperação original da mobilidade.',
+            'Posição ENU segura da Oficina é fornecida; retorna o modo montado anterior, rumo e velocidade zerados, dano removido. Não é compra de outro veículo.',
+            'A autonomia original de locomoção volta ao perfil montado, armazenamento zera e GimbalinaFled reinicia. Não decide o contador automotivo separado.',
+            'Arquivo de leitura. Morte nativa no GTA é outro evento; não teleporta, restaura veículo, altera custódia, aprova levantamento ou paga Coords.'},
+    },
     ['impact'] = {
         en = {'Original MMS | Automotive rack impact',
             'Closing speed is not the player vehicle change in speed. A fresh automotive contact at 0.75 m/s or more uses delta-v = 0.65 x closing speed.',
@@ -849,7 +865,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     if extra or not text[key] or (locale and not selected) then
         tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note|coverage-note|checks-note|territory-meter')
         tell(player, 'Original references: traffic|timing-note|mentors|radio-original|dmi-zupt|drift|navigation-map|dispatch-phone|lidar-occlusion|lidar-returns|lidar-preview|gnss-base|dgnss-sky [en|pt]')
-        tell(player, 'Mount and navigation references: impact|rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note|navigation-start [en|pt]')
+        tell(player, 'Mount and navigation references: recovery|impact|rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note|navigation-start [en|pt]')
         tell(player, 'Original localized station subtitles: radio-geodesy-short|radio-multipath|radio-carrier [en|pt]; park photo survey: parkphoto [en|pt]; display: sepia [en|pt]')
         tell(player, 'Original dialogue: field-dispatch|workshop-voices|test-track|port-foreman [en|pt]')
         tell(player, 'Original faction palettes: /gsafactionidentity [id] [en|pt]')
@@ -875,7 +891,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_parallax(player, lines)
     elseif key == 'relative' then
         show_relative(player, lines, selected == 'pt')
-    elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'traffic' or key == 'impact' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'parkphoto' or key == 'sepia' or key == 'marks' or key == 'waterfront'
+    elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'traffic' or key == 'impact' or key == 'recovery' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'parkphoto' or key == 'sepia' or key == 'marks' or key == 'waterfront'
             or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'navigation-map' or key == 'navigation-start' or key == 'dispatch-phone'
             or key == 'lidar-occlusion' or key == 'lidar-preview' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' or key == 'exposure' or key == 'frame-height-note' or key == 'overlap-note' or key == 'coverage-note' or key == 'checks-note' or key == 'territory-meter' or key == 'dgnss-sky'
             or key == 'radio-geodesy-short' or key == 'radio-multipath' or key == 'radio-carrier' or key == 'workshop-voices' or key == 'field-dispatch' then

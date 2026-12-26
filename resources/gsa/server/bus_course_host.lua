@@ -99,6 +99,16 @@ function M.open(player,handle,store,done)
             if not current then return nil,why end
             current.mount_requested=true
             return current
+        end,modeled_course_sweep=function(tick,environment)
+            if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
+            -- The server owns the modeled static geometry. A clear result
+            -- does not verify native streaming, traffic or actual imagery.
+            local current,why=lease.modeled_reference_sweep(tick,GSA.bus_course_occlusion.adapter(),environment)
+            if not current or p.session~=s or players[player]~=s or s.cancelled then
+                return nil,why or 'field_host_changed'
+            end
+            current.source='committed_static_course_geometry_not_native_visibility_or_receipt'
+            return current
         end,modeled_reference_sweep=function(tick,occluded,environment)
             if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
             return lease.modeled_reference_sweep(tick,occluded,environment)

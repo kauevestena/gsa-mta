@@ -28,7 +28,7 @@ end
 -- The course may have unmounted on native exit. A nonempty private
 -- field lease persists independently of that caller; never require the
 -- destroyed car to be occupied merely to inspect its pending custody.
-local function confirmed_loss(player,done,apply)
+local function confirmed_loss(player,done,apply,expected_vehicle,expected_serial)
     if type(done)~='function' then return false end
     local owner=account(player)
     local career=owner and getAccountName(owner)
@@ -36,10 +36,27 @@ local function confirmed_loss(player,done,apply)
     if not record or type(record.inspect_loss)~='function' then
         done(nil,'no_field_session');return false
     end
-    return record.inspect_loss(player,done,apply)
+    if expected_vehicle and vehicles[expected_vehicle]~=record then
+        done(nil,'field_host_changed');return false
+    end
+    return record.inspect_loss(player,done,apply,expected_serial)
 end
 function M.inspect_confirmed_loss(player,done) return confirmed_loss(player,done,false) end
 function M.apply_confirmed_loss(player,done) return confirmed_loss(player,done,true) end
+
+-- Trusted server-side notification from the deferred native watcher.
+-- No remote event or command, and no retry for an unresolved transaction.
+-- The private host independently verifies the exact car and ordinal.
+function M.on_confirmed_vehicle_loss(player,vehicle,serial)
+    if not vehicle or type(serial)~='number' or serial~=serial
+        or serial<1 or serial>=math.huge or serial%1~=0 then return false end
+    return confirmed_loss(player,function(result,reason)
+        if not result and reason~='no_field_session' and type(outputDebugString)=='function' then
+            -- The pending inventory remains intact on uncertain custody.
+            outputDebugString('[GSA] HIST-05 confirmed loss not committed: '..tostring(reason),2)
+        end
+    end,true,vehicle,serial)
+end
 
 function M.open(player,assignment,store,done,route)
     if type(done)~='function' then return false end
@@ -121,14 +138,14 @@ function M.open(player,assignment,store,done,route)
             if not good or still~=true or latest~=serial or not bound() then return nil end
             return current,serial
         end
-        record.inspect_loss=function(requester,complete,apply)
+        record.inspect_loss=function(requester,complete,apply,expected_serial)
             local replied=false
             local function reply(value,why)
                 if replied then return end
                 replied=true;complete(value,why)
             end
             if requester~=player then reply(nil,'field_host_changed');return false end
-            local current,serial=loss_state()
+            local current,serial=loss_state(expected_serial)
             if not current then reply(nil,'confirmed_loss_required');return false end
             if apply and record.applied_loss_serial==serial then reply(nil,'loss_already_applied');return false end
             local pending,why=field.buffer.inspect_pending_loss()

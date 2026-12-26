@@ -3941,6 +3941,68 @@ do
         p.seat=0;car.driver=p;p.vehicle=car
         GSA.story_vehicles.isConfirmedVehicleLoss=native_confirm
         print('GSA_MTA_BUS_FIELD_CONFIRMED_LOSS_PREFLIGHT_PASS 10')
+        -- Exercise the genuine registered native event and deferred timer
+        -- through the real vehicle watcher, host, and protected readback.
+        local saved_timer, saved_blown, saved_istimer, saved_kill = setTimer,isVehicleBlown,isTimer,killTimer
+        local loss_timers={}
+        setTimer=function(fn,ms,count)
+            assert(ms==50 and count==1)
+            local t={fn=fn,active=true};loss_timers[#loss_timers+1]=t;return t
+        end
+        isVehicleBlown=function(v)return v.blown==true end
+        isTimer=function(t)return t.active end
+        killTimer=function(t)t.active=false;return true end
+        local function native_event(name)
+            source=car;handlers[car][name](p);source=nil
+        end
+        local function fire()
+            local t=loss_timers[#loss_timers];assert(t.active);t.active=false;t.fn()
+        end
+        GSA.bus_field_admission.from_protected_seed=function(...)
+            seeded=seed_constructor(...);return seeded
+        end
+        calls=0
+        assert(Field.open(p,assignment,store,done));flush()
+        GSA.bus_field_admission.from_protected_seed=seed_constructor
+        assert(calls==1 and lease and seeded)
+        buffer=seeded.buffer
+        assert(add(a_id)==1)
+        p.seat=1;car.driver=nil;p.vehicle=nil;p.dead=true
+        native_event('onVehicleExplode');fire()
+        assert(buffer.count()==1 and #queued==0 and not GSA.story_vehicles.isConfirmedVehicleLoss(p,'car',car))
+        native_event('onVehicleExplode');native_event('onVehicleExplode')
+        assert(#loss_timers==2 and buffer.count()==1)
+        car.blown=true;fire()
+        assert(buffer.count()==1 and #queued>0)
+        native_event('onVehicleExplode');assert(#loss_timers==2)
+        assert(not Field.on_confirmed_vehicle_loss(p,{},1))
+        assert(not Field.on_confirmed_vehicle_loss(p,car,2))
+        flush()
+        assert(buffer.count()==0 and select(2,add(a_id))=='duplicate_photo')
+        assert(select(2,apply_loss())=='loss_already_applied')
+        assert(lease.close() and a['gsa.story.hist05.assignment.v1']==loss_clock and writes==loss_writes)
+        car.blown=false;native_event('onVehicleRespawn');p.dead=false;p.seat=0;car.driver=p;p.vehicle=car
+        -- A confirmed loss whose custody read is still outstanding must
+        -- not erase the field after a native respawn invalidates its ordinal.
+        GSA.bus_field_admission.from_protected_seed=function(...)
+            seeded=seed_constructor(...);return seeded
+        end
+        calls=0;assert(Field.open(p,assignment,store,done));flush()
+        GSA.bus_field_admission.from_protected_seed=seed_constructor
+        assert(calls==1 and lease and seeded);buffer=seeded.buffer;assert(add(a_id)==1)
+        native_event('onVehicleExplode');car.blown=true;fire()
+        assert(#queued>0 and buffer.count()==1)
+        car.blown=false;native_event('onVehicleRespawn');flush()
+        assert(buffer.count()==1 and not lease.close() and #queued==0)
+        assert(not Field.on_confirmed_vehicle_loss(p,car,2) and buffer.count()==1)
+        local cleanup=assert(buffer:lease_pending('native-loss-fixture'))
+        assert(cleanup.release_verified({id='native-loss-fixture',contract='HIST-05',sha256=string.rep('a',64),
+            protected_at_s=36061,transition={pending_transfer_completed=true,
+                pending_sample_ids={},storage_units_used=0,protected_sample_ids={a_id}}},
+            function()return true end)==1)
+        assert(lease.close() and a['gsa.story.hist05.assignment.v1']==loss_clock and writes==loss_writes)
+        setTimer,isVehicleBlown,isTimer,killTimer=saved_timer,saved_blown,saved_istimer,saved_kill
+        print('GSA_MTA_BUS_NATIVE_CONFIRMED_LOSS_DISPATCH_PASS 12')
     end
     -- The independent calendar keeps connected time across a closed
     -- field session. A new field lease must not reanchor it.

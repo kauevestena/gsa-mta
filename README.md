@@ -783,6 +783,8 @@ Use `/gsageopedia coverage-note en` or `pt` for the [original field-coverage and
 
 Use `/gsageopedia checks-note en` or `pt` for the [original control and checks article](https://github.com/kauevestena/gsa-spec/blob/1cf0f3b75ef1f95f98286aed526d93a46ef224ed/fixtures/geopedia-control-check/0.1.0/catalog.json). The existing checks command and mission gates remain unchanged.
 
+The detached [original territory survey-context reference](https://github.com/kauevestena/gsa-spec/blob/c6360775db49e81038dd83a814f2f2fe457f5853/fixtures/original-territory-survey-context/0.1.0/catalog.json) preserves 13 zone IDs, 14 benchmark references and three nonzero fictional coordinate-offset vectors. It provides a read-only server lookup, not a live survey disturbance, permission, or quality decision.
+
 Use `/gsageopedia territory-meter en` or `pt` for the [original territory meter article](https://github.com/kauevestena/gsa-spec/blob/f249be07f967e7cbe658d96ce0b163fd88c2bf1f/fixtures/geopedia-territory-meter/0.1.0/catalog.json). It explains the display and Calm City without starting an encounter or changing survey permission.
 
 Use `/gsacountermeasure en` or `pt` for the [original F16 nonviolent attention and community authorization examples](https://github.com/kauevestena/gsa-spec/blob/40c8d2063dc4848cd1fa9a4d6464c88f21529e9f/specs/original-f16-countermeasures.md). The command privately illustrates multipliers and the legitimate neighborhood association. It does not purchase a service, grant authorization, change territory or affect mission state.

@@ -1,0 +1,311 @@
+{
+  "schema_version": "0.1.0",
+  "scope": "original_city_traffic_prepared_reference_not_mission_gate",
+  "source": {
+    "revision": "1f7aa32c804eb4b7e59c6071059f27b480e4560a",
+    "blobs": {
+      "CityTrafficSimulation.cs": "c9695d7db3bebf6f17b88a6e8a8f75901feeb796",
+      "OldCenterTrafficNetwork.cs": "bb6266f8c3d266392c864b111a18a81666a221a2",
+      "TrafficBenchSimulator.cs": "e8b4508b85f94424b0999ba92e442b74b94bd6dc",
+      "UrbanHazardsAndCalmPolicy.cs": "e55ddfcbe53d9904d7682576ea668ace3aeacf0a",
+      "en_US.po": "6deab2d5adcb29b705f8577b883ada557a2c8568",
+      "pt_BR.po": "880ea2e4a113b84f2bb01117d4c9babfad519948"
+    }
+  },
+  "rules": {
+    "day": 0.02,
+    "night": 0.08,
+    "weekend_bar": 0.12,
+    "bar_radius_m": 85,
+    "warning_physical_s": 2.5,
+    "infraction_probability": 0.2,
+    "blitz_radius_m": 10.5,
+    "respawn_min_player_distance_m": 80,
+    "respawn_min_segment_m": 12,
+    "respawn_min_vehicle_spacing_m": 8
+  },
+  "cues": {
+    "warning": {
+      "en": "Unsteady driver nearby. Slow down and give them room.",
+      "pt": "Motorista dirigindo de forma errática. Reduza a velocidade e mantenha distância."
+    },
+    "checkpoint": {
+      "en": "The checkpoint stopped an erratic driver.",
+      "pt": "A blitz retirou um motorista errático de circulação."
+    }
+  },
+  "spawn_cases": [
+    {
+      "id": "day_below",
+      "night": false,
+      "weekend": false,
+      "bar_distance_m": 0,
+      "protected": false,
+      "roll": 0.019,
+      "expected_probability": 0.02,
+      "expected_erratic": true
+    },
+    {
+      "id": "day_equal",
+      "night": false,
+      "weekend": false,
+      "bar_distance_m": 0,
+      "protected": false,
+      "roll": 0.02,
+      "expected_probability": 0.02,
+      "expected_erratic": false
+    },
+    {
+      "id": "night",
+      "night": true,
+      "weekend": false,
+      "bar_distance_m": 0,
+      "protected": false,
+      "roll": 0.079,
+      "expected_probability": 0.08,
+      "expected_erratic": true
+    },
+    {
+      "id": "night_equal",
+      "night": true,
+      "weekend": false,
+      "bar_distance_m": 0,
+      "protected": false,
+      "roll": 0.08,
+      "expected_probability": 0.08,
+      "expected_erratic": false
+    },
+    {
+      "id": "weekend_boundary",
+      "night": true,
+      "weekend": true,
+      "bar_distance_m": 85,
+      "protected": false,
+      "roll": 0.119,
+      "expected_probability": 0.12,
+      "expected_erratic": true
+    },
+    {
+      "id": "weekend_beyond",
+      "night": true,
+      "weekend": true,
+      "bar_distance_m": 85.01,
+      "protected": false,
+      "roll": 0.119,
+      "expected_probability": 0.08,
+      "expected_erratic": false
+    },
+    {
+      "id": "weekend_day",
+      "night": false,
+      "weekend": true,
+      "bar_distance_m": 50,
+      "protected": false,
+      "roll": 0.1,
+      "expected_probability": 0.12,
+      "expected_erratic": true
+    },
+    {
+      "id": "calm",
+      "night": true,
+      "weekend": true,
+      "bar_distance_m": 0,
+      "protected": true,
+      "roll": 0.001,
+      "expected_probability": 0,
+      "expected_erratic": false
+    }
+  ],
+  "classifier_trace": [
+    {
+      "protected": false,
+      "roll": 0.01,
+      "dt_s": 1,
+      "expected": [
+        true,
+        1.0,
+        false
+      ]
+    },
+    {
+      "protected": false,
+      "roll": 0.99,
+      "dt_s": 1.49,
+      "expected": [
+        true,
+        2.49,
+        false
+      ]
+    },
+    {
+      "protected": false,
+      "roll": 0.99,
+      "dt_s": 0.02,
+      "expected": [
+        true,
+        2.51,
+        true
+      ]
+    },
+    {
+      "protected": true,
+      "roll": 0.01,
+      "dt_s": 0.5,
+      "expected": [
+        true,
+        null,
+        false
+      ]
+    },
+    {
+      "protected": false,
+      "roll": 0.01,
+      "dt_s": 1,
+      "expected": [
+        true,
+        null,
+        false
+      ]
+    }
+  ],
+  "infraction_cases": [
+    {
+      "at_intersection": true,
+      "roll": 0.199,
+      "expected": true
+    },
+    {
+      "at_intersection": true,
+      "roll": 0.2,
+      "expected": false
+    },
+    {
+      "at_intersection": false,
+      "roll": 0,
+      "expected": false
+    }
+  ],
+  "sweep_cases": [
+    {
+      "id": "crossing_both_ends_outside",
+      "from": [
+        -20,
+        0
+      ],
+      "to": [
+        20,
+        0
+      ],
+      "erratic": true,
+      "expected": true
+    },
+    {
+      "id": "inclusive_tangent",
+      "from": [
+        -20,
+        10.5
+      ],
+      "to": [
+        20,
+        10.5
+      ],
+      "erratic": true,
+      "expected": true
+    },
+    {
+      "id": "outside",
+      "from": [
+        -20,
+        10.51
+      ],
+      "to": [
+        20,
+        10.51
+      ],
+      "erratic": true,
+      "expected": false
+    },
+    {
+      "id": "normal_driver",
+      "from": [
+        -20,
+        0
+      ],
+      "to": [
+        20,
+        0
+      ],
+      "erratic": false,
+      "expected": false
+    },
+    {
+      "id": "stationary_inside",
+      "from": [
+        10,
+        0
+      ],
+      "to": [
+        10,
+        0
+      ],
+      "erratic": true,
+      "expected": true
+    }
+  ],
+  "respawn_cases": [
+    {
+      "id": "inclusive_boundaries",
+      "western": false,
+      "segment_m": 12,
+      "player_distance_m": 80,
+      "camera_dot": -0.01,
+      "spacing_m": 8,
+      "expected": true
+    },
+    {
+      "id": "too_close",
+      "western": false,
+      "segment_m": 12,
+      "player_distance_m": 79.99,
+      "camera_dot": -1,
+      "spacing_m": 8,
+      "expected": false
+    },
+    {
+      "id": "camera_half_plane",
+      "western": false,
+      "segment_m": 12,
+      "player_distance_m": 80,
+      "camera_dot": 0,
+      "spacing_m": 8,
+      "expected": false
+    },
+    {
+      "id": "occupied",
+      "western": false,
+      "segment_m": 12,
+      "player_distance_m": 80,
+      "camera_dot": -1,
+      "spacing_m": 7.99,
+      "expected": false
+    },
+    {
+      "id": "too_short",
+      "western": false,
+      "segment_m": 11.99,
+      "player_distance_m": 80,
+      "camera_dot": -1,
+      "spacing_m": 8,
+      "expected": false
+    },
+    {
+      "id": "western_pool_excluded",
+      "western": true,
+      "segment_m": 12,
+      "player_distance_m": 80,
+      "camera_dot": -1,
+      "spacing_m": 8,
+      "expected": false
+    }
+  ]
+}

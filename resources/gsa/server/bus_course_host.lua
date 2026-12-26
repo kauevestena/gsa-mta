@@ -105,6 +105,9 @@ function M.open(player,handle,store,done)
         end,modeled_reference_attempt=function(tick,resources,states,occluded,environment)
             if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
             return lease.modeled_reference_attempt(tick,resources,states,occluded,environment)
+        end,modeled_owned_attempt=function(tick,resources,queues,occluded,environment)
+            if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
+            return lease.modeled_owned_attempt(tick,resources,queues,occluded,environment)
         end,modeled_packet_preview=function(tick,resources,states,occluded,environment)
             if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
             return lease.modeled_packet_preview(tick,resources,states,occluded,environment)

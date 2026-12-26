@@ -4275,6 +4275,23 @@ do
         and outcome.reject_reasons.right=='sensor_sequence_exhausted'
         and GSA.codec.encode(prepared.reference.estimated_body_pose.position_enu_m)==exact
         and prepared.reference.payout==nil and lease.sample().pending_count==0)
+    local own_queues={}
+    for face,state in pairs(states) do own_queues[face]=state.pending_queue_count end
+    local own_before=assert(lease.admission_watermarks())
+    local owned_attempt=assert(lease.modeled_owned_attempt(50,budget,own_queues,clear,env))
+    assert(owned_attempt.source=='committed_owned_sequence_prepared_resources_not_shutter_or_receipt'
+        and owned_attempt.scheduler_tick==30 and #owned_attempt.reference.faces==5
+        and owned_attempt.reference.outcomes.reject_reasons.front=='sensor_queue_saturated'
+        and owned_attempt.reference.outcomes.reject_reasons.right==nil
+        and owned_attempt.reference.outcomes.storage_units_used==5
+        and owned_attempt.reference.sample_ids==nil and owned_attempt.reference.payout==nil)
+    assert(GSA.codec.encode(assert(lease.admission_watermarks()))==GSA.codec.encode(own_before))
+    own_queues.front=nil
+    assert(select(2,lease.modeled_owned_attempt(50,budget,own_queues,clear,env))=='invalid_sensor_queue')
+    own_queues.front=1
+    assert(GSA.codec.encode(assert(lease.modeled_owned_attempt(50,budget,own_queues,clear,env)))==GSA.codec.encode(owned_attempt))
+    assert(not lease.modeled_owned_attempt(49,budget,own_queues,clear,env))
+    print('GSA_MTA_BUS_COURSE_OWNED_REFERENCE_ATTEMPT_PASS 5')
     local packet_preview=assert(lease.modeled_packet_preview(50,budget,states,clear,env))
     assert(packet_preview.source=='committed_modeled_packet_preview_not_photo_or_receipt'
         and packet_preview.virtual_tick==50 and packet_preview.scheduler_tick==30)

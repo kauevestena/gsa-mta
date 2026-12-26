@@ -289,7 +289,7 @@ function M.open(player,assignment,store,done,route)
         -- Read-only original-map preview, never a shutter admission.
         -- A batch spanning calendar closure/opening is ambiguous: do not
         -- interpolate a historical calendar stamp or borrow the live clock.
-        local function project_modeled_reference(tick,occluded,environment,attempt,resources,states)
+        local function project_modeled_reference(tick,occluded,environment,attempt,resources,states,owned_preview)
             if modeled_busy then return nil,'modeled_provider_busy' end
             if not same() then return nil,'field_host_changed' end
             if timed_mode~='modeled' then return nil,'modeled_clock_mode_required' end
@@ -318,8 +318,18 @@ function M.open(player,assignment,store,done,route)
                 -- Original camera scheduler is 60 Hz, with panoramas
                 -- every 30 ticks; this pose is the exact 100 Hz tick 50n.
                 scheduler_tick=(ref.tick/50)*30
-                ok,projection,error=pcall(GSA.bus_observation_clock._reference_attempt_from_estimate,'car',
-                    ref.physical,ref.estimate,finish%86400,scheduler_tick,resources,states,occluded,environment)
+                if owned_preview then
+                    local function guard()
+                        if not same() then return false end
+                        local state=assignment.current_assignment(player,owner)
+                        return state and not state.expired and state.id==id and same() and current_window(state)
+                    end
+                    ok,projection,error=pcall(field.preview_committed,field,ref.estimate,'car',ref.physical,
+                        finish,scheduler_tick,resources,states,occluded,environment,guard)
+                else
+                    ok,projection,error=pcall(GSA.bus_observation_clock._reference_attempt_from_estimate,'car',
+                        ref.physical,ref.estimate,finish%86400,scheduler_tick,resources,states,occluded,environment)
+                end
             else
                 ok,projection,error=pcall(GSA.bus_reference_sweep.observe_at_calendar,'car',
                     ref.physical,ref.estimate,finish%86400,occluded,environment)
@@ -330,8 +340,9 @@ function M.open(player,assignment,store,done,route)
             if not current_window(live) then return nil,'reference_calendar_not_open' end
             if not ok then return nil,'prepared_visibility_adapter_failed' end
             if not projection then return nil,error end
-            local result={source=attempt and 'committed_prepared_reference_attempt_not_shutter_or_receipt'
-                    or 'committed_modeled_reference_not_shutter_or_receipt',virtual_tick=tick,
+            local result={source=owned_preview and 'committed_owned_sequence_prepared_resources_not_shutter_or_receipt'
+                    or (attempt and 'committed_prepared_reference_attempt_not_shutter_or_receipt'
+                    or 'committed_modeled_reference_not_shutter_or_receipt'),virtual_tick=tick,
                 calendar_bracket_s={start,finish},reference=projection,
                 navigation_quality={position_sigma_m=ref.estimate.position_sigma_m,last_gnss_age_s=ref.estimate.last_gnss_age_s}}
             if attempt then result.scheduler_tick=scheduler_tick end
@@ -342,6 +353,12 @@ function M.open(player,assignment,store,done,route)
         end
         local function modeled_reference_attempt(tick,resources,states,occluded,environment)
             return project_modeled_reference(tick,occluded,environment,true,resources,states)
+        end
+        -- The same private admission gate uses its own per-face sequence
+        -- watermarks and actual pending-count floor. Supplied resource and
+        -- queue values remain explicitly prepared, not native observations.
+        local function modeled_owned_attempt(tick,resources,queues,occluded,environment)
+            return project_modeled_reference(tick,occluded,environment,true,resources,queues,true)
         end
         local function modeled_packet_preview(tick,resources,states,occluded,environment)
             local committed,why=modeled_reference_attempt(tick,resources,states,occluded,environment)
@@ -374,7 +391,7 @@ function M.open(player,assignment,store,done,route)
         end
         finish({sample=sample,peek=peek,admission_watermarks=admission_watermarks,upload_location=upload_location,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,
             virtual_truth_sample=virtual_truth_sample,modeled_navigation_sample=modeled_navigation_sample,
-            modeled_reference_sweep=modeled_reference_sweep,modeled_reference_attempt=modeled_reference_attempt,modeled_packet_preview=modeled_packet_preview,close=close})
+            modeled_reference_sweep=modeled_reference_sweep,modeled_reference_attempt=modeled_reference_attempt,modeled_owned_attempt=modeled_owned_attempt,modeled_packet_preview=modeled_packet_preview,close=close})
     end)
     if not started and not finished then finish(nil,'invalid_recovery_scope') end
     return started==true

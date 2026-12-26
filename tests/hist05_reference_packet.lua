@@ -309,6 +309,15 @@ do
     assert(count==1 and err=='upload_location' and next.buffer.count()==16)
     field_state.position_enu={10,0,0}
     count=0
+    next:offload('backdated',122403.9,host,done)
+    harness.flush()
+    assert(count==1 and err=='field_transfer_precedes_capture' and registrations==0 and next.buffer.count()==16
+        and not harness.payloads['qa_field_offload/13-field-session-backdated'])
+    count=0
+    next:offload('invalid-calendar',math.huge,host,done)
+    harness.flush()
+    assert(count==1 and err=='invalid_field_transfer_calendar' and registrations==0 and next.buffer.count()==16)
+    count=0
     assert(next:offload('field-1',122405,host,done))
     authorized=false
     harness.flush()
@@ -324,6 +333,17 @@ do
     assert(count==1 and err=='campaign_unverified' and registrations==1 and next.buffer.count()==16)
     local retained=assert(harness.payloads['qa_field_offload/13-field-session-field-1'])
     local payload_before=retained.payload
+    -- A stored receipt that predates its own exact protected acquisition
+    -- cannot authorize campaign registration, even on an idempotent retry.
+    local early_manifest=assert(harness.manifests['qa_field_offload/13-field-session-field-1'])
+    local saved_at=early_manifest.saved_at
+    early_manifest.saved_at=122403.9
+    count=0
+    assert(next:offload('field-1',122407,host,done));harness.flush()
+    assert(count==1 and err=='field_receipt_precedes_capture' and registrations==1
+        and next.buffer.count()==16 and retained.payload==payload_before)
+    early_manifest.saved_at=saved_at
+    print('GSA_MTA_BUS_FIELD_CUSTODY_CALENDAR_PASS 3')
     count=0
     next:offload('other',122407,host,done)
     assert(count==1 and err=='resolve_prior_offload' and next.buffer.count()==16)

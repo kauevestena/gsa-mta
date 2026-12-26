@@ -102,6 +102,14 @@ local function transfer(buffer,owner,batch_id,calendar_s,host,done)
     local ready,why=GSA.bus_photo_offload.preflight(state)
     if not ready then return finish(nil,why) end
     if not GSA.bus_photo_offload.transition(state,'NotFound') then return finish(nil,'invalid_offload_resources') end
+    -- Here reference packets use absolute calendar seconds for their
+    -- timestamps. Check the lease's latest actual pending acquisition,
+    -- not the independent physical sensor clock or a generic batch rule.
+    if type(calendar_s)~='number' or calendar_s~=calendar_s or calendar_s<0 or calendar_s==math.huge then
+        return finish(nil,'invalid_field_transfer_calendar')
+    end
+    local capture_floor=buffer.latest_timestamp()
+    if capture_floor and calendar_s<capture_floor then return finish(nil,'field_transfer_precedes_capture') end
     lease,why=buffer:lease_pending(batch_id)
     if not lease then return finish(nil,why) end
     local leased,source=lease.inputs(state,calendar_s)
@@ -115,6 +123,11 @@ local function transfer(buffer,owner,batch_id,calendar_s,host,done)
         if finished then return end
         if not receipt then return finish(nil,err) end
         if not valid() then return finish(nil,'field_host_changed') end
+        -- A matching old receipt can still contain an impossible calendar.
+        -- Hold its lease for reconciliation; do not rewrite or register it.
+        if capture_floor and receipt.protected_at_s<capture_floor then
+            return finish(nil,'field_receipt_precedes_capture')
+        end
         local count,reason=lease.release_verified(receipt,function(exact)
             -- The host must actually register the exact verified receipt
             -- and return the exact identity from authoritative readback. Never infer it

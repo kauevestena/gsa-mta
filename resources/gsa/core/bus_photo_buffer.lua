@@ -70,6 +70,13 @@ function B.new()
         count=function() return #pending end,
         pending_snapshot=snapshot,
         pending_ids=ids,
+        latest_timestamp=function()
+            local latest
+            for _,record in ipairs(pending) do
+                latest=latest and math.max(latest,record.timestamp_s) or record.timestamp_s
+            end
+            return latest
+        end,
         append=function(_,record,free_vehicle_units)
             if record==nil then record=false end
             return append_group({record},free_vehicle_units)

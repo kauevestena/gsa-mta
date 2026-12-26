@@ -530,6 +530,22 @@ local text = {
             'Se o pessoal do Cimento fechar o pátio, acione a rota calma ou volte depois do alerta.',
             'Arquivo de leitura. Não inicia um encontro nem muda o modo.'},
     },
+    ['traffic'] = {
+        en = {'Original São Datum | Erratic traffic',
+            'Unsteady driver nearby. Slow down and give them room.',
+            'The checkpoint stopped an erratic driver.',
+            'Original spawn rolls: 2% by day, 8% at night, 12% on weekends within 85 m of the Music Bar. Calm protection suppresses them.',
+            'A new agent is classified once; motion follows the 2.5 physical-second warning. Calm cancels the state and does not reactivate that same driver.',
+            'Checkpoint: an erratic agent crossing the 10.5 m radius is removed. No new car appears within 80 m of the player.',
+            'Read-only original story reference; no native traffic, survey data, reward or progress change.'},
+        pt = {'São Datum original | Trânsito errático',
+            'Motorista dirigindo de forma errática. Reduza a velocidade e mantenha distância.',
+            'A blitz retirou um motorista errático de circulação.',
+            'Chance original: 2% de dia, 8% à noite, 12% nos fins de semana até 85 m do Bar Musical. A proteção tranquila suprime a ocorrência.',
+            'O agente é classificado uma vez; a oscilação começa após aviso de 2,5 segundos físicos. A proteção cancela o estado sem reativá-lo.',
+            'Blitz: o agente errático que cruza o raio de 10,5 m é retirado. Um novo carro não aparece a menos de 80 m do jogador.',
+            'Arquivo narrativo de leitura; não muda trânsito nativo, dados, recompensa ou progresso.'},
+    },
     factions = {
         en = {'Fictional factions of São Datum',
             'Crooked Benchmark Syndicate: moves survey marks to dispute parcel boundaries.',
@@ -816,7 +832,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
     local selected = locale and language[locale:lower()] or nil
     if extra or not text[key] or (locale and not selected) then
         tell(player, 'Topics: frame|heights|checks|coverage|overlap|relative|parallax|timing|factions|radio|news|parksprint|marks|waterfront|rmse|frame-height-note|coverage-note|checks-note|territory-meter')
-        tell(player, 'Original references: timing-note|mentors|radio-original|dmi-zupt|drift|navigation-map|dispatch-phone|lidar-occlusion|lidar-returns|lidar-preview|gnss-base|dgnss-sky [en|pt]')
+        tell(player, 'Original references: traffic|timing-note|mentors|radio-original|dmi-zupt|drift|navigation-map|dispatch-phone|lidar-occlusion|lidar-returns|lidar-preview|gnss-base|dgnss-sky [en|pt]')
         tell(player, 'Mount and navigation references: rack-history|camera-bench|lever-arm|imu-ins|boresight|privacy|exposure|overlap-note|navigation-start [en|pt]')
         tell(player, 'Original localized station subtitles: radio-geodesy-short|radio-multipath|radio-carrier [en|pt]; park photo survey: parkphoto [en|pt]; display: sepia [en|pt]')
         tell(player, 'Original dialogue: field-dispatch|workshop-voices|test-track|port-foreman [en|pt]')
@@ -843,7 +859,7 @@ addCommandHandler('gsageopedia', function(player, _, topic, locale, extra)
         show_parallax(player, lines)
     elseif key == 'relative' then
         show_relative(player, lines, selected == 'pt')
-    elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'parkphoto' or key == 'sepia' or key == 'marks' or key == 'waterfront'
+    elseif key == 'coverage' or key == 'timing' or key == 'factions' or key == 'traffic' or key == 'radio' or key == 'news' or key == 'parksprint' or key == 'parkphoto' or key == 'sepia' or key == 'marks' or key == 'waterfront'
             or key == 'timing-note' or key == 'mentors' or key == 'radio-original' or key == 'rack-history' or key == 'dmi-zupt' or key == 'drift' or key == 'navigation-map' or key == 'navigation-start' or key == 'dispatch-phone'
             or key == 'lidar-occlusion' or key == 'lidar-preview' or key == 'camera-bench' or key == 'lidar-returns' or key == 'gnss-base' or key == 'lever-arm' or key == 'imu-ins' or key == 'boresight' or key == 'rmse' or key == 'privacy' or key == 'exposure' or key == 'frame-height-note' or key == 'overlap-note' or key == 'coverage-note' or key == 'checks-note' or key == 'territory-meter' or key == 'dgnss-sky'
             or key == 'radio-geodesy-short' or key == 'radio-multipath' or key == 'radio-carrier' or key == 'workshop-voices' or key == 'field-dispatch' then

@@ -108,6 +108,13 @@ function M.open(player,handle,store,done)
         end,modeled_packet_preview=function(tick,resources,states,occluded,environment)
             if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
             return lease.modeled_packet_preview(tick,resources,states,occluded,environment)
+        end,admission_watermarks=function()
+            if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
+            local marks,why=lease.admission_watermarks()
+            if not marks or p.session~=s or players[player]~=s or s.cancelled then
+                return nil,why or 'field_host_changed'
+            end
+            return marks
         end,upload_location=function()
             if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
             local witness,why=lease.upload_location()

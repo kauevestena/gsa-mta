@@ -234,8 +234,21 @@ local function new_session(owner,next_sequence,calendar_floor)
         if not ok then return nil,'field_admission_failed' end
         return result,reason
     end
+    -- Detached private status only. A future trusted host may derive its
+    -- actual capture sequence gates from this coordinator, never from
+    -- arbitrary prepared preview states. Native camera queues/autonomy
+    -- are independent and are intentionally absent.
+    local function watermarks()
+        if admitting then return nil,'field_admission_busy' end
+        local sensors={}
+        for _,face in ipairs(faces) do
+            sensors[face]={next_sequence=next_sequence[face],sequence_exhausted=next_sequence[face]>max_sequence}
+        end
+        return {source='owned_field_admission_watermarks',pending_count=buffer.count(),
+            last_scheduler_tick=last_tick,last_physical_time_s=last_time,last_calendar_s=last_calendar,sensors=sensors}
+    end
     return {
-        buffer=buffer,
+        buffer=buffer,watermarks=watermarks,
         offload=function(_,batch_id,calendar_s,host,done)
             if admitting then
                 if type(done)=='function' then done(nil,'field_admission_busy') end

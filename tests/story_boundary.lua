@@ -4751,6 +4751,23 @@ do
         a['gsa.story.hist05.assignment.v1']=loss_clock..' '
         flush();assert(count==1 and not view and err=='loss_scope_changed' and expired_buffer.count()==1)
         a['gsa.story.hist05.assignment.v1']=loss_clock
+        -- A valid canonical record with the same assignment ID but a
+        -- different expired clock is not the exact registry-bound anchor.
+        local replaced=GSA.codec.decode(loss_clock)
+        replaced.clock=assert(GSA.bus_assignment_clock.sample(replaced.clock,0,60))
+        local replacement=GSA.codec.encode(replaced)
+        assert(replacement~=loss_clock and GSA.bus_assignment_clock.view(replaced.clock).expired)
+        a['gsa.story.hist05.assignment.v1']=replacement
+        assert(not Host.expired_loss_snapshot(p,a,assignment,'field-host-a'))
+        count=0;assert(not Field.apply_confirmed_loss(p,inspected))
+        assert(count==1 and not view and err=='confirmed_loss_required' and expired_buffer.count()==1)
+        a['gsa.story.hist05.assignment.v1']=loss_clock
+        count=0;assert(Field.apply_confirmed_loss(p,inspected))
+        a['gsa.story.hist05.assignment.v1']=replacement
+        flush();assert(count==1 and not view and err=='loss_scope_changed' and expired_buffer.count()==1)
+        a['gsa.story.hist05.assignment.v1']=loss_clock
+        assert(Host.expired_loss_snapshot(p,a,assignment,'field-host-a'))
+        print('GSA_MTA_BUS_EXPIRED_LOSS_ANCHOR_PASS 4')
         count=0;assert(Field.apply_confirmed_loss(p,inspected));flush()
         assert(count==1 and view.expired and view.lost_sample_ids[1]==lost_id and expired_buffer.count()==0)
         assert(lease.close() and not Field.open(p,assignment,store,function(v)assert(not v)end) and not GSA.bus_calendar_session.handle(p))

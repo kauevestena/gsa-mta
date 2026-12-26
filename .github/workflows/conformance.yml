@@ -84,6 +84,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: kauevestena/gsa-spec
+          ref: 223ac1775f917aac5b50efe8fcd07df50e23429e
+          path: shared-octree-store
+          sparse-checkout: fixtures/original-octree-store
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
           ref: 37290f938c5739dbeb6516455595b16559c3914b
           path: shared-spec
           persist-credentials: false
@@ -400,6 +407,8 @@ jobs:
       - run: ${{ matrix.lua }} tests/original_pickup_rig.lua resources/gsa shared-pickup-rig/fixtures/original-pickup-rig/0.1.0/cases.json
       - run: echo "e2194c03c8617408d42ed12c07e78b25c5bbbae5e516a172c076ec937d987132  shared-kombi-rig/fixtures/original-kombi-rig/0.1.0/cases.json" | sha256sum --check
       - run: ${{ matrix.lua }} tests/original_kombi_rig.lua resources/gsa shared-kombi-rig/fixtures/original-kombi-rig/0.1.0/cases.json
+      - run: echo "50b67dfff284c6ad0b04121668963975a1ff21e7f7d468616ba37baa6f50e206  shared-octree-store/fixtures/original-octree-store/0.1.0/cases.json" | sha256sum --check
+      - run: ${{ matrix.lua }} tests/original_octree_store.lua resources/gsa shared-octree-store/fixtures/original-octree-store/0.1.0/cases.json
       - run: ${{ matrix.lua }} tests/collectible_coordinates.lua resources/gsa tests/fixtures/original-collectible-coordinates.json
       - run: ${{ matrix.lua }} tests/original_fleet_quotes.lua resources/gsa tests/fixtures/original-fleet-quotes.json
       - run: echo "9287dda1af5b872d2e9831417f7909f577f6cb8ec693cc584c5ccb99bfdeafed  tests/fixtures/original-fleet-service-quotes.json" | sha256sum --check

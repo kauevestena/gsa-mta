@@ -421,6 +421,9 @@ jobs:
       - run: |
           echo "447b9eab76043e2dc298997c6ea6f9b8a5a1a4ebdfe1ea02a390da2d58f640ae  tests/fixtures/original-rack-impact.json" | sha256sum --check
           ${{ matrix.lua }} tests/original_rack_impact_lore.lua resources/gsa
+      - run: |
+          echo "6a394113d5c371f485e56ca4b5b01ff84e0c7f25cc160441d8380e2a17e6947c  tests/fixtures/original-vehicle-recovery.json" | sha256sum --check
+          ${{ matrix.lua }} tests/original_vehicle_recovery_lore.lua resources/gsa
       - run: >-
           ${{ matrix.lua }} tests/park_photo_review.lua resources/gsa
           tests/fixtures/proc-parque-offers.json

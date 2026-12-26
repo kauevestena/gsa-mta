@@ -7,11 +7,27 @@ GSA.story_vehicles = Vehicles
 
 function Vehicles.riddenBy(player, platform)
     local deployment = deployments[player]
-    if deployment and deployment.platform == platform
+    if deployment and not deployment.retiring and deployment.platform == platform
         and getPlayerAccount(player) == deployment.account and isElement(deployment.vehicle)
         and getVehicleOccupant(deployment.vehicle, 0) == player then
         return deployment.vehicle
     end
+end
+
+-- Exact server-owned deployment identity, intentionally independent of
+-- current occupancy and native player death. A receipt or model alone
+-- cannot identify the vehicle whose field buffer might need recovery.
+-- This is only an identity witness, not evidence of destruction or loss.
+function Vehicles.isDeployedVehicle(player, platform, vehicle)
+    if not isElement(player) or getElementType(player) ~= 'player'
+        or not isElement(vehicle) or getElementType(vehicle) ~= 'vehicle' then return false end
+    local deployment = deployments[player]
+    if not deployment or deployment.retiring or deployment.platform ~= platform
+        or deployment.vehicle ~= vehicle then return false end
+    local owner = getPlayerAccount(player)
+    return owner ~= nil and owner ~= false and not isGuestAccount(owner)
+        and owner == deployment.account and deployments[player] == deployment
+        and not deployment.retiring and getPlayerAccount(player) == owner
 end
 
 local function tell(player, message)
@@ -21,8 +37,16 @@ end
 local function retire(player)
     local deployment = deployments[player]
     local vehicle = deployment and deployment.vehicle
-    if isElement(vehicle) and not destroyElement(vehicle) then return false end
-    deployments[player] = nil
+    -- Ordinary recall/logout is not vehicle loss. While destroyElement
+    -- emits callbacks, neither identity nor riddenBy may certify this
+    -- intentionally retired vehicle. On failure keep the prior deployment.
+    if deployment and deployment.retiring then return false end
+    if deployment then deployment.retiring = true end
+    if isElement(vehicle) and not destroyElement(vehicle) then
+        if deployments[player] == deployment then deployment.retiring = nil end
+        return false
+    end
+    if deployments[player] == deployment then deployments[player] = nil end
     return true
 end
 

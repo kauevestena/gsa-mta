@@ -886,6 +886,8 @@ jobs:
           ${{ matrix.lua }} tests/rain_resume_rehearsal.lua resources/gsa
           shared-rain-resume-settlement/fixtures/hist-08-original-resume-settlement/0.1.0
           shared-rain-cumulative-office/fixtures/hist-08-original-cumulative-office/0.1.0
+      - name: Reject duplicate or non-finite checkpoint evidence
+        run: ${{ matrix.lua }} tests/checkpoint_qc_boundary.lua resources/gsa
       - uses: actions/upload-artifact@v4
         with:
           name: conformance-${{ matrix.lua }}

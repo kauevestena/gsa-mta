@@ -140,14 +140,37 @@ function S.qc(m,refs,shots,controls)
             if needed[s.mark_id] then latest[s.mark_id]=s end
         end
     end
+    local function finite3(v)
+        if type(v)~='table' or #v~=3 then return false end
+        for i=1,3 do
+            local x=v[i]
+            if type(x)~='number' or x~=x or math.abs(x)==math.huge then return false end
+        end
+        return true
+    end
     local n,sum=0,0
+    local seen_ref,invalid_ref,invalid_measurement={},nil,false
     for _,r in ipairs(refs) do
-        local s=latest[r.mark_id]
-        if needed[r.mark_id] and s then local d=sub(s.mark_enu_m,r.enu_m); sum=sum+dot(d,d); n=n+1 end
+        local id=r.mark_id
+        local s=latest[id]
+        if type(id)~='string' or id=='' or not finite3(r.enu_m) then
+            invalid_ref=invalid_ref or 'invalid_checkpoint_reference'
+        elseif seen_ref[id] then
+            invalid_ref=invalid_ref or 'duplicate_checkpoint_reference'
+        else
+            seen_ref[id]=true
+            if needed[id] and s then
+                if not finite3(s.mark_enu_m) then invalid_measurement=true
+                else local d=sub(s.mark_enu_m,r.enu_m); sum=sum+dot(d,d); n=n+1 end
+            end
+        end
     end
     local out={completeness=n/#m.checkpoint_ids,rmse_3d_m=null,reason=null}
     for _,id in ipairs(controls) do
         if needed[id] then out.status='invalid'; out.reason='checkpoint_used_as_control'; return out end
+    end
+    if invalid_ref or invalid_measurement then
+        out.status='invalid'; out.reason=invalid_ref or 'invalid_checkpoint_measurement'; return out
     end
     if n<#m.checkpoint_ids or n<3 then out.status='insufficient'; out.reason='missing_checkpoints'; return out end
     out.rmse_3d_m=math.sqrt(sum/n)

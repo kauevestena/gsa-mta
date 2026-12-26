@@ -3751,7 +3751,7 @@ end
 do
     -- Native API double, genuine paid car deployment/accepted assignment.
     -- Only an empty reconciled store is needed to establish the guard.
-    for _,m in ipairs({'bus_photo_offload','bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_course_occlusion','bus_wagon_motion','bus_inertial_truth','bus_truth_resampler','navigation','bus_sky_replay','original_common_gnss_reference','original_cell_multipath_reference','bus_gnss_observation','bus_observed_nav','bus_mems_observation','bus_modeled_nav_replay','bus_observation_clock','bus_capture_readiness','bus_sweep_outcomes','panoramic_visibility','panoramic_quality','bus_reference_thumbnail','bus_reference_sweep','bus_reference_packet'}) do dofile(resource..'/core/'..m..'.lua') end
+    for _,m in ipairs({'bus_photo_offload','bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_course_occlusion','bus_wagon_motion','bus_inertial_truth','bus_truth_resampler','navigation','bus_sky_replay','original_common_gnss_reference','original_cell_multipath_reference','bus_gnss_observation','bus_observed_nav','bus_mems_observation','bus_modeled_nav_replay','bus_observation_clock','gimbalina_recovery','bus_capture_readiness','bus_sweep_outcomes','panoramic_visibility','panoramic_quality','bus_reference_thumbnail','bus_reference_sweep','bus_reference_packet'}) do dofile(resource..'/core/'..m..'.lua') end
     dofile(resource..'/server/bus_route_declaration.lua')
     dofile(resource..'/server/bus_field_host.lua')
     local Host=GSA.bus_assignment_host
@@ -4187,6 +4187,19 @@ do
         car.x,car.y,car.z=-360,650,300
         calls=0;assert(Course.open(p,handle,mock,done));flush();assert(calls==1 and lease and owned)
         GSA.bus_field_admission.from_protected_seed=constructor
+        assert(not lease.modeled_gimbalina_status())
+        local initial_g=assert(lease.modeled_gimbalina_start())
+        assert(initial_g.event_index==0 and initial_g.state.stress==0 and not initial_g.gimbalina_fled)
+        initial_g.state.stress=100
+        assert(not lease.modeled_gimbalina_start() and lease.modeled_gimbalina_status().state.stress==0)
+        assert(not lease.modeled_gimbalina_event(2,{op='startle',kind='horn'}))
+        assert(not lease.modeled_gimbalina_event(1,{op='tick',elapsed_s=1,active_speed_mps=math.huge}))
+        local fed=assert(lease.modeled_gimbalina_event(1,{op='corn'}))
+        assert(fed.fed and fed.state.cooldown_s==10 and fed.state.stress==0)
+        assert(not lease.modeled_gimbalina_event(1,{op='corn'}))
+        local denied=assert(lease.modeled_gimbalina_event(2,{op='corn'}))
+        assert(denied.fed==false and denied.state.cooldown_s==10)
+        assert(lease.modeled_gimbalina_event(3,{op='tick',elapsed_s=10,active_speed_mps=.1}).state.cooldown_s==0)
         assert(not lease.modeled_autonomy_status())
         local initial=assert(lease.modeled_autonomy_start())
         assert(initial.remaining_autonomy_s==3600 and initial.step_index==0 and initial.used_storage_units==0)
@@ -4274,9 +4287,33 @@ do
         budget.used_storage_units=7
         assert(not lease.modeled_course_auto_drained_admit(100,budget,env) and owned.buffer.count()==7)
         print('GSA_MTA_BUS_AUTO_DRAINED_COURSE_PASS 6')
+        -- The original city marks the mechanical flag only when the
+        -- prepared stabilizer leaves. Rest is strictly below 0.1 m/s.
+        for index=4,7 do
+            assert(lease.modeled_gimbalina_event(index,{op='startle',kind='fireworks'}))
+        end
+        local hold=assert(lease.modeled_gimbalina_event(8,{op='tick',elapsed_s=4.75,active_speed_mps=.1}))
+        assert(hold.state.stress==100 and hold.state.max_hold_s==4.75 and not hold.gimbalina_fled)
+        local rest=assert(lease.modeled_gimbalina_event(9,{op='tick',elapsed_s=.25,active_speed_mps=-.099}))
+        assert(rest.state.stress==98.75 and rest.state.max_hold_s==0 and not rest.gimbalina_fled)
+        assert(lease.modeled_gimbalina_event(10,{op='startle',kind='horn'}))
+        local departed=assert(lease.modeled_gimbalina_event(11,{op='tick',elapsed_s=5,active_speed_mps=-.1}))
+        assert(departed.gimbalina_fled and departed.gimbalina_has_fled_to_safety and departed.state.retreat_count==1
+            and not departed.state.injured and owned.buffer.count()==7)
+        assert(not lease.modeled_gimbalina_event(12,{op='office'})) -- corridor is not an unload anchor
+        tick=tick+250;assert(lease.modeled_navigation_sample(nil,prepare))
+        tick=tick+250;assert(lease.modeled_navigation_sample(nil,prepare))
+        assert(select(2,lease.modeled_course_auto_drained_admit(150,budget,env))=='invalid_modeled_gimbalina_flags')
+        budget.gimbalina_fled=true
+        assert(select(2,lease.modeled_course_auto_drained_admit(150,budget,env))=='gimbalina_fled')
+        assert(owned.buffer.count()==7)
         getElementMatrix,getElementVelocity=old_matrix,old_velocity
         print('GSA_MTA_BUS_MODELED_ADMISSION_HOST_PASS 4')
         car.x,car.y,car.z=-349,650,300
+        assert(not lease.modeled_course_offload('wrong-hazard',resources,complete) and err=='invalid_modeled_gimbalina_flags')
+        resources.gimbalina_fled=true
+        assert(not lease.modeled_course_offload('wrong-stabilizer',resources,complete) and err=='invalid_modeled_gimbalina_flags')
+        resources.gimbalina_has_fled_to_safety=true
         assert(not lease.modeled_course_offload('away',resources,complete) and err=='upload_location' and owned.buffer.count()==7)
         car.x=-360
         resources.remaining_autonomy_s=3600
@@ -4285,6 +4322,7 @@ do
         result,err,count=nil,nil,0
         assert(lease.modeled_course_offload('batch-a',resources,complete) and count==0)
         assert(not lease.modeled_autonomy_step(3,.25,{1,0,0}))
+        assert(not lease.modeled_gimbalina_event(12,{op='office'}))
         assert(not lease.close())
         transfer_state('in_flight',7,'batch-a')
         -- The staged write can complete after the vehicle has left the
@@ -4316,12 +4354,18 @@ do
         assert(count==1 and result and result.released_count==7 and not err
             and result.receipt.custody_status=='IdempotentNoOp'
             and result.receipt.transition.remaining_autonomy_s==3599.75
+            and result.receipt.transition.gimbalina_fled==true
             and owned.buffer.count()==0 and getAccountData(a,key))
         transfer_state('idle',0,nil)
+        local returned=assert(lease.modeled_gimbalina_event(12,{op='office'}))
+        assert(not returned.gimbalina_fled and not returned.gimbalina_has_fled_to_safety
+            and returned.state.stress==0 and returned.state.retreat_count==1 and not returned.state.injured)
+        assert(getAccountData(a,key) and owned.buffer.count()==0)
+        print('GSA_MTA_BUS_MODELED_GIMBALINA_LEDGER_PASS 12')
         local final=assert(lease.modeled_autonomy_status())
         assert(final.remaining_autonomy_s==3599.75 and final.step_index==2 and final.used_storage_units==0)
         assert(lease.close() and Course.unconfigure(handle))
-        assert(not lease.modeled_autonomy_status())
+        assert(not lease.modeled_autonomy_status() and not lease.modeled_gimbalina_status())
         print('GSA_MTA_BUS_MODELED_AUTONOMY_LEDGER_PASS 10')
         assert(not lease.modeled_transfer_status() and not Course.upload_status(p))
         print('GSA_MTA_BUS_MODELED_TRANSFER_STATUS_PASS 5')

@@ -74,6 +74,14 @@ local function watchLoss(player, deployment)
             if current() and isVehicleBlown(vehicle) == true and current() then
                 deployment.loss_serial = (deployment.loss_serial or 0) + 1
                 deployment.loss_confirmed = true
+                -- Only after the deferred native blown-state witness:
+                -- notify the private HIST-05 field host once for this
+                -- exact car and ordinal. Never dispatch from the event
+                -- sender, player death, ordinary retirement or respawn.
+                local host = GSA.bus_field_host
+                if platform == 'car' and host and type(host.on_confirmed_vehicle_loss) == 'function' then
+                    pcall(host.on_confirmed_vehicle_loss, player, vehicle, deployment.loss_serial)
+                end
             end
         end, 50, 1)
         if not timer then

@@ -2,7 +2,8 @@
 local owner,p,other={name='qa'},{kind='player'},{kind='player'}
 local db={kind='db'}
 local commands,events,messages,queue={}, {}, {}, {}
-local opens,closes,reviews=0,0,0
+local opens,closes,reviews,geometry_reviews=0,0,0,0
+local on_destroy
 local state={id='bus_1',revision=1,contract='HIST-05',expired=false}
 local current_owner=owner
 local handle={current_assignment=function()return state end}
@@ -19,14 +20,13 @@ function getAccountName(a)return a.name end
 function addCommandHandler(name,fn)commands[name]=fn end
 function addEventHandler(name,_,fn)events[name]=fn end
 function outputChatBox(s,who)assert(who==p);messages[#messages+1]=s end
-function destroyElement(e)assert(e==db);closes=closes+1 end
+function destroyElement(e)assert(e==db);closes=closes+1;if on_destroy then on_destroy() end end
 GSA.bus_photo_store={open=function(done)
     opens=opens+1;queue[#queue+1]=function()done(true,function(career)assert(career=='qa');return {} end,db)end
 end}
 GSA.bus_campaign_protection={bind=function(who,id,read)
     assert(who==p and id==state.id and read==handle.current_assignment)
-    return {inspect=function()return {batches=has_batches and {{} } or {}} end,
-        office_fraction=function(store,prune,done)
+    local function fraction(store,prune,done)
             reviews=reviews+1
             queue[#queue+1]=function()
                 if result_fail then done(nil,result_fail);return end
@@ -36,6 +36,25 @@ GSA.bus_campaign_protection={bind=function(who,id,read)
                 done({full_selected_sweep_ids=selected,fraction_face_ids=eligible,
                     valid_face_count=9,valid_image_fraction=9/#eligible})
             end
+        end
+    return {inspect=function()return {batches=has_batches and {{} } or {}} end,
+        office_fraction=fraction,
+        office_review=function(store,prune,done)
+            geometry_reviews=geometry_reviews+1
+            fraction(store,prune,function(scope,why)
+                if not scope then done(nil,why);return end
+                local rows={}
+                for i,id in ipairs({'bus_stop_port_01','bus_stop_port_02','bus_stop_port_03',
+                    'bus_stop_waterfront_01','bus_stop_waterfront_02','bus_stop_waterfront_03'}) do
+                    rows[i]={target_id=id}
+                    if i~=6 then
+                        rows[i].sample_ids={'a','b'}
+                        rows[i].convergence_rad=math.rad(5+i)
+                        rows[i].ray_separation_m=.013
+                    end
+                end
+                done({scope=scope,geometry=rows})
+            end)
         end}
 end}
 local function flush()while #queue>0 do table.remove(queue,1)()end end
@@ -55,3 +74,23 @@ cmd();table.remove(queue,1)();source=p;events.onPlayerLogout();n=#messages;flush
 result_fail='unverified_office_batch';cmd();flush();assert(contains('unavailable') and closes==6)
 assert(opens==6 and reviews==5)
 print('GSA_MTA_BUS_OFFICE_PRIVATE_PREVIEW_PASS 9')
+local function geom(...)commands.gsabusofficegeometry(p,'gsabusofficegeometry',...)end
+result_fail=nil
+geom('all','en');cmd();assert(contains('already running'));flush()
+assert(geometry_reviews==1 and contains('15 selected faces; 9/11',9))
+assert(contains('5/6 stops',8) and contains('bus_stop_port_01: 6.0 degrees, 0.013 m',7))
+assert(contains('bus_stop_waterfront_03: no qualifying pair',2))
+assert(contains('independent checkpoints',1) and contains('not native camera'))
+geom('prune-rejected','pt');flush()
+assert(geometry_reviews==2 and contains('13 faces selecionadas; 9/9',9))
+assert(contains('5/6 paradas',8) and contains('sem par válido',2) and contains('verificação independentes',1))
+geom();table.remove(queue,1)();state.revision=3;n=#messages;flush()
+assert(#messages==n and geometry_reviews==3)
+geom();table.remove(queue,1)();on_destroy=function()current_owner={name='new'}end;n=#messages;flush()
+assert(#messages==n and geometry_reviews==4)
+on_destroy=nil;current_owner=owner
+geom();table.remove(queue,1)();on_destroy=function()source=p;events.onPlayerLogout()end;n=#messages;flush()
+assert(#messages==n and geometry_reviews==5);on_destroy=nil
+result_fail='unverified_office_batch';geom();flush();assert(contains('unavailable') and geometry_reviews==6)
+assert(opens==12 and closes==12 and reviews==11)
+print('GSA_MTA_BUS_OFFICE_GEOMETRY_PREVIEW_PASS 6')

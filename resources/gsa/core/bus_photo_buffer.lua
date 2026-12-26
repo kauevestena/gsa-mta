@@ -104,6 +104,21 @@ function B.new()
                 snapshot=function()
                     if not current() then return nil,'stale_loss_witness' end
                     return clone(captured)
+                end,
+                -- Trusted host only: discard exactly this pending revision
+                -- after synchronous, independent custody/loss confirmation.
+                -- The seen-ID roster survives so lost captures cannot reuse
+                -- a photo identity. This does not mutate protected storage.
+                discard_verified_loss=function(confirm)
+                    if not current() then return nil,'stale_loss_witness' end
+                    if type(confirm)~='function' then return nil,'unverified_loss' end
+                    local ok,verified=pcall(confirm)
+                    if not current() then return nil,'stale_loss_witness' end
+                    if not ok or verified~=true then return nil,'unverified_loss' end
+                    local lost=ids()
+                    pending={}
+                    revision={}
+                    return lost
                 end
             }
         end,

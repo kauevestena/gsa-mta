@@ -186,12 +186,22 @@ function M.bind(player,assignment,current_assignment)
     -- and then rediscover the inventory before returning a read-only seed.
     -- Any staged, orphaned or unregistered batch requires reconciliation.
     local function recovery_scope(store,done,scope)
+        local loss_only=scope~=nil
         scope=scope or active
         if type(done)~='function' then return false end
         local finished=false
-        local function finish(value,why)
+        local function finish(value,why,guard)
             if finished then return end
-            finished=true;done(value,why)
+            finished=true
+            if loss_only and value and guard then
+                -- The exact final inventory was just verified. Restrict
+                -- this synchronous commit witness to the callback stack;
+                -- it cannot authorize a later timer or client event.
+                local live=true
+                local ok,err=pcall(done,value,why,function()return live and guard() end)
+                live=false
+                if not ok then error(err) end
+            else done(value,why) end
         end
         if type(store)~='table' or type(store.career_scope)~='function' or store.career_scope()~=career
             or type(store.list_assignment)~='function' or type(store.read)~='function'
@@ -202,11 +212,12 @@ function M.bind(player,assignment,current_assignment)
         local ledger,bytes=read()
         if not initial or not ledger then finish(nil,'invalid_recovery_scope');return false end
         local phase,revision=initial.state_after_clock,initial.revision
-        local function unchanged()
+        local function still_bound()
             local a=scope()
-            return not finished and a and a.state_after_clock==phase and a.revision==revision
+            return a and a.state_after_clock==phase and a.revision==revision
                 and store.career_scope()==career and getAccountData(owner,storage_key)==bytes
         end
+        local function unchanged() return not finished and still_bound() end
         local function inventory(rows)
             if not array(rows) then return nil,'unverified_recovery_inventory' end
             local expected,seen={},{}
@@ -240,7 +251,7 @@ function M.bind(player,assignment,current_assignment)
                     local after,error=inventory(again)
                     if not after then return finish(nil,error) end
                     if before~=after then return finish(nil,'recovery_scope_changed') end
-                    finish(result)
+                    finish(result,nil,still_bound)
                 end)
             end,function(_,machine,_,_,identities)
                 local sequences,calendar_floor=GSA.bus_field_admission.recovery_watermarks(ledger.protected_sample_ids,identities)

@@ -3857,14 +3857,35 @@ do
         -- Prepare an independent lease using the real buffer, with test
         -- records admitted only by this deterministic server-side fixture.
         local seed_constructor=GSA.bus_field_admission.from_protected_seed
+        local bind_protection=GSA.bus_campaign_protection.bind
+        local retained_guard,inject_overlap
+        GSA.bus_campaign_protection.bind=function(...)
+            local protection=bind_protection(...)
+            local read=protection.loss_recovery_scope
+            protection.loss_recovery_scope=function(store,vehicle,serial,done)
+                return read(store,vehicle,serial,function(result,err,guard)
+                    if result then
+                        assert(type(guard)=='function' and guard())
+                        retained_guard=guard
+                        if inject_overlap then result.protected_sample_ids={'camera-360-front_000000'} end
+                    end
+                    done(result,err,guard)
+                end)
+            end
+            return protection
+        end
         local seeded
         GSA.bus_field_admission.from_protected_seed=function(...)
             seeded=seed_constructor(...)
             return seeded
         end
+        assert(not Field.open(p,assignment,store,function(v,e)assert(not v and e=='owned_driver_required')end))
+        lost=false
         calls=0
         assert(Field.open(p,assignment,store,done));flush()
+        lost=true
         GSA.bus_field_admission.from_protected_seed=seed_constructor
+        GSA.bus_campaign_protection.bind=bind_protection
         assert(calls==1 and lease and seeded)
         local buffer=seeded.buffer
         local a_id,b_id='camera-360-front_000000','camera-360-front_000001'
@@ -3881,9 +3902,21 @@ do
         assert(inspect_loss().pending_sample_ids[1]==a_id)
         assert(select(2,inspect_loss(function()assert(add(b_id)==1)end))=='loss_scope_changed')
         assert(buffer.count()==2 and inspect_loss().pending_sample_ids[2]==b_id)
+        local function apply_loss(change)
+            local called,view,err=0,nil,nil
+            Field.apply_confirmed_loss(p,function(r,e)called=called+1;view,err=r,e end)
+            if change then change() end
+            flush();assert(called==1)
+            return view,err
+        end
+        inject_overlap=true
+        assert(select(2,apply_loss())=='overlapping_photo_custody' and buffer.count()==2)
+        inject_overlap=false
+        assert(retained_guard and not retained_guard())
         local transfer=assert(buffer:lease_pending('fixture'))
-        assert(select(2,inspect_loss())=='offloading')
-        assert(transfer.pause() and select(2,inspect_loss())=='resolve_prior_offload')
+        assert(select(2,inspect_loss())=='offloading' and select(2,apply_loss())=='offloading')
+        assert(transfer.pause() and select(2,inspect_loss())=='resolve_prior_offload'
+            and select(2,apply_loss())=='resolve_prior_offload')
         -- Dispose only this test fixture through the buffer's existing
         -- separately verified transfer seam; the loss host made no writes.
         local retry=assert(buffer:lease_pending('fixture'))
@@ -3891,8 +3924,20 @@ do
             protected_at_s=36061,transition={pending_transfer_completed=true,
                 pending_sample_ids={},storage_units_used=0,protected_sample_ids={a_id,b_id}}},
             function()return true end)==2)
+        local c_id,d_id='camera-360-front_000002','camera-360-front_000003'
+        assert(add(c_id)==1)
+        assert(select(2,apply_loss(function()lost=false end))=='loss_scope_changed' and buffer.count()==1)
+        lost=true
+        assert(select(2,apply_loss(function()assert(add(d_id)==1)end))=='loss_scope_changed' and buffer.count()==2)
+        local applied=assert(apply_loss())
+        assert(applied.loss_serial==2 and applied.lost_count==2 and applied.lost_sample_ids[1]==c_id
+            and applied.lost_sample_ids[2]==d_id and applied.pending_count==0 and #applied.pending_sample_ids==0
+            and #applied.protected_sample_ids==0 and applied.committed_calendar_s==36060 and not applied.expired)
+        assert(buffer.count()==0 and select(2,apply_loss())=='loss_already_applied'
+            and select(2,add(c_id))=='duplicate_photo')
         assert(lease.close() and buffer.count()==0 and a['gsa.story.hist05.assignment.v1']==loss_clock
             and writes==loss_writes)
+        print('GSA_MTA_BUS_FIELD_PENDING_LOSS_COMMIT_PASS 9')
         p.seat=0;car.driver=p;p.vehicle=car
         GSA.story_vehicles.isConfirmedVehicleLoss=native_confirm
         print('GSA_MTA_BUS_FIELD_CONFIRMED_LOSS_PREFLIGHT_PASS 10')

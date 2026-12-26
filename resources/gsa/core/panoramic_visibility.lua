@@ -71,7 +71,11 @@ function V.evaluate(face,candidates,occluded)
             local corners=facing_box(center,candidate.size_enu_m,origin)
             local center_face=S.scale(S.add(S.add(S.add(corners[1],corners[2]),corners[3]),corners[4]),0.25)
             local function clear(point)
-                return within_range(point) and occluded(origin,point,candidate.id)==false
+                -- Visibility adapters may convert ray coordinates in
+                -- place to their native frame. Do not let that rewrite
+                -- this camera pose or the reference geometry.
+                return within_range(point) and occluded({origin[1],origin[2],origin[3]},
+                    {point[1],point[2],point[3]},candidate.id)==false
             end
             local rays=clear(center_face) and 1 or 0
             for _,corner in ipairs(corners) do

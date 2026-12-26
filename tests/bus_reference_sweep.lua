@@ -98,6 +98,31 @@ end
 local clean=assert(R.observe('car',physical,nav,clear,faces))
 assert(clean.faces[4].technical_quality.passed)
 assert(clean.faces[1].technical_quality.insufficient_visible_features)
+-- A server adapter may translate coordinates in place or update live weather
+-- while resolving the rays. Both operations must leave the committed
+-- reference exposure and original quality inputs exact.
+local calls=0
+local mutating_origin=assert(R.observe('car',physical,nav,function(origin,point)
+    calls=calls+1
+    origin[1]=0;origin[2]=0;point[1]=0;point[2]=0
+    return false
+end,faces))
+assert(calls>=5 and GSA.codec.encode(mutating_origin)==GSA.codec.encode(clean))
+local next_environment=GSA.codec.decode(GSA.codec.encode(faces))
+local mutating_weather=assert(R.observe('car',physical,nav,function()
+    next_environment['camera-360-left'].lens_obstruction_fraction=1
+    next_environment['camera-360-down']=nil
+    return false
+end,next_environment))
+assert(GSA.codec.encode(mutating_weather)==GSA.codec.encode(clean))
+assert(next_environment['camera-360-left'].lens_obstruction_fraction==1)
+local invalid_environment=GSA.codec.decode(GSA.codec.encode(faces))
+invalid_environment['camera-360-down'].sun_angle_rad=-1
+assert(select(2,R.observe('car',physical,nav,function()
+    error('invalid environment reached scene adapter')
+end,invalid_environment))=='invalid_camera_quality_inputs')
+print('GSA_MTA_BUS_REFERENCE_EXPOSURE_SNAPSHOT_PASS 3')
+
 faces['camera-360-left']=environment(5,0.02,0)
 local backlit=assert(R.observe('car',physical,nav,clear,faces))
 assert(#hits(backlit)==1 and not backlit.faces[4].technical_quality.passed)

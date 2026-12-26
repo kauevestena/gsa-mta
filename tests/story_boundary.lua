@@ -4273,14 +4273,22 @@ do
         native('onVehicleExplode');car.blown=true;fire()
         assert(#queued>0 and not Course.complete_confirmed_loss(p,car,3) and buffer.count()==1)
         assert(not Course.complete_confirmed_loss(p,{},3))
+        local pending_chat=#chat
         local vehicle_count=#vehicles
         commands.gsastorycar(p)
         assert(#vehicles==vehicle_count and not Field.can_voluntarily_retire(car)
             and GSA.story_vehicles.isDeployedVehicle(p,'car',car) and buffer.count()==1)
         local clock,prior_writes=a['gsa.story.hist05.assignment.v1'],writes
+        assert(#chat==pending_chat+1) -- only blocked replacement, no premature success
+        local loss_chat=#chat
         flush()
         assert(Field.can_voluntarily_retire(car))
+        assert(#chat==loss_chat+1 and chat[#chat].recipient==p
+            and chat[#chat].message:find('Pending photos lost: 1; verified protected photos retained: 0.',1,true)
+            and chat[#chat].message:find('Assignment clock unchanged',1,true))
+        assert(not Field.on_confirmed_vehicle_loss(p,car,3) and #chat==loss_chat+1)
         print('GSA_MTA_BUS_FIELD_RETIRE_GUARD_PASS 4')
+        print('GSA_MTA_BUS_NATIVE_LOSS_READOUT_PASS 5')
         assert(buffer.count()==0 and #dispatch==before+1 and not lease.close() and not Course.status(p))
         assert(Course.unconfigure(course) and a['gsa.story.hist05.assignment.v1']==clock and writes==prior_writes)
         assert(not Course.complete_confirmed_loss(p,car,3))
@@ -4291,6 +4299,14 @@ do
         before=#dispatch;clock=a['gsa.story.hist05.assignment.v1'];prior_writes=writes
         native('onVehicleExplode');car.blown=true;fire()
         assert(buffer.count()==1 and #dispatch==before)
+        local prior_chat=#chat
+        a['gsa.story.hist05.assignment.v1']=clock..' '
+        flush()
+        assert(buffer.count()==1 and #dispatch==before and #chat==prior_chat+1
+            and chat[#chat].recipient==p and chat[#chat].message:find('No pending photos were discarded',1,true))
+        a['gsa.story.hist05.assignment.v1']=clock
+        -- Test-only trusted invocation after reconciliation, not a native retry.
+        assert(Field.on_confirmed_vehicle_loss(p,car,4))
         flush()
         assert(buffer.count()==0 and #dispatch==before+1 and dispatch[#dispatch][1]=='gsa:busCourseUnmount'
             and not lease.close() and Course.unconfigure(course) and a['gsa.story.hist05.assignment.v1']==clock and writes==prior_writes)

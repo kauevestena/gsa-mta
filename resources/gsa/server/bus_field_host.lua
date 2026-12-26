@@ -328,9 +328,13 @@ function M.open(player,assignment,store,done,route)
             local final=assignment.current_assignment(player,owner)
             if not final or final.expired or final.id~=id or final.calendar_s~=current.calendar_s
                 or final.status~=current.status or not same() then return nil,'field_host_changed' end
-            local first_near=GSA.bus_photo_offload.near(current.route.reference_enu_m,GSA.bus_photo_offload.original_anchors())
-            if not routes.same_position(witness.native_position_m,current.route.native_position_m)
-                or first_near~=witness.near then return nil,'native_pose_changed' end
+            local first=routes.upload_reference(route,current.route.reference_enu_m)
+            -- The radius and nearest object can each change inside the
+            -- coordinate tolerance, e.g. at the Office/Wi-Fi midpoint.
+            if not first or not routes.same_position(witness.native_position_m,current.route.native_position_m)
+                or first.near~=witness.near or first.nearest_anchor_id~=witness.nearest_anchor_id then
+                return nil,'native_pose_changed'
+            end
             witness.career_id=career
             witness.assignment_id=id
             witness.calendar_s=current.calendar_s

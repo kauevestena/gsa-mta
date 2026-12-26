@@ -1,7 +1,7 @@
 -- Host-only exclusive field-session boundary. This binds an already
 -- accepted account assignment, its verified protected sequence seed and
 -- the currently ridden purchased survey car. No native acquisition,
--- capture command, settlement or pending-loss recovery. An optional trusted
+-- capture command, settlement or pending-loss mutation. An optional trusted
 -- route declaration adds only a native vehicle place/time sample.
 local M={}
 GSA.bus_field_host=M
@@ -19,6 +19,20 @@ local function driven(player)
         or getElementInterior(player)~=0 or getElementInterior(vehicle)~=0
         or getElementDimension(player)~=getElementDimension(vehicle) then return nil end
     return vehicle
+end
+
+-- The course may have unmounted on native exit. A nonempty private
+-- field lease persists independently of that caller; never require the
+-- destroyed car to be occupied merely to inspect its pending custody.
+function M.inspect_confirmed_loss(player,done)
+    if type(done)~='function' then return false end
+    local owner=account(player)
+    local career=owner and getAccountName(owner)
+    local record=career and careers[career]
+    if not record or type(record.inspect_loss)~='function' then
+        done(nil,'no_field_session');return false
+    end
+    return record.inspect_loss(player,done)
 end
 
 function M.open(player,assignment,store,done,route)
@@ -79,6 +93,75 @@ function M.open(player,assignment,store,done,route)
         end
         local field=GSA.bus_field_admission.from_protected_seed({career_id=career,assignment_id=id},seed)
         if not field then return finish(nil,'invalid_protected_sequence') end
+        -- Read-only loss preparation: use the original bound account,
+        -- vehicle and calendar, not the current driver or map coordinates.
+        -- Every callback must see the same native loss ordinal and buffer
+        -- revision. An unresolved offload is never classified as lost.
+        local function loss_state(expected)
+            local function bound()
+                return careers[career]==record and vehicles[vehicle]==record and account(player)==owner
+                    and getAccountName(owner)==career and store.career_scope()==career
+                    and GSA.bus_assignment_host.bound_to(player,assignment)
+                    and GSA.bus_calendar_session.handle(player)==assignment
+            end
+            if not bound() then return nil end
+            local ok,confirmed,serial=pcall(GSA.story_vehicles.isConfirmedVehicleLoss,player,'car',vehicle)
+            if not ok or confirmed~=true or type(serial)~='number' or serial~=serial
+                or serial<1 or serial>=math.huge or serial%1~=0 or (expected and serial~=expected) then return nil end
+            local current=assignment.current_assignment(player,owner)
+            if not current or current.id~=id or current.contract~='HIST-05' or current.variant~='ordinary'
+                or type(current.expired)~='boolean' or not bound() then return nil end
+            local good,still,latest=pcall(GSA.story_vehicles.isConfirmedVehicleLoss,player,'car',vehicle)
+            if not good or still~=true or latest~=serial or not bound() then return nil end
+            return current,serial
+        end
+        record.inspect_loss=function(requester,complete)
+            local replied=false
+            local function reply(value,why)
+                if replied then return end
+                replied=true;complete(value,why)
+            end
+            if requester~=player then reply(nil,'field_host_changed');return false end
+            local current,serial=loss_state()
+            if not current then reply(nil,'confirmed_loss_required');return false end
+            local pending,why=field.buffer.inspect_pending_loss()
+            if not pending then reply(nil,why);return false end
+            local function verify(protected,reason)
+                if replied then return end
+                local final=loss_state(serial)
+                if not final or not pending.current() then return reply(nil,'loss_scope_changed') end
+                if not protected then return reply(nil,reason or 'unverified_loss_inventory') end
+                if protected.career_id~=career or protected.assignment_id~=id
+                    or type(protected.protected_sample_ids)~='table' then
+                    return reply(nil,'unverified_loss_inventory')
+                end
+                local photos,error=pending.snapshot()
+                if not photos then return reply(nil,error or 'loss_scope_changed') end
+                local seen,ids={},{}
+                for _,key in ipairs(protected.protected_sample_ids) do
+                    if seen[key] then return reply(nil,'unverified_loss_inventory') end
+                    seen[key]=true
+                end
+                for _,photo in ipairs(photos) do
+                    if seen[photo.sample_id] then return reply(nil,'overlapping_photo_custody') end
+                    seen[photo.sample_id]=true
+                    ids[#ids+1]=photo.sample_id
+                end
+                local last=loss_state(serial)
+                if not last or not pending.current() or #ids~=pending.count then
+                    return reply(nil,'loss_scope_changed')
+                end
+                -- Detached identities only, not a deletion or settlement
+                -- receipt. A later transaction must reverify custody.
+                return reply({career_id=career,assignment_id=id,loss_serial=serial,
+                    pending_count=#ids,pending_sample_ids=ids,
+                    protected_sample_ids=GSA.codec.decode(GSA.codec.encode(protected.protected_sample_ids),true),
+                    committed_calendar_s=last.calendar_s,expired=last.expired})
+            end
+            local ok,started=pcall(protection.loss_recovery_scope,store,vehicle,serial,verify)
+            if not ok or (not started and not replied) then reply(nil,'unverified_loss_inventory');return false end
+            return started==true
+        end
         -- Field coordinator remains private. Later native camera
         -- integration must use this lease, not issue a second buffer.
         local function read_sample(advance)

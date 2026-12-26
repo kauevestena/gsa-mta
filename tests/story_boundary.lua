@@ -3820,7 +3820,83 @@ do
     car.dimension=6;assert(not lease.sample());car.dimension=5
     p.account=other;assert(not lease.sample() and not lease.admission_watermarks());p.account=a
     assert(not Field.open(p,assignment,store,function(v,e)assert(not v and e=='field_session_exists')end))
-    assert(lease.close() and not lease.close() and not lease.sample() and not lease.admission_watermarks())
+    do
+        -- Confirmed loss inspection must survive an ordinary exit from the
+        -- exact native car. The clock, buffer, account and protected store
+        -- remain unchanged; this API exposes no capture or deletion command.
+        local native_confirm=GSA.story_vehicles.isConfirmedVehicleLoss
+        local loss_serial=1
+        local lost=true
+        GSA.story_vehicles.isConfirmedVehicleLoss=function(person,platform,v)
+            return lost and person==p and platform=='car' and v==car and person.account==a,loss_serial
+        end
+        local function inspect_loss(change)
+            local called,view,error=0,nil,nil
+            Field.inspect_confirmed_loss(p,function(r,e)called=called+1;view,error=r,e end)
+            if change then change() end
+            flush();assert(called==1)
+            return view,error
+        end
+        local loss_clock,loss_writes=a['gsa.story.hist05.assignment.v1'],writes
+        p.seat=1;car.driver=nil;p.vehicle=nil
+        assert(not lease.sample())
+        local loss=assert(inspect_loss())
+        assert(loss.career_id=='field-host' and loss.assignment_id=='field-host-a' and loss.loss_serial==1
+            and loss.pending_count==0 and #loss.pending_sample_ids==0 and #loss.protected_sample_ids==0
+            and loss.committed_calendar_s==36060 and not loss.expired)
+        assert(inspect_loss(function()loss_serial=2 end)==nil)
+        assert(select(2,inspect_loss(function()lost=false end))=='loss_scope_changed')
+        assert(select(2,inspect_loss())=='confirmed_loss_required')
+        lost=true
+        assert(select(2,inspect_loss(function()p.account=other end))=='loss_scope_changed')
+        p.account=a
+        assert(inspect_loss().loss_serial==2 and a['gsa.story.hist05.assignment.v1']==loss_clock and writes==loss_writes)
+        p.seat=0;car.driver=p;p.vehicle=car
+        assert(lease.close() and not lease.close() and not lease.sample() and not lease.admission_watermarks())
+        assert(select(2,inspect_loss())=='no_field_session')
+        -- Prepare an independent lease using the real buffer, with test
+        -- records admitted only by this deterministic server-side fixture.
+        local seed_constructor=GSA.bus_field_admission.from_protected_seed
+        local seeded
+        GSA.bus_field_admission.from_protected_seed=function(...)
+            seeded=seed_constructor(...)
+            return seeded
+        end
+        calls=0
+        assert(Field.open(p,assignment,store,done));flush()
+        GSA.bus_field_admission.from_protected_seed=seed_constructor
+        assert(calls==1 and lease and seeded)
+        local buffer=seeded.buffer
+        local a_id,b_id='camera-360-front_000000','camera-360-front_000001'
+        local function add(id)
+            return buffer:append({sample_id=id,sensor_id='camera-360-front',
+                timestamp_s=36060,quality_pass=true,packet={raw=id}},2)
+        end
+        assert(add(a_id)==1)
+        p.seat=1;car.driver=nil;p.vehicle=nil
+        local pending=assert(inspect_loss())
+        assert(pending.pending_count==1 and pending.pending_sample_ids[1]==a_id
+            and not lease.close() and buffer.count()==1)
+        pending.pending_sample_ids[1]='tampered'
+        assert(inspect_loss().pending_sample_ids[1]==a_id)
+        assert(select(2,inspect_loss(function()assert(add(b_id)==1)end))=='loss_scope_changed')
+        assert(buffer.count()==2 and inspect_loss().pending_sample_ids[2]==b_id)
+        local transfer=assert(buffer:lease_pending('fixture'))
+        assert(select(2,inspect_loss())=='offloading')
+        assert(transfer.pause() and select(2,inspect_loss())=='resolve_prior_offload')
+        -- Dispose only this test fixture through the buffer's existing
+        -- separately verified transfer seam; the loss host made no writes.
+        local retry=assert(buffer:lease_pending('fixture'))
+        assert(retry.release_verified({id='fixture',contract='HIST-05',sha256=string.rep('a',64),
+            protected_at_s=36061,transition={pending_transfer_completed=true,
+                pending_sample_ids={},storage_units_used=0,protected_sample_ids={a_id,b_id}}},
+            function()return true end)==2)
+        assert(lease.close() and buffer.count()==0 and a['gsa.story.hist05.assignment.v1']==loss_clock
+            and writes==loss_writes)
+        p.seat=0;car.driver=p;p.vehicle=car
+        GSA.story_vehicles.isConfirmedVehicleLoss=native_confirm
+        print('GSA_MTA_BUS_FIELD_CONFIRMED_LOSS_PREFLIGHT_PASS 10')
+    end
     -- The independent calendar keeps connected time across a closed
     -- field session. A new field lease must not reanchor it.
     tick=tick+1000;assert(assignment.advance().calendar_s==36120)

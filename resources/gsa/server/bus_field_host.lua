@@ -346,6 +346,7 @@ function M.open(player,assignment,store,done,route)
         -- and hazard values are explicitly prepared, never client evidence.
         local transfer_busy=false
         local unresolved_transfer
+        local modeled_stream,modeled_pending,modeled_busy,modeled_reference,last_modeled_calendar
         -- Explicit opt-in prepared simulation, not a native fuel or
         -- continuous-motion reading. Only the bound course may advance it.
         local modeled_autonomy
@@ -360,7 +361,7 @@ function M.open(player,assignment,store,done,route)
             if not same() or type(course_guard)~='function' or course_guard()~=true then
                 return nil,'field_host_changed'
             end
-            if modeled_autonomy or transfer_busy or unresolved_transfer then
+            if modeled_autonomy or modeled_busy or transfer_busy or unresolved_transfer then
                 return nil,'modeled_autonomy_already_started_or_busy'
             end
             local profile=GSA.bus_capture_readiness.profile_resources('car')
@@ -372,12 +373,88 @@ function M.open(player,assignment,store,done,route)
                 return nil,'field_host_changed'
             end
             if not modeled_autonomy then return nil,'modeled_autonomy_not_started' end
+            if modeled_busy then return nil,'modeled_provider_busy' end
             if transfer_busy or unresolved_transfer then return nil,'resolve_prior_offload' end
             if index~=modeled_autonomy.index+1 then return nil,'invalid_prepared_autonomy_step_index' end
             local remaining,why=GSA.bus_capture_readiness.mounted_autonomy_step('car',modeled_autonomy.remaining,dt,delta)
             if remaining==nil then return nil,why end
             modeled_autonomy={remaining=remaining,index=index}
             return modeled_autonomy_status()
+        end
+        -- Explicitly prepared Gimbalina state, separate from native hazards
+        -- and from the independent autonomy clock. Only this lease owns it.
+        -- Original CityEverydayEncounters recovery uses NearCityUnload;
+        -- the original city update uses abs(activeSpeed)<0.1 for rest and
+        -- marks locomotion fled if the stabilizer leaves for safety.
+        local modeled_gimbalina
+        local function modeled_gimbalina_status()
+            if not same() then return nil,'field_host_changed' end
+            if not modeled_gimbalina then return nil,'modeled_gimbalina_not_started' end
+            local state=GSA.gimbalinaRecovery.restore(modeled_gimbalina.state)
+            return {source='prepared_modeled_gimbalina_not_native_hazard_or_inventory',state=state,
+                event_index=modeled_gimbalina.index,gimbalina_fled=modeled_gimbalina.mechanical,
+                gimbalina_has_fled_to_safety=state.fled}
+        end
+        local function modeled_gimbalina_start(course_guard)
+            if not same() or type(course_guard)~='function' or course_guard()~=true then
+                return nil,'field_host_changed'
+            end
+            if modeled_gimbalina or modeled_busy or transfer_busy or unresolved_transfer then
+                return nil,'modeled_gimbalina_already_started_or_busy'
+            end
+            local marks=field.watermarks()
+            if not marks or marks.last_scheduler_tick~=-1 or field.buffer.count()~=0 then
+                return nil,'modeled_gimbalina_requires_fresh_admission'
+            end
+            modeled_gimbalina={index=0,mechanical=false,state={stress=0,cooldown_s=0,max_hold_s=0,
+                fled=false,retreat_count=0,injured=false}}
+            return modeled_gimbalina_status()
+        end
+        local function modeled_gimbalina_event(index,event,course_guard)
+            if not same() or type(course_guard)~='function' or course_guard()~=true then
+                return nil,'field_host_changed'
+            end
+            if not modeled_gimbalina then return nil,'modeled_gimbalina_not_started' end
+            if modeled_busy then return nil,'modeled_provider_busy' end
+            if transfer_busy or unresolved_transfer then return nil,'resolve_prior_offload' end
+            local prior=modeled_gimbalina
+            if index~=prior.index+1 or type(event)~='table' then
+                return nil,'invalid_prepared_gimbalina_event_index'
+            end
+            -- Classifications and already authorized corn actions are
+            -- prepared inputs. Never spend real inventory or invent a bark.
+            local prepared
+            if event.op=='startle' then
+                prepared={op='startle',kind=event.kind}
+            elseif event.op=='tick' then
+                local speed=event.active_speed_mps
+                if type(speed)~='number' or speed~=speed or math.abs(speed)==math.huge then
+                    return nil,'invalid_prepared_gimbalina_speed'
+                end
+                prepared={op='tick',elapsed_s=event.elapsed_s,resting=math.abs(speed)<0.1}
+            elseif event.op=='corn' then
+                prepared={op='corn'}
+            elseif event.op=='office' then
+                local location,why=upload_location()
+                if not location or not location.near then return nil,why or 'upload_location' end
+                if not same() or course_guard()~=true then return nil,'field_host_changed' end
+                prepared={op='office'}
+            else
+                return nil,'invalid_gimbalina_event'
+            end
+            local state,why,fed=GSA.gimbalinaRecovery.apply(prior.state,prepared)
+            if not state then return nil,why end
+            state,why=GSA.gimbalinaRecovery.restore(state)
+            if not state then return nil,why end
+            local mechanical=prior.mechanical
+            if prepared.op=='tick' and state.fled then mechanical=true
+            elseif prepared.op=='office' then mechanical=false end
+            if not same() or course_guard()~=true or modeled_gimbalina~=prior or modeled_busy
+                or transfer_busy or unresolved_transfer then return nil,'field_host_changed' end
+            modeled_gimbalina={index=index,state=state,mechanical=mechanical}
+            local status=modeled_gimbalina_status()
+            status.fed=fed
+            return status
         end
         -- Read only: expose the private retry identity to its trusted
         -- owner lease, never infer a successful write or custody receipt.
@@ -415,6 +492,10 @@ function M.open(player,assignment,store,done,route)
             end
             if modeled_autonomy and resources.remaining_autonomy_s~=modeled_autonomy.remaining then
                 done(nil,'invalid_modeled_autonomy_balance');return false
+            end
+            if modeled_gimbalina and (resources.gimbalina_fled~=modeled_gimbalina.mechanical
+                or resources.gimbalina_has_fled_to_safety~=modeled_gimbalina.state.fled) then
+                done(nil,'invalid_modeled_gimbalina_flags');return false
             end
             local current,reason=sample()
             if not current then done(nil,reason);return false end
@@ -576,7 +657,6 @@ function M.open(player,assignment,store,done,route)
         -- detached epoch schedule, never the mutable ideal truth or buffer.
         -- Once a physical interval is consumed, keep at most that one batch
         -- for retry; do not silently skip it or re-read the native clock.
-        local modeled_stream,modeled_pending,modeled_busy,modeled_reference,last_modeled_calendar
         local function modeled_navigation_sample(initial,provider)
             if modeled_busy then return nil,'modeled_provider_busy' end
             if not same() then return nil,'field_host_changed' end
@@ -684,6 +764,9 @@ function M.open(player,assignment,store,done,route)
                 if modeled_autonomy and resources.remaining_autonomy_s~=modeled_autonomy.remaining then
                     return nil,'invalid_modeled_autonomy_balance'
                 end
+                if modeled_gimbalina and resources.gimbalina_fled~=modeled_gimbalina.mechanical then
+                    return nil,'invalid_modeled_gimbalina_flags'
+                end
             end
             modeled_busy=true
             local ok,projection,error
@@ -778,7 +861,7 @@ function M.open(player,assignment,store,done,route)
             marks.committed_calendar_s=current.calendar_s
             return marks
         end
-        finish({sample=sample,peek=peek,admission_watermarks=admission_watermarks,upload_location=upload_location,modeled_offload=modeled_offload,modeled_transfer_status=modeled_transfer_status,modeled_autonomy_status=modeled_autonomy_status,modeled_autonomy_start=modeled_autonomy_start,modeled_autonomy_step=modeled_autonomy_step,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,
+        finish({sample=sample,peek=peek,admission_watermarks=admission_watermarks,upload_location=upload_location,modeled_offload=modeled_offload,modeled_transfer_status=modeled_transfer_status,modeled_autonomy_status=modeled_autonomy_status,modeled_autonomy_start=modeled_autonomy_start,modeled_autonomy_step=modeled_autonomy_step,modeled_gimbalina_start=modeled_gimbalina_start,modeled_gimbalina_event=modeled_gimbalina_event,modeled_gimbalina_status=modeled_gimbalina_status,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,
             virtual_truth_sample=virtual_truth_sample,modeled_navigation_sample=modeled_navigation_sample,
             modeled_reference_sweep=modeled_reference_sweep,modeled_reference_attempt=modeled_reference_attempt,modeled_owned_attempt=modeled_owned_attempt,modeled_owned_admit=modeled_owned_admit,modeled_packet_preview=modeled_packet_preview,close=close})
     end)

@@ -1041,3 +1041,19 @@ do
     setElementDimension=original_dimension
     print('GSA_MTA_BUS_PRIVATE_SIGN_TARGETS_PASS 6')
 end
+
+do
+    local guest={account={guest=true},seat=nil}
+    local before=#blips
+    local text=ask_command(guest,'unload','en','Original fictional Old Center','office_entry','unload_point','unload_point_north','wifi_zone_office',
+        '500440 / N 7400440 / U 100.5','650.54 m horizontally','10.000 m passes, 10.001 m fails','hypothetical','no native marker')
+    assert(not text:find('Modeled corner set',1,true))
+    ask_command(guest,'unload','pt','Centro Antigo','Descarga norte','650.54 m na horizontal','10,000 m passa, 10,001 m falha','hipotética')
+    ask_command(guest,'unload',nil,'Original fictional Old Center')
+    ask_command(guest,'unload','es','unload [en|pt]')
+    local start=#lines
+    handlers.gsabuslane(guest,'gsabuslane','unload','en','extra')
+    assert(#lines==start+1 and lines[#lines][2]:find('unload [en|pt]',1,true))
+    assert(#blips==before and guest.account.guest)
+    print('GSA_MTA_BUS_ORIGINAL_UPLOAD_LESSON_PASS 2 5')
+end

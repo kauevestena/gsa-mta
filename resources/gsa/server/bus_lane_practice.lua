@@ -52,6 +52,38 @@ local function original_layout(player,label)
     end
 end
 
+-- Read-only numerical lesson: the ordinary capture lane cannot be
+-- substituted for original city upload locations. No plan or vehicle needed.
+local function original_upload_lesson(player,language,extra)
+    local messages={
+        en={title='Original fictional Old Center upload anchors (ENU metres):',
+            names={office_entry='Office entrance',unload_point='Southern unload',unload_point_north='Northern unload',wifi_zone_office='Office Wi-Fi'},
+            distance='Nearest anchor to the Bus Corridor corner: %.2f m horizontally. The Port/Waterfront lane is not an original upload point.',
+            edge='At the northern unload: 10.000 m passes, 10.001 m fails; height does not change the horizontal test.',
+            caution='The practice corner is hypothetical. This lesson places no native marker, captures no data and issues no earned upload or credit.'},
+        pt={title='Pontos originais fictícios de descarga no Centro Antigo (ENU em metros):',
+            names={office_entry='Entrada do escritório',unload_point='Descarga sul',unload_point_north='Descarga norte',wifi_zone_office='Wi-Fi do escritório'},
+            distance='Ponto mais próximo da esquina do Corredor de Ônibus: %.2f m na horizontal. A faixa do Porto/Orla não é um ponto de descarga original.',
+            edge='Na descarga norte: 10,000 m passa, 10,001 m falha; a altura não altera o teste horizontal.',
+            caution='A esquina de prática é hipotética. Esta lição não cria marcador nativo, não coleta dados nem concede descarga ou crédito.'},
+    }
+    local words=messages[language or 'en']
+    if not words or extra~=nil then tell(player,'Use /'..cmd..' unload [en|pt].');return end
+    local offload=GSA.bus_photo_offload
+    local anchors=offload.original_anchors()
+    local corner=GSA.bus_lane.reference_layout().legs[1].finish
+    local nearest=math.huge
+    tell(player,words.title)
+    for _,row in ipairs(anchors) do
+        local e,n,u=row.position_enu[1],row.position_enu[2],row.position_enu[3]
+        nearest=math.min(nearest,math.sqrt((e-corner[1])^2+(n-corner[2])^2))
+        tell(player,string.format('%s (%s): E %.0f / N %.0f / U %.1f m.',words.names[row.object_id],row.object_id,e,n,u))
+    end
+    tell(player,string.format(words.distance,nearest))
+    tell(player,words.edge)
+    tell(player,words.caution)
+end
+
 local function deadline_preview(player,label)
     local hour,minute
     if label==nil then
@@ -485,6 +517,7 @@ local function review_batch(player,plan,sweeps,first,second)
     tell(player,string.format('Detached selected geometry: %d/6 stops have an example pair of modeled forward rays within 250 m.',solved))
     tell(player,'This is modeled reconstruction and intermediate fraction only, not independent accuracy, privacy or Office approval.')
     tell(player,'Prepared active-contract and WiFi example only. The original 10 m horizontal upload rule passes; no real contract, upload, protected receipt, cleared buffer, autonomy change or credit.')
+    tell(player,'Hypothetical corner only. /'..cmd..' unload shows the four actual original fictional unload locations.')
 end
 
 local function review_sweeps(player,plan,action,stop,first,second)
@@ -722,6 +755,7 @@ addCommandHandler(cmd,function(player,_,action,label,stop,first,second)
     if not isElement(player) or getElementType(player)~='player' then return end
     if action=='layout' then original_layout(player,label); return end
     if action=='deadline' then deadline_preview(player,label); return end
+    if action=='unload' then original_upload_lesson(player,label,stop); return end
     if action=='marker' and label=='clear' then
         clear_marker(plans[player])
         tell(player,'Practice radar dot cleared.')
@@ -744,7 +778,7 @@ addCommandHandler(cmd,function(player,_,action,label,stop,first,second)
     end
     if not action or (action~='start' and action~='check' and action~='pose' and action~='signals' and action~='rays' and action~='accuracy' and action~='stops' and action~='waypoint' and action~='marker' and action~='guide' and action~='preview' and action~='quality' and action~='record' and action~='timed' and action~='targets' and action~='review' and action~='snapshot' and action~='readiness') then
         tell(player,'In your owned survey wagon on a clear, level outdoor site, use /'..cmd..' start.')
-        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint, marker, guide, preview, quality, record, timed, targets, review, snapshot, readiness, layout, deadline or cancel. No campaign credit.')
+        tell(player,'Your starting direction defines local north. Use /'..cmd..' check, pose, signals, rays, accuracy, stops, waypoint, marker, guide, preview, quality, record, timed, targets, review, snapshot, readiness, layout, unload, deadline or cancel. No campaign credit.')
         return
     end
     local vehicle=is_driver(player)

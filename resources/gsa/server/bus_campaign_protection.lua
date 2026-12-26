@@ -143,6 +143,12 @@ function M.bind(player,assignment,current_assignment)
                     end
                     for j,photo in ipairs(recovered.photos) do
                         if photo.sample_id~=entry.sample_ids[j] then return finish(nil,'unverified_office_batch') end
+                        -- Only modeled reference packets share the absolute
+                        -- calendar with this receipt. Generic physical-clock
+                        -- batch timestamps are deliberately not compared here.
+                        if photo.source=='original_reference_simulation' and photo.timestamp_s>entry.protected_at_s then
+                            return finish(nil,'field_receipt_precedes_capture')
+                        end
                         if with_sequences then
                             identities[#identities+1]={sample_id=photo.sample_id,sensor_id=photo.sensor_id,sequence=photo.sequence,timestamp_s=photo.timestamp_s}
                         end

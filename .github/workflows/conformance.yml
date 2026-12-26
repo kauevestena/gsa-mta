@@ -21,6 +21,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: kauevestena/gsa-spec
+          ref: 7b6c15bcec102f56c2afb63812a266fc85d46a71
+          path: shared-m0-region-proxies
+          sparse-checkout: fixtures/original-m0-regions
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
           ref: 37290f938c5739dbeb6516455595b16559c3914b
           path: shared-spec
           persist-credentials: false
@@ -320,6 +327,7 @@ jobs:
       - run: echo "6dc67f1518293491d2d7d2402f76fa9d8457eca78e0967414b299156da788500  tests/fixtures/geopedia-original-index.json" | sha256sum --check
       - run: ${{ matrix.lua }} tests/geopedia_book.lua resources/gsa tests/fixtures/geopedia-original-unlocks.json tests/fixtures/geopedia-original-index.json
       - run: ${{ matrix.lua }} tests/original_glossary.lua resources/gsa shared-original-glossary/fixtures/original-bilingual-glossary/0.1.0/glossary.csv
+      - run: ${{ matrix.lua }} tests/m0_region_reference.lua resources/gsa shared-m0-region-proxies/fixtures/original-m0-regions/0.1.0
       - run: ${{ matrix.lua }} tests/collectible_coordinates.lua resources/gsa tests/fixtures/original-collectible-coordinates.json
       - run: ${{ matrix.lua }} tests/original_fleet_quotes.lua resources/gsa tests/fixtures/original-fleet-quotes.json
       - run: echo "9287dda1af5b872d2e9831417f7909f577f6cb8ec693cc584c5ccb99bfdeafed  tests/fixtures/original-fleet-service-quotes.json" | sha256sum --check

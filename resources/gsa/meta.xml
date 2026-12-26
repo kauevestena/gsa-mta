@@ -182,6 +182,7 @@
     <script src="server/projection_cards.lua" type="server" />
     <script src="server/survey_geopedia.lua" type="server" />
     <script src="server/original_glossary.lua" type="server" />
+    <script src="server/m0_region_reference.lua" type="server" />
     <script src="server/differential_geopedia.lua" type="server" />
     <script src="server/faction_identity_reference.lua" type="server" />
     <script src="server/f16_countermeasure_reference.lua" type="server" />

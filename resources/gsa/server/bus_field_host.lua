@@ -72,8 +72,31 @@ end
 function M.on_confirmed_vehicle_loss(player,vehicle,serial)
     if not vehicle or type(serial)~='number' or serial~=serial
         or serial<1 or serial>=math.huge or serial%1~=0 then return false end
+    local owner=account(player)
+    local career=owner and getAccountName(owner)
+    local bound=vehicles[vehicle]
+    -- A player-facing result can describe only the authenticated loss
+    -- ordinal and the private field it actually changed. Native callbacks
+    -- may complete after a logout, new seat, respawn or course closure.
+    local function still_recipient()
+        if not owner or not career or not bound or account(player)~=owner
+            or getAccountName(owner)~=career or careers[career]~=bound or vehicles[vehicle]~=bound then return false end
+        local ok,confirmed,current=pcall(GSA.story_vehicles.isConfirmedVehicleLoss,player,'car',vehicle)
+        return ok and confirmed==true and current==serial and account(player)==owner
+            and careers[career]==bound and vehicles[vehicle]==bound
+    end
+    local function tell(message)
+        if type(outputChatBox)=='function' and still_recipient() then
+            pcall(outputChatBox,'[GSA Bus] '..message,player,180,230,255)
+        end
+    end
     return confirmed_loss(player,function(result,reason)
-        if result then
+        if result and still_recipient() and M.is_applied_native_loss(player,vehicle,serial) then
+            -- These are verified sample IDs, not the original coordinator's
+            -- batch count or a claim that the physical vehicle was restored.
+            tell(string.format('Vehicle loss confirmed. Pending photos lost: %d; verified protected photos retained: %d. %s',
+                result.lost_count,#result.protected_sample_ids,
+                result.expired and 'Assignment expired.' or 'Assignment clock unchanged by loss recovery.'))
             local course=GSA.bus_course_host
             if course and type(course.complete_confirmed_loss)=='function'
                 and M.is_applied_native_loss(player,vehicle,serial) then
@@ -81,9 +104,17 @@ function M.on_confirmed_vehicle_loss(player,vehicle,serial)
                 -- the course checks this independent applied witness too.
                 pcall(course.complete_confirmed_loss,player,vehicle,serial)
             end
-        elseif reason~='no_field_session' and type(outputDebugString)=='function' then
-            -- The pending inventory remains intact on uncertain custody.
-            outputDebugString('[GSA] HIST-05 confirmed loss not committed: '..tostring(reason),2)
+        elseif not result and reason~='no_field_session' then
+            -- No player notification for duplicates or a revoked/unknown
+            -- witness. Keep the existing diagnostic for server operators.
+            if reason~='loss_already_applied' and reason~='field_host_changed'
+                and reason~='confirmed_loss_required' and still_recipient()
+                and bound.applied_loss_serial~=serial then
+                tell('Vehicle loss confirmed, but field custody could not be reconciled. No pending photos were discarded by this recovery.')
+            end
+            if type(outputDebugString)=='function' then
+                outputDebugString('[GSA] HIST-05 confirmed loss not committed: '..tostring(reason),2)
+            end
         end
     end,true,vehicle,serial)
 end

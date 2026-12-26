@@ -144,7 +144,7 @@ function M.bind(player,assignment,current_assignment)
                     for j,photo in ipairs(recovered.photos) do
                         if photo.sample_id~=entry.sample_ids[j] then return finish(nil,'unverified_office_batch') end
                         if with_sequences then
-                            identities[#identities+1]={sample_id=photo.sample_id,sensor_id=photo.sensor_id,sequence=photo.sequence}
+                            identities[#identities+1]={sample_id=photo.sample_id,sensor_id=photo.sensor_id,sequence=photo.sequence,timestamp_s=photo.timestamp_s}
                         end
                     end
                     rows[#rows+1]={row=row,manifest=manifest};machine[#machine+1]=entry.id
@@ -216,10 +216,11 @@ function M.bind(player,assignment,current_assignment)
                     finish(result)
                 end)
             end,function(_,machine,_,_,identities)
-                local sequences=GSA.bus_field_admission.sequence_seed(ledger.protected_sample_ids,identities)
+                local sequences,calendar_floor=GSA.bus_field_admission.recovery_watermarks(ledger.protected_sample_ids,identities)
                 if not sequences then return nil,'invalid_protected_sequence' end
                 return {assignment_id=assignment,career_id=career,batch_ids=machine,
-                    protected_sample_ids=J.decode(J.encode(ledger.protected_sample_ids),true),next_sequence=sequences}
+                    protected_sample_ids=J.decode(J.encode(ledger.protected_sample_ids),true),next_sequence=sequences,
+                    protected_photo_identities=identities,last_protected_calendar_s=calendar_floor}
             end,true)
         end)
         return true

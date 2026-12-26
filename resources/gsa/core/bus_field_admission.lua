@@ -41,6 +41,20 @@ function M.sequence_seed(ids,identities)
     end
     return next_sequence
 end
+-- Both sequence and absolute-calendar floors come from the exact verified
+-- protected photo identities, not receipt time or registration order.
+function M.recovery_watermarks(ids,identities)
+    if not array(identities) then return nil end
+    local sequences=M.sequence_seed(ids,identities)
+    if not sequences then return nil end
+    local calendar=-1
+    for _,row in ipairs(identities) do
+        local stamp=row.timestamp_s
+        if type(stamp)~='number' or stamp~=stamp or stamp<0 or stamp==math.huge then return nil end
+        calendar=math.max(calendar,stamp)
+    end
+    return sequences,calendar
+end
 -- Bind the owned session to a trusted server host for this transfer.
 -- The host supplies its current identity/contract snapshot, scoped native
 -- store, hash and independently verifiable campaign-registration callback.
@@ -134,13 +148,13 @@ local function valid_committed(estimate,time)
         and finite(estimate.last_gnss_age_s) and estimate.last_gnss_age_s>=0
 end
 
-local function new_session(owner,next_sequence)
+local function new_session(owner,next_sequence,calendar_floor)
     if owner~=nil then
         if type(owner)~='table' or not key(owner.career_id) or not key(owner.assignment_id) then return nil end
         owner={career_id=owner.career_id,assignment_id=owner.assignment_id}
     end
     local buffer=GSA.bus_photo_buffer.new()
-    local last_tick,last_time,last_calendar=-1,-1,-1
+    local last_tick,last_time,last_calendar=-1,-1,calendar_floor or -1
     local admitting=false
     local function still_owned(guard)
         local ok,value=pcall(guard)
@@ -236,10 +250,10 @@ end
 function M.from_protected_seed(owner,seed)
     if type(owner)~='table' or type(seed)~='table' or owner.career_id~=seed.career_id
         or owner.assignment_id~=seed.assignment_id or type(seed.next_sequence)~='table' then return nil end
-    local next_sequence=M.sequence_seed(seed.protected_sample_ids)
-    if not next_sequence then return nil end
+    local next_sequence,calendar_floor=M.recovery_watermarks(seed.protected_sample_ids,seed.protected_photo_identities)
+    if not next_sequence or seed.last_protected_calendar_s~=calendar_floor then return nil end
     for _,face in ipairs(faces) do if seed.next_sequence[face]~=next_sequence[face] then return nil end end
     for face in pairs(seed.next_sequence) do if next_sequence[face]==nil then return nil end end
-    return new_session(owner,next_sequence)
+    return new_session(owner,next_sequence,calendar_floor)
 end
 return M

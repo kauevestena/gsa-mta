@@ -302,9 +302,15 @@ function M.open(player,assignment,store,done,route)
             local live,why=sample()
             if not live then return nil,why end
             local start,finish=ref.calendar_start,ref.calendar_end
-            if not start or math.floor(start/86400)~=math.floor(finish/86400)
-                or not GSA.bus_lane.is_open(start%86400) or not GSA.bus_lane.is_open(finish%86400)
-                or not live.lane_open then return nil,'reference_calendar_not_open' end
+            local function current_window(state)
+                -- An open clock on the next day is not the same survey
+                -- window. Never re-admit the old committed virtual epoch.
+                return start and math.floor(start/86400)==math.floor(finish/86400)
+                    and GSA.bus_lane.is_open(start%86400) and GSA.bus_lane.is_open(finish%86400)
+                    and state.lane_open and state.calendar_s>=finish
+                    and math.floor(state.calendar_s/86400)==math.floor(finish/86400)
+            end
+            if not current_window(live) then return nil,'reference_calendar_not_open' end
             modeled_busy=true
             local ok,projection,error
             local scheduler_tick
@@ -321,7 +327,7 @@ function M.open(player,assignment,store,done,route)
             modeled_busy=false
             live,why=sample()
             if not live then return nil,why end
-            if not live.lane_open then return nil,'reference_calendar_not_open' end
+            if not current_window(live) then return nil,'reference_calendar_not_open' end
             if not ok then return nil,'prepared_visibility_adapter_failed' end
             if not projection then return nil,error end
             local result={source=attempt and 'committed_prepared_reference_attempt_not_shutter_or_receipt'

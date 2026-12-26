@@ -185,6 +185,45 @@ assert(#vegRet == 2 and vegRet[1].return_number == 1 and vegRet[2].return_number
 near(vegRet[1].range_m, 2.0, 1e-6)
 near(vegRet[2].range_m, 3.0, 1e-6)
 
+-- With an injected RNG, a failed detection stays failed. The deterministic
+-- no-RNG path is a separate bench mode, not a fallback after a false draw.
+local function draws(values)
+    local r = {uniform_calls = 0, normal_calls = 0}
+    function r:uniform()
+        self.uniform_calls = self.uniform_calls + 1
+        return assert(values[self.uniform_calls], 'unexpected uniform draw')
+    end
+    function r:normal()
+        self.normal_calls = self.normal_calls + 1
+        return 0
+    end
+    return r
+end
+local miss = draws({0.81})
+assert(#L.acquire('profiler_l4', traj, mount, ground, singleRay, {rng = miss}) == 0)
+assert(miss.uniform_calls == 1 and miss.normal_calls == 0)
+local edge = draws({0.80})
+local edge_ret = L.acquire('profiler_l4', traj, mount, ground, singleRay, {rng = edge})
+assert(#edge_ret == 1 and edge.uniform_calls == 1 and edge.normal_calls == 1)
+near(edge_ret[1].range_m, 1.5, 1e-9)
+local water = {{kind = 'plane', point = {0, 0, 0}, normal = {0, 0, 1}, material = 'water'}}
+local water_miss = draws({0.051})
+assert(#L.acquire('profiler_l4', traj, mount, water, singleRay, {rng = water_miss, noise = false}) == 0)
+local water_hit = draws({0.049})
+assert(#L.acquire('profiler_l4', traj, mount, water, singleRay, {rng = water_hit, noise = false}) == 1)
+assert(water_miss.normal_calls == 0 and water_hit.normal_calls == 0)
+-- A miss at transmitting vegetation does not stop the beam; the attenuated
+-- ground return is tested separately against its own probability (0.4 * 0.8).
+local through = draws({0.61, 0.31})
+local through_ret = L.acquire('profiler_l4', traj, vegMount, vegGround, singleRay, {rng = through})
+assert(#through_ret == 1 and through_ret[1].return_number == 2)
+near(through_ret[1].range_m, 3.0, 1e-9)
+assert(through.uniform_calls == 2 and through.normal_calls == 1)
+local both_miss = draws({0.61, 0.33})
+assert(#L.acquire('profiler_l4', traj, vegMount, vegGround, singleRay, {rng = both_miss}) == 0)
+assert(both_miss.uniform_calls == 2 and both_miss.normal_calls == 0)
+print('GSA_MTA_LIDAR_RNG_DETECTION_PASS 6')
+
 -- Reprocessing same raw returns with a corrected mount updates ENU coordinates cleanly.
 local badMount = K.mount_params({0.25, 0, 1.5}, {0, 0, 0}, 0, {0, 0, 0, 1})
 local wrongGeo = L.georeference(rawNadir, traj, badMount)

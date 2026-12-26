@@ -194,7 +194,14 @@ function L.acquire(profile_or_name, truth_trajectory, truth_mount, surfaces, ray
                 local mat = assert(L.materials[hit.surface.material or 'concrete'], 'unknown surface material')
                 local cosTheta = math.abs(dot3(dir, hit.normal))
                 local prob = energy * mat.return_prob * math.max(0.1, cosTheta)
-                local detected = rng and (rng:uniform() <= prob) or (prob >= 0.05)
+                -- A false stochastic result is final; deterministic bench
+                -- detection is used only when no RNG was supplied.
+                local detected
+                if rng then
+                    detected = rng:uniform() <= prob
+                else
+                    detected = prob >= 0.05
+                end
                 if detected then
                     local noise = (rng and opts.noise ~= false) and (p.range_sigma_m * rng:normal()) or 0
                     local measRange = hit.t + noise

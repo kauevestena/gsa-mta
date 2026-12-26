@@ -140,7 +140,7 @@ local function new_session(owner,next_sequence)
         owner={career_id=owner.career_id,assignment_id=owner.assignment_id}
     end
     local buffer=GSA.bus_photo_buffer.new()
-    local last_tick,last_time=-1,-1
+    local last_tick,last_time,last_calendar=-1,-1,-1
     local admitting=false
     local function still_owned(guard)
         local ok,value=pcall(guard)
@@ -151,6 +151,7 @@ local function new_session(owner,next_sequence)
             or type(physical.time_s)~='number' or physical.time_s~=physical.time_s
             or physical.time_s==math.huge or physical.time_s<=last_time
             or type(calendar_s)~='number' or calendar_s~=calendar_s or calendar_s<0 or calendar_s==math.huge
+            or calendar_s<last_calendar
             or type(resources)~='table' or not whole(resources.used_storage_units)
             or resources.used_storage_units<buffer.count() or type(queues)~='table' then
             return nil,'invalid_or_stale_field_attempt'
@@ -192,7 +193,9 @@ local function new_session(owner,next_sequence)
                 next_sequence[face]=next_sequence[face]+1
             end
         end
-        last_tick,last_time=tick,physical.time_s
+        -- Calendar is independent of physical time and may remain equal
+        -- across sensor epochs, but cannot run backward in this session.
+        last_tick,last_time,last_calendar=tick,physical.time_s,calendar_s
         return {source='original_reference_simulation',outcomes=attempt.outcomes,
             sample_count=#rows,storage_units_used=resources.used_storage_units+#rows}
     end

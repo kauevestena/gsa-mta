@@ -106,11 +106,19 @@ assert(modeled({500906,7401000,102},{500906,7401030,102},port1)==false)
 assert(modeled({500900,7401070,100.7},{500906.1,7401070,100.7},port2)==true)
 assert(modeled({500900,7401000,-1},{500900,7401000,101},port1)==true)
 assert(modeled({500908,7401000,101},{500908,7401000,-1},port1)==true)
-assert(modeled({0/0,0,0},{1,2,3},port1)==nil and modeled({1,2,3},{1,2,3},port1)==nil
+assert(modeled({0/0,0,0},{1,2,3},port1)==nil and modeled({1,2,3},{1,2,3},port1)==false
     and modeled({1,2,3},{2,3,4},'unknown')==nil)
 solids[1].low[1]=999999
 assert(modeled({500900,7401000,-1},{500900,7401000,101},port1)==true)
 print('GSA_MTA_BUS_STATIC_COURSE_OCCLUSION_PASS 14 10')
+-- First-hit target and endpoint-margin behavior follows the original
+-- city callback. 9/11 mm brackets avoid an exact floating-point tie.
+assert(modeled({500906,7401020,102},{500906,7401029.609,102},port2)==false)
+assert(modeled({500906,7401020,102},{500906,7401029.611,102},port2)==true)
+assert(modeled({500900,7401000,99.9},{500900,7401000,99.90005},port1)==false)
+assert(modeled({500906,7401000,102},{500906,7401070,102},port1)==false)
+print('GSA_MTA_BUS_CITY_OCCLUSION_MARGIN_PASS 4')
+
 
 local Quality=GSA.panoramic_quality
 local function environment(sun,clipping,obstruction)

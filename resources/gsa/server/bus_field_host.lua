@@ -46,6 +46,19 @@ end
 function M.inspect_confirmed_loss(player,done) return confirmed_loss(player,done,false) end
 function M.apply_confirmed_loss(player,done) return confirmed_loss(player,done,true) end
 
+-- Read-only callback witness: a native loss is not sufficient until the
+-- private field mutation and its retained sequence floor have committed.
+function M.is_applied_native_loss(player,vehicle,serial)
+    if not vehicle or type(serial)~='number' then return false end
+    local owner=account(player)
+    local career=owner and getAccountName(owner)
+    local record=vehicles[vehicle]
+    if not record or not career or careers[career]~=record or record.applied_loss_serial~=serial then return false end
+    local ok,confirmed,current=pcall(GSA.story_vehicles.isConfirmedVehicleLoss,player,'car',vehicle)
+    return ok and confirmed==true and current==serial and account(player)==owner
+        and careers[career]==record and vehicles[vehicle]==record and record.applied_loss_serial==serial
+end
+
 -- Trusted server-side notification from the deferred native watcher.
 -- No remote event or command, and no retry for an unresolved transaction.
 -- The private host independently verifies the exact car and ordinal.
@@ -53,7 +66,15 @@ function M.on_confirmed_vehicle_loss(player,vehicle,serial)
     if not vehicle or type(serial)~='number' or serial~=serial
         or serial<1 or serial>=math.huge or serial%1~=0 then return false end
     return confirmed_loss(player,function(result,reason)
-        if not result and reason~='no_field_session' and type(outputDebugString)=='function' then
+        if result then
+            local course=GSA.bus_course_host
+            if course and type(course.complete_confirmed_loss)=='function'
+                and M.is_applied_native_loss(player,vehicle,serial) then
+                -- Success may release only the matching private course;
+                -- the course checks this independent applied witness too.
+                pcall(course.complete_confirmed_loss,player,vehicle,serial)
+            end
+        elseif reason~='no_field_session' and type(outputDebugString)=='function' then
             -- The pending inventory remains intact on uncertain custody.
             outputDebugString('[GSA] HIST-05 confirmed loss not committed: '..tostring(reason),2)
         end

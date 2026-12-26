@@ -4238,6 +4238,61 @@ do
     calls=0;assert(Course.open(p,course,store,done))
     source=car;events.onElementInteriorChange();source=nil;flush()
     assert(calls==1 and not lease and reason=='field_host_changed')
+    -- Use the actual native registered explosion handler with a real
+    -- private course and field buffer. The API double supplies pending rows.
+    ;(function()
+        local constructor=GSA.bus_field_admission.from_protected_seed
+        local buffer
+        local function open_pending(id)
+            GSA.bus_field_admission.from_protected_seed=function(...)
+                local coordinator=constructor(...);buffer=coordinator.buffer;return coordinator
+            end
+            opened();GSA.bus_field_admission.from_protected_seed=constructor
+            assert(buffer:append({sample_id=id,sensor_id='camera-360-front',
+                timestamp_s=assignment.current_assignment(p,a).calendar_s,quality_pass=true,packet={raw=id}},2)==1)
+        end
+        local old_timer,old_blown,old_istimer,old_kill=setTimer,isVehicleBlown,isTimer,killTimer
+        local timers={}
+        setTimer=function(fn,ms,count)assert(ms==50 and count==1)
+            local t={fn=fn,active=true};timers[#timers+1]=t;return t end
+        isVehicleBlown=function(v)return v.blown==true end
+        isTimer=function(t)return t.active end
+        killTimer=function(t)t.active=false;return true end
+        local function native(name)source=car;handlers[car][name](p);source=nil end
+        local function fire()local t=timers[#timers];assert(t.active);t.active=false;t.fn() end
+        open_pending('camera-360-front_000005')
+        local before=#dispatch
+        source=p;events.onPlayerVehicleExit(car);source=nil
+        p.vehicle=nil;car.driver=nil;p.seat=1
+        assert(#dispatch==before+1 and dispatch[#dispatch][1]=='gsa:busCourseUnmount')
+        assert(not lease.sample() and not Course.unconfigure(course) and buffer.count()==1)
+        native('onVehicleExplode');fire()
+        assert(buffer.count()==1 and #queued==0 and not Course.complete_confirmed_loss(p,car,3))
+        native('onVehicleExplode');car.blown=true;fire()
+        assert(#queued>0 and not Course.complete_confirmed_loss(p,car,3) and buffer.count()==1)
+        assert(not Course.complete_confirmed_loss(p,{},3))
+        local clock,prior_writes=a['gsa.story.hist05.assignment.v1'],writes
+        flush()
+        assert(buffer.count()==0 and #dispatch==before+1 and not lease.close() and not Course.status(p))
+        assert(Course.unconfigure(course) and a['gsa.story.hist05.assignment.v1']==clock and writes==prior_writes)
+        assert(not Course.complete_confirmed_loss(p,car,3))
+        car.blown=false;native('onVehicleRespawn');p.vehicle=car;car.driver=p;p.seat=0
+        course=assert(Course.configure(5,{100,200,10},{330,200,10},{100,-30,10}))
+        open_pending('camera-360-front_000006')
+        assert(lease.admission_watermarks().sensors.front.next_sequence==6)
+        before=#dispatch;clock=a['gsa.story.hist05.assignment.v1'];prior_writes=writes
+        native('onVehicleExplode');car.blown=true;fire()
+        assert(buffer.count()==1 and #dispatch==before)
+        flush()
+        assert(buffer.count()==0 and #dispatch==before+1 and dispatch[#dispatch][1]=='gsa:busCourseUnmount'
+            and not lease.close() and Course.unconfigure(course) and a['gsa.story.hist05.assignment.v1']==clock and writes==prior_writes)
+        car.blown=false;native('onVehicleRespawn')
+        course=assert(Course.configure(5,{100,200,10},{330,200,10},{100,-30,10}))
+        opened();assert(lease.admission_watermarks().sensors.front.next_sequence==7)
+        assert(lease.close())
+        setTimer,isVehicleBlown,isTimer,killTimer=old_timer,old_blown,old_istimer,old_kill
+        print('GSA_MTA_BUS_COURSE_CONFIRMED_LOSS_RELEASE_PASS 10')
+    end)()
     opened()
     print('GSA_MTA_BUS_COURSE_NATIVE_LIFECYCLE_PASS 9')
     -- A separate physical witness uses the same private owned route,

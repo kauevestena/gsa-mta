@@ -77,6 +77,32 @@ local dropped_no_pose=L.acquire('profiler_l4',{},mount,ground,singleRay)
 assert(#dropped_no_pose==1 and dropped_no_pose[1].dropped and dropped_no_pose[1].reason=='pose_unavailable')
 print('GSA_MTA_LIDAR_TRAJECTORY_BOUNDARY_PASS 9')
 
+-- Corrupt raw observations cannot be converted into an apparently valid point.
+local function raw(direction, range, id)
+    return {id=id or 'bad-return',time_s=1,direction_sensor=direction,
+        range_m=range,intensity=.4,return_number=1}
+end
+local malformed_returns={
+    raw(nil,1.5),raw({0,0},1.5),raw({0,0,0},1.5),
+    raw({0,0,0/0},1.5),raw({0,0,math.huge},1.5),
+    raw({0,0,'bad'},1.5),raw({0,0,-1},nil),
+    raw({0,0,-1},0),raw({0,0,-1},-1),
+    raw({0,0,-1},0/0),raw({0,0,-1},math.huge),
+    raw({0,0,-1},'bad')
+}
+for _,r in ipairs(malformed_returns) do
+    local points=L.georeference({r},traj,mount)
+    assert(#points==1 and not points[1].valid and points[1].reason=='invalid_return'
+        and points[1].enu_m==nil and points[1].id==r.id)
+end
+local mixed=L.georeference({rawNadir[1],malformed_returns[3],
+    {id='dropped',dropped=true,reason='pose_unavailable'},raw({0,0,-1},1.5,'good')},traj,mount)
+assert(#mixed==4 and mixed[1].valid and not mixed[2].valid and not mixed[3].valid and mixed[4].valid)
+assert(mixed[3].reason=='pose_unavailable')
+for i=1,3 do near(mixed[1].enu_m[i],mixed[4].enu_m[i],1e-9) end
+print('GSA_MTA_LIDAR_INVALID_RETURN_PASS 16')
+
+
 -- FPS-independent scheduling: 60 Hz vs 12 Hz vs single chunk produce identical rays.
 local whole = L.schedule('profiler_l4', 0, 1.0)
 assert(#whole == 1000)

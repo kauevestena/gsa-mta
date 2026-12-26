@@ -231,11 +231,23 @@ function L.acquire(profile_or_name, truth_trajectory, truth_mount, surfaces, ray
     return returns
 end
 
+-- Validate the stored raw measurement before multiplying it into sensor coordinates.
+-- A zero, missing or non-finite ray/range is not an observed position.
+local function valid_raw_return(r)
+    local d = r.direction_sensor
+    if not finite(r.range_m) or r.range_m <= 0 or type(d) ~= 'table' or #d ~= 3 then return false end
+    for i=1,3 do if not finite(d[i]) then return false end end
+    local n = norm3(d)
+    return finite(n) and n > 1e-12
+end
+
 function L.georeference(returns, estimated_trajectory, estimated_mount)
     local out = {}
     for _, r in ipairs(returns) do
         if r.dropped then
             out[#out + 1] = {id = r.id, valid = false, reason = r.reason or 'dropped'}
+        elseif not valid_raw_return(r) then
+            out[#out + 1] = {id = r.id, valid = false, reason = 'invalid_return'}
         else
             local pt, err = K.georeference(
                 estimated_trajectory,

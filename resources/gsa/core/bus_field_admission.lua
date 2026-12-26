@@ -55,6 +55,41 @@ function M.recovery_watermarks(ids,identities)
     end
     return sequences,calendar
 end
+-- A verified loss must not make the original per-sensor ordinal reusable
+-- when an empty field lease is later released. Retain only scalar floors,
+-- not lost images or a fabricated manifest. The host owns the lifetime.
+local function floor_value(n)
+    return type(n)=='number' and n>=0 and n<=max_sequence+1 and n%1==0
+end
+local function calendar_value(n)
+    return type(n)=='number' and n==n and (n==-1 or n>=0) and n<math.huge
+end
+function M.loss_floor(owner,marks,photos)
+    if type(owner)~='table' or type(marks)~='table' or marks.source~='owned_field_admission_watermarks'
+        or not array(photos) or marks.pending_count~=#photos or not calendar_value(marks.last_calendar_s)
+        or type(marks.sensors)~='table' then return nil end
+    local ids={}
+    local calendar=marks.last_calendar_s
+    for i,photo in ipairs(photos) do
+        if type(photo)~='table' then return nil end
+        local face,n=face_sequence(photo.sample_id)
+        if not face or photo.sensor_id~='camera-360-'..face
+            or (photo.sequence~=nil and photo.sequence~=n)
+            or not calendar_value(photo.timestamp_s) or photo.timestamp_s<0 then return nil end
+        ids[i]=photo.sample_id
+        calendar=math.max(calendar,photo.timestamp_s)
+    end
+    local sequences=M.sequence_seed(ids)
+    if not sequences then return nil end
+    for _,face in ipairs(faces) do
+        local row=marks.sensors[face]
+        if type(row)~='table' or not floor_value(row.next_sequence) then return nil end
+        sequences[face]=math.max(sequences[face],row.next_sequence)
+    end
+    for face in pairs(marks.sensors) do if sequences[face]==nil then return nil end end
+    return {career_id=owner.career_id,assignment_id=owner.assignment_id,
+        next_sequence=sequences,last_calendar_s=calendar}
+end
 -- Bind the owned session to a trusted server host for this transfer.
 -- The host supplies its current identity/contract snapshot, scoped native
 -- store, hash and independently verifiable campaign-registration callback.
@@ -301,13 +336,24 @@ end
 -- the verified recovery result. This fresh modeled coordinator cannot
 -- recover lost/unpersisted photos, revoke another session or start gameplay.
 -- It does not clear an existing buffer or authorize native collection.
-function M.from_protected_seed(owner,seed)
+function M.from_protected_seed(owner,seed,retained)
     if type(owner)~='table' or type(seed)~='table' or owner.career_id~=seed.career_id
         or owner.assignment_id~=seed.assignment_id or type(seed.next_sequence)~='table' then return nil end
     local next_sequence,calendar_floor=M.recovery_watermarks(seed.protected_sample_ids,seed.protected_photo_identities)
     if not next_sequence or seed.last_protected_calendar_s~=calendar_floor then return nil end
     for _,face in ipairs(faces) do if seed.next_sequence[face]~=next_sequence[face] then return nil end end
     for face in pairs(seed.next_sequence) do if next_sequence[face]==nil then return nil end end
+    if retained~=nil then
+        if type(retained)~='table' or retained.career_id~=owner.career_id or retained.assignment_id~=owner.assignment_id
+            or type(retained.next_sequence)~='table' or not calendar_value(retained.last_calendar_s) then return nil end
+        for _,face in ipairs(faces) do
+            local n=retained.next_sequence[face]
+            if not floor_value(n) then return nil end
+            next_sequence[face]=math.max(next_sequence[face],n)
+        end
+        for face in pairs(retained.next_sequence) do if next_sequence[face]==nil then return nil end end
+        calendar_floor=math.max(calendar_floor,retained.last_calendar_s)
+    end
     return new_session(owner,next_sequence,calendar_floor)
 end
 return M

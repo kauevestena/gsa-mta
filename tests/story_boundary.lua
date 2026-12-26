@@ -3965,7 +3965,10 @@ do
         assert(Field.open(p,assignment,store,done));flush()
         GSA.bus_field_admission.from_protected_seed=seed_constructor
         assert(calls==1 and lease and seeded)
+        local resumed_marks=assert(lease.admission_watermarks())
+        assert(resumed_marks.sensors.front.next_sequence==4 and resumed_marks.last_calendar_s==36060)
         buffer=seeded.buffer
+        a_id='camera-360-front_000004'
         assert(add(a_id)==1)
         p.seat=1;car.driver=nil;p.vehicle=nil;p.dead=true
         native_event('onVehicleExplode');fire()
@@ -3989,7 +3992,10 @@ do
         end
         calls=0;assert(Field.open(p,assignment,store,done));flush()
         GSA.bus_field_admission.from_protected_seed=seed_constructor
-        assert(calls==1 and lease and seeded);buffer=seeded.buffer;assert(add(a_id)==1)
+        assert(calls==1 and lease and seeded)
+        local resumed=assert(lease.admission_watermarks())
+        assert(resumed.sensors.front.next_sequence==5 and resumed.last_calendar_s==36060)
+        buffer=seeded.buffer;a_id='camera-360-front_000005';assert(add(a_id)==1)
         native_event('onVehicleExplode');car.blown=true;fire()
         assert(#queued>0 and buffer.count()==1)
         car.blown=false;native_event('onVehicleRespawn');flush()
@@ -4003,6 +4009,7 @@ do
         assert(lease.close() and a['gsa.story.hist05.assignment.v1']==loss_clock and writes==loss_writes)
         setTimer,isVehicleBlown,isTimer,killTimer=saved_timer,saved_blown,saved_istimer,saved_kill
         print('GSA_MTA_BUS_NATIVE_CONFIRMED_LOSS_DISPATCH_PASS 12')
+        print('GSA_MTA_BUS_LOST_SEQUENCE_FLOOR_PASS 2')
     end
     -- The independent calendar keeps connected time across a closed
     -- field session. A new field lease must not reanchor it.
@@ -4161,10 +4168,10 @@ do
         assert(writes==written and a['gsa.story.hist05.assignment.v1']==clock_before)
     end
     local course_marks=assert(lease.admission_watermarks())
-    assert(course_marks.committed_calendar_s==sample.calendar_s and course_marks.last_calendar_s==-1
-        and course_marks.sensors.front.next_sequence==0 and course_marks.pending_count==0)
+    assert(course_marks.committed_calendar_s==sample.calendar_s and course_marks.last_calendar_s==36060
+        and course_marks.sensors.front.next_sequence==5 and course_marks.pending_count==0)
     course_marks.sensors.front.next_sequence=999
-    assert(lease.admission_watermarks().sensors.front.next_sequence==0)
+    assert(lease.admission_watermarks().sensors.front.next_sequence==5)
     local peek=assert(Course.status(p))
     assert(peek.source=='native_vehicle_position_last_committed_calendar' and peek.in_lane and peek.lane_open
         and peek.reference_enu_m[1]==500900 and peek.reference_enu_m[2]==7401030 and peek.pending_count==0)

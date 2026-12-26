@@ -143,6 +143,16 @@ function M.open(player,handle,store,done)
             -- or native image claim and never a client event.
             return lease.modeled_owned_admit(tick,resources,queues,GSA.bus_course_occlusion.adapter(),environment,
                 function()return p.session==s and players[player]==s and not s.cancelled end)
+        end,modeled_course_auto_drained_admit=function(tick,resources,environment)
+            if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
+            -- The original city loop calls TryEnqueueSimulatedCapture with
+            -- autoDrain=true, so every normal completed attempt leaves its
+            -- six per-face queues empty. This private prepared course path
+            -- owns those inputs rather than accepting a caller's backlog.
+            -- Pending protected-photo storage remains independent.
+            local queues={front=0,right=0,back=0,left=0,up=0,down=0}
+            return lease.modeled_owned_admit(tick,resources,queues,GSA.bus_course_occlusion.adapter(),environment,
+                function()return p.session==s and players[player]==s and not s.cancelled end)
         end,modeled_transfer_status=function()
             if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
             local current,why=lease.modeled_transfer_status()

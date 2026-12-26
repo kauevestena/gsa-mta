@@ -3751,7 +3751,7 @@ end
 do
     -- Native API double, genuine paid car deployment/accepted assignment.
     -- Only an empty reconciled store is needed to establish the guard.
-    for _,m in ipairs({'bus_photo_offload','bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_wagon_motion','bus_inertial_truth','bus_truth_resampler','navigation','bus_sky_replay','original_common_gnss_reference','original_cell_multipath_reference','bus_gnss_observation','bus_observed_nav','bus_mems_observation','bus_modeled_nav_replay','bus_observation_clock','bus_capture_readiness','bus_sweep_outcomes','panoramic_visibility','panoramic_quality','bus_reference_thumbnail','bus_reference_sweep','bus_reference_packet'}) do dofile(resource..'/core/'..m..'.lua') end
+    for _,m in ipairs({'bus_photo_offload','bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_course_occlusion','bus_wagon_motion','bus_inertial_truth','bus_truth_resampler','navigation','bus_sky_replay','original_common_gnss_reference','original_cell_multipath_reference','bus_gnss_observation','bus_observed_nav','bus_mems_observation','bus_modeled_nav_replay','bus_observation_clock','bus_capture_readiness','bus_sweep_outcomes','panoramic_visibility','panoramic_quality','bus_reference_thumbnail','bus_reference_sweep','bus_reference_packet'}) do dofile(resource..'/core/'..m..'.lua') end
     dofile(resource..'/server/bus_route_declaration.lua')
     dofile(resource..'/server/bus_field_host.lua')
     local Host=GSA.bus_assignment_host
@@ -4258,6 +4258,15 @@ do
         and preview.reference.payout==nil and lease.sample().pending_count==0)
     -- Prepared admission/outcome projection reuses the exact committed
     -- 2 Hz estimate, not an arbitrary 60 Hz scheduler timestamp or actual buffer.
+    do
+    local static_course=assert(lease.modeled_course_sweep(50,env))
+    assert(static_course.source=='committed_static_course_geometry_not_native_visibility_or_receipt'
+        and static_course.virtual_tick==50 and #static_course.reference.faces==6
+        and GSA.codec.encode(static_course.reference.estimated_body_pose.position_enu_m)==exact
+        and static_course.reference.capture_id==nil and lease.sample().pending_count==0)
+    assert(not lease.modeled_course_sweep(49,env) and not lease.modeled_course_sweep(50,nil))
+    print('GSA_MTA_BUS_COURSE_STATIC_VISIBILITY_PASS 3')
+    end
     local budget={gimbalina_fled=false,remaining_autonomy_s=30,used_storage_units=1594}
     local states={}
     for _,face in ipairs({'front','right','back','left','up','down'}) do

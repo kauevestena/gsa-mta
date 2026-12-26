@@ -1,5 +1,5 @@
 local dir=assert(arg[1],'resource path required')
-for _,name in ipairs({'codec','science','camera','panoramic_visibility','panoramic_quality','bus_lane','bus_reference_sweep','bus_inventory'}) do
+for _,name in ipairs({'codec','science','camera','panoramic_visibility','panoramic_quality','bus_lane','bus_course_occlusion','bus_reference_sweep','bus_inventory'}) do
     dofile(dir..'/core/'..name..'.lua')
 end
 local Lane,R=GSA.bus_lane,GSA.bus_reference_sweep
@@ -71,6 +71,47 @@ physical.position_enu_m[1]=500903
 bad,why=R.observe('car',physical,nav,clear)
 assert(not bad and why=='use_bus_lane')
 print('GSA_MTA_BUS_REFERENCE_SWEEP_PASS: six stops on original faces, blocked-ray recollection and no truth or settlement')
+-- Reconcile every owned static solid against the shipped course asset
+-- manifest; lane paint is not collision and never blocks a ray.
+local file=assert(io.open(dir..'/../gsa_bus_course/assets/course-layout.json','rb'))
+local layout=GSA.codec.decode(file:read('*a'));file:close()
+local declared={}
+for _,key in ipairs({'gsa_bus_port','gsa_bus_waterfront'}) do
+    for _,b in ipairs(layout.models[key].boxes) do
+        if b.solid then declared[b.id]={low=b.min_m,high=b.max_m} end
+    end
+end
+for _,stop in ipairs(layout.stops) do
+    for _,b in ipairs(layout.models.gsa_bus_stop.boxes) do
+        assert(b.solid)
+        local low,high={},{}
+        for i=1,3 do low[i]=b.min_m[i]+stop.center_m[i];high[i]=b.max_m[i]+stop.center_m[i] end
+        local id=stop.id..(b.id=='stop_panel' and ':panel' or ':support')
+        declared[id]={low=low,high=high}
+    end
+end
+local solids=GSA.bus_course_occlusion.solids()
+assert(#solids==14)
+for _,solid in ipairs(solids) do
+    assert(declared[solid.id] and GSA.codec.encode(declared[solid.id].low)==GSA.codec.encode(solid.low)
+        and GSA.codec.encode(declared[solid.id].high)==GSA.codec.encode(solid.high))
+    declared[solid.id]=nil
+end
+assert(next(declared)==nil)
+local modeled=GSA.bus_course_occlusion.adapter()
+local port1,port2='bus_stop_port_01','bus_stop_port_02'
+assert(modeled({500900,7401070,101.75},{500906,7401070,102},port2)==false)
+assert(modeled({500906,7401000,102},{500906,7401070,102},port2)==true)
+assert(modeled({500906,7401000,102},{500906,7401030,102},port1)==false)
+assert(modeled({500900,7401070,100.7},{500906.1,7401070,100.7},port2)==true)
+assert(modeled({500900,7401000,-1},{500900,7401000,101},port1)==true)
+assert(modeled({500908,7401000,101},{500908,7401000,-1},port1)==true)
+assert(modeled({0/0,0,0},{1,2,3},port1)==nil and modeled({1,2,3},{1,2,3},port1)==nil
+    and modeled({1,2,3},{2,3,4},'unknown')==nil)
+solids[1].low[1]=999999
+assert(modeled({500900,7401000,-1},{500900,7401000,101},port1)==true)
+print('GSA_MTA_BUS_STATIC_COURSE_OCCLUSION_PASS 14 10')
+
 local Quality=GSA.panoramic_quality
 local function environment(sun,clipping,obstruction)
     return {sun_angle_rad=math.rad(sun),base_clipping_fraction=clipping,lens_obstruction_fraction=obstruction}

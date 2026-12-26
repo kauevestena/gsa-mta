@@ -1,7 +1,7 @@
 -- Host-only exclusive field-session boundary. This binds an already
 -- accepted account assignment, its verified protected sequence seed and
 -- the currently ridden purchased survey car. No native acquisition,
--- capture command, settlement or pending-loss mutation. An optional trusted
+-- capture command or contract settlement. An optional trusted
 -- route declaration adds only a native vehicle place/time sample.
 local M={}
 GSA.bus_field_host=M
@@ -18,13 +18,17 @@ local function driven(player)
         or getVehicleOccupant(vehicle,0)~=player or isPedDead(player)
         or getElementInterior(player)~=0 or getElementInterior(vehicle)~=0
         or getElementDimension(player)~=getElementDimension(vehicle) then return nil end
+    -- A blown vehicle cannot open a fresh field lease or take another
+    -- ordinary sample, even if the native occupant still appears seated.
+    if (type(isVehicleBlown)=='function' and isVehicleBlown(vehicle)==true)
+        or GSA.story_vehicles.isConfirmedVehicleLoss(player,'car',vehicle)==true then return nil end
     return vehicle
 end
 
 -- The course may have unmounted on native exit. A nonempty private
 -- field lease persists independently of that caller; never require the
 -- destroyed car to be occupied merely to inspect its pending custody.
-function M.inspect_confirmed_loss(player,done)
+local function confirmed_loss(player,done,apply)
     if type(done)~='function' then return false end
     local owner=account(player)
     local career=owner and getAccountName(owner)
@@ -32,8 +36,10 @@ function M.inspect_confirmed_loss(player,done)
     if not record or type(record.inspect_loss)~='function' then
         done(nil,'no_field_session');return false
     end
-    return record.inspect_loss(player,done)
+    return record.inspect_loss(player,done,apply)
 end
+function M.inspect_confirmed_loss(player,done) return confirmed_loss(player,done,false) end
+function M.apply_confirmed_loss(player,done) return confirmed_loss(player,done,true) end
 
 function M.open(player,assignment,store,done,route)
     if type(done)~='function' then return false end
@@ -115,7 +121,7 @@ function M.open(player,assignment,store,done,route)
             if not good or still~=true or latest~=serial or not bound() then return nil end
             return current,serial
         end
-        record.inspect_loss=function(requester,complete)
+        record.inspect_loss=function(requester,complete,apply)
             local replied=false
             local function reply(value,why)
                 if replied then return end
@@ -124,9 +130,10 @@ function M.open(player,assignment,store,done,route)
             if requester~=player then reply(nil,'field_host_changed');return false end
             local current,serial=loss_state()
             if not current then reply(nil,'confirmed_loss_required');return false end
+            if apply and record.applied_loss_serial==serial then reply(nil,'loss_already_applied');return false end
             local pending,why=field.buffer.inspect_pending_loss()
             if not pending then reply(nil,why);return false end
-            local function verify(protected,reason)
+            local function verify(protected,reason,custody_current)
                 if replied then return end
                 local final=loss_state(serial)
                 if not final or not pending.current() then return reply(nil,'loss_scope_changed') end
@@ -151,12 +158,30 @@ function M.open(player,assignment,store,done,route)
                 if not last or not pending.current() or #ids~=pending.count then
                     return reply(nil,'loss_scope_changed')
                 end
-                -- Detached identities only, not a deletion or settlement
-                -- receipt. A later transaction must reverify custody.
-                return reply({career_id=career,assignment_id=id,loss_serial=serial,
+                local result={career_id=career,assignment_id=id,loss_serial=serial,
                     pending_count=#ids,pending_sample_ids=ids,
                     protected_sample_ids=GSA.codec.decode(GSA.codec.encode(protected.protected_sample_ids),true),
-                    committed_calendar_s=last.calendar_s,expired=last.expired})
+                    committed_calendar_s=last.calendar_s,expired=last.expired}
+                if apply then
+                    -- No asynchronous work between the final verified
+                    -- inventory callback and the pending-only mutation.
+                    -- The protected read's callback-local witness and the
+                    -- original vehicle ordinal must still agree.
+                    if type(custody_current)~='function' then return reply(nil,'unverified_loss_inventory') end
+                    local lost,error=pending.discard_verified_loss(function()
+                        return custody_current() and loss_state(serial)~=nil and custody_current()
+                            and record.applied_loss_serial~=serial
+                    end)
+                    if not lost then return reply(nil,error or 'loss_scope_changed') end
+                    record.applied_loss_serial=serial
+                    result.lost_sample_ids=lost
+                    result.lost_count=#lost
+                    result.pending_sample_ids={}
+                    result.pending_count=0
+                end
+                -- Detached custody result: never a contract settlement,
+                -- physical reset, reward or new vehicle deployment.
+                return reply(result)
             end
             local ok,started=pcall(protection.loss_recovery_scope,store,vehicle,serial,verify)
             if not ok or (not started and not replied) then reply(nil,'unverified_loss_inventory');return false end

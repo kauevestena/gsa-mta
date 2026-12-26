@@ -103,8 +103,20 @@ local function tell(player, message)
     outputChatBox('[GSA Shop] ' .. message, player, 180, 230, 255)
 end
 
-local function retire(player)
+local function can_voluntarily_retire(deployment)
+    if not deployment or deployment.platform~='car' then return true end
+    local field=GSA.bus_field_host
+    if not field then return true end
+    if type(field.can_voluntarily_retire)~='function' then return false end
+    local ok,allowed=pcall(field.can_voluntarily_retire,deployment.vehicle)
+    return ok and allowed==true
+end
+
+local function retire(player, voluntary)
     local deployment = deployments[player]
+    -- Creation/handler setup may invoke other native callbacks. Recheck
+    -- the exact retiring element before making the old deployment invalid.
+    if voluntary and not can_voluntarily_retire(deployment) then return false end
     local vehicle = deployment and deployment.vehicle
     -- Ordinary recall/logout is not vehicle loss. While destroyElement
     -- emits callbacks, neither identity nor riddenBy may certify this
@@ -154,6 +166,10 @@ local function deploy(player, platform)
         tell(player, 'Stand outdoors on clear ground to deploy the ' .. platform .. '.')
         return
     end
+    if not can_voluntarily_retire(deployments[player]) then
+        tell(player, 'Close the Bus Corridor field session before replacing its car. Pending data stays in the field buffer.')
+        return
+    end
     local x, y, z = getElementPosition(player)
     local offset = platform == 'car' and 4 or 2
     local vehicle = createVehicle(models[platform], x + offset, y, z + 0.5)
@@ -166,7 +182,7 @@ local function deploy(player, platform)
     end
     if (dimension ~= 0 and not setElementDimension(vehicle, dimension))
         or not addEventHandler('onVehicleStartEnter', vehicle, checkRider, false)
-        or not retire(player) then
+        or not retire(player,true) then
         destroyElement(vehicle)
         tell(player, failure)
         return

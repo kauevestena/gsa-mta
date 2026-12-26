@@ -498,6 +498,28 @@ do
         assert(calls==1)
         return value,why
     end
+    -- Reconnect must independently reject an impossible receipt even
+    -- when the ledger, manifest and verified payload otherwise agree.
+    local receipt_before=manifest.saved_at
+    local early_ledger=J.decode(ledger_bytes,true)
+    early_ledger.batches[2].protected_at_s=122410.9
+    manifest.saved_at=122410.9
+    account.data[k]=J.encode(early_ledger)
+    local unchanged_early=account.data[k]
+    assert(select(2,recovery())=='field_receipt_precedes_capture')
+    assert(select(2,office(false))=='field_receipt_precedes_capture')
+    assert(select(2,review(false))=='field_receipt_precedes_capture')
+    assert(select(2,fraction(false))=='field_receipt_precedes_capture')
+    assert(account.data[k]==unchanged_early and manifest.saved_at==122410.9
+        and harness.payloads[mid].payload==saved_payload)
+    -- Equal acquisition/receipt calendar is permitted.
+    manifest.saved_at=122411
+    early_ledger.batches[2].protected_at_s=122411
+    account.data[k]=J.encode(early_ledger)
+    assert(recovery().last_protected_calendar_s==122411)
+    manifest.saved_at=receipt_before
+    account.data[k]=ledger_bytes
+    print('GSA_MTA_BUS_RECOVERY_RECEIPT_CALENDAR_PASS 5')
     local seed=assert(recovery())
     assert(seed.assignment_id=='field-session' and seed.career_id=='qa_field_offload'
         and J.encode(seed.batch_ids)==J.encode(full.batch_ids))

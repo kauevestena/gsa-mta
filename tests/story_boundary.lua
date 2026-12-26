@@ -4170,21 +4170,75 @@ do
         local key='gsa.hist05.protection.'..hash('sha256','field-host-a')
         local before=getAccountData(a,key)
         assert(not before)
+        -- Exercise the actual private course adapter as well as its field
+        -- coordinator. The client dispatch is a native API double only.
+        local old_handler,old_trigger=addEventHandler,triggerClientEvent
+        addEventHandler=function()return true end
+        triggerClientEvent=function()return true end
+        dofile(resource..'/server/bus_course_host.lua')
+        addEventHandler=old_handler
+        local Course=GSA.bus_course_host
+        local uploads={}
+        for _,row in ipairs(GSA.bus_photo_offload.original_anchors()) do
+            local e,n,u=row.position_enu[1]-500900,row.position_enu[2]-7400900,row.position_enu[3]-100
+            uploads[row.object_id]={100+n,200-e,10+u}
+        end
+        local handle=assert(Course.configure(5,{100,200,10},{330,200,10},{100,-30,10},uploads))
         car.x,car.y,car.z=-360,650,300
-        calls=0;assert(Field.open(p,assignment,mock,done,with_upload));flush();assert(calls==1 and lease and owned)
+        calls=0;assert(Course.open(p,handle,mock,done));flush();assert(calls==1 and lease and owned)
         GSA.bus_field_admission.from_protected_seed=constructor
         local resources={remaining_autonomy_s=250,gimbalina_fled=false,gimbalina_has_fled_to_safety=false}
         local result,err,count
         local function complete(v,e)result,err,count=v,e,(count or 0)+1 end
-        assert(not lease.modeled_offload('empty',resources,complete) and err=='nothing_to_upload')
-        local stamp=lease.peek().calendar_s
-        assert(owned.buffer:append({sample_id='camera-360-front_000000',sensor_id='camera-360-front',
-            timestamp_s=stamp,quality_pass=true,packet={raw='reference-only'}},2)==1)
-        car.x=-349
-        assert(not lease.modeled_offload('away',resources,complete) and err=='upload_location' and owned.buffer.count()==1)
+        assert(not lease.modeled_course_offload('empty',resources,complete) and err=='nothing_to_upload')
+        -- Commit a real prepared modeled epoch into the exclusive buffer,
+        -- using the same original scientific packet author as the preview.
+        local old_matrix,old_velocity=getElementMatrix,getElementVelocity
+        getElementMatrix=function(element)
+            local x,y,z=getElementPosition(element)
+            return {{1,0,0},{0,1,0},{0,0,1},{x,y,z}}
+        end
+        getElementVelocity=function()return 0,.1,0 end
+        car.x,car.y,car.z=230,200,10
+        local function zero()return {0,0,0} end
+        local initial={gyro_bias=zero(),accel_bias=zero(),gyro_scale=zero(),accel_scale=zero(),common_error_mode='original_correlated_prepared_draws'}
+        local function prepare(schedule)
+            local draws={}
+            for i,row in ipairs(schedule) do
+                draws[i]={imu={gyro_walk=zero(),accel_walk=zero(),gyro_white=zero(),accel_white=zero()}}
+                if row.gnss_due then
+                    local rays={};for j=1,32 do rays[j]={state='clear'} end
+                    draws[i].gnss={sky_rays={ground_enu_m={500900,7401030,100},rays=rays,multipath_enu_m=zero()},
+                        common_unit_draw=zero(),unit_draw=zero(),unit_heading_draw=0}
+                end
+            end
+            return draws
+        end
+        assert(lease.modeled_navigation_sample(initial,prepare))
+        tick=tick+250;assert(lease.modeled_navigation_sample(nil,prepare))
+        tick=tick+250;assert(lease.modeled_navigation_sample(nil,prepare))
+        local env,queues={},{}
+        for _,face in ipairs({'front','right','back','left','up','down'}) do
+            env['camera-360-'..face]={sun_angle_rad=math.pi/2,base_clipping_fraction=.02,lens_obstruction_fraction=0}
+            queues[face]=face=='front' and 0 or 1
+        end
+        local budget={remaining_autonomy_s=250,gimbalina_fled=false,used_storage_units=1}
+        assert(select(2,lease.modeled_course_admit(50,budget,queues,env))=='invalid_owned_storage_count')
+        budget.used_storage_units=0
+        local admitted=assert(lease.modeled_course_admit(50,budget,queues,env))
+        assert(admitted.source=='committed_modeled_capture_not_native_image_or_receipt'
+            and admitted.scheduler_tick==30 and admitted.admitted.sample_count==1 and owned.buffer.count()==1)
+        budget.used_storage_units=1
+        assert(not lease.modeled_course_admit(50,budget,queues,env) and owned.buffer.count()==1)
+        local captured=owned.buffer.pending_snapshot()[1]
+        assert(captured.source=='original_reference_simulation' and captured.sensor_id=='camera-360-front')
+        getElementMatrix,getElementVelocity=old_matrix,old_velocity
+        print('GSA_MTA_BUS_MODELED_ADMISSION_HOST_PASS 4')
+        car.x,car.y,car.z=-349,650,300
+        assert(not lease.modeled_course_offload('away',resources,complete) and err=='upload_location' and owned.buffer.count()==1)
         car.x=-360
         result,err,count=nil,nil,0
-        assert(lease.modeled_offload('batch-a',resources,complete) and count==0)
+        assert(lease.modeled_course_offload('batch-a',resources,complete) and count==0)
         assert(not lease.close())
         -- The staged write can complete after the vehicle has left the
         -- original radius. Keep all pending samples and require the same
@@ -4194,7 +4248,7 @@ do
         flush()
         assert(count==1 and not result and err=='lease_lost' and owned.buffer.count()==1 and not lease.close())
         car.x=-360
-        assert(not lease.modeled_offload('another-batch',resources,complete) and err=='resolve_prior_offload')
+        assert(not lease.modeled_course_offload('another-batch',resources,complete) and err=='resolve_prior_offload')
         result,err,count=nil,nil,0
         -- Even a committed photo row cannot release the buffer when the
         -- independent account registration write is unverified.
@@ -4203,19 +4257,20 @@ do
             if k==key then return false end
             return set_data(owner,k,value)
         end
-        assert(lease.modeled_offload('batch-a',resources,complete) and count==0)
+        assert(lease.modeled_course_offload('batch-a',resources,complete) and count==0)
         flush()
         setAccountData=set_data
         assert(count==1 and not result and err=='campaign_unverified'
             and owned.buffer.count()==1 and not getAccountData(a,key) and not lease.close())
         result,err,count=nil,nil,0
-        assert(lease.modeled_offload('batch-a',resources,complete) and count==0)
+        assert(lease.modeled_course_offload('batch-a',resources,complete) and count==0)
         flush()
         assert(count==1 and result and result.released_count==1 and not err
             and result.receipt.custody_status=='IdempotentNoOp'
             and result.receipt.transition.remaining_autonomy_s==250
             and owned.buffer.count()==0 and getAccountData(a,key))
-        assert(lease.close())
+        assert(lease.close() and Course.unconfigure(handle))
+        triggerClientEvent=old_trigger
         -- Restore only this disposable account's test protection ledger.
         a[key]=before
         print('GSA_MTA_BUS_MODELED_UPLOAD_HOST_PASS 7')

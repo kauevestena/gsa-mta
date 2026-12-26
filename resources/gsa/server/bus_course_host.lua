@@ -127,6 +127,20 @@ function M.open(player,handle,store,done)
                 virtual_tick=current.virtual_tick,scheduler_tick=current.scheduler_tick,
                 calendar_bracket_s=current.calendar_bracket_s,navigation_quality=current.navigation_quality,
                 packet=packet}
+        end,modeled_course_admit=function(tick,resources,queues,environment)
+            if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
+            -- Only the authored static geometry is used for modeled
+            -- admission. This is a private server method, not a shutter
+            -- or native image claim and never a client event.
+            return lease.modeled_owned_admit(tick,resources,queues,GSA.bus_course_occlusion.adapter(),environment,
+                function()return p.session==s and players[player]==s and not s.cancelled end)
+        end,modeled_course_offload=function(batch_id,resources,complete)
+            if type(complete)~='function' then return false end
+            if p.session~=s or players[player]~=s or s.cancelled then
+                complete(nil,'field_host_changed');return false
+            end
+            return lease.modeled_offload(batch_id,resources,complete,
+                function()return p.session==s and players[player]==s and not s.cancelled end)
         end,modeled_reference_sweep=function(tick,occluded,environment)
             if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
             return lease.modeled_reference_sweep(tick,occluded,environment)

@@ -346,7 +346,7 @@ function M.open(player,assignment,store,done,route)
         -- and hazard values are explicitly prepared, never client evidence.
         local transfer_busy=false
         local unresolved_transfer
-        local function modeled_offload(batch_id,resources,done)
+        local function modeled_offload(batch_id,resources,done,course_guard)
             if type(done)~='function' then return false end
             local answered=false
             local function reply(result,why)
@@ -357,6 +357,13 @@ function M.open(player,assignment,store,done,route)
                 done(result,why)
             end
             if transfer_busy then done(nil,'field_transfer_busy');return false end
+            local function bound_course()
+                if not same() then return false end
+                if course_guard==nil then return true end
+                local ok,valid=pcall(course_guard)
+                return ok and valid==true
+            end
+            if not bound_course() then done(nil,'field_host_changed');return false end
             if type(batch_id)~='string' or not batch_id:match('^[%w_-]+$') or #batch_id>64
                 or type(resources)~='table' or type(resources.remaining_autonomy_s)~='number'
                 or resources.remaining_autonomy_s~=resources.remaining_autonomy_s
@@ -373,7 +380,7 @@ function M.open(player,assignment,store,done,route)
             local J=GSA.codec
             local pending=field.buffer.pending_ids()
             local ledger=protection.inspect()
-            if not ledger or not same() then done(nil,'field_host_changed');return false end
+            if not ledger or not bound_course() then done(nil,'field_host_changed');return false end
             local prior=unresolved_transfer
             if prior and (prior.batch_id~=batch_id or J.encode(prior.pending)~=J.encode(pending)) then
                 done(nil,'resolve_prior_offload');return false
@@ -407,7 +414,7 @@ function M.open(player,assignment,store,done,route)
                 local live=assignment.current_assignment(player,owner)
                 local registered=protection.inspect()
                 if not here or not here.near or not live or live.expired or live.id~=id
-                    or not same() or not registry_matches(registered)
+                    or not bound_course() or not registry_matches(registered)
                     or here.calendar_s~=live.calendar_s or J.encode(field.buffer.pending_ids())~=J.encode(prior.pending) then
                     return nil
                 end
@@ -420,9 +427,9 @@ function M.open(player,assignment,store,done,route)
             transfer_busy=true
             unresolved_transfer=prior
             local host={store=store,owner=function()return {career_id=career,assignment_id=id} end,
-                valid=same,snapshot=snapshot,hash=function(bytes)return hash('sha256',bytes) end,
+                valid=bound_course,snapshot=snapshot,hash=function(bytes)return hash('sha256',bytes) end,
                 register=function(receipt)
-                    if not same() then return nil end
+                    if not bound_course() then return nil end
                     return protection.register(receipt)
                 end}
             local ok,started=pcall(field.offload,field,batch_id,location.calendar_s,host,reply)
@@ -596,7 +603,7 @@ function M.open(player,assignment,store,done,route)
         -- Read-only original-map preview, never a shutter admission.
         -- A batch spanning calendar closure/opening is ambiguous: do not
         -- interpolate a historical calendar stamp or borrow the live clock.
-        local function project_modeled_reference(tick,occluded,environment,attempt,resources,states,owned_preview)
+        local function project_modeled_reference(tick,occluded,environment,attempt,resources,states,owned_preview,commit_owned,course_guard)
             if modeled_busy then return nil,'modeled_provider_busy' end
             if not same() then return nil,'field_host_changed' end
             if timed_mode~='modeled' then return nil,'modeled_clock_mode_required' end
@@ -618,6 +625,19 @@ function M.open(player,assignment,store,done,route)
                     and math.floor(state.calendar_s/86400)==math.floor(finish/86400)
             end
             if not current_window(live) then return nil,'reference_calendar_not_open' end
+            if commit_owned then
+                if type(course_guard)~='function' or course_guard()~=true then return nil,'field_host_changed' end
+                if transfer_busy or unresolved_transfer then return nil,'resolve_prior_offload' end
+                if route==nil or not routes.upload_reference(route,live.route.reference_enu_m) then
+                    return nil,'upload_anchors_not_declared'
+                end
+                -- The private buffer is the only storage authority here.
+                -- Remaining autonomy, hazard and queues are still prepared
+                -- modeled inputs, not observed native sensor state.
+                if type(resources)~='table' or resources.used_storage_units~=field.buffer.count() then
+                    return nil,'invalid_owned_storage_count'
+                end
+            end
             modeled_busy=true
             local ok,projection,error
             local scheduler_tick
@@ -630,8 +650,10 @@ function M.open(player,assignment,store,done,route)
                         if not same() then return false end
                         local state=assignment.current_assignment(player,owner)
                         return state and not state.expired and state.id==id and same() and current_window(state)
+                            and (not commit_owned or (not transfer_busy and not unresolved_transfer and course_guard()==true))
                     end
-                    ok,projection,error=pcall(field.preview_committed,field,ref.estimate,'car',ref.physical,
+                    local operation=commit_owned and field.admit_committed or field.preview_committed
+                    ok,projection,error=pcall(operation,field,ref.estimate,'car',ref.physical,
                         finish,scheduler_tick,resources,states,occluded,environment,guard)
                 else
                     ok,projection,error=pcall(GSA.bus_observation_clock._reference_attempt_from_estimate,'car',
@@ -642,6 +664,16 @@ function M.open(player,assignment,store,done,route)
                     ref.physical,ref.estimate,finish%86400,occluded,environment)
             end
             modeled_busy=false
+            if commit_owned then
+                if not ok then return nil,'field_admission_failed' end
+                if not projection then return nil,error end
+                -- The private coordinator already checked the exact lease
+                -- immediately before mutation. Do not make another clock
+                -- write that could hide a successfully committed result.
+                return {source='committed_modeled_capture_not_native_image_or_receipt',virtual_tick=tick,
+                    scheduler_tick=scheduler_tick,calendar_bracket_s={start,finish},admitted=projection,
+                    navigation_quality={position_sigma_m=ref.estimate.position_sigma_m,last_gnss_age_s=ref.estimate.last_gnss_age_s}}
+            end
             live,why=sample()
             if not live then return nil,why end
             if not current_window(live) then return nil,'reference_calendar_not_open' end
@@ -666,6 +698,9 @@ function M.open(player,assignment,store,done,route)
         -- queue values remain explicitly prepared, not native observations.
         local function modeled_owned_attempt(tick,resources,queues,occluded,environment)
             return project_modeled_reference(tick,occluded,environment,true,resources,queues,true)
+        end
+        local function modeled_owned_admit(tick,resources,queues,occluded,environment,course_guard)
+            return project_modeled_reference(tick,occluded,environment,true,resources,queues,true,true,course_guard)
         end
         local function modeled_packet_preview(tick,resources,states,occluded,environment)
             local committed,why=modeled_reference_attempt(tick,resources,states,occluded,environment)
@@ -698,7 +733,7 @@ function M.open(player,assignment,store,done,route)
         end
         finish({sample=sample,peek=peek,admission_watermarks=admission_watermarks,upload_location=upload_location,modeled_offload=modeled_offload,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,
             virtual_truth_sample=virtual_truth_sample,modeled_navigation_sample=modeled_navigation_sample,
-            modeled_reference_sweep=modeled_reference_sweep,modeled_reference_attempt=modeled_reference_attempt,modeled_owned_attempt=modeled_owned_attempt,modeled_packet_preview=modeled_packet_preview,close=close})
+            modeled_reference_sweep=modeled_reference_sweep,modeled_reference_attempt=modeled_reference_attempt,modeled_owned_attempt=modeled_owned_attempt,modeled_owned_admit=modeled_owned_admit,modeled_packet_preview=modeled_packet_preview,close=close})
     end)
     if not started and not finished then finish(nil,'invalid_recovery_scope') end
     return started==true

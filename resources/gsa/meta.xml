@@ -30,6 +30,7 @@
     <script src="core/original_countermeasure_score.lua" type="server" />
     <script src="core/original_calm_policy.lua" type="server" />
     <script src="core/original_van_rig.lua" type="server" />
+    <script src="core/original_pickup_rig.lua" type="server" />
     <script src="core/original_territory_zones.lua" type="server" />
     <script src="core/original_territory_survey_context.lua" type="server" />
     <script src="core/original_zupt_reference.lua" type="server" />
@@ -194,6 +195,7 @@
     <script src="server/f16_countermeasure_reference.lua" type="server" />
     <script src="server/calm_policy_reference.lua" type="server" />
     <script src="server/van_rig_reference.lua" type="server" />
+    <script src="server/pickup_rig_reference.lua" type="server" />
     <script src="server/zupt_reference.lua" type="server" />
     <script src="server/wheel_dmi_reference.lua" type="server" />
     <script src="server/heading_reference.lua" type="server" />

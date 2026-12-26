@@ -6,6 +6,8 @@
 local M={}
 GSA.bus_field_host=M
 local careers,vehicles={},{}
+-- One process-local committed loss watermark per career; no image or ledger write.
+local retained_losses={}
 local function account(player)
     if not isElement(player) or getElementType(player)~='player' then return nil end
     local owner=getPlayerAccount(player)
@@ -114,7 +116,12 @@ function M.open(player,assignment,store,done,route)
         if not advanced or advanced.expired or advanced.id~=id or not same() then
             return finish(nil,reason or 'field_host_changed')
         end
-        local field=GSA.bus_field_admission.from_protected_seed({career_id=career,assignment_id=id},seed)
+        local retained=retained_losses[career]
+        if retained and retained.floor.assignment_id==id then
+            if retained.owner~=owner then return finish(nil,'loss_owner_changed') end
+        else retained=nil end
+        local identity={career_id=career,assignment_id=id}
+        local field=GSA.bus_field_admission.from_protected_seed(identity,seed,retained and retained.floor)
         if not field then return finish(nil,'invalid_protected_sequence') end
         -- Read-only loss preparation: use the original bound account,
         -- vehicle and calendar, not the current driver or map coordinates.
@@ -185,12 +192,23 @@ function M.open(player,assignment,store,done,route)
                     -- The protected read's callback-local witness and the
                     -- original vehicle ordinal must still agree.
                     if type(custody_current)~='function' then return reply(nil,'unverified_loss_inventory') end
+                    local floor=GSA.bus_field_admission.loss_floor(identity,field.watermarks(),photos)
+                    if not floor or not pending.current() then return reply(nil,'unverified_loss_sequence') end
+                    local previous=retained_losses[career]
+                    if previous and previous.floor.assignment_id==id then
+                        if previous.owner~=owner then return reply(nil,'loss_owner_changed') end
+                        for face,n in pairs(previous.floor.next_sequence) do
+                            floor.next_sequence[face]=math.max(floor.next_sequence[face],n)
+                        end
+                        floor.last_calendar_s=math.max(floor.last_calendar_s,previous.floor.last_calendar_s)
+                    end
                     local lost,error=pending.discard_verified_loss(function()
                         return custody_current() and loss_state(serial)~=nil and custody_current()
                             and record.applied_loss_serial~=serial
                     end)
                     if not lost then return reply(nil,error or 'loss_scope_changed') end
                     record.applied_loss_serial=serial
+                    retained_losses[career]={owner=owner,floor=floor}
                     result.lost_sample_ids=lost
                     result.lost_count=#lost
                     result.pending_sample_ids={}

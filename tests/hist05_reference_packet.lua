@@ -720,6 +720,31 @@ do
     end
     assert(next.buffer.count()==0 and #adapter.inspect().protected_sample_ids==22 and account.data[k]==ledger_bytes)
     local Seeds=GSA.bus_field_admission
+    local loss_floor=assert(Seeds.loss_floor(owner,recovered.watermarks(),after_reconnect))
+    assert(loss_floor.last_calendar_s==122413)
+    local lost=assert(recovered.buffer.inspect_pending_loss().discard_verified_loss(function()return true end))
+    assert(#lost==6 and recovered.buffer.count()==0)
+    local post_loss=assert(Seeds.from_protected_seed(owner,fresh_seed,loss_floor))
+    local retained=post_loss.watermarks()
+    assert(retained.last_calendar_s==122413 and retained.last_scheduler_tick==-1 and retained.pending_count==0)
+    for face,n in pairs(expected_next) do assert(retained.sensors[face].next_sequence==n+1) end
+    assert(select(2,post_loss:admit(session,'car',resumed_pose,122412,180,empty_units,queues,
+        function()return false end,environment))=='invalid_or_stale_field_attempt')
+    assert(post_loss:admit(session,'car',resumed_pose,122414,180,empty_units,queues,
+        function()return false end,environment).sample_count==6)
+    for _,photo in ipairs(post_loss.buffer.pending_snapshot()) do
+        for _,id in ipairs(lost) do assert(photo.sample_id~=id) end
+        assert(photo.sequence==expected_next[photo.sensor_id:sub(12)]+1)
+    end
+    local wrong_floor=J.decode(J.encode(loss_floor),true);wrong_floor.assignment_id='wrong'
+    assert(not Seeds.from_protected_seed(owner,fresh_seed,wrong_floor))
+    wrong_floor=J.decode(J.encode(loss_floor),true);wrong_floor.next_sequence.front=-1
+    assert(not Seeds.from_protected_seed(owner,fresh_seed,wrong_floor))
+    local wrong_photo=J.decode(J.encode(after_reconnect),true);wrong_photo[1].sensor_id='camera-360-unknown'
+    local historic_marks=recovered.watermarks();historic_marks.pending_count=#wrong_photo
+    assert(not Seeds.loss_floor(owner,historic_marks,wrong_photo))
+    print('GSA_MTA_BUS_RETAINED_LOSS_SEQUENCE_PASS 8')
+
     local gaps=assert(Seeds.sequence_seed({'camera-360-front_000007','camera-360-right_000001','camera-360-front_000009'}))
     assert(gaps.front==10 and gaps.right==2 and gaps.back==0)
     assert(assert(Seeds.sequence_seed({'camera-360-up_9007199254740991'})).up==9007199254740992)

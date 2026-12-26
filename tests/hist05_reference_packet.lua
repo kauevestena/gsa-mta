@@ -284,7 +284,8 @@ do
     local recovered_empty=0
     assert(adapter.recovery_scope(field_store,function(r,e)
         recovered_empty=recovered_empty+1
-        assert(not e and r.assignment_id=='field-session' and #r.batch_ids==0 and #r.protected_sample_ids==0)
+        assert(not e and r.assignment_id=='field-session' and #r.batch_ids==0 and #r.protected_sample_ids==0
+            and #r.protected_photo_identities==0 and r.last_protected_calendar_s==-1)
     end))
     harness.flush();assert(recovered_empty==1)
     local authorized=true
@@ -518,14 +519,25 @@ do
     local fresh_seed=assert(recovery())
     local expected_next={front=4,right=3,back=3,left=4,up=4,down=4}
     assert(J.encode(fresh_seed.next_sequence)==J.encode(expected_next))
+    assert(fresh_seed.last_protected_calendar_s==122411 and #fresh_seed.protected_photo_identities==22)
     local recovered=assert(GSA.bus_field_admission.from_protected_seed(owner,fresh_seed))
     assert(recovered.buffer.count()==0)
     local wrong=J.decode(J.encode(fresh_seed),true)
     wrong.next_sequence.front=0
     assert(not GSA.bus_field_admission.from_protected_seed(owner,wrong))
+    wrong=J.decode(J.encode(fresh_seed),true);wrong.last_protected_calendar_s=122410
+    assert(not GSA.bus_field_admission.from_protected_seed(owner,wrong))
+    wrong=J.decode(J.encode(fresh_seed),true);wrong.protected_photo_identities[1].timestamp_s=-1
+    assert(not GSA.bus_field_admission.from_protected_seed(owner,wrong))
     assert(not GSA.bus_field_admission.from_protected_seed({career_id='other',assignment_id=owner.assignment_id},fresh_seed))
     for tick=251,300 do assert(Clock.step(session,tick,{accel_body_mps2={0,0,N.gravity_mps2},gyro_body_rps={0,0,0}},nil)) end
     local resumed_pose=J.decode(J.encode(newer));resumed_pose.time_s=3
+    assert(select(2,recovered:admit(session,'car',resumed_pose,122410.9,180,empty_units,queues,
+        function()return false end,environment))=='invalid_or_stale_field_attempt')
+    assert(recovered.buffer.count()==0)
+    local equal_floor=assert(GSA.bus_field_admission.from_protected_seed(owner,fresh_seed))
+    assert(equal_floor:admit(session,'car',resumed_pose,122411,180,empty_units,queues,function()return false end,environment).sample_count==6)
+    assert(equal_floor.buffer.pending_snapshot()[1].timestamp_s==122411)
     assert(recovered:admit(session,'car',resumed_pose,122413,180,empty_units,queues,function()return false end,environment).sample_count==6)
     local after_reconnect=recovered.buffer.pending_snapshot()
     for _,photo in ipairs(after_reconnect) do
@@ -544,6 +556,14 @@ do
         {id='camera-360-left_000001'}}) do assert(not Seeds.sequence_seed(bad)) end
     assert(not Seeds.sequence_seed({'camera-360-front_000001'},{{sample_id='camera-360-front_000001',sensor_id='camera-360-right',sequence=1}}))
     assert(not Seeds.sequence_seed({'camera-360-front_000001'},{{sample_id='camera-360-front_000001',sensor_id='camera-360-front',sequence=2}}))
+    local ordered_ids={'camera-360-front_000000','camera-360-right_000000'}
+    local ordered_rows={{sample_id=ordered_ids[1],sensor_id='camera-360-front',sequence=0,timestamp_s=20},
+        {sample_id=ordered_ids[2],sensor_id='camera-360-right',sequence=0,timestamp_s=10}}
+    local clocks,maximum=Seeds.recovery_watermarks(ordered_ids,ordered_rows)
+    assert(clocks.front==1 and clocks.right==1 and maximum==20)
+    ordered_rows[1].timestamp_s=math.huge
+    assert(not Seeds.recovery_watermarks(ordered_ids,ordered_rows))
+    print('GSA_MTA_BUS_RECOVERED_CALENDAR_FLOOR_PASS 7')
     print('GSA_MTA_BUS_PROTECTED_SEQUENCE_PASS 12')
     print('GSA_MTA_BUS_RECOVERY_SCOPE_PASS 10')
     print('GSA_MTA_BUS_ACCOUNT_OFFICE_GEOMETRY_PASS 5')

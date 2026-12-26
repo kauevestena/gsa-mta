@@ -4301,6 +4301,35 @@ do
     assert(GSA.codec.encode(assert(lease.modeled_owned_attempt(50,budget,own_queues,clear,env)))==GSA.codec.encode(owned_attempt))
     assert(not lease.modeled_owned_attempt(49,budget,own_queues,clear,env))
     print('GSA_MTA_BUS_COURSE_OWNED_REFERENCE_ATTEMPT_PASS 5')
+    do
+        -- Same owned admission gates with the declared course geometry
+        -- rather than a caller-supplied visibility adapter. Preview only.
+        local before=GSA.codec.encode(assert(lease.admission_watermarks()))
+        local snapshot=assert(lease.modeled_course_packet_preview(50,budget,own_queues,env))
+        assert(snapshot.source=='committed_owned_static_course_packet_preview_not_photo_or_receipt'
+            and snapshot.virtual_tick==50 and snapshot.scheduler_tick==30 and snapshot.packet.face_count==5
+            and snapshot.packet.raw_rgb_bytes==5*256*144*3
+            and snapshot.packet.encoded_rgb_bytes==5*256*144*4
+            and snapshot.packet.rows==nil and snapshot.packet.sample_ids==nil)
+        for _,row in ipairs(snapshot.packet.faces) do
+            assert(row.sensor_id~='camera-360-front' and row.sample_id==nil
+                and row.camera_packet==nil and row.navigation_source_time_s==.5)
+        end
+        local saved=GSA.codec.encode(snapshot)
+        snapshot.packet.faces[1].feature_count=999
+        assert(GSA.codec.encode(assert(lease.modeled_course_packet_preview(50,budget,own_queues,env)))==saved)
+        assert(not lease.modeled_course_packet_preview(49,budget,own_queues,env)
+            and not lease.modeled_course_packet_preview(50,budget,own_queues,nil))
+        local full={gimbalina_fled=false,remaining_autonomy_s=30,used_storage_units=1595}
+        assert(select(2,lease.modeled_course_packet_preview(50,full,own_queues,env))=='virtual_storage_full')
+        local blocked={}
+        for id in pairs(own_queues) do blocked[id]=1 end
+        local empty=assert(lease.modeled_course_packet_preview(50,budget,blocked,env))
+        assert(empty.packet.face_count==0 and empty.packet.raw_rgb_bytes==0 and #empty.packet.faces==0
+            and GSA.codec.encode(assert(lease.admission_watermarks()))==before and lease.sample().pending_count==0)
+        print('GSA_MTA_BUS_COURSE_OWNED_STATIC_PACKET_PREVIEW_PASS 6')
+    end
+
     local packet_preview=assert(lease.modeled_packet_preview(50,budget,states,clear,env))
     assert(packet_preview.source=='committed_modeled_packet_preview_not_photo_or_receipt'
         and packet_preview.virtual_tick==50 and packet_preview.scheduler_tick==30)

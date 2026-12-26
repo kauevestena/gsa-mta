@@ -109,6 +109,24 @@ function M.open(player,handle,store,done)
             end
             current.source='committed_static_course_geometry_not_native_visibility_or_receipt'
             return current
+        end,modeled_course_packet_preview=function(tick,resources,queues,environment)
+            if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
+            -- Connect the owned admission cursor and authored static rays
+            -- to the actual modeled packet author without allocating IDs.
+            -- Resource/queue/environment rows remain prepared, not native.
+            local current,why=lease.modeled_owned_attempt(tick,resources,queues,
+                GSA.bus_course_occlusion.adapter(),environment)
+            if not current or p.session~=s or players[player]~=s or s.cancelled then
+                return nil,why or 'field_host_changed'
+            end
+            local packet,error=GSA.bus_reference_packet.preview(current.reference,
+                current.calendar_bracket_s[2],current.scheduler_tick/30)
+            if not packet then return nil,error end
+            if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
+            return {source='committed_owned_static_course_packet_preview_not_photo_or_receipt',
+                virtual_tick=current.virtual_tick,scheduler_tick=current.scheduler_tick,
+                calendar_bracket_s=current.calendar_bracket_s,navigation_quality=current.navigation_quality,
+                packet=packet}
         end,modeled_reference_sweep=function(tick,occluded,environment)
             if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
             return lease.modeled_reference_sweep(tick,occluded,environment)

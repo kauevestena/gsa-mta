@@ -173,7 +173,7 @@ local function new_session(owner,next_sequence,calendar_floor)
         local ok,value=pcall(guard)
         return ok and value==true
     end
-    local function admit(navigation,platform,physical,calendar_s,tick,resources,queues,occluded,environment,committed,guard)
+    local function checked_attempt(navigation,platform,physical,calendar_s,tick,resources,queues,occluded,environment,committed,guard)
         if not whole(tick) or tick<=last_tick or type(physical)~='table'
             or type(physical.time_s)~='number' or physical.time_s~=physical.time_s
             or physical.time_s==math.huge or physical.time_s<=last_time
@@ -204,6 +204,10 @@ local function new_session(owner,next_sequence,calendar_floor)
             attempt,why=GSA.bus_observation_clock.reference_attempt(navigation,platform,physical,calendar_s%86400,
                 tick,resources,states,occluded,environment)
         end
+        return attempt,why
+    end
+    local function admit(navigation,platform,physical,calendar_s,tick,resources,queues,occluded,environment,committed,guard)
+        local attempt,why=checked_attempt(navigation,platform,physical,calendar_s,tick,resources,queues,occluded,environment,committed,guard)
         if not attempt then return nil,why end
         local rows,reason=GSA.bus_reference_packet.prepare(attempt,calendar_s,next_sequence)
         if not rows then return nil,reason end
@@ -226,10 +230,18 @@ local function new_session(owner,next_sequence,calendar_floor)
         return {source='original_reference_simulation',outcomes=attempt.outcomes,
             sample_count=#rows,storage_units_used=resources.used_storage_units+#rows}
     end
-    local function guarded_admit(...)
+    local function preview(navigation,platform,physical,calendar_s,tick,resources,queues,occluded,environment,guard)
+        local attempt,why=checked_attempt(navigation,platform,physical,calendar_s,tick,resources,queues,occluded,environment,true,guard)
+        if not attempt then return nil,why end
+        if not still_owned(guard) then return nil,'field_host_changed' end
+        -- The same cursor/sequence/storage gate as admission, without
+        -- constructing photo packets, allocating identities or mutating.
+        return attempt
+    end
+    local function guarded(operation,...)
         if admitting then return nil,'field_admission_busy' end
         admitting=true
-        local ok,result,reason=pcall(admit,...)
+        local ok,result,reason=pcall(operation,...)
         admitting=false
         if not ok then return nil,'field_admission_failed' end
         return result,reason
@@ -257,12 +269,15 @@ local function new_session(owner,next_sequence,calendar_floor)
             return transfer(buffer,owner,batch_id,calendar_s,host,done)
         end,
         admit=function(_,navigation,platform,physical,calendar_s,tick,resources,queues,occluded,environment)
-            return guarded_admit(navigation,platform,physical,calendar_s,tick,resources,queues,occluded,environment,false)
+            return guarded(admit,navigation,platform,physical,calendar_s,tick,resources,queues,occluded,environment,false)
         end,
         -- Trusted server-side seam for a previously committed modeled
         -- pose/estimate pair. Not a client endpoint or native acquisition.
+        preview_committed=function(_,estimate,platform,physical,calendar_s,tick,resources,queues,occluded,environment,guard)
+            return guarded(preview,estimate,platform,physical,calendar_s,tick,resources,queues,occluded,environment,guard)
+        end,
         admit_committed=function(_,estimate,platform,physical,calendar_s,tick,resources,queues,occluded,environment,guard)
-            return guarded_admit(estimate,platform,physical,calendar_s,tick,resources,queues,occluded,environment,true,guard)
+            return guarded(admit,estimate,platform,physical,calendar_s,tick,resources,queues,occluded,environment,true,guard)
         end,
     }
 end

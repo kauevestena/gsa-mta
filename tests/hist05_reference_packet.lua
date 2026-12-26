@@ -202,8 +202,26 @@ do
     alive=true
     assert(select(2,capture(function()error('visibility failed')end,guard))=='field_admission_failed')
     assert(scoped.buffer.count()==0)
+    local before_preview=J.encode(scoped.watermarks())
+    local function preview(visibility,check)
+        return scoped:preview_committed(estimate,'car',physical,122400,30,resources,queues,visibility,environment,check)
+    end
+    local projected=assert(preview(function()return false end,guard))
+    assert(projected.outcomes.storage_units_used==4 and projected.sample_count==nil and projected.sample_ids==nil
+        and scoped.buffer.count()==0 and J.encode(scoped.watermarks())==before_preview)
+    assert(J.encode(assert(preview(function()return false end,guard)))==J.encode(projected))
+    assert(select(2,preview(function()return false end,nil))=='field_host_changed')
+    assert(select(2,preview(function()
+        assert(select(2,preview(function()return false end,owned))=='field_admission_busy')
+        alive=false
+        return false
+    end,guard))=='field_host_changed')
+    assert(scoped.buffer.count()==0 and J.encode(scoped.watermarks())==before_preview)
+    alive=true
     local accepted=assert(capture(function()return false end,guard))
     assert(J.encode(accepted)==J.encode(r) and J.encode(scoped.buffer.pending_snapshot())==J.encode(rows))
+    assert(J.encode(projected.outcomes)==J.encode(accepted.outcomes))
+    assert(select(2,preview(function()error('stale attempt reached visibility')end,guard))=='invalid_or_stale_field_attempt')
     local admitted=assert(scoped.watermarks())
     assert(admitted.source=='owned_field_admission_watermarks' and admitted.pending_count==4
         and admitted.last_scheduler_tick==30 and admitted.last_physical_time_s==.5 and admitted.last_calendar_s==122400
@@ -243,6 +261,9 @@ do
         function()return false end,environment,owned).sample_count==6)
     assert(same_time.buffer.pending_snapshot()[5].timestamp_s==122401
         and same_time.buffer.pending_snapshot()[5].sample_id=='camera-360-front_000001')
+    assert(select(2,next:preview_committed(last_estimate,'car',last,122402,90,ready,queues,
+        function()error('impossible storage reached visibility')end,environment,owned))=='invalid_or_stale_field_attempt')
+    assert(next.buffer.count()==4)
     local two=assert(next:admit(session,'car',last,122402,90,free,queues,function()return false end,environment))
     local all=next.buffer.pending_snapshot()
     assert(two.sample_count==6 and two.storage_units_used==10 and #all==10 and all[5].sample_id=='camera-360-front_000001'
@@ -612,7 +633,14 @@ do
         function()return false end,environment))=='invalid_or_stale_field_attempt')
     assert(recovered.buffer.count()==0)
     local equal_floor=assert(GSA.bus_field_admission.from_protected_seed(owner,fresh_seed))
+    local resumed_estimate=assert(Clock.at_shutter(session,3))
+    assert(select(2,equal_floor:preview_committed(resumed_estimate,'car',resumed_pose,122410.9,180,empty_units,queues,
+        function()error('recovered floor reached visibility')end,environment,owned))=='invalid_or_stale_field_attempt')
+    local equal_projection=assert(equal_floor:preview_committed(resumed_estimate,'car',resumed_pose,122411,180,
+        empty_units,queues,function()return false end,environment,owned))
+    assert(equal_projection.outcomes.storage_units_used==6 and equal_floor.buffer.count()==0)
     assert(equal_floor:admit(session,'car',resumed_pose,122411,180,empty_units,queues,function()return false end,environment).sample_count==6)
+    print('GSA_MTA_BUS_OWNED_REFERENCE_ATTEMPT_PASS 8')
     assert(equal_floor.buffer.pending_snapshot()[1].timestamp_s==122411)
     assert(recovered:admit(session,'car',resumed_pose,122413,180,empty_units,queues,function()return false end,environment).sample_count==6)
     local after_reconnect=recovered.buffer.pending_snapshot()

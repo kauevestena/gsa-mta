@@ -26,12 +26,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: kauevestena/gsa-spec
-          ref: 70e496c653240e20b33fd13c4fe04667abf71e1c
+          ref: 586060edf34ca37eb4d28d535f8ca1f773dbf8cd
           path: shared-urban-detours
-          sparse-checkout: fixtures/urban-event-detours
+          sparse-checkout: |
+            fixtures/urban-event-detours
+            fixtures/original-city-event-lifecycle
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y ${{ matrix.lua }}
-      - name: Compare the exact prepared detour cases
+      - name: Verify the original lifecycle trace digest
+        run: echo "4415a9f9cff031f28d290a209513e5bb4fa9e2e02261e392bbba7548235ff0e3  shared-urban-detours/fixtures/original-city-event-lifecycle/0.1.0/trace.json" | sha256sum -c -
+      - name: Compare the exact prepared detour and lifecycle cases
         run: >-
           ${{ matrix.lua }} tests/city_detour_reference.lua resources/gsa
           shared-urban-detours/fixtures/urban-event-detours/0.1.0/cases.json
+          shared-urban-detours/fixtures/original-city-event-lifecycle/0.1.0/trace.json

@@ -271,7 +271,7 @@ Use `/gsagimbalina bank [en|pt]` for four prepared examples from the same origin
 
 Use `/gsafleetlooks` or `/gsafleetlooks pt` to read the original fleet’s nine paints, stickers and horns. The Coords amounts are catalog references only. No item can be bought or equipped from this command.
 
-Use `/gsadetour [bypass|blocked|overlap|calm] [en|pt]` for prepared original city-event examples. It explains a signed detour, refusal to close the only bridge, and expiry of overlapping closures. It does not start events or close live roads.
+Use `/gsadetour [bypass|blocked|overlap|calm|lifecycle] [en|pt]` for prepared original city-event examples. It explains a signed detour, refusal to close the only bridge, and expiry of overlapping closures. The lifecycle example follows the source-pinned [shared trace](https://github.com/kauevestena/gsa-spec/blob/586060edf34ca37eb4d28d535f8ca1f773dbf8cd/fixtures/original-city-event-lifecycle/0.1.0/trace.json): turning Calm City off does not rearm an already calmed event, and stored pigeon clutter is not a measured error rate. It does not start events or close live roads.
 
 Use `/gsaeggpractice closure`, `reload`, or `nextday` (optional `en` or `pt`) to replay the original F18 golden-egg reward rules. Closures do not consume a slot, reloads do not repeat a reward, and the next campaign day has new IDs. These [shared prepared examples](https://github.com/kauevestena/gsa-spec/tree/f1d89063ac87d43783639799468c521594aba254/fixtures/golden-egg-ledger/0.1.0) do not place eggs, save progress, award Coords, or change the clock.
 

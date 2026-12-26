@@ -58,6 +58,31 @@ function S.open(field,protection,sha256)
     return protected
 end
 
+-- Plan the original vehicle-loss rule for this modeled protected photo prefix.
+-- This is a detached recovery candidate, not a native death handler or save.
+-- A corrupt protection receipt cannot be treated as a missing receipt.
+function S.plan_vehicle_loss(field,sha256)
+    if not valid(field) or type(sha256)~='function' then return nil,'invalid_field' end
+    local next_field,reason
+    if field.protection~=nil then
+        next_field,reason=S.open(field,field.protection,sha256)
+        if not next_field then return nil,reason end
+        next_field.protection=field.protection
+    else
+        next_field=A.new(field.anchor,field.dimension,field.interior)
+    end
+    -- S.open decoded the raw packet; still copy the receipt and anchor so
+    -- the caller cannot modify the original field through the plan.
+    local encoded,bytes=pcall(J.encode,next_field)
+    if not encoded then return nil,'invalid_field' end
+    local decoded,copy=pcall(J.decode,bytes)
+    if not decoded or not valid(copy) then return nil,'invalid_field' end
+    next_field=copy
+    local lost=#field.exposures-#next_field.exposures
+    if not valid(next_field) or lost<0 then return nil,'invalid_field' end
+    return {field=next_field,lost_count=lost,protected_count=#next_field.exposures}
+end
+
 function S.review(field,protection,sha256,prune_rejected)
     local protected,reason=S.open(field,protection,sha256)
     if not protected then return nil,reason end

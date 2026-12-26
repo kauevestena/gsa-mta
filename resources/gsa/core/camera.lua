@@ -114,6 +114,7 @@ end
 -- Convert camera ray to map frame using the existing estimated-pose service.
 function C.map_ray(k,pixel,pose,sensor_time)
     local d,reason=C.ray(k,pixel);if not d then return nil,reason end
+    if type(pose)~='table' then return nil,'invalid_mount' end
     local function transform(point)
         return GSA.science.transform({
             trajectory=pose.trajectory,estimated_time_offset_s=pose.estimated_time_offset_s,
@@ -132,7 +133,11 @@ function C.map_ray(k,pixel,pose,sensor_time)
         return GSA.science.transform({trajectory=localPose,estimated_time_offset_s=pose.estimated_time_offset_s,
             lever_arm_body_m={0,0,0},sensor_to_body_xyzw=pose.sensor_to_body_xyzw,sensor_point_m=point},sensor_time)
     end
-    return {origin=o,direction=unit(rotated(d))}
+    local direction,why=rotated(d)
+    if not direction then return nil,why end
+    direction=unit(direction)
+    if not direction then return nil,'invalid_direction' end
+    return {origin=o,direction=direction}
 end
 -- Closest approach of two measured rays. Return midpoint and ray separation.
 -- Origins may be large absolute ENU; solve using their relative baseline.

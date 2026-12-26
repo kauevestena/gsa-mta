@@ -86,6 +86,7 @@ function K.new_rig(id, lever_arm_body_m, nominal_sensor_to_body_xyzw)
 end
 
 function K.georeference(trajectory, mount, sensor_point_m, sensor_time_s)
+    if type(mount)~='table' then return nil,'invalid_mount' end
     return S.transform({
         trajectory = trajectory,
         estimated_time_offset_s = mount.time_offset_s,

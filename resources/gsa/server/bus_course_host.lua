@@ -134,6 +134,13 @@ function M.open(player,handle,store,done)
             -- or native image claim and never a client event.
             return lease.modeled_owned_admit(tick,resources,queues,GSA.bus_course_occlusion.adapter(),environment,
                 function()return p.session==s and players[player]==s and not s.cancelled end)
+        end,modeled_transfer_status=function()
+            if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
+            local current,why=lease.modeled_transfer_status()
+            if not current or p.session~=s or players[player]~=s or s.cancelled then
+                return nil,why or 'field_host_changed'
+            end
+            return current
         end,modeled_course_offload=function(batch_id,resources,complete)
             if type(complete)~='function' then return false end
             if p.session~=s or players[player]~=s or s.cancelled then
@@ -197,19 +204,28 @@ function M.upload_status(player)
     if not current or players[player]~=s or s.cancelled or not s.requested or s.field~=field then
         return nil,why or 'course_unavailable'
     end
+    local transfer=field.modeled_transfer_status()
+    if not transfer or transfer.pending_count~=current.pending_count
+        or players[player]~=s or s.cancelled or not s.requested or s.field~=field then
+        return nil,'course_unavailable'
+    end
     return {source='native_vehicle_original_upload_location_not_custody',
-        near=current.near,pending_count=current.pending_count,
+        near=current.near,pending_count=current.pending_count,transfer_state=transfer.state,
         nearest_anchor_id=current.nearest_anchor_id,horizontal_distance_m=current.horizontal_distance_m}
 end
 local upload_labels={
     en={missing='No verified private course or declared upload anchors.',
         near='Within the original 10 m horizontal upload radius.',far='Outside the original 10 m horizontal upload radius.',
         nearest='Nearest: %s (%.1f m horizontal).',
-        pending='Pending records: %d. Location only; no upload or custody receipt.'},
+        pending='Pending records: %d. Location only; no upload or custody receipt.',
+        in_flight='Modeled upload in progress; wait for the verified result.',
+        retry_required='Prior modeled upload needs reconciliation. Pending data retained.'},
     pt={missing='Nenhum percurso privado verificado ou ponto de envio declarado.',
         near='Dentro do raio horizontal original de 10 m para envio.',far='Fora do raio horizontal original de 10 m para envio.',
         nearest='Mais próximo: %s (%.1f m na horizontal).',
-        pending='Registros pendentes: %d. Somente localização; sem envio ou recibo de custódia.'}
+        pending='Registros pendentes: %d. Somente localização; sem envio ou recibo de custódia.',
+        in_flight='Envio modelado em andamento; aguarde a verificação.',
+        retry_required='Envio modelado anterior precisa de conciliação. Dados pendentes mantidos.'}
 }
 addCommandHandler('gsabusuploadstatus',function(player,_,language,extra)
     if not isElement(player) or getElementType(player)~='player' then return end
@@ -224,6 +240,7 @@ addCommandHandler('gsabusuploadstatus',function(player,_,language,extra)
     local name=names[row.nearest_anchor_id]
     if not name or type(row.horizontal_distance_m)~='number' then tell(t.missing);return end
     tell((row.near and t.near or t.far)..' '..string.format(t.nearest,name,row.horizontal_distance_m)..' '..string.format(t.pending,row.pending_count))
+    if t[row.transfer_state] then tell(t[row.transfer_state]) end
 end)
 local labels={
     en={unavailable='No verified active private course. /gsabuslane remains a separate practice.',

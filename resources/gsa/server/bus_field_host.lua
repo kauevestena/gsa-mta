@@ -346,6 +346,14 @@ function M.open(player,assignment,store,done,route)
         -- and hazard values are explicitly prepared, never client evidence.
         local transfer_busy=false
         local unresolved_transfer
+        -- Read only: expose the private retry identity to its trusted
+        -- owner lease, never infer a successful write or custody receipt.
+        local function modeled_transfer_status()
+            if not same() then return nil,'field_host_changed' end
+            local state=transfer_busy and 'in_flight' or (unresolved_transfer and 'retry_required' or 'idle')
+            return {source='private_modeled_transfer_state_not_receipt',state=state,
+                pending_count=field.buffer.count(),retry_batch_id=unresolved_transfer and unresolved_transfer.batch_id}
+        end
         local function modeled_offload(batch_id,resources,done,course_guard)
             if type(done)~='function' then return false end
             local answered=false
@@ -731,7 +739,7 @@ function M.open(player,assignment,store,done,route)
             marks.committed_calendar_s=current.calendar_s
             return marks
         end
-        finish({sample=sample,peek=peek,admission_watermarks=admission_watermarks,upload_location=upload_location,modeled_offload=modeled_offload,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,
+        finish({sample=sample,peek=peek,admission_watermarks=admission_watermarks,upload_location=upload_location,modeled_offload=modeled_offload,modeled_transfer_status=modeled_transfer_status,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,
             virtual_truth_sample=virtual_truth_sample,modeled_navigation_sample=modeled_navigation_sample,
             modeled_reference_sweep=modeled_reference_sweep,modeled_reference_attempt=modeled_reference_attempt,modeled_owned_attempt=modeled_owned_attempt,modeled_owned_admit=modeled_owned_admit,modeled_packet_preview=modeled_packet_preview,close=close})
     end)

@@ -31,6 +31,7 @@
     <script src="core/original_calm_policy.lua" type="server" />
     <script src="core/original_van_rig.lua" type="server" />
     <script src="core/original_pickup_rig.lua" type="server" />
+    <script src="core/original_l6_scan_clock.lua" type="server" />
     <script src="core/original_octree_store.lua" type="server" />
     <script src="core/original_kombi_rig.lua" type="server" />
     <script src="core/original_territory_zones.lua" type="server" />
@@ -198,6 +199,7 @@
     <script src="server/calm_policy_reference.lua" type="server" />
     <script src="server/van_rig_reference.lua" type="server" />
     <script src="server/pickup_rig_reference.lua" type="server" />
+    <script src="server/l6_scan_clock_reference.lua" type="server" />
     <script src="server/octree_store_reference.lua" type="server" />
     <script src="server/kombi_rig_reference.lua" type="server" />
     <script src="server/zupt_reference.lua" type="server" />

@@ -173,6 +173,14 @@ do
     -- attempt a nested admission/offload. None may advance the shutter or
     -- allocate a sample identity; the valid retry is byte-identical.
     local scoped=GSA.bus_field_admission.new()
+    local initial_marks=assert(scoped.watermarks())
+    assert(initial_marks.pending_count==0 and initial_marks.last_scheduler_tick==-1
+        and initial_marks.last_physical_time_s==-1 and initial_marks.last_calendar_s==-1)
+    for _,sensor in pairs(initial_marks.sensors) do
+        assert(sensor.next_sequence==0 and not sensor.sequence_exhausted and sensor.pending_queue_count==nil)
+    end
+    initial_marks.sensors.front.next_sequence=99
+    assert(scoped.watermarks().sensors.front.next_sequence==0)
     local alive=true
     local function guard()return alive end
     local function capture(visibility,check)
@@ -183,6 +191,7 @@ do
     local called=0
     assert(select(2,capture(function()
         called=called+1;alive=false
+        assert(select(2,scoped.watermarks())=='field_admission_busy')
         assert(select(2,capture(function()return false end,owned))=='field_admission_busy')
         assert(select(2,scoped:admit(session,'car',physical,122400,30,resources,queues,function()return false end,environment))=='field_admission_busy')
         assert(not scoped:offload('nested',122400,nil,function(value,why)
@@ -195,6 +204,12 @@ do
     assert(scoped.buffer.count()==0)
     local accepted=assert(capture(function()return false end,guard))
     assert(J.encode(accepted)==J.encode(r) and J.encode(scoped.buffer.pending_snapshot())==J.encode(rows))
+    local admitted=assert(scoped.watermarks())
+    assert(admitted.source=='owned_field_admission_watermarks' and admitted.pending_count==4
+        and admitted.last_scheduler_tick==30 and admitted.last_physical_time_s==.5 and admitted.last_calendar_s==122400
+        and admitted.sensors.front.next_sequence==1 and admitted.sensors.right.next_sequence==0
+        and admitted.sensors.back.next_sequence==0 and admitted.sensors.left.next_sequence==1)
+    assert(admitted.remaining_autonomy_s==nil and admitted.gimbalina_fled==nil and admitted.storage_units_used==nil)
     print('GSA_MTA_BUS_COMMITTED_ADMISSION_GUARD_PASS 5')
     for tick=51,100 do assert(Clock.step(session,tick,{accel_body_mps2={0,0,N.gravity_mps2},gyro_body_rps={0,0,0}},nil)) end
     local later=J.decode(J.encode(physical));later.time_s=1
@@ -239,6 +254,9 @@ do
     assert(Clock.step(session,151,{accel_body_mps2={0,0,N.gravity_mps2},gyro_body_rps={0,0,0}},nil))
     local off=assert(next:admit(session,'car',no_nav,122403,91,ten,queues,function()return false end,environment))
     assert(off.sample_count==0 and off.storage_units_used==10 and next.buffer.count()==10)
+    local empty_epoch=assert(next.watermarks())
+    assert(empty_epoch.pending_count==10 and empty_epoch.last_calendar_s==122403
+        and empty_epoch.last_scheduler_tick==91 and empty_epoch.sensors.front.next_sequence==2)
     for tick=152,200 do assert(Clock.step(session,tick,{accel_body_mps2={0,0,N.gravity_mps2},gyro_body_rps={0,0,0}},nil)) end
     local end_pose=J.decode(J.encode(last));end_pose.time_s=2
     assert(select(2,next:admit(session,'car',end_pose,122402.9,120,ten,queues,
@@ -365,6 +383,8 @@ do
     assert(reply.receipt.custody_status=='IdempotentNoOp' and reply.receipt.protected_at_s==122406
         and reply.receipt.transition.remaining_autonomy_s==10 and reply.receipt.transition.storage_units_used==0
         and harness.payloads['qa_field_offload/13-field-session-field-1'].payload==payload_before and field_state.storage_units_used==16)
+    local offloaded=assert(next.watermarks())
+    assert(offloaded.pending_count==0 and offloaded.last_calendar_s==122404 and offloaded.sensors.front.next_sequence==3)
     local durable=assert(adapter.inspect())
     assert(#durable.batches==1 and #durable.protected_sample_ids==16)
     local exact=assert(adapter.register(reply.receipt))
@@ -564,6 +584,20 @@ do
     assert(fresh_seed.last_protected_calendar_s==122411 and #fresh_seed.protected_photo_identities==22)
     local recovered=assert(GSA.bus_field_admission.from_protected_seed(owner,fresh_seed))
     assert(recovered.buffer.count()==0)
+    local reopened=assert(recovered.watermarks())
+    assert(reopened.last_calendar_s==122411 and reopened.last_scheduler_tick==-1 and reopened.last_physical_time_s==-1
+        and reopened.pending_count==0)
+    for face,sequence in pairs(expected_next) do
+        assert(reopened.sensors[face].next_sequence==sequence and not reopened.sensors[face].sequence_exhausted)
+    end
+    local maxid='camera-360-up_9007199254740991'
+    local exhausted_seed={career_id=owner.career_id,assignment_id=owner.assignment_id,protected_sample_ids={maxid},
+        protected_photo_identities={{sample_id=maxid,sensor_id='camera-360-up',sequence=9007199254740991,timestamp_s=122411}},
+        next_sequence={front=0,right=0,back=0,left=0,up=9007199254740992,down=0},last_protected_calendar_s=122411}
+    local exhausted=assert(GSA.bus_field_admission.from_protected_seed(owner,exhausted_seed)).watermarks()
+    assert(exhausted.sensors.up.sequence_exhausted and exhausted.sensors.up.next_sequence==9007199254740992
+        and not exhausted.sensors.front.sequence_exhausted)
+    print('GSA_MTA_BUS_ADMISSION_WATERMARKS_PASS 7')
     local wrong=J.decode(J.encode(fresh_seed),true)
     wrong.next_sequence.front=0
     assert(not GSA.bus_field_admission.from_protected_seed(owner,wrong))

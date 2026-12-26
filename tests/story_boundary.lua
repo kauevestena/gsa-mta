@@ -3807,12 +3807,20 @@ do
     assert(calls==1 and lease and not reason)
     local first=assert(lease.sample())
     assert(first.assignment_id=='field-host-a' and first.calendar_s==36000 and first.lane_open and first.pending_count==0)
-    tick=tick+1000;assert(lease.sample().calendar_s==36060)
+    local marked=assert(lease.admission_watermarks())
+    assert(marked.career_id=='field-host' and marked.assignment_id=='field-host-a'
+        and marked.committed_calendar_s==36000 and marked.last_calendar_s==-1 and marked.pending_count==0)
+    local old_clock,written_marks=a['gsa.story.hist05.assignment.v1'],writes
+    tick=tick+1000
+    assert(lease.admission_watermarks().committed_calendar_s==36000
+        and old_clock==a['gsa.story.hist05.assignment.v1'] and written_marks==writes)
+    assert(lease.sample().calendar_s==36060)
+    assert(lease.admission_watermarks().committed_calendar_s==36060)
     p.seat=1;assert(not lease.sample());p.seat=0
     car.dimension=6;assert(not lease.sample());car.dimension=5
-    p.account=other;assert(not lease.sample());p.account=a
+    p.account=other;assert(not lease.sample() and not lease.admission_watermarks());p.account=a
     assert(not Field.open(p,assignment,store,function(v,e)assert(not v and e=='field_session_exists')end))
-    assert(lease.close() and not lease.close() and not lease.sample())
+    assert(lease.close() and not lease.close() and not lease.sample() and not lease.admission_watermarks())
     -- The independent calendar keeps connected time across a closed
     -- field session. A new field lease must not reanchor it.
     tick=tick+1000;assert(assignment.advance().calendar_s==36120)
@@ -3969,11 +3977,18 @@ do
         for _,phrase in ipairs({...}) do assert(result:find(phrase,1,true),result..' missing '..phrase) end
         assert(writes==written and a['gsa.story.hist05.assignment.v1']==clock_before)
     end
+    local course_marks=assert(lease.admission_watermarks())
+    assert(course_marks.committed_calendar_s==sample.calendar_s and course_marks.last_calendar_s==-1
+        and course_marks.sensors.front.next_sequence==0 and course_marks.pending_count==0)
+    course_marks.sensors.front.next_sequence=999
+    assert(lease.admission_watermarks().sensors.front.next_sequence==0)
     local peek=assert(Course.status(p))
     assert(peek.source=='native_vehicle_position_last_committed_calendar' and peek.in_lane and peek.lane_open
         and peek.reference_enu_m[1]==500900 and peek.reference_enu_m[2]==7401030 and peek.pending_count==0)
     peek.reference_enu_m[1]=0;assert(Course.status(p).reference_enu_m[1]==500900)
     tick=tick+500
+    assert(lease.admission_watermarks().committed_calendar_s==sample.calendar_s
+        and writes==written and a['gsa.story.hist05.assignment.v1']==clock_before)
     course_readout(p,'en','E 500900.00 / N 7401030.00 / U 101.00','inside','window: open','Place and time: pass','not client geometry proof','Pending records: 0')
     course_readout(p,'pt','dentro','janela registrada: aberta','Local e horário: válidos')
     course_readout({account=other},'en','No verified active private course')
@@ -3987,7 +4002,17 @@ do
     getElementPosition=function(element)if element==car then p.account=other end;return old_position(element)end
     assert(not Course.status(p));getElementPosition=old_position;p.account=a
     assert(writes==written and a['gsa.story.hist05.assignment.v1']==clock_before)
-    assert(lease.close() and dispatch[2][1]=='gsa:busCourseUnmount' and not lease.sample())
+    local advanced=false
+    getElementPosition=function(element)
+        if element==car and not advanced then advanced=true;assert(assignment.advance()) end
+        return old_position(element)
+    end
+    assert(select(2,lease.admission_watermarks())=='field_host_changed' and advanced)
+    getElementPosition=old_position
+    written,clock_before=writes,a['gsa.story.hist05.assignment.v1']
+    assert(lease.close() and dispatch[2][1]=='gsa:busCourseUnmount' and not lease.sample()
+        and not lease.admission_watermarks())
+    print('GSA_MTA_BUS_HOST_ADMISSION_WATERMARKS_PASS 8')
     course_readout(p,'en','No verified active private course')
     local silent=#chat;commands.gsabuscourse(nil,'gsabuscourse','en');assert(#chat==silent)
     fail_dispatch=true;calls=0
@@ -4286,6 +4311,7 @@ do
     local _,off_grid=lease.modeled_reference_attempt(49,budget,states,clear,env)
     assert(off_grid=='missing_committed_reference_epoch')
     local _,adapter=lease.modeled_reference_attempt(50,budget,states,function()
+        assert(select(2,lease.admission_watermarks())=='modeled_provider_busy')
         local _,busy=lease.modeled_navigation_sample(nil,prepare);assert(busy=='modeled_provider_busy')
         error('prepared visibility failed')
     end,env);assert(adapter=='prepared_visibility_adapter_failed')

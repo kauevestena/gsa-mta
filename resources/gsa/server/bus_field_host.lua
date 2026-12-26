@@ -355,7 +355,24 @@ function M.open(player,assignment,store,done,route)
                 calendar_bracket_s=committed.calendar_bracket_s,
                 navigation_quality=committed.navigation_quality,packet=packet}
         end
-        finish({sample=sample,peek=peek,upload_location=upload_location,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,
+        -- Read the exclusive owned coordinator without advancing the
+        -- assignment or consuming a modeled epoch. The committed calendar
+        -- is distinct from the last admitted camera epoch.
+        local function admission_watermarks()
+            if modeled_busy then return nil,'modeled_provider_busy' end
+            local current,why=peek()
+            if not current then return nil,why end
+            local marks,error=field.watermarks()
+            if not marks or not same() then return nil,error or 'field_host_changed' end
+            local final=assignment.current_assignment(player,owner)
+            if not final or final.expired or final.id~=id or final.calendar_s~=current.calendar_s
+                or final.status~=current.status or not same() then return nil,'field_host_changed' end
+            marks.career_id=career
+            marks.assignment_id=id
+            marks.committed_calendar_s=current.calendar_s
+            return marks
+        end
+        finish({sample=sample,peek=peek,admission_watermarks=admission_watermarks,upload_location=upload_location,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,
             virtual_truth_sample=virtual_truth_sample,modeled_navigation_sample=modeled_navigation_sample,
             modeled_reference_sweep=modeled_reference_sweep,modeled_reference_attempt=modeled_reference_attempt,modeled_packet_preview=modeled_packet_preview,close=close})
     end)

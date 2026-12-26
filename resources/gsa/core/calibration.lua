@@ -19,6 +19,7 @@ local function copy3(v) return {v[1], v[2], v[3]} end
 local function dot3(a, b) return a[1] * b[1] + a[2] * b[2] + a[3] * b[3] end
 local function norm3(a) return math.sqrt(dot3(a, a)) end
 local function unit3(a)
+    if not vec3(a) then return nil end
     local n = norm3(a)
     if not finite(n) or n <= 1e-12 then return nil end
     return {a[1] / n, a[2] / n, a[3] / n}
@@ -134,6 +135,7 @@ local function evalResiduals(samples, mount)
     local r = {}
     local sse = 0
     for i, s in ipairs(samples) do
+        if type(s) ~= "table" then return nil, "invalid_calibration_sample" end
         local n = unit3(s.plane_normal_enu)
         if not n or not vec3(s.plane_point_enu_m) or not vec3(s.sensor_point_m) or not finite(s.sensor_time_s) then
             return nil, 'invalid_calibration_sample'

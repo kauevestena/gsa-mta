@@ -77,6 +77,35 @@ for i = 1, 6 do
     val[#val + 1] = makeSample(t, ((i - 1) % 3) + 1, sp)
 end
 
+-- A malformed plane observation in either fit or independent validation
+-- must reject calibration, never crash or produce an approved result.
+local function invalid_sample(normal, replacement)
+    local row = {}
+    for k,v in pairs(train[1]) do row[k]=v end
+    row.plane_normal_enu=normal
+    if replacement ~= nil then return replacement end
+    return row
+end
+local invalid = {
+    invalid_sample(nil), invalid_sample({1,0}), invalid_sample({'x',0,1}),
+    invalid_sample({0,0,0}), invalid_sample({0/0,0,1}),
+    invalid_sample({math.huge,0,1}), invalid_sample({1e308,0,0}),
+    invalid_sample(nil,'bad sample')
+}
+for _,row in ipairs(invalid) do
+    local fit, held = {}, {}
+    for i,v in ipairs(train) do fit[i]=v end
+    for i,v in ipairs(val) do held[i]=v end
+    fit[1]=row
+    local result,reason=K.solve_extrinsics(fit,val,rig.estimated,{true,true,true,true,true,true,true})
+    assert(result==nil and reason=='invalid_calibration_sample')
+    held[1]=row
+    result,reason=K.solve_extrinsics(train,held,rig.estimated,{true,true,true,true,true,true,true})
+    assert(result==nil and reason=='invalid_calibration_sample')
+    assert(rig.revision==1 and not rig.inspection_recommended)
+end
+print('GSA_MTA_CALIBRATION_NORMAL_BOUNDARY_PASS 16')
+
 local res = assert(K.solve_extrinsics(train, val, rig.estimated, {true, true, true, true, true, true, true}))
 assert(res.approved and res.validation_rmse_m < 1e-5, 'expected tight held-out validation RMSE, got ' .. tostring(res.validation_rmse_m))
 assert(K.commit_calibration(rig, res))

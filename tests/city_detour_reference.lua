@@ -1,4 +1,4 @@
-local root, fixture = assert(arg[1]), assert(arg[2])
+local root, fixture, lifecycle_fixture = assert(arg[1]), assert(arg[2]), assert(arg[3])
 dofile(root .. '/core/codec.lua')
 local f = assert(io.open(fixture, 'rb'))
 local spec = GSA.codec.decode(f:read('*a'))
@@ -54,5 +54,35 @@ assert(messages[8][1]:find('não inicia eventos', 1, true))
 command(player, 'gsadetour', 'unknown')
 command(player, 'gsadetour', 'bypass', 'pt', 'unexpected')
 assert(#messages == 10)
-for i = 9, 10 do assert(messages[i][1]:find('/gsadetour [bypass|blocked|overlap|calm] [en|pt]', 1, true)) end
+for i = 9, 10 do assert(messages[i][1]:find('/gsadetour [bypass|blocked|overlap|calm|lifecycle] [en|pt]', 1, true)) end
 print('GSA_MTA_CITY_DETOUR_REFERENCE_PASS 14')
+
+local f=assert(io.open(lifecycle_fixture,'rb'))
+local trace=GSA.codec.decode(f:read('*a'));f:close()
+assert(trace.source.revision=='1f7aa32c804eb4b7e59c6071059f27b480e4560a')
+assert(trace.source.blob=='97e220a07d8bf24a9295573a9f573d916bee89fa')
+assert(trace.scope=='original_detached_city_event_records_only' and #trace.steps==10)
+local ex=Ref.lifecycle()
+for index,row in ipairs(trace.steps) do
+    local original=GSA.codec.encode(row.input)
+    local projected=assert(ex.apply(row.operation,row.input))
+    equal(projected,{city=row.city,active=row.active,closures=row.closures,records=row.records,result=row.result})
+    assert(GSA.codec.encode(row.input)==original, index)
+end
+local frozen=GSA.codec.encode(ex.snapshot())
+for _,invalid in ipairs({
+    {'step',{dt_s=-1}}, {'step',{dt_s=0/0}}, {'set_city',{enabled=1}},
+    {'start',{id='bad',kind='pigeon-flock',closed={'unknown'},duration_s=10,calm_contract=false}},
+    {'start',{id='pigeons',kind='pigeon-flock',closed={},duration_s=1,calm_contract=false}}}) do
+    assert(ex.apply(invalid[1],invalid[2])==nil and GSA.codec.encode(ex.snapshot())==frozen)
+end
+local copy=ex.snapshot();copy.records[1][3]=999;assert(GSA.codec.encode(ex.snapshot())==frozen)
+assert(#Ref.lifecycle().snapshot().records==0)
+messages={}
+command(player,'gsadetour','lifecycle','en')
+command(visitor,'gsadetour','lifecycle','pt')
+assert(#messages==6)
+for i,row in ipairs(messages) do assert(row[2]==(i<4 and player or visitor) and #row[1]<=256) end
+assert(messages[2][1]:find('0.035',1,true) and messages[3][1]:find('120 s',1,true))
+assert(messages[5][1]:find('0,035',1,true) and messages[6][1]:find('120 s',1,true))
+print('GSA_MTA_CITY_EVENT_LIFECYCLE_PASS 10 5 2')

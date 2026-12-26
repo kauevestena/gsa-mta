@@ -4191,6 +4191,15 @@ do
         local result,err,count
         local function complete(v,e)result,err,count=v,e,(count or 0)+1 end
         assert(not lease.modeled_course_offload('empty',resources,complete) and err=='nothing_to_upload')
+        local function transfer_state(state,pending,batch)
+            local status=assert(lease.modeled_transfer_status())
+            assert(status.source=='private_modeled_transfer_state_not_receipt' and status.state==state
+                and status.pending_count==pending and status.retry_batch_id==batch)
+            local public=assert(Course.upload_status(p))
+            assert(public.transfer_state==state and public.pending_count==pending and public.retry_batch_id==nil)
+            status.state='forged';status.retry_batch_id='forged'
+        end
+        transfer_state('idle',0,nil)
         -- Commit a real prepared modeled epoch into the exclusive buffer,
         -- using the same original scientific packet author as the preview.
         local old_matrix,old_velocity=getElementMatrix,getElementVelocity
@@ -4240,6 +4249,7 @@ do
         result,err,count=nil,nil,0
         assert(lease.modeled_course_offload('batch-a',resources,complete) and count==0)
         assert(not lease.close())
+        transfer_state('in_flight',1,'batch-a')
         -- The staged write can complete after the vehicle has left the
         -- original radius. Keep all pending samples and require the same
         -- batch identity for reconciliation.
@@ -4248,6 +4258,7 @@ do
         flush()
         assert(count==1 and not result and err=='lease_lost' and owned.buffer.count()==1 and not lease.close())
         car.x=-360
+        transfer_state('retry_required',1,'batch-a')
         assert(not lease.modeled_course_offload('another-batch',resources,complete) and err=='resolve_prior_offload')
         result,err,count=nil,nil,0
         -- Even a committed photo row cannot release the buffer when the
@@ -4269,7 +4280,10 @@ do
             and result.receipt.custody_status=='IdempotentNoOp'
             and result.receipt.transition.remaining_autonomy_s==250
             and owned.buffer.count()==0 and getAccountData(a,key))
+        transfer_state('idle',0,nil)
         assert(lease.close() and Course.unconfigure(handle))
+        assert(not lease.modeled_transfer_status() and not Course.upload_status(p))
+        print('GSA_MTA_BUS_MODELED_TRANSFER_STATUS_PASS 5')
         triggerClientEvent=old_trigger
         -- Restore only this disposable account's test protection ledger.
         a[key]=before

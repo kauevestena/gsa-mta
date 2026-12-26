@@ -127,7 +127,19 @@ function M.open(player,assignment,store,done,route)
         if not value then release() end
         done(value,reason)
     end
-    local protection=GSA.bus_campaign_protection.bind(player,id,assignment.current_assignment)
+    -- The calendar session intentionally drops its active handle on
+    -- expiry. A previously bound field keeps a separate read-only
+    -- expired-scope witness; it does not become an active assignment.
+    local function loss_assignment(requester,who)
+        if requester~=player or who~=owner or careers[career]~=record or vehicles[vehicle]~=record
+            or account(player)~=owner or getAccountName(owner)~=career or store.career_scope()~=career then return nil end
+        if GSA.bus_assignment_host.bound_to(player,assignment)
+            and GSA.bus_calendar_session.handle(player)==assignment then
+            return assignment.current_assignment(player,owner)
+        end
+        return GSA.bus_assignment_host.expired_loss_snapshot(player,owner,assignment,id)
+    end
+    local protection=GSA.bus_campaign_protection.bind(player,id,assignment.current_assignment,loss_assignment)
     if not protection then finish(nil,'invalid_recovery_scope');return false end
     local started=protection.recovery_scope(store,function(seed,error)
         if finished then return end
@@ -152,19 +164,20 @@ function M.open(player,assignment,store,done,route)
             local function bound()
                 return careers[career]==record and vehicles[vehicle]==record and account(player)==owner
                     and getAccountName(owner)==career and store.career_scope()==career
-                    and GSA.bus_assignment_host.bound_to(player,assignment)
-                    and GSA.bus_calendar_session.handle(player)==assignment
             end
             if not bound() then return nil end
             local ok,confirmed,serial=pcall(GSA.story_vehicles.isConfirmedVehicleLoss,player,'car',vehicle)
             if not ok or confirmed~=true or type(serial)~='number' or serial~=serial
                 or serial<1 or serial>=math.huge or serial%1~=0 or (expected and serial~=expected) then return nil end
-            local current=assignment.current_assignment(player,owner)
+            local current=loss_assignment(player,owner)
             if not current or current.id~=id or current.contract~='HIST-05' or current.variant~='ordinary'
                 or type(current.expired)~='boolean' or not bound() then return nil end
             local good,still,latest=pcall(GSA.story_vehicles.isConfirmedVehicleLoss,player,'car',vehicle)
             if not good or still~=true or latest~=serial or not bound() then return nil end
-            return current,serial
+            local final=loss_assignment(player,owner)
+            if not final or final.id~=current.id or final.calendar_s~=current.calendar_s
+                or final.expired~=current.expired or final.status~=current.status or not bound() then return nil end
+            return final,serial
         end
         record.inspect_loss=function(requester,complete,apply,expected_serial)
             local replied=false

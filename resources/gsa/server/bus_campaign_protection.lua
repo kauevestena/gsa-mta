@@ -25,8 +25,9 @@ local function account(player)
     return a and not isGuestAccount(a) and a or nil
 end
 local eligible={Aceito=true,Coletando=true,Retrabalho=true}
-function M.bind(player,assignment,current_assignment)
-    if not key(assignment) or type(current_assignment)~='function' then return nil end
+function M.bind(player,assignment,current_assignment,loss_assignment)
+    if not key(assignment) or type(current_assignment)~='function'
+        or (loss_assignment~=nil and type(loss_assignment)~='function') then return nil end
     local owner=account(player)
     local career=owner and getAccountName(owner)
     if not key(career) then return nil end
@@ -54,7 +55,7 @@ function M.bind(player,assignment,current_assignment)
             return ok and valid==true and ordinal==serial
         end
         if not confirmed() then return false end
-        local ok,a=pcall(current_assignment,player,owner)
+        local ok,a=pcall(loss_assignment or current_assignment,player,owner)
         if ok and type(a)=='table' and a.id==assignment and a.contract=='HIST-05'
             and a.variant=='ordinary' and eligible[a.state_after_clock]==true and type(a.expired)=='boolean'
             and account(player)==owner and getAccountName(owner)==career and confirmed() then return a end

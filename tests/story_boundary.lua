@@ -4709,10 +4709,56 @@ do
     print('GSA_MTA_BUS_COURSE_INERTIAL_INTERVAL_PASS 10')
     getElementMatrix,getElementVelocity=old_matrix,old_velocity
     triggerClientEvent=old_trigger
-    calls=0;assert(Field.open(p,assignment,store,done));flush();assert(calls==1 and lease)
-    tick=tick+36*60*1000+1
-    assert(not lease.sample() and lease.close())
-    assert(not Field.open(p,assignment,store,done))
+    ;(function()
+        -- The real native calendar host drops its active handle when the
+        -- committed clock expires. Existing private custody must still be
+        -- recoverable on confirmed loss, without reopening the assignment.
+        local constructor=GSA.bus_field_admission.from_protected_seed
+        local expired_buffer
+        GSA.bus_field_admission.from_protected_seed=function(...)
+            local coordinator=constructor(...);expired_buffer=coordinator.buffer;return coordinator
+        end
+        calls=0;assert(Field.open(p,assignment,store,done));flush();assert(calls==1 and lease)
+        GSA.bus_field_admission.from_protected_seed=constructor
+        local prior=assert(lease.admission_watermarks())
+        local lost_id=string.format('camera-360-front_%06d',prior.sensors.front.next_sequence)
+        assert(expired_buffer:append({sample_id=lost_id,sensor_id='camera-360-front',
+            timestamp_s=prior.committed_calendar_s,quality_pass=true,packet={raw=lost_id}},2)==1)
+        assert(not Host.expired_loss_snapshot(p,a,assignment,'field-host-a'))
+        local saved_clock=GSA.codec.decode(a['gsa.story.hist05.assignment.v1']).clock.elapsed
+        tick=tick+36*60*saved_clock.minute_ms-saved_clock.real_online_ms
+        local exact=assert(GSA.bus_calendar_session.checkpoint(p))
+        assert(exact.calendar_s==exact.expires_s and not exact.expired
+            and GSA.bus_calendar_session.handle(p)==assignment and not Host.expired_loss_snapshot(p,a,assignment,'field-host-a'))
+        tick=tick+1
+        local expired=assert(GSA.bus_calendar_session.checkpoint(p))
+        assert(expired.expired and not GSA.bus_calendar_session.handle(p) and not assignment.current_assignment(p,a))
+        assert(not lease.sample() and not lease.close() and not Field.open(p,assignment,store,function(v)assert(not v)end))
+        local snapshot=assert(Host.expired_loss_snapshot(p,a,assignment,'field-host-a'))
+        assert(snapshot.expired and snapshot.calendar_s==expired.calendar_s and snapshot.calendar_s>snapshot.expires_s)
+        assert(not Host.expired_loss_snapshot(p,a,{},'field-host-a') and not Host.expired_loss_snapshot(p,a,assignment,'other'))
+        local loss_clock,loss_writes=a['gsa.story.hist05.assignment.v1'],writes
+        local original_confirm=GSA.story_vehicles.isConfirmedVehicleLoss
+        GSA.story_vehicles.isConfirmedVehicleLoss=function(person,platform,v)
+            return person==p and platform=='car' and v==car and person.account==a,9
+        end
+        p.vehicle=nil;car.driver=nil;p.seat=1
+        local count,view,err=0,nil,nil
+        local function inspected(r,e)count=count+1;view,err=r,e end
+        assert(Field.inspect_confirmed_loss(p,inspected));flush()
+        assert(count==1 and view.expired and view.pending_sample_ids[1]==lost_id and view.committed_calendar_s==expired.calendar_s)
+        count=0;assert(Field.apply_confirmed_loss(p,inspected))
+        a['gsa.story.hist05.assignment.v1']=loss_clock..' '
+        flush();assert(count==1 and not view and err=='loss_scope_changed' and expired_buffer.count()==1)
+        a['gsa.story.hist05.assignment.v1']=loss_clock
+        count=0;assert(Field.apply_confirmed_loss(p,inspected));flush()
+        assert(count==1 and view.expired and view.lost_sample_ids[1]==lost_id and expired_buffer.count()==0)
+        assert(lease.close() and not Field.open(p,assignment,store,function(v)assert(not v)end) and not GSA.bus_calendar_session.handle(p))
+        assert(a['gsa.story.hist05.assignment.v1']==loss_clock and writes==loss_writes)
+        GSA.story_vehicles.isConfirmedVehicleLoss=original_confirm
+        p.vehicle=car;car.driver=p;p.seat=0
+        print('GSA_MTA_BUS_EXPIRED_FIELD_LOSS_PASS 10')
+    end)()
     getElementType,getAccountName,getPedOccupiedVehicleSeat,getTime=old_type,old_name,old_seat,old_time;tick=old_tick
     print('GSA_MTA_BUS_EXCLUSIVE_FIELD_HOST_PASS 15')
 end

@@ -127,6 +127,15 @@ function M.open(player,handle,store,done)
                 virtual_tick=current.virtual_tick,scheduler_tick=current.scheduler_tick,
                 calendar_bracket_s=current.calendar_bracket_s,navigation_quality=current.navigation_quality,
                 packet=packet}
+        end,modeled_autonomy_start=function()
+            if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
+            return lease.modeled_autonomy_start(function()return p.session==s and players[player]==s and not s.cancelled end)
+        end,modeled_autonomy_step=function(index,dt,delta)
+            if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
+            return lease.modeled_autonomy_step(index,dt,delta,function()return p.session==s and players[player]==s and not s.cancelled end)
+        end,modeled_autonomy_status=function()
+            if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
+            return lease.modeled_autonomy_status()
         end,modeled_course_admit=function(tick,resources,queues,environment)
             if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
             -- Only the authored static geometry is used for modeled

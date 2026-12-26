@@ -346,6 +346,39 @@ function M.open(player,assignment,store,done,route)
         -- and hazard values are explicitly prepared, never client evidence.
         local transfer_busy=false
         local unresolved_transfer
+        -- Explicit opt-in prepared simulation, not a native fuel or
+        -- continuous-motion reading. Only the bound course may advance it.
+        local modeled_autonomy
+        local function modeled_autonomy_status()
+            if not same() then return nil,'field_host_changed' end
+            if not modeled_autonomy then return nil,'modeled_autonomy_not_started' end
+            return {source='prepared_modeled_autonomy_not_native_inventory',
+                remaining_autonomy_s=modeled_autonomy.remaining,step_index=modeled_autonomy.index,
+                used_storage_units=field.buffer.count()}
+        end
+        local function modeled_autonomy_start(course_guard)
+            if not same() or type(course_guard)~='function' or course_guard()~=true then
+                return nil,'field_host_changed'
+            end
+            if modeled_autonomy or transfer_busy or unresolved_transfer then
+                return nil,'modeled_autonomy_already_started_or_busy'
+            end
+            local profile=GSA.bus_capture_readiness.profile_resources('car')
+            modeled_autonomy={remaining=profile.autonomy_s,index=0}
+            return modeled_autonomy_status()
+        end
+        local function modeled_autonomy_step(index,dt,delta,course_guard)
+            if not same() or type(course_guard)~='function' or course_guard()~=true then
+                return nil,'field_host_changed'
+            end
+            if not modeled_autonomy then return nil,'modeled_autonomy_not_started' end
+            if transfer_busy or unresolved_transfer then return nil,'resolve_prior_offload' end
+            if index~=modeled_autonomy.index+1 then return nil,'invalid_prepared_autonomy_step_index' end
+            local remaining,why=GSA.bus_capture_readiness.mounted_autonomy_step('car',modeled_autonomy.remaining,dt,delta)
+            if remaining==nil then return nil,why end
+            modeled_autonomy={remaining=remaining,index=index}
+            return modeled_autonomy_status()
+        end
         -- Read only: expose the private retry identity to its trusted
         -- owner lease, never infer a successful write or custody receipt.
         local function modeled_transfer_status()
@@ -379,6 +412,9 @@ function M.open(player,assignment,store,done,route)
                 or type(resources.gimbalina_fled)~='boolean'
                 or type(resources.gimbalina_has_fled_to_safety)~='boolean' then
                 done(nil,'invalid_modeled_offload_resources');return false
+            end
+            if modeled_autonomy and resources.remaining_autonomy_s~=modeled_autonomy.remaining then
+                done(nil,'invalid_modeled_autonomy_balance');return false
             end
             local current,reason=sample()
             if not current then done(nil,reason);return false end
@@ -645,6 +681,9 @@ function M.open(player,assignment,store,done,route)
                 if type(resources)~='table' or resources.used_storage_units~=field.buffer.count() then
                     return nil,'invalid_owned_storage_count'
                 end
+                if modeled_autonomy and resources.remaining_autonomy_s~=modeled_autonomy.remaining then
+                    return nil,'invalid_modeled_autonomy_balance'
+                end
             end
             modeled_busy=true
             local ok,projection,error
@@ -739,7 +778,7 @@ function M.open(player,assignment,store,done,route)
             marks.committed_calendar_s=current.calendar_s
             return marks
         end
-        finish({sample=sample,peek=peek,admission_watermarks=admission_watermarks,upload_location=upload_location,modeled_offload=modeled_offload,modeled_transfer_status=modeled_transfer_status,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,
+        finish({sample=sample,peek=peek,admission_watermarks=admission_watermarks,upload_location=upload_location,modeled_offload=modeled_offload,modeled_transfer_status=modeled_transfer_status,modeled_autonomy_status=modeled_autonomy_status,modeled_autonomy_start=modeled_autonomy_start,modeled_autonomy_step=modeled_autonomy_step,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,
             virtual_truth_sample=virtual_truth_sample,modeled_navigation_sample=modeled_navigation_sample,
             modeled_reference_sweep=modeled_reference_sweep,modeled_reference_attempt=modeled_reference_attempt,modeled_owned_attempt=modeled_owned_attempt,modeled_owned_admit=modeled_owned_admit,modeled_packet_preview=modeled_packet_preview,close=close})
     end)

@@ -787,6 +787,8 @@ The detached [original territory survey-context reference](https://github.com/ka
 
 Use `/gsageopedia territory-meter en` or `pt` for the [original territory meter article](https://github.com/kauevestena/gsa-spec/blob/f249be07f967e7cbe658d96ce0b163fd88c2bf1f/fixtures/geopedia-territory-meter/0.1.0/catalog.json). It explains the display and Calm City without starting an encounter or changing survey permission.
 
+The [combined original countermeasure and territory score trace](https://github.com/kauevestena/gsa-spec/blob/0e7170f442f18c8e74a212d258672802d82e0bb4/fixtures/original-territory-countermeasure-score/0.1.0/trace.json) is implemented as a detached server projection using the existing countermeasure and score services. Its 12 prepared samples match score, idle state, suppression and displayed level; no real service, permission, encounter or quality result is changed.
+
 Use `/gsacountermeasure en` or `pt` for the [original F16 nonviolent attention and community authorization examples](https://github.com/kauevestena/gsa-spec/blob/40c8d2063dc4848cd1fa9a4d6464c88f21529e9f/specs/original-f16-countermeasures.md). The command privately illustrates multipliers and the legitimate neighborhood association. It does not purchase a service, grant authorization, change territory or affect mission state.
 
 Use `/gsazupt en` or `pt` for the [original stationary ZUPT evidence sequences](https://github.com/kauevestena/gsa-spec/blob/8bceb1b46f55fb1886cfe4a2d8f674756dd4c41a/specs/original-zupt-sequence.md). This private prepared example demonstrates continuous duration, interruption and a skidding wheel; it does not update the live filter or affect campaign state.

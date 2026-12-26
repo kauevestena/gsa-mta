@@ -139,6 +139,25 @@ function M.bound_to(player,handle)
         and handle.begin==h.begin and handle.resume==h.resume and handle.advance==h.advance
         and handle.current_assignment==h.current_assignment and handle.finish==h.finish and h.valid())
 end
+-- A private field already bound to this authentic handle may still
+-- verify its expired custody scope after the calendar host closes it.
+-- This does not resume, checkpoint, accept or reopen an assignment.
+function M.expired_loss_snapshot(player,owner,handle,id)
+    local h=type(handle)=='table' and handles[handle]
+    if not h or h.player~=player or h.owner~=owner or account(player)~=owner
+        or getAccountName(owner)~=h.name or not key(id)
+        or handle.current_assignment~=h.current_assignment then return nil end
+    local record,raw=read(owner)
+    if not record or record.id~=id then return nil end
+    local clock=C.view(record.clock)
+    if not clock or not clock.expired or account(player)~=owner
+        or getAccountName(owner)~=h.name or getAccountData(owner,KEY)~=raw
+        or account(player)~=owner or getAccountName(owner)~=h.name
+        or handle.current_assignment~=h.current_assignment then return nil end
+    return {id=record.id,contract='HIST-05',variant='ordinary',state_after_clock=record.phase,
+        revision=record.revision,expired=true,calendar_s=clock.calendar_s,
+        due_s=clock.due_s,expires_s=clock.expires_s,status=clock.status,lane_open=clock.lane_open}
+end
 -- Native lifecycle handlers use registry-bound closures; never trust a
 -- method replaced on the exposed table. Invalidate without charging a
 -- gap if the server cannot establish an authoritative previous account.

@@ -119,6 +119,33 @@ assert(modeled({500900,7401000,99.9},{500900,7401000,99.90005},port1)==false)
 assert(modeled({500906,7401000,102},{500906,7401070,102},port1)==false)
 print('GSA_MTA_BUS_CITY_OCCLUSION_MARGIN_PASS 4')
 
+-- The separate source-pinned dynamic exercise never creates an actor.
+local dynamic=GSA.bus_course_occlusion.dynamic_reference
+local fixture=assert(io.open(dir..'/../../tests/fixtures/original-city-dynamic-occlusion.json','rb'))
+local prepared=GSA.codec.decode(fixture:read('*a'));fixture:close()
+assert(prepared.source.original_revision=='1f7aa32c804eb4b7e59c6071059f27b480e4560a')
+assert(prepared.source.adapter.blob=='6ef3d9ba2f79de51e7251a9f55fafad3563c73f2')
+assert(prepared.source.ray_box.blob=='2ab490d49625c645aa7c3e0a3e42d9f53468df3a')
+local blocked=0
+for _,c in ipairs(prepared.cases) do
+    local marathon=c.active_marathon_center_enu_m
+    if marathon==GSA.codec.null then marathon=nil end
+    local before=GSA.codec.encode(c)
+    local actual=dynamic(c.origin_enu_m,c.endpoint_enu_m,c.commerce_car_positions_enu_m,marathon)
+    assert(actual==c.expected_occluded,c.id)
+    assert(GSA.codec.encode(c)==before)
+    if actual then blocked=blocked+1 end
+end
+assert(#prepared.cases==16 and blocked==8)
+assert(dynamic({0/0,0,0},{1,2,3},{})==nil)
+assert(dynamic({0,0,0},{1,2,3},{{1,math.huge,3}})==nil)
+assert(dynamic({0,0,0},{1,2,3},{bad={0,0,0}})==nil)
+assert(dynamic({0,0,0},{1,2,3},{},{0,0})==nil)
+assert(dynamic({0,0,0},{1,2,3},GSA.codec.null)==nil)
+assert(modeled({500900,7401070,101.75},{500906,7401070,102},port2)==false)
+print('GSA_MTA_BUS_DYNAMIC_OCCLUSION_REFERENCE_PASS 16 8 5')
+
+
 
 local Quality=GSA.panoramic_quality
 local function environment(sun,clipping,obstruction)

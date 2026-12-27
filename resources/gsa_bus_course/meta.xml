@@ -15,5 +15,6 @@
     <export function="mountBusCourseCheck" type="client" />
     <export function="inspectBusCourse" type="client" />
     <export function="inspectBusCourseJoin" type="client" />
+    <export function="inspectBusCourseLane" type="client" />
     <export function="unmountBusCourse" type="client" />
 </meta>

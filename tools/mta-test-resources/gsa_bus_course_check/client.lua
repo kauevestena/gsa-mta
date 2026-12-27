@@ -26,8 +26,8 @@ local function command(_,action,extra)
         release()
         return message('Check stopped. No campaign or location changes.')
     end
-    if not action or extra or (action~='mount' and action~='join' and not stops[action]) then
-        return message('Use mount, join, port1, port2, port3, waterfront1, waterfront2, waterfront3 or stop.')
+    if not action or extra or (action~='mount' and action~='join' and action~='lane' and not stops[action]) then
+        return message('Use mount, join, lane, port1, port2, port3, waterfront1, waterfront2, waterfront3 or stop.')
     end
     local p=BusCourseCheckPlacement
     if type(p)~='table' or type(p.dimension)~='number' or p.dimension%1~=0
@@ -52,6 +52,20 @@ local function command(_,action,extra)
         return message('Mounted locally. Walk to each stop before checking.')
     end
     if not owned then return message('Mount the course from this check console first.') end
+    if action=='lane' then
+        local called,row,reason=pcall(function()
+            return exports.gsa_bus_course:inspectBusCourseLane(owned)
+        end)
+        if not called then return message('Current lane-aware gsa_bus_course kit required.') end
+        if not row then return message('lane: '..tostring(reason)..'.') end
+        local enu=row.reference_enu_m
+        if row.source~='local_driver_position_not_capture' or type(row.in_lane)~='boolean'
+            or type(enu)~='table' or type(enu[1])~='number' or type(enu[2])~='number' or type(enu[3])~='number' then
+            return message('lane: invalid local result.')
+        end
+        return message(string.format('Local driver ENU %.3f / %.3f / %.3f m: %s painted lane. No capture or clock proof.',
+            enu[1],enu[2],enu[3],row.in_lane and 'inside' or 'outside'))
+    end
     if action=='join' then
         local called,rows,reason=pcall(function()
             return exports.gsa_bus_course:inspectBusCourseJoin(owned)

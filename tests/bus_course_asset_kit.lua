@@ -131,3 +131,32 @@ assert(legacy and extra==nil and unmountBusCourse());clean()
 
 print('GSA_MTA_BUS_COURSE_ASSET_KIT_PASS 3 8')
 print('GSA_MTA_BUS_COURSE_MOUNT_IDENTITY_PASS 2')
+
+-- The trusted server must not accept a raw placement that its own native
+-- asset kit rejects. Test both entry points with real reference math.
+GSA={}
+local server=kit..'/../gsa'
+dofile(server..'/core/bus_lane.lua')
+dofile(server..'/core/bus_lane_adapter.lua')
+dofile(server..'/server/bus_route_declaration.lua')
+GSA.bus_field_host={}
+function addCommandHandler() end
+dofile(server..'/server/bus_course_host.lua')
+local Course=GSA.bus_course_host
+local cases={
+    {c,p,w,true}, {c,{240,20,400},{10,-210,400},true},
+    {c,{10,250,400.0005},w,true}, {c,p,{240.0005,20,400},true},
+    {c,{10,250,400.005},w,false}, {c,p,{240.005,20,400},false},
+    {c,p,{240,20.005,400},false}, {c,p,{240,20,400.005},false},
+    {c,{10,250.001,400},{240.001,20,400},false},
+    {c,{240,20,400},{10,-209.995,400},false}
+}
+for i,row in ipairs(cases) do
+    local handle=Course.configure(71,row[1],row[2],row[3])
+    local mounted,identity=mountBusCourseCheck(row[1],row[2],row[3],71)
+    assert((handle~=nil)==row[4], 'server placement case '..i)
+    assert((mounted==true)==row[4], 'client placement case '..i)
+    if mounted then assert(unmountBusCourse(identity));assert(Course.unconfigure(handle)) end
+    clean()
+end
+print('GSA_MTA_BUS_COURSE_FRAME_PARITY_PASS 10')

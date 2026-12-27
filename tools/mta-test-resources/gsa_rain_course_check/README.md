@@ -1,0 +1,7 @@
+# Manual Night of Rain course check
+
+Use a disposable MTA server/client only. Copy the original `gsa_rain_course` asset kit and this check resource into its resources directory. Configure `placement.lua` with a verified private outdoor dimension, level west/east anchors 300 m apart and the original north anchor 4 m from west. Verify site safety before mounting. No example world coordinates or teleportation are provided.
+
+Start both resources and use `/gsaraincoursecheck mount`. Walk to the original stations and use `west`, `middle`, `east`, `west_end` and `east_end` to check the deck, panels and ends. In a locally available vehicle, as the driver, use `/gsaraincoursecheck drive` to compare the local deck collision below the vehicle center with the original authored surface at that position: 0 m relative road height and 0.04/0.08/0.12 m raised check panels. The command reports measured and reference height, residual and whether the surface point lies in the original survey lane. Native collision edges within 5 mm are reported as ambiguous rather than rounding to another surface; brake and reposition slightly. Stop with `/gsaraincoursecheck stop`.
+
+These diagnostics do not validate LiDAR acquisition, navigation, the survey clock, collision elsewhere, road safety, data custody, mission acceptance, delivery or progression. Automated API doubles do not establish native MTA gameplay.

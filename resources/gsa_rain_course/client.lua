@@ -120,6 +120,48 @@ function inspectRainCourse(section)
         verified_outside_end=probe[3]~=nil}
 end
 
+-- Check the actual driver's local deck hit against the original authored
+-- surface. This is presentation and collision evidence only, not LiDAR
+-- acquisition, a survey clock, traffic permission, or a campaign receipt.
+function inspectRainCourseDriver(expected)
+    local state=active
+    if not state or not isElement(state.object) then return false,'not_mounted' end
+    if expected~=state.object then return false,'mount_changed' end
+    local wx,wy,wz,ex,ey,dimension=unpack(state.frame)
+    if getElementDimension(localPlayer)~=dimension or getElementInterior(localPlayer)~=0 then
+        return false,'outside_course'
+    end
+    local vehicle=getPedOccupiedVehicle(localPlayer)
+    if not vehicle or not isElement(vehicle) or getVehicleOccupant(vehicle,0)~=localPlayer
+        or getElementDimension(vehicle)~=dimension or getElementInterior(vehicle)~=0 then return false,'driver_required' end
+    if not isElementStreamedIn(state.object) then return false,'not_streamed' end
+    local x,y,z=getElementPosition(vehicle)
+    if not point({x,y,z}) then return false,'invalid_vehicle_position' end
+    local dx,dy=x-wx,y-wy
+    local east,north=dx*ex+dy*ey,-dx*ey+dy*ex
+    if not finite(east) or not finite(north) or math.abs(z-wz)>3 then return false,'invalid_vehicle_position' end
+    if east< -15 or east>315 or math.abs(north)>6.75 then return false,'outside_paved_course' end
+    -- Native float32 collision cannot certify the exact analytical edge.
+    -- Do not report a mismatched panel/deck datum from a boundary sample.
+    local edge=.005
+    if east< -15+edge or east>315-edge or math.abs(north)>6.75-edge then return false,'near_surface_edge' end
+    local top,id=0,'RainSurveyRoad'
+    for index,panel in ipairs({{50,.04},{150,.08},{250,.12}}) do
+        local de,dn=math.abs(east-panel[1]),math.abs(north)
+        if (math.abs(de-1)<edge and dn<=1+edge) or (math.abs(dn-1)<edge and de<=1+edge) then
+            return false,'near_surface_edge'
+        end
+        if de<=1 and dn<=1 then top,id=panel[2],'RainCheckPanel'..(index-1);break end
+    end
+    local hit,_,_,height,object=processLineOfSight(x,y,wz+.75,x,y,wz-.35,false,false,false,true,false)
+    if not hit then return false,'missing_surface' end
+    if object~=state.object then return false,'wrong_surface' end
+    if not finite(height) or math.abs(height-(wz+top))>.01 then return false,'height_mismatch' end
+    local measured=height-wz
+    return {source='local_driver_surface_not_lidar',surface_id=id,east_offset_m=east,north_offset_m=north,
+        surface_up_m=measured,expected_up_m=top,up_error_m=measured-top,
+        in_lane_at_top=east>=-8 and east<=308 and math.abs(north)<=2 and (99.65+measured)>98 and (99.65+measured)<103}
+end
 addEventHandler('onClientResourceStop',resourceRoot,unmountRainCourse)
 addEventHandler('onClientElementDimensionChange',localPlayer,unmountRainCourse)
 addEventHandler('onClientElementInteriorChange',localPlayer,unmountRainCourse)

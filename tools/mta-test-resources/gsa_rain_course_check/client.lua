@@ -23,8 +23,8 @@ local function command(_,action,extra)
         release()
         return message('Check stopped. No campaign or location changes.')
     end
-    if not action or extra or (action~='mount' and not stations[action]) then
-        return message('Use mount, west, middle, east, west_end, east_end or stop.')
+    if not action or extra or (action~='mount' and action~='drive' and not stations[action]) then
+        return message('Use mount, drive, west, middle, east, west_end, east_end or stop.')
     end
     local p=RainCourseCheckPlacement
     if type(p)~='table' or type(p.dimension)~='number' or p.dimension%1~=0
@@ -44,6 +44,21 @@ local function command(_,action,extra)
         return message('Mounted locally. Walk to each station before checking.')
     end
     if not owned then return message('Mount the course from this check console first.') end
+    if action=='drive' then
+        local called,row,reason=pcall(function()
+            return exports.gsa_rain_course:inspectRainCourseDriver(owned)
+        end)
+        if not called then return message('Current driver-check-aware gsa_rain_course kit required.') end
+        if not row then return message('drive: '..tostring(reason)..'.') end
+        if row.source~='local_driver_surface_not_lidar' or type(row.east_offset_m)~='number'
+            or type(row.north_offset_m)~='number' or type(row.surface_up_m)~='number'
+            or type(row.expected_up_m)~='number' or type(row.up_error_m)~='number'
+            or type(row.surface_id)~='string' or type(row.in_lane_at_top)~='boolean' then
+            return message('drive: invalid local result.')
+        end
+        return message(string.format('%s E %.3f N %.3f: measured %.3f m; reference %.3f m; error %.3f m; %s survey lane at surface. No LiDAR or clock proof.',
+            row.surface_id,row.east_offset_m,row.north_offset_m,row.surface_up_m,row.expected_up_m,row.up_error_m,row.in_lane_at_top and 'inside' or 'outside'))
+    end
     local result,reason=exports.gsa_rain_course:inspectRainCourse(action)
     if not result then return message(action..': '..tostring(reason)..'.') end
     if result.verified_outside_end then

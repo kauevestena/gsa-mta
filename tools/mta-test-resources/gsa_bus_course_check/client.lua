@@ -26,8 +26,8 @@ local function command(_,action,extra)
         release()
         return message('Check stopped. No campaign or location changes.')
     end
-    if not action or extra or (action~='mount' and not stops[action]) then
-        return message('Use mount, port1, port2, port3, waterfront1, waterfront2, waterfront3 or stop.')
+    if not action or extra or (action~='mount' and action~='join' and not stops[action]) then
+        return message('Use mount, join, port1, port2, port3, waterfront1, waterfront2, waterfront3 or stop.')
     end
     local p=BusCourseCheckPlacement
     if type(p)~='table' or type(p.dimension)~='number' or p.dimension%1~=0
@@ -52,6 +52,20 @@ local function command(_,action,extra)
         return message('Mounted locally. Walk to each stop before checking.')
     end
     if not owned then return message('Mount the course from this check console first.') end
+    if action=='join' then
+        local called,rows,reason=pcall(function()
+            return exports.gsa_bus_course:inspectBusCourseJoin(owned)
+        end)
+        if not called then return message('Current join-aware gsa_bus_course kit required.') end
+        if not rows then return message('join: '..tostring(reason)..'.') end
+        local parts={}
+        for i,id in ipairs({'corner','port_side','join','waterfront_side'}) do
+            local row=rows[i]
+            if not row or row.id~=id or type(row.deck_up_m)~='number' then return message('join: invalid local result.') end
+            parts[#parts+1]=string.format('%s %.3f m',id,row.deck_up_m)
+        end
+        return message('Deck residuals: '..table.concat(parts,', ')..'. Local collision only.')
+    end
     local result,reason=exports.gsa_bus_course:inspectBusCourse(stops[action],owned)
     if not result then return message(action..': '..tostring(reason)..'.') end
     if result.stop_id~=stops[action] or type(result.deck_up_m)~='number'

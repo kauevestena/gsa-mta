@@ -31,7 +31,12 @@ end
 function kit:inspectBusCourse(id,token)
     assert(token==active)
     calls[#calls+1]=id
-    return {stop_id=id,deck_up_m=.003,stop_near_face_offset_m=5.6}
+    return {stop_id=id,deck_up_m=.003,stop_near_face_offset_m=5.62}
+end
+function kit:inspectBusCourseJoin(token)
+    assert(token==active)
+    return {{id='corner',deck_up_m=0},{id='port_side',deck_up_m=.004},
+        {id='join',deck_up_m=0},{id='waterfront_side',deck_up_m=-.006}}
 end
 dofile(path..'/placement.lua')
 dofile(path..'/client.lua')
@@ -60,10 +65,12 @@ for _,region in ipairs({'port','waterfront'}) do
     for i=1,3 do
         local action=region..i
         local result=run(action)
-        assert(result:find('0.003 m',1,true) and result:find('5.60 m',1,true))
+        assert(result:find('0.003 m',1,true) and result:find('5.62 m',1,true))
         assert(calls[#calls]==string.format('bus_stop_%s_%02d',region,i))
     end
 end
+local join=run('join')
+assert(join:find('port_side 0.004 m',1,true) and join:find('waterfront_side -0.006 m',1,true))
 -- A previous kit's owner cannot release a later mount owned by another caller.
 first.dead=true;active={};other=active
 run('stop');assert(active==other and not other.dead)

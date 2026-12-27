@@ -80,11 +80,32 @@ player_position={10,20,400};assert(select(2,inspectBusCourse('bus_stop_port_01')
 player_position={10,150,400}
 response={{10,150,400.75,10,150,399.65,10,150,400,objects[1]},
  {10,150,402,16,150,402,15.6,150,402,objects[3]}}
-assert(inspectBusCourse('bus_stop_port_01').stop_near_face_offset_m==5.6)
+assert(math.abs(inspectBusCourse('bus_stop_port_01').stop_near_face_offset_m-5.6)<1e-9)
 player_position={140,20,400}
 response={{140,20,400.75,140,20,399.65,140,20,400,objects[2]},
  {140,20,402,140,26,402,140,25.6,402,objects[6]}}
 assert(inspectBusCourse('bus_stop_waterfront_01').deck_up_m==0)
+response={{140,20,400.75,140,20,399.65,140,20,400,objects[2]},
+ {140,20,402,140,26,402,140,25.62,402,objects[6]}}
+assert(math.abs(inspectBusCourse('bus_stop_waterfront_01').stop_near_face_offset_m-5.62)<1e-9)
+assert(select(2,inspectBusCourseJoin(token))=='too_far')
+player_position={10,20,400}
+assert(select(2,inspectBusCourseJoin({}))=='mount_changed')
+local function seam(joinObject)
+    return {{10,20,400.75,10,20,399.65,10,20,400,objects[1]},
+ {17.95,20,400.75,17.95,20,399.65,17.95,20,400.004,objects[1]},
+ {18,20,400.75,18,20,399.65,18,20,400,joinObject},
+ {18.05,20,400.75,18.05,20,399.65,18.05,20,399.994,objects[2]}}
+end
+response=seam(objects[1]);local rows=assert(inspectBusCourseJoin(token))
+assert(#rows==4 and rows[1].id=='corner' and rows[3].id=='join')
+assert(math.abs(rows[2].deck_up_m-.004)<1e-8 and math.abs(rows[4].deck_up_m+.006)<1e-8)
+response=seam(objects[2]);assert(inspectBusCourseJoin(token))
+response=seam(objects[3]);assert(select(2,inspectBusCourseJoin(token))=='join_deck_mismatch')
+response=seam(objects[2]);response[4][9]=400.02
+assert(select(2,inspectBusCourseJoin(token))=='waterfront_side_deck_mismatch')
+streamed=false;assert(select(2,inspectBusCourseJoin(token))=='not_streamed');streamed=true
+player_position={140,20,400}
 response={{140,20,400.75,140,20,399.65,140,20,400,objects[1]}}
 assert(select(2,inspectBusCourse('bus_stop_waterfront_01'))=='deck_mismatch')
 response={{140,20,400.75,140,20,399.65,140,20,400,objects[2]},
@@ -99,6 +120,11 @@ local rotated={}
 for _,e in ipairs(elements) do if e.kind=='object' and not e.dead then rotated[#rotated+1]=e end end
 assert(#rotated==8 and rotated[1].pos[1]==125 and rotated[1].pos[2]==20 and rotated[2].pos[1]==10 and rotated[2].pos[2]==-103)
 assert(math.abs(rotated[1].rot+90)<1e-6)
+player_position={140,20,400}
+response={{140,20,400.75,140,20,399.65,140,20,400,rotated[1]},
+ {140,20,402,140,14,402,140,14.38,402,rotated[3]}}
+assert(math.abs(inspectBusCourse('bus_stop_port_01',new_token).stop_near_face_offset_m-5.62)<1e-9)
+print('GSA_MTA_BUS_COURSE_JOIN_PROBES_PASS 4 2')
 events.onClientResourceStop.fn();clean()
 local legacy,extra=mountBusCourse(c,p,w,71)
 assert(legacy and extra==nil and unmountBusCourse());clean()

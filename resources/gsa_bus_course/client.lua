@@ -110,7 +110,33 @@ function inspectBusCourse(id,expected)
     local expectedX,expectedY,expectedZ=world(f,port and 5.6 or stop[2],port and stop[3] or 5.6,2)
     if not found or element~=sign or not point({hx,hy,hz})
         or (hx-expectedX)^2+(hy-expectedY)^2+(hz-expectedZ)^2>.03^2 then return false,'stop_mismatch' end
-    return {stop_id=id,deck_up_m=height-z,stop_near_face_offset_m=5.6}
+    local offset=port and ((hx-ax)*f.ex+(hy-ay)*f.ey) or ((hx-ax)*f.nx+(hy-ay)*f.ny)
+    return {stop_id=id,deck_up_m=height-z,stop_near_face_offset_m=offset}
+end
+-- Check the original common corner and the native deck's construction seam.
+-- The stripe is paint, not a collision boundary.
+function inspectBusCourseJoin(expected)
+    local s=active
+    if not s then return false,'not_mounted' end
+    if expected~=nil and expected~=s.objects.port then return false,'mount_changed' end
+    local f=s.frame
+    if getElementDimension(localPlayer)~=f.dimension or getElementInterior(localPlayer)~=0 then return false,'outside_course' end
+    local port,waterfront=s.objects.port,s.objects.waterfront
+    if not isElement(port) or not isElement(waterfront)
+        or not isElementStreamedIn(port) or not isElementStreamedIn(waterfront) then return false,'not_streamed' end
+    local px,py,pz=getElementPosition(localPlayer)
+    local cx,cy,cz=world(f,0,0,0)
+    if not point({px,py,pz}) or (px-cx)^2+(py-cy)^2+(pz-cz)^2>30^2 then return false,'too_far' end
+    local rows={}
+    for _,probe in ipairs({{'corner',0,0,port},{'port_side',7.95,0,port},
+        {'join',8,0,nil},{'waterfront_side',8.05,0,waterfront}}) do
+        local x,y,z=world(f,probe[2],probe[3],0)
+        local hit,_,_,height,object=processLineOfSight(x,y,z+.75,x,y,z-.35,false,false,false,true,false)
+        if not hit or (probe[4] and object~=probe[4]) or (object~=port and object~=waterfront)
+            or not finite(height) or math.abs(height-z)>.01 then return false,probe[1]..'_deck_mismatch' end
+        rows[#rows+1]={id=probe[1],deck_up_m=height-z}
+    end
+    return rows
 end
 addEventHandler('onClientResourceStop',resourceRoot,function()unmountBusCourse()end)
 addEventHandler('onClientElementDimensionChange',localPlayer,function()unmountBusCourse()end)

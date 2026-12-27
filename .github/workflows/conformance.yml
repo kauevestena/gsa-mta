@@ -884,6 +884,7 @@ jobs:
       - run: >-
           ${{ matrix.lua }} tests/rain_pending_trace.lua resources/gsa
           shared-rain-pending-trace/fixtures/hist-08-original-pending-trace/0.1.0
+      - run: ${{ matrix.lua }} tests/rain_capture.lua resources/gsa
       - run: >-
           ${{ matrix.lua }} tests/rain_cumulative_office.lua resources/gsa
           shared-rain-cumulative-office/fixtures/hist-08-original-cumulative-office/0.1.0

@@ -1,0 +1,6 @@
+# Manual Bus Corridor geometry gate
+Use only a disposable MTA server/client. Copy the `gsa_bus_course` asset kit and this optional resource into its resources folder. In `placement.lua`, supply a verified outdoor private dimension and level orthogonal 230 m legs in the original handedness. No example world coordinates are provided. The operator must enter the dimension and confirm a safe site before mounting; the console never teleports anyone.
+ 
+Start `gsa_bus_course` and then `gsa_bus_course_check`. On the client run `/gsabuscoursecheck mount`, walk near each of the six stops and use `/gsabuscoursecheck port1`, `port2`, `port3`, `waterfront1`, `waterfront2`, and `waterfront3`. The expected deck height residual is within 0.01 m and the near face is 5.60 m from the course centerline. Look at the actual painted lane, streamed geometry and collision; record failures rather than treating a mount dispatch as evidence. Use `/gsabuscoursecheck stop` to release the owned local kit. Other commands or instances retain their own mounts.
+
+These checks do not verify native camera or navigation, road safety, the full map, custody, assignments, upload, or progression. Do not run on a public or campaign server. Automated client API doubles are not a native client run.

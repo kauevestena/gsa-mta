@@ -795,6 +795,7 @@ jobs:
           python tests/bus_corridor_native_assets.py
           shared-bus-original-layout/fixtures/hist-05-original-layout/0.1.0/layout.json
       - run: ${{ matrix.lua }} tests/bus_course_asset_kit.lua resources/gsa_bus_course
+      - run: ${{ matrix.lua }} tests/bus_course_check_console.lua tools/mta-test-resources/gsa_bus_course_check
       - run: ${{ matrix.lua }} tests/bus_course_mount_bridge.lua resources/gsa
       - run: >-
           ${{ matrix.lua }} tests/rain_original_layout.lua resources/gsa

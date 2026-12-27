@@ -52,10 +52,12 @@ end
 fail_at="create";fail_count=6;assert(not mountBusCourse(c,p,w,71));clean()
 fail_at=nil
 local start=#calls
-assert(mountBusCourse(c,p,w,71) and not mountBusCourse(c,p,w,71))
+local mounted,token=mountBusCourseCheck(c,p,w,71)
+assert(mounted and isElement(token) and not mountBusCourse(c,p,w,71))
 local objects={}
 for _,e in ipairs(elements) do if e.kind=='object' and not e.dead then objects[#objects+1]=e end end
-assert(#objects==8)
+assert(#objects==8 and token==objects[1])
+assert(not unmountBusCourse({}) and select(2,inspectBusCourse('bus_stop_port_01',{}))=='mount_changed')
 local expected={{10,135,400},{133,20,400},{16,150,402},{16,190,402},{16,230,402},
  {140,26,402},{180,26,402},{220,26,402}}
 for i,e in ipairs(objects) do for j=1,3 do assert(math.abs(e.pos[j]-expected[i][j])<1e-6) end
@@ -88,12 +90,18 @@ assert(select(2,inspectBusCourse('bus_stop_waterfront_01'))=='deck_mismatch')
 response={{140,20,400.75,140,20,399.65,140,20,400,objects[2]},
  {140,20,402,140,26,402,140,25.6,402,objects[3]}}
 assert(select(2,inspectBusCourse('bus_stop_waterfront_01'))=='stop_mismatch')
-events.onClientElementDimensionChange.fn();clean()
+events.onClientElementDimensionChange.fn(71,72);clean()
 assert(not unmountBusCourse())
-assert(mountBusCourse(c,{240,20,400},{10,-210,400},71))
+local again,new_token=mountBusCourseCheck(c,{240,20,400},{10,-210,400},71)
+assert(again and isElement(new_token) and new_token~=token and not unmountBusCourse(token))
+assert(select(2,inspectBusCourse('bus_stop_port_01',token))=='mount_changed')
 local rotated={}
 for _,e in ipairs(elements) do if e.kind=='object' and not e.dead then rotated[#rotated+1]=e end end
 assert(#rotated==8 and rotated[1].pos[1]==125 and rotated[1].pos[2]==20 and rotated[2].pos[1]==10 and rotated[2].pos[2]==-103)
 assert(math.abs(rotated[1].rot+90)<1e-6)
 events.onClientResourceStop.fn();clean()
+local legacy,extra=mountBusCourse(c,p,w,71)
+assert(legacy and extra==nil and unmountBusCourse());clean()
+
 print('GSA_MTA_BUS_COURSE_ASSET_KIT_PASS 3 8')
+print('GSA_MTA_BUS_COURSE_MOUNT_IDENTITY_PASS 2')

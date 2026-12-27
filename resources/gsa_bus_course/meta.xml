@@ -12,6 +12,7 @@
     <file src="assets/course-layout.json" />
     <file src="assets/native-sha256.json" />
     <export function="mountBusCourse" type="client" />
+    <export function="mountBusCourseCheck" type="client" />
     <export function="inspectBusCourse" type="client" />
     <export function="unmountBusCourse" type="client" />
 </meta>

@@ -10,8 +10,16 @@ local function point(p)return type(p)=='table' and #p==3 and finite(p[1]) and fi
 function M.configure(dimension,corner,portEnd,waterfrontEnd,upload_anchors)
     if not finite(dimension) or dimension%1~=0 or dimension<1 or dimension>65535
         or dimensions[dimension] or not point(corner) or not point(portEnd) or not point(waterfrontEnd) then return nil end
-    local frame=Adapter.new(corner,{(portEnd[1]-corner[1])/230,(portEnd[2]-corner[2])/230,
-        (portEnd[3]-corner[3])/230})
+    -- The native client kit requires these raw level, orthogonal anchors
+    -- before it allocates any models. The route declaration alone permits
+    -- a looser coordinate roundoff, so it must not be used as mount proof.
+    local nx,ny=(portEnd[1]-corner[1])/230,(portEnd[2]-corner[2])/230
+    local ex,ey=ny,-nx
+    if math.abs(nx*nx+ny*ny-1)>1e-6 or math.abs(portEnd[3]-corner[3])>.001
+        or math.abs(waterfrontEnd[1]-corner[1]-230*ex)>.001
+        or math.abs(waterfrontEnd[2]-corner[2]-230*ey)>.001
+        or math.abs(waterfrontEnd[3]-corner[3])>.001 then return nil end
+    local frame=Adapter.new(corner,{nx,ny,(portEnd[3]-corner[3])/230})
     if not frame then return nil end
     local d={id='port_waterfront_bus_corridor',dimension=dimension,interior=0,
         corner=copy(corner),port_end=copy(portEnd),waterfront_end=copy(waterfrontEnd),stops={},upload_anchors=upload_anchors}

@@ -150,6 +150,7 @@
     <script src="core/rain_pending_buffer.lua" type="server" />
     <script src="core/rain_chunks.lua" type="server" />
     <script src="core/rain_async_transfer.lua" type="server" />
+    <script src="core/rain_chunk_decoder.lua" type="server" />
     <script src="core/serra_boundary_pair.lua" type="server" />
     <script src="core/port_works_review.lua" type="server" />
     <script src="core/port_works_transfer.lua" type="server" />

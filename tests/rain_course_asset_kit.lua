@@ -2,6 +2,7 @@
 local kit=assert(arg[1])
 local calls,handlers,objects={}, {}, {}
 local invalid,dimension,interior,allocated=nil,71,0,false
+local vehicle,driver,vdim,vinterior,vposition=nil,nil,71,0,{10,70,401}
 localPlayer,resourceRoot={},{}
 local function rec(s)
     calls[#calls+1]=s
@@ -12,8 +13,8 @@ local function new(kind)
     objects[#objects+1]=value
     return value
 end
-function getElementDimension(el) assert(el==localPlayer);return dimension end
-function getElementInterior(el) assert(el==localPlayer);return interior end
+function getElementDimension(el) if el==vehicle then return vdim end;assert(el==localPlayer);return dimension end
+function getElementInterior(el) if el==vehicle then return vinterior end;assert(el==localPlayer);return interior end
 function isElement(el) return type(el)=='table' and el.kind and not el.destroyed end
 function destroyElement(el)
     assert(isElement(el))
@@ -101,7 +102,10 @@ exact(a.position[1],10);exact(a.position[2],170);exact(a.position[3],400);exact(
 assert(a.dimension==71 and not mountRainCourse(w,e,n,dimension))
 assert(table.concat(calls,',')=='request,load_col,replace_col,load_dff,replace_dff,lod,create,dimension,freeze')
 local position,streamed,responses,casts={9,70,401},true,{},0
+function getPedOccupiedVehicle(el) assert(el==localPlayer);return vehicle end
+function getVehicleOccupant(el,seat) assert(el==vehicle and seat==0);return driver end
 function getElementPosition(el)
+    if el==vehicle then return (table.unpack or unpack)(vposition) end
     assert(el==localPlayer)
     return (table.unpack or unpack)(position)
 end
@@ -149,11 +153,56 @@ position={10,334.9,401}
 responses={{10,334.9,400},{10,335.1,400}}
 reject('east_end','unexpected_surface')
 print('GSA_MTA_RAIN_COURSE_CLIENT_INSPECTION_PASS')
+-- Real local driver center, rotated90° from the reference frame.
+-- Exact analytical surface edges are refused rather than rounding a
+-- collision into the wrong top surface.
+local function drive_reject(reason,token)
+    local result,why=inspectRainCourseDriver(token or a);assert(not result and why==reason,tostring(why))
+end
+drive_reject('driver_required')
+vehicle={kind='vehicle'};driver={};drive_reject('driver_required')
+driver=localPlayer;vdim=72;drive_reject('driver_required');vdim=71
+vinterior=1;drive_reject('driver_required');vinterior=0
+drive_reject('mount_changed',{})
+streamed=false;drive_reject('not_streamed');streamed=true
+for _,row in ipairs({{-8,0,0,'RainSurveyRoad',true},{308,0,0,'RainSurveyRoad',true},
+    {50,0,.04,'RainCheckPanel0',true},{150,0,.08,'RainCheckPanel1',true},{250,0,.12,'RainCheckPanel2',true},
+    {151.01,-1,0,'RainSurveyRoad',true},{150,3,0,'RainSurveyRoad',false},{-10,0,0,'RainSurveyRoad',false}}) do
+    local east,north,top=row[1],row[2],row[3]
+    vposition={10-north,20+east,401}
+    responses={{vposition[1],vposition[2],400+top+.002}}
+    local result=assert(inspectRainCourseDriver(a))
+    exact(result.east_offset_m,east);exact(result.north_offset_m,north);exact(result.surface_up_m,top+.002)
+    exact(result.expected_up_m,top);exact(result.up_error_m,.002)
+    assert(result.surface_id==row[4] and result.in_lane_at_top==row[5] and result.source=='local_driver_surface_not_lidar')
+end
+for _,row in ipairs({{-15,0},{315,0},{150,6.75},{151,-1}}) do
+    vposition={10-row[2],20+row[1],401};drive_reject('near_surface_edge')
+end
+for _,row in ipairs({{-15.01,0},{315.01,0},{150,6.76}}) do
+    vposition={10-row[2],20+row[1],401};drive_reject('outside_paved_course')
+end
+vposition={10,170,401}
+responses={{10,170,false}};drive_reject('missing_surface')
+responses={{10,170,400.08,{foreign=true}}};drive_reject('wrong_surface')
+responses={{10,170,400.1}};drive_reject('height_mismatch')
+vposition={0/0,170,401};drive_reject('invalid_vehicle_position')
+vehicle=nil
+
 assert(handlers.onClientElementDimensionChange.callback())
 assert(a.destroyed and not allocated and not unmountRainCourse())
 reject('west','not_mounted')
 local b=assert(mountRainCourse(w,{-290,20,400},{10,16,400},dimension))
 exact(b.position[1],-140);exact(b.position[2],20);exact(math.abs(b.rotation),180)
+function isElementStreamedIn(el) assert(el==b);return streamed end
+vehicle={kind='vehicle'};driver=localPlayer;vposition={-240,20,401}
+responses={{-240,20,400.12,b}}
+local rotated=assert(inspectRainCourseDriver(b))
+exact(rotated.east_offset_m,250);exact(rotated.north_offset_m,0);exact(rotated.expected_up_m,.12)
+assert(rotated.surface_id=='RainCheckPanel2' and rotated.in_lane_at_top)
+assert(select(2,inspectRainCourseDriver(a))=='mount_changed')
+vehicle=nil
+print('GSA_MTA_RAIN_COURSE_DRIVER_SURFACE_PASS 15 2')
 assert(handlers.onClientResourceStop.callback())
 for _,failure in ipairs({'request','load_col','replace_col','load_dff','replace_dff','lod','create','dimension','freeze'}) do
     calls,objects,invalid={}, {}, failure

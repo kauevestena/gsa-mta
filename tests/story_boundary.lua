@@ -3751,7 +3751,7 @@ end
 do
     -- Native API double, genuine paid car deployment/accepted assignment.
     -- Only an empty reconciled store is needed to establish the guard.
-    for _,m in ipairs({'bus_photo_offload','bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_course_occlusion','bus_wagon_motion','bus_inertial_truth','bus_truth_resampler','navigation','bus_sky_replay','original_common_gnss_reference','original_cell_multipath_reference','bus_gnss_observation','bus_observed_nav','bus_mems_observation','bus_modeled_nav_replay','bus_observation_clock','gimbalina_recovery','bus_capture_readiness','bus_sweep_outcomes','panoramic_visibility','panoramic_quality','bus_reference_thumbnail','bus_reference_sweep','bus_reference_packet'}) do dofile(resource..'/core/'..m..'.lua') end
+    for _,m in ipairs({'bus_photo_offload','bus_photo_buffer','bus_field_admission','bus_lane_adapter','bus_course_occlusion','bus_wagon_motion','bus_inertial_truth','bus_truth_resampler','navigation','bus_sky_replay','original_common_gnss_reference','original_cell_multipath_reference','bus_gnss_observation','bus_observed_nav','bus_mems_observation','bus_modeled_nav_replay','bus_observation_clock','gimbalina_recovery','original_city_lens_cleaning_reference','original_city_camera_environment_reference','bus_capture_readiness','bus_sweep_outcomes','panoramic_visibility','panoramic_quality','bus_reference_thumbnail','bus_reference_sweep','bus_reference_packet'}) do dofile(resource..'/core/'..m..'.lua') end
     dofile(resource..'/server/bus_route_declaration.lua')
     dofile(resource..'/server/bus_field_host.lua')
     local Host=GSA.bus_assignment_host
@@ -4187,6 +4187,27 @@ do
         car.x,car.y,car.z=-360,650,300
         calls=0;assert(Course.open(p,handle,mock,done));flush();assert(calls==1 and lease and owned)
         GSA.bus_field_admission.from_protected_seed=constructor
+        assert(not lease.modeled_lens_status())
+        local lens=assert(lease.modeled_lens_start())
+        assert(lens.event_index==0 and lens.obstruction==0 and not lens.requested)
+        lens.obstruction=1
+        assert(not lease.modeled_lens_start() and lease.modeled_lens_status().obstruction==0)
+        assert(not lease.modeled_lens_event(2,{operation='request'}))
+        assert(not lease.modeled_lens_event(1,{operation='splatter',event='unknown'}))
+        assert(lease.modeled_lens_event(1,{operation='splatter',event='paint'}).obstruction==.45)
+        assert(not lease.modeled_lens_event(1,{operation='request'}))
+        assert(lease.modeled_lens_event(2,{operation='request'}).requested)
+        local function lens_tick(index,dt,speed,warning)
+            return assert(lease.modeled_lens_event(index,{operation='tick',dt_s=dt,speed_mps=speed,held=false,warning=warning}))
+        end
+        assert(lens_tick(3,2,0,false).cleaning_seconds==2)
+        assert(lens_tick(4,1,-.1,false).cleaning_seconds==0)
+        assert(lens_tick(5,2,0,false).cleaning_seconds==2)
+        assert(lens_tick(6,1,0,true).cleaning_seconds==0)
+        assert(lens_tick(7,2.9,0,false).obstruction==.45)
+        p.seat=1
+        assert(not lease.modeled_lens_event(8,{operation='request'}) and not lease.modeled_lens_status())
+        p.seat=0
         assert(not lease.modeled_gimbalina_status())
         local initial_g=assert(lease.modeled_gimbalina_start())
         assert(initial_g.event_index==0 and initial_g.state.stress==0 and not initial_g.gimbalina_fled)
@@ -4251,11 +4272,19 @@ do
         assert(lease.modeled_navigation_sample(initial,prepare))
         tick=tick+250;assert(lease.modeled_navigation_sample(nil,prepare))
         tick=tick+250;assert(lease.modeled_navigation_sample(nil,prepare))
-        local env,queues={},{}
+        local env,queues={is_raining=false,rain_intensity=0,speed_mps=3},{}
         for _,face in ipairs({'front','right','back','left','up','down'}) do
-            env['camera-360-'..face]={sun_angle_rad=math.pi/2,base_clipping_fraction=.02,lens_obstruction_fraction=0}
             queues[face]=face=='front' and 0 or 1
         end
+        local dirty=assert(lease.modeled_course_sweep(50,env)).reference
+        for _,face in ipairs(dirty.faces) do
+            assert(math.abs(face.technical_quality.lens_obstruction_fraction-.45)<1e-12)
+            assert(face.technical_quality.lens_obstruction_exceeded)
+        end
+        assert(#dirty.faces==6)
+        local forged={is_raining=false,rain_intensity=0,speed_mps=3,persistent_obstruction_fraction=0}
+        assert(select(2,lease.modeled_course_sweep(50,forged))=='invalid_owned_lens_environment')
+        assert(owned.buffer.count()==0)
         local budget={remaining_autonomy_s=250,gimbalina_fled=false,used_storage_units=1}
         assert(select(2,lease.modeled_course_admit(50,budget,queues,env))=='invalid_owned_storage_count')
         budget.used_storage_units=0
@@ -4269,10 +4298,19 @@ do
         assert(not lease.modeled_course_admit(50,budget,queues,env) and owned.buffer.count()==1)
         local captured=owned.buffer.pending_snapshot()[1]
         assert(captured.source=='original_reference_simulation' and captured.sensor_id=='camera-360-front')
+        assert(not captured.quality_pass and captured.camera_packet.quality.lens_obstruction_exceeded
+            and math.abs(captured.camera_packet.quality.lens_obstruction_fraction-.45)<1e-12)
         -- The next ordinary reference sweep uses automatic queue draining
         -- (original CityBusCorridor) without accepting any backlog input.
         tick=tick+250;assert(lease.modeled_navigation_sample(nil,prepare))
         tick=tick+250;assert(lease.modeled_navigation_sample(nil,prepare))
+        local clean=lens_tick(8,.1,0,false)
+        assert(clean.cleaned and clean.obstruction==0 and not clean.requested)
+        local rainy=assert(lease.modeled_course_sweep(100,{is_raining=true,rain_intensity=1,speed_mps=3})).reference
+        for _,face in ipairs(rainy.faces) do
+            assert(math.abs(face.technical_quality.lens_obstruction_fraction-.24)<1e-12)
+            assert(face.technical_quality.lens_obstruction_exceeded)
+        end
         assert(not lease.modeled_course_auto_drained_admit(50,budget,env))
         assert(not lease.modeled_course_auto_drained_admit(100,budget,nil))
         assert(owned.buffer.count()==1)
@@ -4280,6 +4318,7 @@ do
         assert(ordinary.scheduler_tick==60 and ordinary.admitted.sample_count==6
             and ordinary.admitted.outcomes.saturated_dropped_count==0 and owned.buffer.count()==7)
         local pending=owned.buffer.pending_snapshot()
+        for i=2,7 do assert(pending[i].camera_packet.quality.lens_obstruction_fraction==0) end
         assert(pending[2].sensor_id=='camera-360-front' and pending[2].sequence==captured.sequence+1)
         for i,face in ipairs({'right','back','left','up','down'}) do
             assert(pending[i+2].sensor_id=='camera-360-'..face and pending[i+2].sample_id=='camera-360-'..face..'_000000')
@@ -4323,6 +4362,7 @@ do
         assert(lease.modeled_course_offload('batch-a',resources,complete) and count==0)
         assert(not lease.modeled_autonomy_step(3,.25,{1,0,0}))
         assert(not lease.modeled_gimbalina_event(12,{op='office'}))
+        assert(not lease.modeled_lens_event(9,{operation='splatter',event='mud'}))
         assert(not lease.close())
         transfer_state('in_flight',7,'batch-a')
         -- The staged write can complete after the vehicle has left the
@@ -4366,6 +4406,8 @@ do
         assert(final.remaining_autonomy_s==3599.75 and final.step_index==2 and final.used_storage_units==0)
         assert(lease.close() and Course.unconfigure(handle))
         assert(not lease.modeled_autonomy_status() and not lease.modeled_gimbalina_status())
+        assert(not lease.modeled_lens_status() and not lease.modeled_lens_event(9,{operation='request'}))
+        print('GSA_MTA_BUS_MODELED_CITY_LENS_PASS 8 6 6')
         print('GSA_MTA_BUS_MODELED_AUTONOMY_LEDGER_PASS 10')
         assert(not lease.modeled_transfer_status() and not Course.upload_status(p))
         print('GSA_MTA_BUS_MODELED_TRANSFER_STATUS_PASS 5')

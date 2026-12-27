@@ -456,6 +456,69 @@ function M.open(player,assignment,store,done,route)
             status.fed=fed
             return status
         end
+        -- Opt-in prepared received-event ledger. The owner may not inject
+        -- a different lens obstruction at admission or during transfer.
+        local modeled_lens
+        local function modeled_lens_status()
+            if not same() then return nil,'field_host_changed' end
+            if not modeled_lens then return nil,'modeled_lens_not_started' end
+            local state=modeled_lens.state
+            return {source='prepared_modeled_city_lens_not_native_hazard_or_input',
+                event_index=modeled_lens.index,obstruction=state.obstruction,
+                cleaning_seconds=state.cleaning_seconds,requested=state.requested}
+        end
+        local function modeled_lens_start(course_guard)
+            if not same() or type(course_guard)~='function' or course_guard()~=true then
+                return nil,'field_host_changed'
+            end
+            if modeled_lens or modeled_busy or transfer_busy or unresolved_transfer then
+                return nil,'modeled_lens_already_started_or_busy'
+            end
+            local marks=field.watermarks()
+            if not marks or marks.last_scheduler_tick~=-1 or field.buffer.count()~=0 then
+                return nil,'modeled_lens_requires_fresh_admission'
+            end
+            modeled_lens={index=0,state=GSA.originalCityLensCleaningReference.initial(0)}
+            return modeled_lens_status()
+        end
+        local function modeled_lens_event(index,event,course_guard)
+            if not same() or type(course_guard)~='function' or course_guard()~=true then
+                return nil,'field_host_changed'
+            end
+            if not modeled_lens then return nil,'modeled_lens_not_started' end
+            if modeled_busy then return nil,'modeled_provider_busy' end
+            if transfer_busy or unresolved_transfer then return nil,'resolve_prior_offload' end
+            local prior=modeled_lens
+            if index~=prior.index+1 then return nil,'invalid_prepared_lens_event_index' end
+            local next_state,cleaned=GSA.originalCityLensCleaningReference.apply(prior.state,event)
+            if not next_state then return nil,'invalid_prepared_lens_event' end
+            if not same() or course_guard()~=true or modeled_lens~=prior or modeled_busy
+                or transfer_busy or unresolved_transfer then return nil,'field_host_changed' end
+            modeled_lens={index=index,state=next_state}
+            local status=modeled_lens_status()
+            status.cleaned=cleaned
+            return status
+        end
+        local function owned_lens_environment(environment)
+            -- Weather and speed are explicitly prepared here, not native.
+            -- The ordinary HIST-05 capture window is daylight. All six
+            -- faces use the same original city environment wiring.
+            if type(environment)~='table' then return nil end
+            for key in pairs(environment) do
+                if key~='is_raining' and key~='rain_intensity' and key~='speed_mps' then return nil end
+            end
+            local resolved=GSA.originalCityCameraEnvironmentReference.evaluate({
+                is_night=false,is_raining=environment.is_raining,rain_intensity=environment.rain_intensity,
+                speed_mps=environment.speed_mps,persistent_obstruction_fraction=modeled_lens.state.obstruction})
+            if not resolved then return nil end
+            local faces={}
+            for _,face in ipairs({'front','right','back','left','up','down'}) do
+                faces['camera-360-'..face]={sun_angle_rad=resolved.sun_angle_radians,
+                    base_clipping_fraction=resolved.base_clipping_fraction,
+                    lens_obstruction_fraction=resolved.effective_obstruction_fraction}
+            end
+            return faces
+        end
         -- Read only: expose the private retry identity to its trusted
         -- owner lease, never infer a successful write or custody receipt.
         local function modeled_transfer_status()
@@ -768,6 +831,10 @@ function M.open(player,assignment,store,done,route)
                     return nil,'invalid_modeled_gimbalina_flags'
                 end
             end
+            if modeled_lens then
+                environment=owned_lens_environment(environment)
+                if not environment then return nil,'invalid_owned_lens_environment' end
+            end
             modeled_busy=true
             local ok,projection,error
             local scheduler_tick
@@ -861,7 +928,7 @@ function M.open(player,assignment,store,done,route)
             marks.committed_calendar_s=current.calendar_s
             return marks
         end
-        finish({sample=sample,peek=peek,admission_watermarks=admission_watermarks,upload_location=upload_location,modeled_offload=modeled_offload,modeled_transfer_status=modeled_transfer_status,modeled_autonomy_status=modeled_autonomy_status,modeled_autonomy_start=modeled_autonomy_start,modeled_autonomy_step=modeled_autonomy_step,modeled_gimbalina_start=modeled_gimbalina_start,modeled_gimbalina_event=modeled_gimbalina_event,modeled_gimbalina_status=modeled_gimbalina_status,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,
+        finish({sample=sample,peek=peek,admission_watermarks=admission_watermarks,upload_location=upload_location,modeled_offload=modeled_offload,modeled_transfer_status=modeled_transfer_status,modeled_autonomy_status=modeled_autonomy_status,modeled_autonomy_start=modeled_autonomy_start,modeled_autonomy_step=modeled_autonomy_step,modeled_gimbalina_start=modeled_gimbalina_start,modeled_gimbalina_event=modeled_gimbalina_event,modeled_gimbalina_status=modeled_gimbalina_status,modeled_lens_start=modeled_lens_start,modeled_lens_event=modeled_lens_event,modeled_lens_status=modeled_lens_status,motion_sample=motion_sample,timed_motion_sample=timed_motion_sample,
             virtual_truth_sample=virtual_truth_sample,modeled_navigation_sample=modeled_navigation_sample,
             modeled_reference_sweep=modeled_reference_sweep,modeled_reference_attempt=modeled_reference_attempt,modeled_owned_attempt=modeled_owned_attempt,modeled_owned_admit=modeled_owned_admit,modeled_packet_preview=modeled_packet_preview,close=close})
     end)

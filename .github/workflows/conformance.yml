@@ -889,6 +889,7 @@ jobs:
       - run: ${{ matrix.lua }} tests/rain_chunks.lua resources/gsa
       - run: ${{ matrix.lua }} tests/rain_async_transfer.lua resources/gsa
       - run: ${{ matrix.lua }} tests/rain_chunk_decoder.lua resources/gsa
+      - run: ${{ matrix.lua }} tests/rain_read_batch.lua resources/gsa
       - run: >-
           ${{ matrix.lua }} tests/rain_cumulative_office.lua resources/gsa
           shared-rain-cumulative-office/fixtures/hist-08-original-cumulative-office/0.1.0

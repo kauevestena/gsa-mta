@@ -145,6 +145,15 @@ function M.open(player,handle,store,done)
         end,modeled_gimbalina_status=function()
             if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
             return lease.modeled_gimbalina_status()
+        end,modeled_lens_start=function()
+            if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
+            return lease.modeled_lens_start(function()return p.session==s and players[player]==s and not s.cancelled end)
+        end,modeled_lens_event=function(index,event)
+            if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
+            return lease.modeled_lens_event(index,event,function()return p.session==s and players[player]==s and not s.cancelled end)
+        end,modeled_lens_status=function()
+            if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
+            return lease.modeled_lens_status()
         end,modeled_course_admit=function(tick,resources,queues,environment)
             if p.session~=s or players[player]~=s or s.cancelled then return nil,'field_host_changed' end
             -- Only the authored static geometry is used for modeled

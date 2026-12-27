@@ -9,5 +9,6 @@
     <export function="inspectRainCourse" type="client" />
     <export function="inspectRainCourseDriver" type="client" />
     <export function="inspectRainCourseStation" type="client" />
+    <export function="inspectRainCourseRoundtrip" type="client" />
     <export function="unmountRainCourse" type="client" />
 </meta>

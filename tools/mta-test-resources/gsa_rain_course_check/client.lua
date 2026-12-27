@@ -23,8 +23,8 @@ local function command(_,action,extra)
         release()
         return message('Check stopped. No campaign or location changes.')
     end
-    if not action or extra or (action~='mount' and action~='drive' and action~='station' and not stations[action]) then
-        return message('Use mount, drive, station, west, middle, east, west_end, east_end or stop.')
+    if not action or extra or (action~='mount' and action~='drive' and action~='station' and action~='solve' and not stations[action]) then
+        return message('Use mount, drive, station, solve, west, middle, east, west_end, east_end or stop.')
     end
     local p=RainCourseCheckPlacement
     if type(p)~='table' or type(p.dimension)~='number' or p.dimension%1~=0
@@ -44,6 +44,22 @@ local function command(_,action,extra)
         return message('Mounted locally. Walk to each station before checking.')
     end
     if not owned then return message('Mount the course from this check console first.') end
+    if action=='solve' then
+        local called,row,reason=pcall(function()
+            return exports.gsa_rain_course:inspectRainCourseRoundtrip(owned)
+        end)
+        if not called then return message('Current range-roundtrip-aware gsa_rain_course kit required.') end
+        if not row then return message('solve: '..tostring(reason)..'.') end
+        local function finite(v) return type(v)=='number' and v==v and math.abs(v)<math.huge end
+        if type(row)~='table' or row.source~='ideal_local_range_roundtrip_not_navigation' or not finite(row.station)
+            or row.station%1~=0 or row.station<0 or row.station>30
+            or not finite(row.east_offset_m) or not finite(row.north_offset_m)
+            or not finite(row.up_offset_m) or not finite(row.heading_rad)
+            or not finite(row.recovered_baseline_m) or row.recovered_baseline_m<1.5 or row.recovered_baseline_m>1.7
+            or math.abs(row.heading_rad)>math.pi then return message('solve: invalid local result.') end
+        return message(string.format('Ideal station %02d range-only local E %.3f N %.3f U %.3f m, heading %.2f deg, baseline %.3f m. Not navigation or measured ranges.',
+            row.station,row.east_offset_m,row.north_offset_m,row.up_offset_m,math.deg(row.heading_rad),row.recovered_baseline_m))
+    end
     if action=='station' then
         local called,row,reason=pcall(function()
             return exports.gsa_rain_course:inspectRainCourseStation(owned)

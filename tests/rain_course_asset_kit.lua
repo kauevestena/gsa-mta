@@ -231,6 +231,51 @@ assert(select(2,inspectRainCourseStation(b))=='driver_pose_changed')
 offset=0;matrix_forward={1,0,0};responses={{-5,20,400,b}}
 local reverse=assert(inspectRainCourseStation(b))
 exact(reverse.front.origin,math.sqrt((15-.8-20)^2+3.8^2+(1-(100-99.65))^2))
+-- Compare the private local range-only inversion to the actual canonical
+-- server solver using fictional ENU only in this test. No native packet is
+-- submitted to it as an observation in gameplay.
+dofile(kit..'/../gsa/core/tunnel_pose.lua')
+dofile(kit..'/../gsa/core/rain_reference_layout.lua')
+dofile(kit..'/../gsa/core/rain_range_replay.lua')
+local layout=GSA.rain_reference_layout.read()
+local west=layout.centerline[1]
+local roundtrips=0
+for _,probe in ipairs({{-8,0,1,0},{0,1.5,1,.3},{4.99,-1,1.2,-.8},{5,0,1,0},
+    {5.01,0,1,1.1},{14.99,-1.5,.9,2.2},{15,0,1,math.pi},{15.01,1,1,-2.8},
+    {285,0,1,0},{294.99,1.5,1,.6},{295,0,1,-1.4},{308,0,1,math.pi}}) do
+    local e,n,u,yaw=(table.unpack or unpack)(probe)
+    vposition={10-e,20-n,400+u}
+    matrix_forward={-math.cos(yaw),-math.sin(yaw),0}
+    responses={{vposition[1],vposition[2],400,b}}
+    local packet=assert(inspectRainCourseStation(b))
+    responses={{vposition[1],vposition[2],400,b}}
+    local local_result=assert(inspectRainCourseRoundtrip(b))
+    local canonical=GSA.rain_range_replay.solve({corridor='waterfront_rain_avenue',
+        station=packet.station,front=packet.front,rear=packet.rear},17)
+    assert(local_result.source=='ideal_local_range_roundtrip_not_navigation' and local_result.station==packet.station)
+    exact(local_result.east_offset_m,e);exact(local_result.north_offset_m,n);exact(local_result.up_offset_m,u)
+    exact(local_result.recovered_baseline_m,1.6)
+    exact(math.cos(local_result.heading_rad),math.cos(yaw));exact(math.sin(local_result.heading_rad),math.sin(yaw))
+    for index,value in ipairs({local_result.east_offset_m,local_result.north_offset_m,local_result.up_offset_m}) do
+        exact(canonical.position_enu_m[index]-west[index],value)
+    end
+    exact(math.cos(canonical.heading_rad),math.cos(local_result.heading_rad))
+    exact(math.sin(canonical.heading_rad),math.sin(local_result.heading_rad))
+    roundtrips=roundtrips+1
+end
+local original_inspection=inspectRainCourseStation
+local valid={source='ideal_local_driver_geometry_not_observation',station=0,
+    front={origin=4,east=5,north=6,up=7},rear={origin=4,east=5,north=6,up=7}}
+inspectRainCourseStation=function() return false,'not_streamed' end
+assert(select(2,inspectRainCourseRoundtrip(b))=='not_streamed')
+inspectRainCourseStation=function() return valid end
+assert(select(2,inspectRainCourseRoundtrip(b))=='inconsistent_ideal_baseline')
+valid.front.up=math.huge
+assert(select(2,inspectRainCourseRoundtrip(b))=='invalid_ideal_ranges')
+valid.station=31
+assert(select(2,inspectRainCourseRoundtrip(b))=='invalid_ideal_station')
+inspectRainCourseStation=original_inspection
+print('GSA_MTA_RAIN_COURSE_IDEAL_ROUNDTRIP_PASS '..roundtrips)
 vehicle=nil
 print('GSA_MTA_RAIN_COURSE_STATION_IDEAL_PASS 12')
 print('GSA_MTA_RAIN_COURSE_DRIVER_SURFACE_PASS 15 2')

@@ -212,6 +212,40 @@ function inspectRainCourseStation(expected)
     return {source='ideal_local_driver_geometry_not_observation',station=station,
         front=front,rear=rear,antenna_baseline_m=1.6}
 end
+-- Recover the center and yaw from the two ideal range rows only. The
+-- private asset kit is independent of the server's canonical solver; an
+-- integration test compares this local-frame result to that solver.
+-- Never use this ideal round trip as observed navigation or mission credit.
+function inspectRainCourseRoundtrip(expected)
+    local packet,why=inspectRainCourseStation(expected)
+    if not packet then return false,why end
+    if type(packet)~='table' then return false,'invalid_ideal_station' end
+    local station=packet.station
+    if packet.source~='ideal_local_driver_geometry_not_observation'
+        or not finite(station) or station%1~=0 or station<0 or station>30 then
+        return false,'invalid_ideal_station'
+    end
+    local function locate(row)
+        if type(row)~='table' then return nil end
+        for _,key in ipairs({'origin','east','north','up'}) do
+            if not finite(row[key]) or row[key]<=0 or row[key]>=25 then return nil end
+        end
+        local squared=row.origin*row.origin
+        local function component(value,offset)
+            return (squared-value*value+offset*offset)/(2*offset)
+        end
+        return {station*10+component(row.east,4),
+            3.8+component(row.north,-7.6),100-99.65+component(row.up,4)}
+    end
+    local f,r=locate(packet.front),locate(packet.rear)
+    if not f or not r then return false,'invalid_ideal_ranges' end
+    local e,n,u=f[1]-r[1],f[2]-r[2],f[3]-r[3]
+    local baseline=math.sqrt(e*e+n*n+u*u)
+    if baseline<1.5 or baseline>1.7 then return false,'inconsistent_ideal_baseline' end
+    return {source='ideal_local_range_roundtrip_not_navigation',station=station,
+        east_offset_m=(f[1]+r[1])/2,north_offset_m=(f[2]+r[2])/2,
+        up_offset_m=(f[3]+r[3])/2,heading_rad=atan2(n,e),recovered_baseline_m=baseline}
+end
 addEventHandler('onClientResourceStop',resourceRoot,unmountRainCourse)
 addEventHandler('onClientElementDimensionChange',localPlayer,unmountRainCourse)
 addEventHandler('onClientElementInteriorChange',localPlayer,unmountRainCourse)

@@ -36,6 +36,11 @@ exports={gsa_rain_course={
         return {source='ideal_local_driver_geometry_not_observation',station=15,antenna_baseline_m=1.6,
             front={origin=4,east=5,north=6,up=7},rear={origin=5,east=6,north=7,up=8}}
     end,
+    inspectRainCourseRoundtrip=function(_,token)
+        assert(token==object and exists)
+        return {source='ideal_local_range_roundtrip_not_navigation',station=15,
+            east_offset_m=150,north_offset_m=0,up_offset_m=1,heading_rad=0,recovered_baseline_m=1.6}
+    end,
     unmountRainCourse=function() assert(exists);exists=false;stopped=stopped+1 end,
 }}
 dofile(folder..'/placement.lua')
@@ -60,6 +65,13 @@ run('west','panel 0.040 m; adjacent deck 0.000 m')
 run('drive','measured 0.082 m; reference 0.080 m; error 0.002 m; inside survey lane at surface')
 run('station','Rear ranges O/E/N/U: 5.000 / 6.000 / 7.000 / 8.000 m.')
 assert(texts[#texts-2]:find('Ideal station 15; antenna baseline 1.60 m.',1,true))
+run('solve','range-only local E 150.000 N 0.000 U 1.000 m, heading 0.00 deg, baseline 1.600 m. Not navigation or measured ranges.')
+local roundtrip=exports.gsa_rain_course.inspectRainCourseRoundtrip
+exports.gsa_rain_course.inspectRainCourseRoundtrip=function() return true end
+run('solve','invalid local result')
+exports.gsa_rain_course.inspectRainCourseRoundtrip=function() return false,'not_streamed' end
+run('solve','not_streamed')
+exports.gsa_rain_course.inspectRainCourseRoundtrip=roundtrip
 run('west_end','outside end clear')
 run('east','not_streamed')
 dimension=72;run('west','Join the configured');dimension=71

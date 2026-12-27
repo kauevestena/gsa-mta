@@ -31,6 +31,11 @@ exports={gsa_rain_course={
         return {source='local_driver_surface_not_lidar',surface_id='RainCheckPanel1',east_offset_m=150,north_offset_m=0,
             surface_up_m=.082,expected_up_m=.08,up_error_m=.002,in_lane_at_top=true}
     end,
+    inspectRainCourseStation=function(_,token)
+        assert(token==object and exists)
+        return {source='ideal_local_driver_geometry_not_observation',station=15,antenna_baseline_m=1.6,
+            front={origin=4,east=5,north=6,up=7},rear={origin=5,east=6,north=7,up=8}}
+    end,
     unmountRainCourse=function() assert(exists);exists=false;stopped=stopped+1 end,
 }}
 dofile(folder..'/placement.lua')
@@ -53,6 +58,8 @@ run('mount','Mounted locally')
 run('mount','already mounted')
 run('west','panel 0.040 m; adjacent deck 0.000 m')
 run('drive','measured 0.082 m; reference 0.080 m; error 0.002 m; inside survey lane at surface')
+run('station','Rear ranges O/E/N/U: 5.000 / 6.000 / 7.000 / 8.000 m.')
+assert(texts[#texts-2]:find('Ideal station 15; antenna baseline 1.60 m.',1,true))
 run('west_end','outside end clear')
 run('east','not_streamed')
 dimension=72;run('west','Join the configured');dimension=71

@@ -23,8 +23,8 @@ local function command(_,action,extra)
         release()
         return message('Check stopped. No campaign or location changes.')
     end
-    if not action or extra or (action~='mount' and action~='drive' and not stations[action]) then
-        return message('Use mount, drive, west, middle, east, west_end, east_end or stop.')
+    if not action or extra or (action~='mount' and action~='drive' and action~='station' and not stations[action]) then
+        return message('Use mount, drive, station, west, middle, east, west_end, east_end or stop.')
     end
     local p=RainCourseCheckPlacement
     if type(p)~='table' or type(p.dimension)~='number' or p.dimension%1~=0
@@ -44,6 +44,28 @@ local function command(_,action,extra)
         return message('Mounted locally. Walk to each station before checking.')
     end
     if not owned then return message('Mount the course from this check console first.') end
+    if action=='station' then
+        local called,row,reason=pcall(function()
+            return exports.gsa_rain_course:inspectRainCourseStation(owned)
+        end)
+        if not called then return message('Current station-check-aware gsa_rain_course kit required.') end
+        if not row then return message('station: '..tostring(reason)..'.') end
+        if row.source~='ideal_local_driver_geometry_not_observation' or type(row.station)~='number'
+            or row.antenna_baseline_m~=1.6 then return message('station: invalid local result.') end
+        for _,ranges in ipairs({row.front,row.rear}) do
+            if type(ranges)~='table' or type(ranges.origin)~='number' or type(ranges.east)~='number'
+                or type(ranges.north)~='number' or type(ranges.up)~='number' then
+                return message('station: invalid local result.')
+            end
+        end
+        if not row.front or not row.rear then return message('station: invalid local result.') end
+        message(string.format('Ideal station %02d; antenna baseline 1.60 m. Local geometry, not measured ranges.',row.station))
+        for _,entry in ipairs({{'Front',row.front},{'Rear',row.rear}}) do
+            local r=entry[2]
+            message(string.format('%s ranges O/E/N/U: %.3f / %.3f / %.3f / %.3f m.',entry[1],r.origin,r.east,r.north,r.up))
+        end
+        return
+    end
     if action=='drive' then
         local called,row,reason=pcall(function()
             return exports.gsa_rain_course:inspectRainCourseDriver(owned)

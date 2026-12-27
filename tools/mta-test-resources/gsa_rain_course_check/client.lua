@@ -18,13 +18,13 @@ local function release()
     end
 end
 
-local function command(_,action,extra)
-    if action=='stop' and not extra then
+local function command(_,action,extra,trailing)
+    if action=='stop' and not extra and not trailing then
         release()
         return message('Check stopped. No campaign or location changes.')
     end
-    if not action or extra or (action~='mount' and action~='drive' and action~='station' and action~='solve' and not stations[action]) then
-        return message('Use mount, drive, station, solve, west, middle, east, west_end, east_end or stop.')
+    if not action or trailing or (extra and action~='sample') or (action~='sample' and action~='mount' and action~='drive' and action~='station' and action~='solve' and not stations[action]) then
+        return message('Use mount, drive, station, solve, sample <tick>, west, middle, east, west_end, east_end or stop.')
     end
     local p=RainCourseCheckPlacement
     if type(p)~='table' or type(p.dimension)~='number' or p.dimension%1~=0
@@ -44,6 +44,27 @@ local function command(_,action,extra)
         return message('Mounted locally. Walk to each station before checking.')
     end
     if not owned then return message('Mount the course from this check console first.') end
+    if action=='sample' then
+        local tick=type(extra)=='string' and extra:match('^%d+$') and tonumber(extra)
+        if type(tick)~='number' or tick<0 or tick>=2^43 or tick%1~=0 then
+            return message('sample: enter an integer teaching tick from 0 through 8796093022207.')
+        end
+        local called,row,reason=pcall(function()
+            return exports.gsa_rain_course:inspectRainCourseSynthetic(owned,tick)
+        end)
+        if not called then return message('Current synthetic-range-aware gsa_rain_course kit required.') end
+        if not row then return message('sample: '..tostring(reason)..'.') end
+        local function finite(v) return type(v)=='number' and v==v and math.abs(v)<math.huge end
+        if type(row)~='table' or row.source~='synthetic_local_range_practice_not_live_navigation'
+            or row.teaching_tick~=tick or not finite(row.station) or row.station%1~=0 or row.station<0 or row.station>30
+            or not finite(row.east_offset_m) or not finite(row.north_offset_m) or not finite(row.up_offset_m)
+            or not finite(row.heading_rad) or math.abs(row.heading_rad)>math.pi
+            or not finite(row.recovered_baseline_m) or row.recovered_baseline_m<1.5 or row.recovered_baseline_m>1.7 then
+            return message('sample: invalid local result.')
+        end
+        return message(string.format('Synthetic tick %.0f, station %02d: local E %.3f N %.3f U %.3f m, heading %.2f deg, baseline %.3f m. Not a live navigation fix.',
+            tick,row.station,row.east_offset_m,row.north_offset_m,row.up_offset_m,math.deg(row.heading_rad),row.recovered_baseline_m))
+    end
     if action=='solve' then
         local called,row,reason=pcall(function()
             return exports.gsa_rain_course:inspectRainCourseRoundtrip(owned)

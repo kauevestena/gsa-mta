@@ -263,6 +263,50 @@ for _,probe in ipairs({{-8,0,1,0},{0,1.5,1,.3},{4.99,-1,1.2,-.8},{5,0,1,0},
     exact(math.sin(canonical.heading_rad),math.sin(local_result.heading_rad))
     roundtrips=roundtrips+1
 end
+-- Original deterministic perturbation at explicit teaching ticks only.
+-- Compare every raw range and recovered relative pose with canonical
+-- observation + solve, including station ties, reverse/oblique headings.
+local sampled=0
+for _,probe in ipairs({{-8,0,1,0,0},{5,0,1,0,17},{15,.45,1.2,-math.pi/2,118},
+    {40.3,.9,.3,.2,31},{307.8,-.19,.8,3.12,347},{295,0,1.1,-1.4,1234}}) do
+    local e,n,u,yaw,tick=(table.unpack or unpack)(probe)
+    vposition={10-e,20-n,400+u};matrix_forward={-math.cos(yaw),-math.sin(yaw),0}
+    responses={{vposition[1],vposition[2],400,b}}
+    local sample=assert(inspectRainCourseSynthetic(b,tick))
+    local raw=assert(GSA.rain_range_replay.observe({west[1]+e,west[2]+n,west[3]+u},yaw,tick))
+    assert(sample.source=='synthetic_local_range_practice_not_live_navigation' and sample.teaching_tick==tick
+        and sample.station==raw.station)
+    for _,side in ipairs({'front','rear'}) do
+        for _,key in ipairs({'origin','east','north','up'}) do exact(sample[side][key],raw[side][key]) end
+    end
+    local recovered=GSA.rain_range_replay.solve(raw,17)
+    for i,value in ipairs({sample.east_offset_m,sample.north_offset_m,sample.up_offset_m}) do
+        exact(value,recovered.position_enu_m[i]-west[i])
+    end
+    exact(math.cos(sample.heading_rad),math.cos(recovered.heading_rad))
+    exact(math.sin(sample.heading_rad),math.sin(recovered.heading_rad))
+    responses={{vposition[1],vposition[2],400,b}}
+    local repeat_sample=assert(inspectRainCourseSynthetic(b,tick))
+    exact(sample.east_offset_m,repeat_sample.east_offset_m);exact(sample.front.origin,repeat_sample.front.origin)
+    sampled=sampled+1
+end
+for _,probe in ipairs({{140,2.25,.35,.61,203},{-8.25,1.25,1,-.14,210}}) do
+    local e,n,u,yaw,tick=(table.unpack or unpack)(probe)
+    vposition={10-e,20-n,400+u};matrix_forward={-math.cos(yaw),-math.sin(yaw),0}
+    responses={{vposition[1],vposition[2],400,b}}
+    assert(select(2,inspectRainCourseSynthetic(b,tick))=='outside_original_range_envelope')
+    local raw=assert(GSA.rain_range_replay.observe({west[1]+e,west[2]+n,west[3]+u},yaw,tick))
+    assert(not pcall(GSA.rain_range_replay.solve,raw,17))
+end
+-- The kit's original surface diagnostic also rejects a physically elevated
+-- vehicle center before doing a synthetic solution; do not weaken it to
+-- manufacture the canonical replay's high-position rejection.
+vposition={10-250,20-1.25,400+3.53};matrix_forward={-1,0,0}
+assert(select(2,inspectRainCourseSynthetic(b,210))=='invalid_vehicle_position')
+for _,tick in ipairs({-1,1.5,2^43,math.huge,0/0,'31'}) do
+    assert(select(2,inspectRainCourseSynthetic(b,tick))=='invalid_synthetic_tick')
+end
+print('GSA_MTA_RAIN_COURSE_SYNTHETIC_RANGE_PASS '..sampled..' 2')
 local original_inspection=inspectRainCourseStation
 local valid={source='ideal_local_driver_geometry_not_observation',station=0,
     front={origin=4,east=5,north=6,up=7},rear={origin=4,east=5,north=6,up=7}}

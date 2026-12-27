@@ -162,6 +162,56 @@ function inspectRainCourseDriver(expected)
         surface_up_m=measured,expected_up_m=top,up_error_m=measured-top,
         in_lane_at_top=east>=-8 and east<=308 and math.abs(north)<=2 and (99.65+measured)>98 and (99.65+measured)<103}
 end
+-- Ideal range geometry calculated from the local driver pose, deliberately
+-- not the original noisy synthetic observation or an estimated trajectory.
+-- The actual driver must already have a verified surface hit.
+function inspectRainCourseStation(expected)
+    local vehicle=getPedOccupiedVehicle(localPlayer)
+    local surface,why=inspectRainCourseDriver(expected)
+    if not surface then return false,why end
+    local state=active
+    local wx,wy,wz,ex,ey,dimension=unpack(state.frame)
+    if not vehicle or getPedOccupiedVehicle(localPlayer)~=vehicle or not isElement(vehicle)
+        or getVehicleOccupant(vehicle,0)~=localPlayer or getElementDimension(vehicle)~=dimension
+        or getElementInterior(vehicle)~=0 then return false,'driver_required' end
+    local matrix=getElementMatrix(vehicle,false)
+    if type(matrix)~='table' or type(matrix[2])~='table' or type(matrix[4])~='table' then return false,'invalid_driver_pose' end
+    local forward,position=matrix[2],matrix[4]
+    if not point({forward[1],forward[2],forward[3]}) or not point({position[1],position[2],position[3]}) then
+        return false,'invalid_driver_pose'
+    end
+    local px,py,pz=getElementPosition(vehicle)
+    if not point({px,py,pz}) or math.abs(px-position[1])>.001 or math.abs(py-position[2])>.001
+        or math.abs(pz-position[3])>.001 then return false,'driver_pose_changed' end
+    local dx,dy=position[1]-wx,position[2]-wy
+    local e,n,u=dx*ex+dy*ey,-dx*ey+dy*ex,position[3]-wz
+    if not point({e,n,u}) or math.abs(e-surface.east_offset_m)>.001 or math.abs(n-surface.north_offset_m)>.001 then
+        return false,'driver_pose_changed'
+    end
+    local fe,fn=forward[1]*ex+forward[2]*ey,-forward[1]*ey+forward[2]*ex
+    local norm=math.sqrt(fe*fe+fn*fn)
+    if not finite(norm) or norm<.0001 or math.abs(norm*norm+forward[3]^2-1)>1e-4 then return false,'invalid_driver_heading' end
+    -- Original nearest 10 m station uses ties-to-even. Clamp to 0..30.
+    local value=e/10
+    local low=math.floor(value)
+    local frac=value-low
+    local station=math.max(0,math.min(30,low+((frac>.5 or (frac==.5 and low%2~=0)) and 1 or 0)))
+    local oe=station*10
+    local on,ou=3.8,100-99.65
+    fe,fn=fe/norm*.8,fn/norm*.8
+    local function distances(side)
+        local a,b,c=e+side*fe,n+side*fn,u
+        local function range(be,bn,bu) return math.sqrt((a-be)^2+(b-bn)^2+(c-bu)^2) end
+        return {origin=range(oe,on,ou),east=range(oe+4,on,ou),
+                north=range(oe,on-7.6,ou),up=range(oe,on,ou+4)}
+    end
+    local front,rear=distances(1),distances(-1)
+    for _,row in ipairs({front,rear}) do
+        for _,range in pairs(row) do if not finite(range) or range<=0 or range>=25 then return false,'range_outside_model' end end
+    end
+    return {source='ideal_local_driver_geometry_not_observation',station=station,
+        front=front,rear=rear,antenna_baseline_m=1.6}
+end
 addEventHandler('onClientResourceStop',resourceRoot,unmountRainCourse)
 addEventHandler('onClientElementDimensionChange',localPlayer,unmountRainCourse)
 addEventHandler('onClientElementInteriorChange',localPlayer,unmountRainCourse)

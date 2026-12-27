@@ -201,7 +201,38 @@ local rotated=assert(inspectRainCourseDriver(b))
 exact(rotated.east_offset_m,250);exact(rotated.north_offset_m,0);exact(rotated.expected_up_m,.12)
 assert(rotated.surface_id=='RainCheckPanel2' and rotated.in_lane_at_top)
 assert(select(2,inspectRainCourseDriver(a))=='mount_changed')
+-- Ideal station geometry: half-baseline in the rotated vehicle heading,
+-- with original 10 m ties-to-even and authentic local matrix position.
+local matrix_forward={-1,0,0}
+local offset=0
+function getElementMatrix(v,legacy)
+    assert(v==vehicle and legacy==false)
+    return {{0,-1,0},matrix_forward,{0,0,1},{vposition[1]+offset,vposition[2],vposition[3]}}
+end
+for _,probe in ipairs({{-8,0},{0,0},{4.99,0},{5,0},{5.01,1},{14.99,1},{15,2},{15.01,2},{285,28},{294.99,29},{295,30},{308,30}}) do
+    local e,station=probe[1],probe[2]
+    vposition={10-e,20,401}
+    responses={{vposition[1],vposition[2],400,b}}
+    local row=assert(inspectRainCourseStation(b))
+    assert(row.station==station and row.source=='ideal_local_driver_geometry_not_observation' and row.antenna_baseline_m==1.6)
+    for i,ranges in ipairs({row.front,row.rear}) do
+        local a=e+(i==1 and .8 or -.8)-station*10
+        local u=1-(100-99.65)
+        exact(ranges.origin,math.sqrt(a*a+3.8^2+u*u))
+        exact(ranges.east,math.sqrt((a-4)^2+3.8^2+u*u))
+        exact(ranges.north,ranges.origin)
+        exact(ranges.up,math.sqrt(a*a+3.8^2+(u-4)^2))
+    end
+end
+vposition={-5,20,401};responses={{-5,20,400,b}};matrix_forward={0,0,1}
+assert(select(2,inspectRainCourseStation(b))=='invalid_driver_heading')
+matrix_forward={-1,0,0};offset=.05;responses={{-5,20,400,b}}
+assert(select(2,inspectRainCourseStation(b))=='driver_pose_changed')
+offset=0;matrix_forward={1,0,0};responses={{-5,20,400,b}}
+local reverse=assert(inspectRainCourseStation(b))
+exact(reverse.front.origin,math.sqrt((15-.8-20)^2+3.8^2+(1-(100-99.65))^2))
 vehicle=nil
+print('GSA_MTA_RAIN_COURSE_STATION_IDEAL_PASS 12')
 print('GSA_MTA_RAIN_COURSE_DRIVER_SURFACE_PASS 15 2')
 assert(handlers.onClientResourceStop.callback())
 for _,failure in ipairs({'request','load_col','replace_col','load_dff','replace_dff','lod','create','dimension','freeze'}) do

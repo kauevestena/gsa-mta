@@ -2,6 +2,7 @@
 local kit=assert(arg[1])
 local calls,events,elements,models={},{},{},{}
 local fail_at,fail_count,dim,interior,player_position=nil,0,71,0,{10,150,400}
+local vehicle,driver,vehicle_dim,vehicle_interior,vehicle_position=nil,nil,71,0,{10,150,400}
 root,localPlayer,resourceRoot={},{},{}
 local function call(name)
     calls[#calls+1]=name
@@ -12,9 +13,11 @@ local function ele(kind)
     local e={kind=kind};elements[#elements+1]=e;return e
 end
 function isElement(e)return type(e)=='table' and e.kind and not e.dead end
-function getElementDimension(e)assert(e==localPlayer);return dim end
-function getElementInterior(e)assert(e==localPlayer);return interior end
-function getElementPosition(e)assert(e==localPlayer);return (table.unpack or unpack)(player_position) end
+function getElementDimension(e)if e==vehicle then return vehicle_dim end;assert(e==localPlayer);return dim end
+function getElementInterior(e)if e==vehicle then return vehicle_interior end;assert(e==localPlayer);return interior end
+function getElementPosition(e)if e==vehicle then return (table.unpack or unpack)(vehicle_position) end;assert(e==localPlayer);return (table.unpack or unpack)(player_position) end
+function getPedOccupiedVehicle(e)assert(e==localPlayer);return vehicle end
+function getVehicleOccupant(e,seat)assert(e==vehicle and seat==0);return driver end
 function destroyElement(e)assert(isElement(e));e.dead=true;call('destroy_'..e.kind);return true end
 function engineRequestModel(kind)assert(kind=='object');if not call('request') then return false end
     local id=34500+#elements+1;models[id]=true;return id end
@@ -160,3 +163,30 @@ for i,row in ipairs(cases) do
     clean()
 end
 print('GSA_MTA_BUS_COURSE_FRAME_PARITY_PASS 10')
+
+-- Actual fixture geometry read from the local driver, with all original
+-- inclusive rectangular lane probes, including heights and end corners.
+local probes={{0,0,0},{2.25,150,0},{2.251,150,0},{130,-2.25,0},
+    {130,-2.251,0},{-2.25,232.25,0},{0,232.251,0},{232.25,-2.25,0},
+    {2.251,2.251,0},{0,150,30},{6,130,2},{130,6,2}}
+for _,rotated in ipairs({false,true}) do
+    local pp=rotated and {240,20,400} or p
+    local ww=rotated and {10,-210,400} or w
+    local ok,token=mountBusCourseCheck(c,pp,ww,71);assert(ok)
+    vehicle=nil;assert(select(2,inspectBusCourseLane(token))=='driver_required')
+    vehicle={kind='vehicle'};driver={};assert(select(2,inspectBusCourseLane(token))=='driver_required')
+    driver=localPlayer;vehicle_dim=72;assert(select(2,inspectBusCourseLane(token))=='driver_required')
+    vehicle_dim=71;vehicle_interior=1;assert(select(2,inspectBusCourseLane(token))=='driver_required');vehicle_interior=0
+    assert(select(2,inspectBusCourseLane({}))=='mount_changed')
+    for _,probe in ipairs(probes) do
+        local e,n,u=probe[1],probe[2],probe[3]
+        vehicle_position=rotated and {c[1]+n,c[2]-e,c[3]+u} or {c[1]+e,c[2]+n,c[3]+u}
+        local row=assert(inspectBusCourseLane(token))
+        local ref={500900+e,7400900+n,100+u}
+        for i=1,3 do assert(math.abs(row.reference_enu_m[i]-ref[i])<1e-8) end
+        assert(row.in_lane==GSA.bus_lane.contains(ref) and row.source=='local_driver_position_not_capture')
+    end
+    vehicle_position={0/0,100,400};assert(select(2,inspectBusCourseLane(token))=='invalid_vehicle_position')
+    vehicle=nil;assert(unmountBusCourse(token));clean()
+end
+print('GSA_MTA_BUS_COURSE_NATIVE_LANE_PASS 24')

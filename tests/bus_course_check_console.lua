@@ -38,6 +38,10 @@ function kit:inspectBusCourseJoin(token)
     return {{id='corner',deck_up_m=0},{id='port_side',deck_up_m=.004},
         {id='join',deck_up_m=0},{id='waterfront_side',deck_up_m=-.006}}
 end
+function kit:inspectBusCourseLane(token)
+    assert(token==active)
+    return {source='local_driver_position_not_capture',reference_enu_m={500902.249,7401050,101},in_lane=true}
+end
 dofile(path..'/placement.lua')
 dofile(path..'/client.lua')
 assert(#calls==0)
@@ -69,6 +73,8 @@ for _,region in ipairs({'port','waterfront'}) do
         assert(calls[#calls]==string.format('bus_stop_%s_%02d',region,i))
     end
 end
+local lane=run('lane')
+assert(lane:find('inside painted lane',1,true) and lane:find('500902.249',1,true) and lane:find('No capture or clock proof',1,true))
 local join=run('join')
 assert(join:find('port_side 0.004 m',1,true) and join:find('waterfront_side -0.006 m',1,true))
 -- A previous kit's owner cannot release a later mount owned by another caller.

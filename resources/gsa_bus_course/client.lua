@@ -138,6 +138,33 @@ function inspectBusCourseJoin(expected)
     end
     return rows
 end
+-- Read-only local driver position, not a road, clock or capture gate.
+-- Normalize the accepted raw axes just as the server adapter does.
+function inspectBusCourseLane(expected)
+    local s=active
+    if not s then return false,'not_mounted' end
+    if expected~=s.objects.port then return false,'mount_changed' end
+    local f=s.frame
+    if getElementDimension(localPlayer)~=f.dimension or getElementInterior(localPlayer)~=0 then return false,'outside_course' end
+    if not isElement(s.objects.port) or not isElement(s.objects.waterfront) then return false,'mount_changed' end
+    local vehicle=getPedOccupiedVehicle(localPlayer)
+    if not vehicle or not isElement(vehicle) or getVehicleOccupant(vehicle,0)~=localPlayer
+        or getElementDimension(vehicle)~=f.dimension or getElementInterior(vehicle)~=0 then return false,'driver_required' end
+    local x,y,z=getElementPosition(vehicle)
+    if not point({x,y,z}) then return false,'invalid_vehicle_position' end
+    local dx,dy=x-f.origin[1],y-f.origin[2]
+    local unit=math.sqrt(f.nx*f.nx+f.ny*f.ny)
+    local nx,ny=f.nx/unit,f.ny/unit
+    local e,n=dx*ny-dy*nx,dx*nx+dy*ny
+    local u=z-f.origin[3]
+    if not point({e,n,u}) then return false,'invalid_vehicle_position' end
+    -- Compare in the fictional frame, including the original rectangular
+    -- endpoint extensions. Position height does not select the painted lane.
+    local E,N=500900+e,7400900+n
+    local in_lane=(E>=500897.75 and E<=500902.25 and N>=7400897.75 and N<=7401132.25)
+        or (E>=500897.75 and E<=501132.25 and N>=7400897.75 and N<=7400902.25)
+    return {source='local_driver_position_not_capture',reference_enu_m={E,N,100+u},in_lane=in_lane}
+end
 addEventHandler('onClientResourceStop',resourceRoot,function()unmountBusCourse()end)
 addEventHandler('onClientElementDimensionChange',localPlayer,function()unmountBusCourse()end)
 addEventHandler('onClientElementInteriorChange',localPlayer,function()unmountBusCourse()end)

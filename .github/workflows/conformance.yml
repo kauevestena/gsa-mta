@@ -883,6 +883,7 @@ jobs:
           shared-rain-protected-input/fixtures/hist-08-original-protected-input/0.1.0
       - run: >-
           ${{ matrix.lua }} tests/rain_pending_trace.lua resources/gsa
+          ${{ matrix.lua }} tests/rain_capture.lua resources/gsa
           shared-rain-pending-trace/fixtures/hist-08-original-pending-trace/0.1.0
       - run: >-
           ${{ matrix.lua }} tests/rain_cumulative_office.lua resources/gsa

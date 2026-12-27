@@ -1,0 +1,269 @@
+{
+  "version": "0.1.0",
+  "id": "original.city_camera_environment",
+  "scope": "original_synthesis_reference_not_mission_gate",
+  "source": {
+    "original_revision": "babe171a62490d7e338d924fbfa574ca68148340",
+    "city": "src/Gsa.Engine/World/SaoDatumCityScene.cs",
+    "city_blob": "5e888a02d18e9a2795c3b68ca8f1baaa5a8c238a",
+    "weather": "src/Gsa.Core/Traffic/WorldCalendarAndWeather.cs",
+    "weather_blob": "b8ddd7fa7604b714db91495254523856f0dbb151",
+    "quality": "src/Gsa.Core/Sensors/Camera/CameraExposureMetrics.cs",
+    "quality_blob": "c640507953599f75001fc6b872a81d23f2bc0f90",
+    "panorama": "src/Gsa.Core/Sensors/Camera/Panoramic360CameraRig.cs",
+    "panorama_blob": "f296589ffaec0a80a5a64ecbe48c593b2e480bf1",
+    "bus_capture": "src/Gsa.Engine/World/CityBusCorridor.cs",
+    "bus_capture_blob": "a0730053e03841fadd3fe33bf56fc6a6042f24d2",
+    "profile": "src/Gsa.Core/Sensors/Camera/CameraSensorProfile.cs",
+    "profile_blob": "f784bedfdaca081644c11ba1ccf0de1f366a9b63"
+  },
+  "constants": {
+    "default_sun_angle_radians": 1.0471975511965976,
+    "default_base_clipping_fraction": 0.02,
+    "default_base_obstruction_fraction": 0,
+    "rain_stopped_fraction": 0.12,
+    "rain_fraction_per_mps": 0.04,
+    "rain_fraction_cap": 0.4,
+    "max_lens_obstruction_fraction": 0.2
+  },
+  "cases": [
+    {
+      "id": "dry_clear_stationary",
+      "is_night": false,
+      "is_raining": false,
+      "rain_intensity": 0,
+      "speed_mps": 0,
+      "persistent_obstruction_fraction": 0,
+      "expected": {
+        "is_night": false,
+        "sun_angle_radians": 1.0471975511965976,
+        "base_clipping_fraction": 0.02,
+        "base_obstruction_fraction": 0,
+        "transient_rain_obstruction_fraction": 0,
+        "effective_obstruction_fraction": 0,
+        "lens_obstruction_exceeded": false
+      }
+    },
+    {
+      "id": "dry_paint_moving",
+      "is_night": false,
+      "is_raining": false,
+      "rain_intensity": 0,
+      "speed_mps": 15,
+      "persistent_obstruction_fraction": 0.45,
+      "expected": {
+        "is_night": false,
+        "sun_angle_radians": 1.0471975511965976,
+        "base_clipping_fraction": 0.02,
+        "base_obstruction_fraction": 0,
+        "transient_rain_obstruction_fraction": 0,
+        "effective_obstruction_fraction": 0.45,
+        "lens_obstruction_exceeded": true
+      }
+    },
+    {
+      "id": "full_rain_stopped_clean_tracker",
+      "is_night": false,
+      "is_raining": true,
+      "rain_intensity": 1,
+      "speed_mps": 0,
+      "persistent_obstruction_fraction": 0,
+      "expected": {
+        "is_night": false,
+        "sun_angle_radians": 1.0471975511965976,
+        "base_clipping_fraction": 0.02,
+        "base_obstruction_fraction": 0,
+        "transient_rain_obstruction_fraction": 0.12,
+        "effective_obstruction_fraction": 0.12,
+        "lens_obstruction_exceeded": false
+      }
+    },
+    {
+      "id": "full_rain_forward_boundary",
+      "is_night": false,
+      "is_raining": true,
+      "rain_intensity": 1,
+      "speed_mps": 2,
+      "persistent_obstruction_fraction": 0,
+      "expected": {
+        "is_night": false,
+        "sun_angle_radians": 1.0471975511965976,
+        "base_clipping_fraction": 0.02,
+        "base_obstruction_fraction": 0,
+        "transient_rain_obstruction_fraction": 0.2,
+        "effective_obstruction_fraction": 0.2,
+        "lens_obstruction_exceeded": false
+      }
+    },
+    {
+      "id": "full_rain_reverse_boundary",
+      "is_night": false,
+      "is_raining": true,
+      "rain_intensity": 1,
+      "speed_mps": -2,
+      "persistent_obstruction_fraction": 0,
+      "expected": {
+        "is_night": false,
+        "sun_angle_radians": 1.0471975511965976,
+        "base_clipping_fraction": 0.02,
+        "base_obstruction_fraction": 0,
+        "transient_rain_obstruction_fraction": 0.2,
+        "effective_obstruction_fraction": 0.2,
+        "lens_obstruction_exceeded": false
+      }
+    },
+    {
+      "id": "full_rain_just_over",
+      "is_night": false,
+      "is_raining": true,
+      "rain_intensity": 1,
+      "speed_mps": 2.01,
+      "persistent_obstruction_fraction": 0,
+      "expected": {
+        "is_night": false,
+        "sun_angle_radians": 1.0471975511965976,
+        "base_clipping_fraction": 0.02,
+        "base_obstruction_fraction": 0,
+        "transient_rain_obstruction_fraction": 0.2004,
+        "effective_obstruction_fraction": 0.2004,
+        "lens_obstruction_exceeded": true
+      }
+    },
+    {
+      "id": "full_rain_cap_exact",
+      "is_night": false,
+      "is_raining": true,
+      "rain_intensity": 1,
+      "speed_mps": 7,
+      "persistent_obstruction_fraction": 0,
+      "expected": {
+        "is_night": false,
+        "sun_angle_radians": 1.0471975511965976,
+        "base_clipping_fraction": 0.02,
+        "base_obstruction_fraction": 0,
+        "transient_rain_obstruction_fraction": 0.4,
+        "effective_obstruction_fraction": 0.4,
+        "lens_obstruction_exceeded": true
+      }
+    },
+    {
+      "id": "full_rain_cap_reverse",
+      "is_night": false,
+      "is_raining": true,
+      "rain_intensity": 1,
+      "speed_mps": -12,
+      "persistent_obstruction_fraction": 0,
+      "expected": {
+        "is_night": false,
+        "sun_angle_radians": 1.0471975511965976,
+        "base_clipping_fraction": 0.02,
+        "base_obstruction_fraction": 0,
+        "transient_rain_obstruction_fraction": 0.4,
+        "effective_obstruction_fraction": 0.4,
+        "lens_obstruction_exceeded": true
+      }
+    },
+    {
+      "id": "night_intensity_point_eight",
+      "is_night": true,
+      "is_raining": true,
+      "rain_intensity": 0.8,
+      "speed_mps": 3,
+      "persistent_obstruction_fraction": 0,
+      "expected": {
+        "is_night": true,
+        "sun_angle_radians": 1.0471975511965976,
+        "base_clipping_fraction": 0.02,
+        "base_obstruction_fraction": 0,
+        "transient_rain_obstruction_fraction": 0.192,
+        "effective_obstruction_fraction": 0.192,
+        "lens_obstruction_exceeded": false
+      }
+    },
+    {
+      "id": "weather_plus_paint",
+      "is_night": false,
+      "is_raining": true,
+      "rain_intensity": 1,
+      "speed_mps": 2,
+      "persistent_obstruction_fraction": 0.45,
+      "expected": {
+        "is_night": false,
+        "sun_angle_radians": 1.0471975511965976,
+        "base_clipping_fraction": 0.02,
+        "base_obstruction_fraction": 0,
+        "transient_rain_obstruction_fraction": 0.2,
+        "effective_obstruction_fraction": 0.65,
+        "lens_obstruction_exceeded": true
+      }
+    },
+    {
+      "id": "total_clamp",
+      "is_night": false,
+      "is_raining": true,
+      "rain_intensity": 1,
+      "speed_mps": 9,
+      "persistent_obstruction_fraction": 0.85,
+      "expected": {
+        "is_night": false,
+        "sun_angle_radians": 1.0471975511965976,
+        "base_clipping_fraction": 0.02,
+        "base_obstruction_fraction": 0,
+        "transient_rain_obstruction_fraction": 0.4,
+        "effective_obstruction_fraction": 1,
+        "lens_obstruction_exceeded": true
+      }
+    },
+    {
+      "id": "half_rain_fast",
+      "is_night": false,
+      "is_raining": true,
+      "rain_intensity": 0.5,
+      "speed_mps": 8,
+      "persistent_obstruction_fraction": 0,
+      "expected": {
+        "is_night": false,
+        "sun_angle_radians": 1.0471975511965976,
+        "base_clipping_fraction": 0.02,
+        "base_obstruction_fraction": 0,
+        "transient_rain_obstruction_fraction": 0.2,
+        "effective_obstruction_fraction": 0.2,
+        "lens_obstruction_exceeded": false
+      }
+    },
+    {
+      "id": "dry_exact_limit",
+      "is_night": true,
+      "is_raining": false,
+      "rain_intensity": 0,
+      "speed_mps": 0,
+      "persistent_obstruction_fraction": 0.2,
+      "expected": {
+        "is_night": true,
+        "sun_angle_radians": 1.0471975511965976,
+        "base_clipping_fraction": 0.02,
+        "base_obstruction_fraction": 0,
+        "transient_rain_obstruction_fraction": 0,
+        "effective_obstruction_fraction": 0.2,
+        "lens_obstruction_exceeded": false
+      }
+    },
+    {
+      "id": "light_rain_stopped_with_paint",
+      "is_night": false,
+      "is_raining": true,
+      "rain_intensity": 0.1,
+      "speed_mps": 0,
+      "persistent_obstruction_fraction": 0.18,
+      "expected": {
+        "is_night": false,
+        "sun_angle_radians": 1.0471975511965976,
+        "base_clipping_fraction": 0.02,
+        "base_obstruction_fraction": 0,
+        "transient_rain_obstruction_fraction": 0.012,
+        "effective_obstruction_fraction": 0.192,
+        "lens_obstruction_exceeded": false
+      }
+    }
+  ]
+}

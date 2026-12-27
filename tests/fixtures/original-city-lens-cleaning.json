@@ -1,0 +1,55 @@
+{
+  "version": "0.1.0",
+  "id": "original.city_lens_cleaning",
+  "scope": "original_received_events_reference_not_mission_gate",
+  "source": {
+    "original_revision": "babe171a62490d7e338d924fbfa574ca68148340",
+    "early_blob": "6ef3d9ba2f79de51e7251a9f55fafad3563c73f2",
+    "faction_blob": "551cbdace6f920fadc0134a7934fe31a035120d7",
+    "tracker_blob": "22f827f1b8f83a20c715a4a4cd17d71c3cb36148",
+    "state_blob": "01a3da2a506a1d5db5e84a0df1ea2d527cf57e27",
+    "controls_blob": "4e390a779e0a367b455548588229048c5e5dcd49",
+    "city_blob": "5e888a02d18e9a2795c3b68ca8f1baaa5a8c238a"
+  },
+  "constants": {
+    "splatter_fraction": {"mud": 0.28, "flyer": 0.35, "pigeon": 0.16, "paint": 0.45},
+    "stopped_speed_exclusive_mps": 0.1,
+    "required_seconds": 3,
+    "epsilon_s": 1e-9
+  },
+  "expected_columns": ["obstruction", "cleaning_seconds", "latched_request", "cleaned"],
+  "sequences": [
+    {"id":"held_key_release_resets","initial_obstruction":0.28,"steps":[
+      {"operation":"tick","dt_s":2,"speed_mps":0,"held":true,"warning":false,"expected":[0.28,2,false,false]},
+      {"operation":"tick","dt_s":1,"speed_mps":0,"held":false,"warning":false,"expected":[0.28,0,false,false]},
+      {"operation":"tick","dt_s":2,"speed_mps":0,"held":true,"warning":false,"expected":[0.28,2,false,false]},
+      {"operation":"tick","dt_s":1,"speed_mps":0,"held":true,"warning":false,"expected":[0,3,false,true]},
+      {"operation":"tick","dt_s":1,"speed_mps":0,"held":true,"warning":false,"expected":[0,0,false,false]}
+    ]},
+    {"id":"latched_warning_and_speed","initial_obstruction":0.45,"steps":[
+      {"operation":"request","expected":[0.45,0,true,false]},
+      {"operation":"tick","dt_s":2,"speed_mps":0,"held":false,"warning":false,"expected":[0.45,2,true,false]},
+      {"operation":"tick","dt_s":1,"speed_mps":0,"held":false,"warning":true,"expected":[0.45,0,true,false]},
+      {"operation":"tick","dt_s":2,"speed_mps":0.099,"held":false,"warning":false,"expected":[0.45,2,true,false]},
+      {"operation":"tick","dt_s":1,"speed_mps":-0.1,"held":false,"warning":false,"expected":[0.45,0,true,false]},
+      {"operation":"tick","dt_s":3,"speed_mps":-0.099,"held":false,"warning":false,"expected":[0,3,false,true]},
+      {"operation":"tick","dt_s":1,"speed_mps":0,"held":false,"warning":false,"expected":[0,0,false,false]}
+    ]},
+    {"id":"received_splatters","initial_obstruction":0,"steps":[
+      {"operation":"splatter","event":"mud","expected":[0.28,0,false,false]},
+      {"operation":"request","expected":[0.28,0,true,false]},
+      {"operation":"tick","dt_s":2,"speed_mps":0,"held":false,"warning":false,"expected":[0.28,2,true,false]},
+      {"operation":"splatter","event":"flyer","expected":[0.63,0,true,false]},
+      {"operation":"splatter","event":"pigeon","expected":[0.79,0,true,false]},
+      {"operation":"splatter","event":"paint","expected":[1,0,true,false]},
+      {"operation":"tick","dt_s":3,"speed_mps":0,"held":false,"warning":false,"expected":[0,3,false,true]}
+    ]},
+    {"id":"request_before_obstruction","initial_obstruction":0,"steps":[
+      {"operation":"request","expected":[0,0,true,false]},
+      {"operation":"tick","dt_s":3,"speed_mps":0,"held":false,"warning":false,"expected":[0,0,true,false]},
+      {"operation":"splatter","event":"pigeon","expected":[0.16,0,true,false]},
+      {"operation":"tick","dt_s":3,"speed_mps":0,"held":false,"warning":false,"expected":[0,3,false,true]}
+    ]}
+  ],
+  "tracker_round_trip": {"initial_obstruction":0.45,"elapsed_before_export_s":2,"obstruction_after_import":0.45,"elapsed_after_import_s":0}
+}

@@ -41,6 +41,11 @@ exports={gsa_rain_course={
         return {source='ideal_local_range_roundtrip_not_navigation',station=15,
             east_offset_m=150,north_offset_m=0,up_offset_m=1,heading_rad=0,recovered_baseline_m=1.6}
     end,
+    inspectRainCourseSynthetic=function(_,token,tick)
+        assert(token==object and exists and tick==31)
+        return {source='synthetic_local_range_practice_not_live_navigation',station=15,teaching_tick=tick,
+            east_offset_m=150.001,north_offset_m=.001,up_offset_m=1,heading_rad=0,recovered_baseline_m=1.6}
+    end,
     unmountRainCourse=function() assert(exists);exists=false;stopped=stopped+1 end,
 }}
 dofile(folder..'/placement.lua')
@@ -72,6 +77,10 @@ run('solve','invalid local result')
 exports.gsa_rain_course.inspectRainCourseRoundtrip=function() return false,'not_streamed' end
 run('solve','not_streamed')
 exports.gsa_rain_course.inspectRainCourseRoundtrip=roundtrip
+run('sample','integer teaching tick')
+run('sample','integer teaching tick','-1')
+run('sample','integer teaching tick','1e2')
+run('sample','Synthetic tick 31, station 15: local E 150.001 N 0.001 U 1.000 m','31')
 run('west_end','outside end clear')
 run('east','not_streamed')
 dimension=72;run('west','Join the configured');dimension=71

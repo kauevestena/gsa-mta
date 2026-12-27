@@ -216,13 +216,10 @@ end
 -- private asset kit is independent of the server's canonical solver; an
 -- integration test compares this local-frame result to that solver.
 -- Never use this ideal round trip as observed navigation or mission credit.
-function inspectRainCourseRoundtrip(expected)
-    local packet,why=inspectRainCourseStation(expected)
-    if not packet then return false,why end
+local function solveLocalRanges(packet)
     if type(packet)~='table' then return false,'invalid_ideal_station' end
     local station=packet.station
-    if packet.source~='ideal_local_driver_geometry_not_observation'
-        or not finite(station) or station%1~=0 or station<0 or station>30 then
+    if not finite(station) or station%1~=0 or station<0 or station>30 then
         return false,'invalid_ideal_station'
     end
     local function locate(row)
@@ -242,9 +239,53 @@ function inspectRainCourseRoundtrip(expected)
     local e,n,u=f[1]-r[1],f[2]-r[2],f[3]-r[3]
     local baseline=math.sqrt(e*e+n*n+u*u)
     if baseline<1.5 or baseline>1.7 then return false,'inconsistent_ideal_baseline' end
-    return {source='ideal_local_range_roundtrip_not_navigation',station=station,
+    return {station=station,
         east_offset_m=(f[1]+r[1])/2,north_offset_m=(f[2]+r[2])/2,
         up_offset_m=(f[3]+r[3])/2,heading_rad=atan2(n,e),recovered_baseline_m=baseline}
+end
+
+function inspectRainCourseRoundtrip(expected)
+    local packet,why=inspectRainCourseStation(expected)
+    if not packet then return false,why end
+    if type(packet)~='table' or packet.source~='ideal_local_driver_geometry_not_observation' then
+        return false,'invalid_ideal_station'
+    end
+    local result,reason=solveLocalRanges(packet)
+    if not result then return false,reason end
+    result.source='ideal_local_range_roundtrip_not_navigation'
+    return result
+end
+
+-- The original simulator's deterministic millimetric range perturbation.
+-- The operator supplies a teaching tick; this is not a live survey clock.
+-- No capture, stream, server event, recorded pose, or campaign state.
+function inspectRainCourseSynthetic(expected,tick)
+    if not finite(tick) or tick%1~=0 or tick<0 or tick>=2^43 then return false,'invalid_synthetic_tick' end
+    local ideal,why=inspectRainCourseStation(expected)
+    if not ideal then return false,why end
+    if type(ideal)~='table' or ideal.source~='ideal_local_driver_geometry_not_observation' then
+        return false,'invalid_ideal_station'
+    end
+    local packet={station=ideal.station,front={},rear={}}
+    for index,side in ipairs({'front','rear'}) do
+        if type(ideal[side])~='table' then return false,'invalid_ideal_ranges' end
+        for i,key in ipairs({'origin','east','north','up'}) do
+            local range=ideal[side][key]
+            if not finite(range) or range<=0 or range>=25 then return false,'invalid_ideal_ranges' end
+            packet[side][key]=range+.0015*math.sin(tick*.37+((index-1)*4+i-1)*2.17)
+        end
+    end
+    local result,reason=solveLocalRanges(packet)
+    if not result then return false,reason end
+    -- Same original recovered-position envelope, translated to the
+    -- private ground anchor. Not the distinct capture lane or Office crop.
+    if result.east_offset_m< -8.1 or result.east_offset_m>308.1
+        or math.abs(result.north_offset_m)>2.1 or result.up_offset_m<97.9-99.65
+        or result.up_offset_m>103.1-99.65 then return false,'outside_original_range_envelope' end
+    result.source='synthetic_local_range_practice_not_live_navigation'
+    result.teaching_tick=tick
+    result.front,result.rear=packet.front,packet.rear
+    return result
 end
 addEventHandler('onClientResourceStop',resourceRoot,unmountRainCourse)
 addEventHandler('onClientElementDimensionChange',localPlayer,unmountRainCourse)

@@ -892,6 +892,8 @@ jobs:
       - run: ${{ matrix.lua }} tests/rain_read_batch.lua resources/gsa
       - run: ${{ matrix.lua }} tests/rain_store_callbacks.lua resources/gsa
       - run: python3 tests/rain_chunk_store_sql.py
+      - run: ${{ matrix.lua }} tests/rain_protection.lua resources/gsa
+      - run: ${{ matrix.lua }} tests/rain_custody_roundtrip.lua resources/gsa
       - run: >-
           ${{ matrix.lua }} tests/rain_cumulative_office.lua resources/gsa
           shared-rain-cumulative-office/fixtures/hist-08-original-cumulative-office/0.1.0

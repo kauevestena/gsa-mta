@@ -18,8 +18,10 @@ local function release(s)
         if m.col and isElement(m.col) then destroyElement(m.col) end
     end
 end
-function unmountBusCourse()
-    if not active then return false end
+-- Optional local identity for independent diagnostic callers. Old
+-- unconditional resource shutdown/bridge calls remain compatible.
+function unmountBusCourse(expected)
+    if not active or (expected~=nil and expected~=active.objects.port) then return false end
     local old=active;active=nil;release(old);return true
 end
 local function frame(c,p,w,dimension)
@@ -36,7 +38,7 @@ end
 local function world(f,e,n,u)
     return f.origin[1]+e*f.ex+n*f.nx,f.origin[2]+e*f.ey+n*f.ny,f.origin[3]+u
 end
-function mountBusCourse(corner,portEnd,waterfrontEnd,dimension)
+local function mount(corner,portEnd,waterfrontEnd,dimension)
     if active then return false,'already_mounted' end
     local f=frame(corner,portEnd,waterfrontEnd,dimension)
     if not f then return false,'invalid_private_placement' end
@@ -67,16 +69,28 @@ function mountBusCourse(corner,portEnd,waterfrontEnd,dimension)
         if not place(stop[1],'stop',stop[2],stop[3],stop[4]) then return fail('placement_failed') end
     end
     active=s
-    return true
+    return true,s.objects.port
+end
+-- Preserve the original public mount result. The check console must
+-- explicitly use the identity-aware entry point; an older kit cannot
+-- accidentally mount a course without returning an ownership witness.
+function mountBusCourse(corner,portEnd,waterfrontEnd,dimension)
+    local ok,detail=mount(corner,portEnd,waterfrontEnd,dimension)
+    if ok then return true end
+    return false,detail
+end
+function mountBusCourseCheck(corner,portEnd,waterfrontEnd,dimension)
+    return mount(corner,portEnd,waterfrontEnd,dimension)
 end
 -- Real-client diagnostic only: check the actual local deck and stop
 -- collision objects, never fabricate a shutter observation or mission credit.
-function inspectBusCourse(id)
+function inspectBusCourse(id,expected)
     local stop
     for _,row in ipairs(stations) do if row[1]==id then stop=row;break end end
     if not stop then return false,'unknown_stop' end
     local s=active
     if not s then return false,'not_mounted' end
+    if expected~=nil and expected~=s.objects.port then return false,'mount_changed' end
     local f=s.frame
     if getElementDimension(localPlayer)~=f.dimension or getElementInterior(localPlayer)~=0 then return false,'outside_course' end
     local deck=s.objects[stop[5]];local sign=s.objects[id]
@@ -98,6 +112,6 @@ function inspectBusCourse(id)
         or (hx-expectedX)^2+(hy-expectedY)^2+(hz-expectedZ)^2>.03^2 then return false,'stop_mismatch' end
     return {stop_id=id,deck_up_m=height-z,stop_near_face_offset_m=5.6}
 end
-addEventHandler('onClientResourceStop',resourceRoot,unmountBusCourse)
-addEventHandler('onClientElementDimensionChange',localPlayer,unmountBusCourse)
-addEventHandler('onClientElementInteriorChange',localPlayer,unmountBusCourse)
+addEventHandler('onClientResourceStop',resourceRoot,function()unmountBusCourse()end)
+addEventHandler('onClientElementDimensionChange',localPlayer,function()unmountBusCourse()end)
+addEventHandler('onClientElementInteriorChange',localPlayer,function()unmountBusCourse()end)

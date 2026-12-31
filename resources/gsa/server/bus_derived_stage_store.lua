@@ -116,7 +116,15 @@ local function complete_recovery(ok)
  recovering=false
  local waiters=recovery_waiters
  recovery_waiters={}
- for _,w in ipairs(waiters) do deliver(w.db,w.done,success) end
+ -- A caller can raise during delivery. Preserve the native error after
+ -- notifying all other callers; their independent connections must not
+ -- be stranded in a recovery queue which has already been cleared.
+ local caught,first_error=false,nil
+ for _,w in ipairs(waiters) do
+  local delivered,err=pcall(deliver,w.db,w.done,success)
+  if not delivered and not caught then caught,first_error=true,err end
+ end
+ if caught then error(first_error,0) end
 end
 local function recover_once(db,done)
  if recovered then return deliver(db,done,true) end

@@ -5407,6 +5407,45 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     sidewalk('on');source=fresh;event.onPlayerLogout();source=nil
     assert(timer.killed and blips[#blips].destroyed)
     assert(GSA.codec.encode(fresh.account)==sidewalk_saved and writes==sidewalk_writes)
-    addEventHandler,setTimer,isTimer,killTimer,createBlip,setElementDimension,destroyElement=old_events,old_set,old_is,old_kill,old_blip,old_dim,old_destroy
     print('GSA_MTA_HIST03_PRIVATE_NEXT_VIEW_GUIDE_PASS 18')
+    fresh={account={[key]=avenue.account[key],[drainage_key]=avenue.account[drainage_key],
+        [hist03_key]=avenue.account[hist03_key],[shop_key]=receipt,[scooter_key]=scooter_receipt},
+        x=100,y=200,z=3,dimension=4,interior=0}
+    assert(Story.start(fresh,'calm','HIST-04')=='started')
+    commands.gsasignssite(fresh)
+    deploy_scooter(fresh)
+    local scooter_bike=vehicles[#vehicles]
+    scooter_bike.driver=fresh
+    local function signs(a)commands.gsasignsguide(fresh,'gsasignsguide',a)end
+    local order={0,13,1,2,3,4,5,6,7,8,9,10,11,12}
+    local first_sign=#blips
+    signs('on')
+    for i,index in ipairs(order) do
+        for _,offset in ipairs({-3,3}) do
+            assert(blips[#blips].x==100+index*18+offset and blips[#blips].y==200 and blips[#blips].dimension==4)
+            if index==1 and offset==-3 then
+                local before=#blips
+                scooter_bike.x=100+index*18-1.5;scooter_bike.y=199.5;scooter_bike.z=3
+                commands.gsasignscapture(fresh)
+                assert(chat[#chat].message:find('Glare obscured sign_01',1,true))
+                pulse()
+                assert(#blips==before and blips[#blips].x==115)
+            end
+            scooter_bike.x=100+index*18+offset;scooter_bike.y=200;scooter_bike.z=3
+            commands.gsasignscapture(fresh)
+            pulse()
+            local next_x=offset==-3 and (100+index*18+3) or (i==#order and 100 or 100+order[i+1]*18-3)
+            assert(blips[#blips].x==next_x and blips[#blips-1].destroyed)
+        end
+    end
+    assert(#blips==first_sign+29)
+    local signs_saved=GSA.codec.encode(fresh.account);local signs_writes=writes
+    signs('status');assert(#blips==first_sign+29 and writes==signs_writes)
+    local old_sign_timer=timer;signs('off');assert(old_sign_timer.killed and blips[#blips].destroyed)
+    old_sign_timer.fn();assert(#blips==first_sign+29)
+    signs('on');source=fresh;event.onElementInteriorChange();source=nil
+    assert(timer.killed and blips[#blips].destroyed)
+    assert(GSA.codec.encode(fresh.account)==signs_saved and writes==signs_writes)
+    addEventHandler,setTimer,isTimer,killTimer,createBlip,setElementDimension,destroyElement=old_events,old_set,old_is,old_kill,old_blip,old_dim,old_destroy
+    print('GSA_MTA_HIST04_PRIVATE_NEXT_VIEW_GUIDE_PASS 28')
 end)()

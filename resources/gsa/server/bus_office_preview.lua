@@ -1,5 +1,5 @@
 -- Private read-only Office views of the current trusted assignment.
--- No acceptance, acquisition, upload, recipe mutation, privacy or payment.
+-- No acceptance, acquisition, upload, recipe mutation, privacy approval or payment.
 local pending={}
 local J=GSA.codec
 local function account(player)
@@ -8,7 +8,7 @@ local function account(player)
     return a and not isGuestAccount(a) and a or nil
 end
 local words={
-    en={usage='Use /gsabusoffice or /gsabusofficegeometry [all|prune-rejected] [en|pt].',
+    en={usage='Use /gsabusoffice, /gsabusofficegeometry or /gsabusofficeprivacy [all|prune-rejected] [en|pt].',
         missing='No active verified Bus Corridor assignment.',
         empty='Upload protected reference photos before Office review.',
         busy='Office preview is already running.',
@@ -18,9 +18,11 @@ local words={
         geometry='Reference geometry: %d/%d stops have a qualifying two-view reconstruction.',
         solved='%s: %.1f degrees, %.3f m ray separation.',
         missing_pair='%s: no qualifying pair; recollect another view.',
+        privacy='Reference privacy (Technical, no new confirmations): %d sensitive regions; %d already masked; %d distinct sample/target pairs pending.',
+        privacy_limit='Preview only. No confirmation, protected pixels, or delivery changed.',
         accuracy='Ray separation is not absolute accuracy; independent checkpoints are still required.',
         limit='Reference records only. This is not native camera evidence, privacy approval or delivery.'},
-    pt={usage='Use /gsabusoffice ou /gsabusofficegeometry [all|prune-rejected] [en|pt].',
+    pt={usage='Use /gsabusoffice, /gsabusofficegeometry ou /gsabusofficeprivacy [all|prune-rejected] [en|pt].',
         missing='Nenhuma missão ativa de corredor verificada.',
         empty='Envie fotos de referência protegidas antes da revisão no escritório.',
         busy='A prévia do escritório já está em execução.',
@@ -30,11 +32,14 @@ local words={
         geometry='Geometria de referência: %d/%d paradas têm reconstrução válida com duas vistas.',
         solved='%s: %.1f graus, %.3f m de separação entre raios.',
         missing_pair='%s: sem par válido; recolete outra vista.',
+        privacy='Privacidade de referência (modo Técnico, sem novas confirmações): regiões sensíveis: %d; já mascaradas: %d; pares amostra/alvo pendentes: %d.',
+        privacy_limit='Somente prévia. Nenhuma confirmação, pixel protegido ou entrega foi alterada.',
         accuracy='A separação entre raios não é acurácia absoluta; ainda são necessários pontos de verificação independentes.',
         limit='Somente registros de referência. Não valida captura nativa, privacidade nem entrega.'}
 }
 local function preview(player,command,recipe,language,extra)
     local geometry=command=='gsabusofficegeometry'
+    local privacy=command=='gsabusofficeprivacy'
     if not isElement(player) or getElementType(player)~='player' then return end
     local t=words[language or 'en']
     local function tell(s) outputChatBox('[GSA Bus] '..s,player,180,230,255) end
@@ -82,6 +87,16 @@ local function preview(player,command,recipe,language,extra)
         end
         if not same() then stale();return end
         if not result then tell(why=='upload_first' and t.empty or t.fail);clear();return end
+        if privacy then
+            local p=result.privacy
+            if type(p)~='table' or type(p.total_sensitive_regions)~='number'
+                or type(p.applied_mask_count)~='number' or type(p.pending_unmasked_target_ids)~='table' then
+                tell(t.fail);clear();return
+            end
+            tell(string.format(t.privacy,p.total_sensitive_regions,p.applied_mask_count,#p.pending_unmasked_target_ids))
+            if same() then tell(t.privacy_limit);clear() else stale() end
+            return
+        end
         local s=geometry and result.scope or result
         tell(string.format(t.report,recipe,#s.full_selected_sweep_ids,s.valid_face_count,
             #s.fraction_face_ids,100*s.valid_image_fraction))
@@ -104,6 +119,14 @@ local function preview(player,command,recipe,language,extra)
         if not ok or not same() then finish(db,nil);return end
         local store=bind(career)
         if not store then finish(db,nil);return end
+        if privacy then
+            -- Only a read-only Technical preview; no new mask confirmation.
+            -- Never forward target IDs, raw pixels, hashes or derived bytes.
+            return protection.office_privacy(store,recipe=='prune-rejected','Technical',false,function(fn)
+                if not same() then fn();return end
+                if not setTimer(fn,1,1) then finish(db,nil,'schedule_failed') end
+            end,function(result,why)finish(db,result,why)end,same)
+        end
         local review=geometry and protection.office_review or protection.office_fraction
         review(store,recipe=='prune-rejected',function(result,why)
             finish(db,result,why)
@@ -112,5 +135,6 @@ local function preview(player,command,recipe,language,extra)
 end
 addCommandHandler('gsabusoffice',preview)
 addCommandHandler('gsabusofficegeometry',preview)
+addCommandHandler('gsabusofficeprivacy',preview)
 addEventHandler('onPlayerQuit',root,function() pending[source]=nil end)
 addEventHandler('onPlayerLogout',root,function() pending[source]=nil end)

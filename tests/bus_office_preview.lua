@@ -2,7 +2,7 @@
 local owner,p,other={name='qa'},{kind='player'},{kind='player'}
 local db={kind='db'}
 local commands,events,messages,queue={}, {}, {}, {}
-local opens,closes,reviews,geometry_reviews=0,0,0,0
+local opens,closes,reviews,geometry_reviews,privacy_reviews=0,0,0,0,0
 local on_destroy
 local state={id='bus_1',revision=1,contract='HIST-05',expired=false}
 local current_owner=owner
@@ -21,6 +21,7 @@ function getPlayerAccount(who)return who==p and current_owner or nil end
 function isGuestAccount(a)return false end
 function getAccountName(a)return a.name end
 function addCommandHandler(name,fn)commands[name]=fn end
+function setTimer(fn,delay,repeats)assert(delay==1 and repeats==1);queue[#queue+1]=fn;return true end
 function addEventHandler(name,_,fn)events[name]=fn end
 function outputChatBox(s,who)assert(who==p);messages[#messages+1]=s end
 function destroyElement(e)assert(e==db);closes=closes+1;if on_destroy then on_destroy() end end
@@ -47,6 +48,20 @@ GSA.bus_campaign_protection={bind=function(who,id,read)
         return {batches=rows}
     end,
         office_fraction=fraction,
+        office_privacy=function(store,prune,mode,confirmed,schedule,done,current)
+            assert(mode=='Technical' and confirmed==false)
+            privacy_reviews=privacy_reviews+1
+            schedule(function()
+                if not current() then done(nil,'privacy_selection_changed');return end
+                schedule(function()
+                    if not current() then done(nil,'privacy_selection_changed');return end
+                    if result_fail then done(nil,result_fail);return end
+                    done({privacy={total_sensitive_regions=prune and 2 or 3,applied_mask_count=1,
+                        pending_unmasked_target_ids=prune and {'private-secret-sample'} or {'private-secret-sample','other-private-target'}},
+                        private_pixels='must-never-show'})
+                end)
+            end)
+        end,
         office_review=function(store,prune,done)
             geometry_reviews=geometry_reviews+1
             fraction(store,prune,function(scope,why)
@@ -122,3 +137,16 @@ ledger_available=true
 geom('all','en');flush();assert(contains('5/6 stops',8) and contains('not native camera'))
 assert(geometry_reviews==8 and reviews==15 and opens==17 and closes==17)
 print('GSA_MTA_BUS_OFFICE_FRESHNESS_PASS 5')
+
+local function priv(...)commands.gsabusofficeprivacy(p,'gsabusofficeprivacy',...)end
+priv('all','en');cmd();assert(contains('already running'));flush()
+assert(contains('3 sensitive regions; 1 already masked; 2 distinct',1) and contains('No confirmation'))
+priv('prune-rejected','pt');flush()
+assert(contains('regiões sensíveis: 2; já mascaradas: 1; pares amostra/alvo pendentes: 1',1) and contains('Nenhuma confirmação'))
+for _,m in ipairs(messages) do assert(not m:find('private-secret',1,true) and not m:find('must-never-show',1,true))end
+priv('all','en');table.remove(queue,1)();table.remove(queue,1)();n=#messages
+batch_ids={"A","D","F"};flush();assert(#messages==n+1 and contains('Protected photos changed'))
+priv('all','en');table.remove(queue,1)();n=#messages;source=p;events.onPlayerLogout();flush();assert(#messages==n)
+priv('all','en');flush();assert(contains('3 sensitive regions',1) and privacy_reviews==5)
+assert(opens==22 and closes==22)
+print('GSA_MTA_BUS_OFFICE_PRIVACY_PREVIEW_PASS 5')

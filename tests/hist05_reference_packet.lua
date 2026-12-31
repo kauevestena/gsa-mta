@@ -557,11 +557,11 @@ do
     assert(account.data[k]==ledger_bytes)
     -- Protected privacy calculation remains private and is invalidated even
     -- after the authoritative read, while scheduled photo processing runs.
-    local function privacy(prune,mode,confirmed,revoke)
+    local function privacy(prune,mode,confirmed,revoke,caller_current)
         local q,calls,value,why={},0,nil,nil
         adapter.office_privacy(field_store,prune,mode,confirmed,function(fn)
             q[#q+1]=fn;assert(#q==1)
-        end,function(r,e)calls=calls+1;value,why=r,e end)
+        end,function(r,e)calls=calls+1;value,why=r,e end,caller_current)
         harness.flush()
         local ticks=0
         while #q>0 do
@@ -584,6 +584,10 @@ do
     assert(shift=='office_scope_changed');account.data[k]=ledger_bytes
     assert(account.data[k]==ledger_bytes and harness.payloads[mid].payload==saved_payload)
     print('GSA_MTA_BUS_PROTECTED_PRIVACY_PASS 4')
+    local allowed=true
+    local _,canceled=privacy(false,'Arcade',false,function()allowed=false end,function()return allowed end)
+    assert(canceled=='privacy_selection_changed')
+    print('GSA_MTA_BUS_PROTECTED_PRIVACY_CALLER_CANCEL_PASS 1')
     -- Reconnect can seed only from exactly matching durable inventory,
     -- not a successful Office read which omitted other interrupted rows.
     local function recovery(change,store)

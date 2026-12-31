@@ -918,6 +918,8 @@ jobs:
       - run: ${{ matrix.lua }} tests/bus_derived_product_stage.lua resources/gsa
       - run: ${{ matrix.lua }} tests/bus_derived_stage_store.lua
       - run: python tests/bus_derived_stage_sql.py
+      - run: ${{ matrix.lua }} tests/finale_office_revision.lua
+      - run: python tests/finale_chunk_staging_sql.py
       - run: ${{ matrix.lua }} tests/bus_derived_product_async.lua resources/gsa
       - run: >-
           ${{ matrix.lua }} tests/rain_cumulative_office.lua resources/gsa

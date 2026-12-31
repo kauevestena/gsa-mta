@@ -148,3 +148,53 @@ assert(not F.protected_scientific_metrics({reports[1],reports[2],reports[3]}))
 reports[2].review.cloud.planes.patches[1].passed=true
 assert(not F.protected_scientific_metrics(reports))
 print('GSA_MTA_FINALE_PROTECTED_SCIENTIFIC_METRICS_PASS 7')
+
+-- Recollection geometry from actual protected reports, not a prepared
+-- list of labels. All original IDs, clipped row bounds and station
+-- positions remain independent of the limiting metric or upload count.
+local guide_reports=review_all({'all_pass','missing_upload','no_road_check','no_centre_camera'})
+local original=J.encode(guide_reports)
+local guide=assert(F.protected_scientific_guidance(guide_reports))
+local port_areas={}
+local checks={}
+for _,area in ipairs(guide.areas) do
+    assert(#area.center_enu_m==3 and #area.extents_enu_m==3)
+    if area.area_id:find('port_tunnel_mouth_surface:',1,true)
+            or area.area_id:find('plane:cp_final_port_',1,true)
+            or area.area_id:find('pavement:final_sector_port_',1,true) then
+        port_areas[#port_areas+1]=area
+    end
+    checks[area.area_id]=area
+end
+assert(#port_areas==130)
+local first,last_row,plane,station=port_areas[1],port_areas[33],port_areas[65],port_areas[67]
+assert(first.area_id=='port_tunnel_mouth_surface:c_0_0'
+    and J.encode(first.center_enu_m)==J.encode({500541,7401555.75,100.06})
+    and J.encode(first.extents_enu_m)==J.encode({1,1,2}))
+assert(last_row.area_id=='port_tunnel_mouth_surface:c_0_1'
+    and J.encode(last_row.center_enu_m)==J.encode({500541,7401557,100.06})
+    and J.encode(last_row.extents_enu_m)==J.encode({1,.25,2}))
+assert(plane.area_id=='plane:cp_final_port_01' and plane.reason_key=='cq.failure.plane_no_samples'
+    and J.encode(plane.center_enu_m)==J.encode({500556,7401556,100.06})
+    and J.encode(plane.extents_enu_m)==J.encode({1,1.25,.5}))
+assert(station.area_id=='pavement:final_sector_port_strip_0_st_000'
+    and J.encode(station.center_enu_m)==J.encode({500540.5,7401556,100.06})
+    and J.encode(station.extents_enu_m)==J.encode({5,2.5,1})
+    and station.missing_feature_ids[1]=='final_sector_port_strip_0_st_000')
+local road_gap=assert(checks['plane:cp_final_waterfront_02'])
+assert(road_gap.reason_key=='cq.failure.plane_no_samples')
+local serra_gap=assert(checks['pavement:final_sector_serra_strip_0_st_007'])
+assert(serra_gap.center_enu_m[1]==501527.5 and serra_gap.center_enu_m[2]==7401608
+    and math.abs(serra_gap.center_enu_m[3]-G.surface_up(sectors[4],501527.5,7401608))<1e-10)
+assert(J.encode(guide.reasons)==J.encode({'cq.failure.lidar_coverage','cq.failure.lidar_density',
+    'cq.failure.lidar_mean_density','cq.failure.plane_no_samples','cq.failure.pavement_coverage',
+    'cq.failure.pavement_cross_slope','cq.failure.pavement_elevation_rmse','cq.failure.pavement_iri_roughness',
+    'cq.failure.pavement_rut_depth','cq.failure.pavement_section_sparse_or_missing','city.finale.upload_required'}))
+local seen={}
+for _,key in ipairs(guide.reasons) do assert(not seen[key]);seen[key]=true end
+assert(J.encode(guide_reports)==original)
+guide.areas[1].center_enu_m[1]=0
+assert(F.protected_scientific_guidance(guide_reports).areas[1].center_enu_m[1]~=0)
+guide_reports[2].review.pavement.pavement.recollect_sections[1]=sectors[1]..'_strip_0_st_000'
+assert(not F.protected_scientific_guidance(guide_reports))
+print('GSA_MTA_FINALE_PROTECTED_RECOLLECTION_GUIDANCE_PASS 9')

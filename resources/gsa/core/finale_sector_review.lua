@@ -175,3 +175,99 @@ function F.protected_scientific_metrics(reports)
     end
     return selected
 end
+
+-- Translate actual replay gaps to the original bounded Office boxes.
+-- Canonical manifest surface IDs are distinct from sector IDs.
+local surface_ids={'old_center_ring_surface','port_tunnel_mouth_surface',
+    'waterfront_promenade_surface','serra_works_surface'}
+function F.protected_scientific_guidance(reports)
+    if type(reports)~='table' or #reports~=#sectors then return nil end
+    local G=GSA.finale_sector_geometry
+    local reasons,areas,seen={},{},{}
+    local upload_required=false
+    local function add_reason(key)
+        if not seen[key] then reasons[#reasons+1]=key;seen[key]=true end
+    end
+    local function reason_group(keys)
+        if type(keys)~='table' then return false end
+        local ordered={}
+        for i,key in ipairs(keys) do
+            if type(key)~='string' then return false end
+            ordered[i]=key
+        end
+        table.sort(ordered)
+        for _,key in ipairs(ordered) do add_reason(key) end
+        return true
+    end
+    local function box(id,key,center,extents,missing)
+        areas[#areas+1]={area_id=id,reason_key=key,center_enu_m=center,
+            extents_enu_m=extents,missing_feature_ids=missing}
+    end
+    for i,sector in ipairs(sectors) do
+        local r=reports[i]
+        local q=type(r)=='table' and r.review
+        local id=sector[1]
+        if type(q)~='table' or q.id~=id or r.sector~=id or type(q.uploaded)~='boolean'
+                or type(q.cloud)~='table' or type(q.pavement)~='table' then return nil end
+        local g,p,road=q.cloud.grid,q.cloud.planes,q.pavement.pavement
+        if type(g)~='table' or type(g.sparse_cells)~='table' or type(p)~='table'
+                or type(p.patches)~='table' or #p.patches~=2 or type(p.recollect)~='table'
+                or type(road)~='table' or type(road.recollect_sections)~='table' then return nil end
+        if not reason_group(q.cloud.reasons) or not reason_group(road.failure_keys) then return nil end
+        upload_required=upload_required or not q.uploaded
+        local anchor=G.anchors(id)
+        local west,north,east=anchor.start[1],anchor.start[2],anchor.finish[1]
+        local half=anchor.view_half_width_m
+        local south,base=north-half,G.surface_up(id,west,north)
+        local grid=GSA.finale_sector_cloud_grid.grid({west,south,east,north+half},2)
+        local previous=-1
+        -- Original raster order: north row first, east index second.
+        -- The final northern row is clipped to 0.5 m, not 2 m.
+        for _,cell in ipairs(g.sparse_cells) do
+            if type(cell)~='table' or not finite_nonnegative(cell.east_index)
+                    or not finite_nonnegative(cell.north_index)
+                    or cell.east_index%1~=0 or cell.north_index%1~=0
+                    or cell.east_index>=grid.east.cells or cell.north_index>=grid.north.cells
+                    or cell.reason~='cq.failure.lidar_density' then return nil end
+            local order=cell.north_index*grid.east.cells+cell.east_index
+            if order<=previous then return nil end
+            previous=order
+            local x0,x1=grid.east.bounds[cell.east_index+1],grid.east.bounds[cell.east_index+2]
+            local y0,y1=grid.north.bounds[cell.north_index+1],grid.north.bounds[cell.north_index+2]
+            box(string.format('%s:c_%d_%d',surface_ids[i],cell.east_index,cell.north_index),
+                cell.reason,{(x0+x1)*.5,(y0+y1)*.5,base},{(x1-x0)*.5,(y1-y0)*.5,2},{})
+        end
+        -- Planes follow grid cells in the original check-patch order.
+        -- A missing check is never assigned an invented residual.
+        for j,ref in ipairs(G.cloud_check_patches(id)) do
+            local patch=p.patches[j]
+            if type(patch)~='table' or patch.id~=ref.id or type(patch.passed)~='boolean' then return nil end
+            local key=p.recollect[ref.id]
+            if patch.passed then
+                if key~=nil then return nil end
+            else
+                local wanted=patch.sample_count==0 and 'cq.failure.plane_no_samples'
+                    or 'cq.failure.plane_rmse_exceeded'
+                if key~=wanted then return nil end
+                local c=ref.center_enu_m
+                box('plane:'..ref.id,key,{c[1],c[2],((c[3]-.4)+(c[3]+.4))*.5},
+                    {1,ref.half_width_m,.5},{})
+            end
+        end
+        previous=-1
+        for _,section in ipairs(road.recollect_sections) do
+            if type(section)~='string' then return nil end
+            local prefix=id..'_strip_0_st_'
+            if section:sub(1,#prefix)~=prefix then return nil end
+            local suffix=section:sub(#prefix+1)
+            local station=tonumber(suffix)
+            if not station or not suffix:match('^%d%d%d$') or station>=east-west or station<=previous then return nil end
+            previous=station
+            local x=west+station+.5
+            box('pavement:'..section,'cq.failure.pavement_section_sparse_or_missing',
+                {x,north,G.surface_up(id,x,north)},{5,2.5,1},{section})
+        end
+    end
+    if upload_required then add_reason('city.finale.upload_required') end
+    return {reasons=reasons,areas=areas}
+end

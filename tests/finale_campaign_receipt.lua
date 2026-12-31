@@ -1,5 +1,5 @@
 local root=assert(arg[1])
-for _,name in ipairs({'codec','finale_sector_geometry','finale_sector_review','finale_campaign_receipt'}) do
+for _,name in ipairs({'codec','finale_sector_geometry','finale_sector_cloud_grid','finale_sector_review','finale_campaign_receipt'}) do
     dofile(root..'/core/'..name..'.lua')
 end
 local P,J=GSA.finale_campaign_receipt,GSA.codec
@@ -415,14 +415,19 @@ local cases=0
 local ordered=GSA.finale_sector_geometry.sector_ids()
 local function metric_review(sector,n)
     local good=n>1
-    local patches={{sample_count=10,passed=true,rmse_m=.02},
-        {sample_count=good and 10 or 0,passed=good,rmse_m=good and .03 or nil}}
-    local road={coverage=good and .96 or 0,rmse=good and {.01,.003,1,.2} or nil,
+    local refs=GSA.finale_sector_geometry.cloud_check_patches(sector)
+    local patches={{id=refs[1].id,sample_count=10,passed=true,rmse_m=.02},
+        {id=refs[2].id,sample_count=good and 10 or 0,passed=good,rmse_m=good and .03 or nil}}
+    local recollect=good and {} or {[refs[2].id]='cq.failure.plane_no_samples'}
+    local road={recollect_sections=good and {} or {sector..'_strip_0_st_000'},coverage=good and .96 or 0,rmse=good and {.01,.003,1,.2} or nil,
         failure_keys=good and {} or {'cq.failure.pavement_coverage','cq.failure.pavement_elevation_rmse',
             'cq.failure.pavement_cross_slope','cq.failure.pavement_rut_depth','cq.failure.pavement_iri_roughness'}}
     return {id=sector,uploaded=good,passes=false,
         cloud={grid={coverage=good and .95 or 0,mean_density=good and 20 or 0,
-            coverage_pass=good,density_pass=good},planes={passes=good,patches=patches}},
+            coverage_pass=good,density_pass=good,sparse_cells=good and {} or {
+                {east_index=0,north_index=1,reason='cq.failure.lidar_density'}}},
+            reasons=good and {} or {'cq.failure.lidar_density','cq.failure.plane_no_samples'},
+            planes={passes=good,patches=patches,recollect=recollect}},
         pavement={pavement=road}}
 end
 
@@ -455,6 +460,7 @@ local function all_host(mode,count_case)
                 batch_count=n-1,review=metric_review(sector,n)}
             if n==2 and mode=='wrong-sector' then record.review.id=ordered[1] end
             if n==2 and mode=='bad-metrics' then record.review.cloud.grid.coverage=nil end
+            if n==2 and mode=='bad-guidance' then record.review.cloud.grid.sparse_cells={{east_index=32,north_index=0,reason='cq.failure.lidar_density'}} end
             if n==2 and mode=='wrong-count' then record.batch_count=math.huge end
             if n==2 and mode=='bad-revision' then record.storage_revision='07' end
             done(record);done({scope='protected_sector_only'})
@@ -482,6 +488,13 @@ assert(#all.scientific_metrics==8 and all.scientific_metrics[3].unbounded==true
 local malformed,metric_reason,metric_seen,metric_checked=all_host('bad-metrics',false)
 assert(not malformed and metric_reason=='invalid_office_report' and metric_seen==4 and metric_checked==1)
 print('GSA_MTA_FINALE_PROTECTED_METRIC_HOST_PASS 1')
+assert(#all.scientific_guidance.areas==3
+    and all.scientific_guidance.areas[1].area_id=='old_center_ring_surface:c_0_1'
+    and all.scientific_guidance.reasons[#all.scientific_guidance.reasons]=='city.finale.upload_required')
+local bad_guidance,guide_reason,guide_seen,guide_checked=all_host('bad-guidance',false)
+assert(not bad_guidance and guide_reason=='invalid_office_report' and guide_seen==4 and guide_checked==1)
+print('GSA_MTA_FINALE_PROTECTED_GUIDANCE_HOST_PASS 1')
+
 for _,mode in ipairs({'mixed-generation','wrong-sector','wrong-count','bad-revision','worker','selection','late-account','late-insert','not-active'}) do
     local value,reason,review_count,check_count=all_host(mode)
     assert(not value)
@@ -569,7 +582,7 @@ end
 local value,why,seen,verified=native_all('valid')
 assert(value and not why and seen==4 and verified==1 and value.scope=='protected_sectors_only'
     and #value.reports==4 and value.storage_revision=='7' and #value.scientific_metrics==8
-    and value.scientific_metrics[3].unbounded==true)
+    and value.scientific_metrics[3].unbounded==true and #value.scientific_guidance.areas==3)
 for _,mode in ipairs({'mixed-generation','worker','scheduler-fail','late-insertion','teardown-switch','open-stale','database-fail','not-active'}) do
     value,why,seen,verified=native_all(mode)
     assert(not value)

@@ -25,7 +25,7 @@ end
 
 -- Trusted snapshot only identifies the account, assignment and catalog revision.
 -- Derive the input list from the active contract, not snapshot-supplied IDs.
-function R.start(player,bind_store,current_assignment,snapshot,schedule,done)
+local function start(player,bind_store,current_assignment,snapshot,schedule,done,full)
     if type(done)~='function' then return end
     if type(bind_store)~='function' or type(current_assignment)~='function'
             or type(schedule)~='function' or type(snapshot)~='table'
@@ -56,15 +56,39 @@ function R.start(player,bind_store,current_assignment,snapshot,schedule,done)
     local function current(a)
         return a==assignment and owns(assignment)
     end
+    local watched={}
+    local function still_protected()
+        if not still_selected() then return false end
+        for _,check in ipairs(watched) do if check()~=true then return false end end
+        return true
+    end
     local function verified_open(a,batch,answer)
         if a~=assignment or seen[batch]==nil or not still_selected() then return answer(nil) end
-        return open(a,batch,answer)
+        if not full then return open(a,batch,answer) end
+        local replied=false
+        return open(a,batch,function(stream)
+            if replied then return end
+            replied=true
+            if type(stream)=='table' and type(stream.is_current)=='function' then
+                watched[#watched+1]=stream.is_current
+            end
+            answer(stream)
+        end)
     end
-    return Intake.start(verified_open,assignment,selected,schedule,current,function(ok,result)
+    local intake=full and Intake.start_full or Intake.start
+    return intake(verified_open,assignment,selected,schedule,current,function(ok,result)
         if not ok then return done(false,result) end
+        if full then
+            if not still_protected() then return done(false,'selection_changed') end
+            return done(true,result,still_protected)
+        end
         if not still_selected() then return done(false,'selection_changed') end
         done(true,result)
     end)
+end
+
+function R.start(player,bind_store,current_assignment,snapshot,schedule,done)
+    return start(player,bind_store,current_assignment,snapshot,schedule,done,false)
 end
 
 -- Consume one reviewed selection with the active contract's filter toggle.
@@ -96,6 +120,51 @@ function R.review(player,bind_store,current_assignment,snapshot,schedule,done)
     end)
 end
 
+-- Full-size review binds the same active selection and all individual
+-- protected markers through intake, recipe and quality. No intermediate
+-- report or raw cloud is returned to a caller, and no settlement is made.
+function R.review_full(player,bind_store,current_assignment,snapshot,schedule,done)
+    if type(done)~='function' then return end
+    if type(current_assignment)~='function' then return done(false,'invalid_office_snapshot') end
+    local recipe,revoked,finished=nil,false,false
+    local function finish(ok,value)
+        if finished then return end
+        finished=true
+        done(ok,value)
+    end
+    local function same_recipe(p,a)
+        if revoked then return nil end
+        local c=current_assignment(p,a)
+        if type(c)~='table' or type(c.filter_selected)~='boolean' then revoked=true;return nil end
+        local value=c.filter_selected and 'filtered' or 'unfiltered'
+        if recipe and recipe~=value then revoked=true;return nil end
+        recipe=value
+        return c
+    end
+    return start(player,bind_store,same_recipe,snapshot,schedule,function(ok,input,current)
+        if not ok then return finish(false,input) end
+        if not recipe or not current() then return finish(false,'selection_changed') end
+        GSA.rain_recipe_stream.start(input.points,recipe,schedule,current,function(ready,filtered)
+            if not ready then return finish(false,filtered) end
+            if not current() then return finish(false,'selection_changed') end
+            GSA.rain_quality_stream.start(filtered.derived,schedule,current,function(complete,quality)
+                if not complete then return finish(false,quality) end
+                if not current() then return finish(false,'selection_changed') end
+                local closeout=GSA.rain_office_closeout.review({
+                    protected_batches=#input.batch_ids,eligible_raw_returns=input.eligible_raw_returns,
+                    retained_after_recipe=#filtered.retained_ids,inside_pavement=#filtered.derived_ids,
+                    cloud_pass=quality.cloud_pass,filter_selected=recipe=='filtered'})
+                if not closeout then return finish(false,'invalid_full_office_review') end
+                finish(true,{batch_ids=input.batch_ids,source_passes=input.source_passes,
+                    eligible_raw_returns=input.eligible_raw_returns,recipe=recipe,
+                    report={eligible_raw_returns=input.eligible_raw_returns,inside_pavement=#filtered.derived_ids,
+                        retained_ids=filtered.retained_ids,derived_ids=filtered.derived_ids,
+                        density=quality.density,panels=quality.panels,cloud_pass=quality.cloud_pass,closeout=closeout}})
+            end)
+        end)
+    end,true)
+end
+
 -- Reuse the existing bounded native FIFO; waiting for disk does not spin.
 function R.start_native(player,bind_store,current_assignment,snapshot,done)
     if type(done)~='function' then return end
@@ -109,4 +178,21 @@ function R.start_native(player,bind_store,current_assignment,snapshot,done)
     local schedule
     schedule,close=GSA.viaduct_office_read.native_schedule(function(reason) finish(false,reason) end)
     R.start(player,bind_store,current_assignment,snapshot,schedule,finish)
+end
+
+-- The server host can run a full review through the bounded FIFO; cancellation
+-- never forwards a late report after the queue has been closed.
+function R.review_full_native(player,bind_store,current_assignment,snapshot,done)
+    if type(done)~='function' then return end
+    local closed,close=false,nil
+    local function finish(ok,value)
+        if closed then return end
+        closed=true
+        if close then close() end
+        done(ok,value)
+    end
+    local schedule
+    schedule,close=GSA.viaduct_office_read.native_schedule(function(reason) finish(false,reason) end)
+    if closed then if close then close() end;return end
+    R.review_full(player,bind_store,current_assignment,snapshot,schedule,finish)
 end

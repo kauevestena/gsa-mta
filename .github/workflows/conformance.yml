@@ -903,6 +903,7 @@ jobs:
           ${{ matrix.lua }} tests/rain_quality_stream.lua resources/gsa
           shared-rain-office-density/fixtures/hist-08-original-office-density/0.1.0
           shared-rain-office-panels/fixtures/hist-08-original-office-panels/0.1.0
+      - run: ${{ matrix.lua }} tests/rain_full_office_review.lua resources/gsa
       - run: >-
           ${{ matrix.lua }} tests/rain_cumulative_office.lua resources/gsa
           shared-rain-cumulative-office/fixtures/hist-08-original-cumulative-office/0.1.0

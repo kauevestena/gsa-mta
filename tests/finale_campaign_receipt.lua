@@ -406,3 +406,70 @@ native,reason,reviews=native_host('scheduler-fail');assert(not native and reason
 native,reason,reviews=native_host('database-fail');assert(not native and reason=='database' and reviews==0)
 native,reason,reviews=native_host('not-active');assert(not native and reason=='selection_changed' and reviews==0)
 print('GSA_MTA_FINALE_OFFICE_NATIVE_HOST_PASS '..native_cases)
+
+
+-- Failed or stale reads never expose a partial city report.
+-- Double the one-sector API; its complete manifests and worker have
+-- independent tests above. One scheduler turn and one sector at a time.
+local cases=0
+local ordered=GSA.finale_sector_geometry.sector_ids()
+local function all_host(mode)
+    selection.office_revision='office-a';player_account=owner
+    local queue,output,why,calls,checked,reviewed={},nil,nil,0,0,0
+    local function later(fn) queue[#queue+1]=fn end
+    local registrations={verify_revision=function(career,a,r,current,done)
+        assert(career=='career-1' and a==expected.assignment_id and r=='7' and current())
+        checked=checked+1
+        later(function()
+            if mode=='late-account' then player_account=other end
+            if mode=='late-insert' then done(nil,'selection_changed') else done(true) end
+            done(true)
+        end)
+    end}
+    local function stream() error('sector API double owns reads') end
+    local stored=Adapter.review_current_sector
+    Adapter.review_current_sector=function(who,reg,open,read,a,r,sector,schedule,done)
+        assert(who==player and reg==registrations and open==stream and read==assignment
+            and a==expected.assignment_id and r=='office-a')
+        reviewed=reviewed+1
+        local n=reviewed
+        assert(n<=4 and ordered[n]==sector)
+        schedule(function()
+            if n==3 and mode=='selection' then selection.office_revision='office-b' end
+            if n==2 and mode=='worker' then done(nil,'invalid_stream');return end
+            local record={scope='protected_sector_only',assignment_id=a,revision=r,sector=sector,
+                storage_revision=n==2 and mode=='mixed-generation' and '8' or '7',
+                batch_count=n-1,review={id=sector,uploaded=n>1,passes=false}}
+            if n==2 and mode=='wrong-sector' then record.review.id=ordered[1] end
+            if n==2 and mode=='wrong-count' then record.batch_count=math.huge end
+            if n==2 and mode=='bad-revision' then record.storage_revision='07' end
+            done(record);done({scope='protected_sector_only'})
+        end)
+    end
+    if mode=='not-active' then selection.office_revision='office-b' end
+    Adapter.review_current_sectors(player,registrations,stream,assignment,expected.assignment_id,'office-a',
+        later,function(value,reason) calls=calls+1;output,why=value,reason end)
+    while #queue>0 do table.remove(queue,1)() end
+    Adapter.review_current_sector=stored
+    assert(calls==1);cases=cases+1
+    return output,why,reviewed,checked
+end
+local all,why,viewed,checked=all_host('valid')
+assert(all and not why and viewed==4 and checked==1 and all.scope=='protected_sectors_only'
+    and all.assignment_id==expected.assignment_id and all.revision=='office-a' and all.storage_revision=='7')
+for n,report in ipairs(all.reports) do
+    assert(report.sector==ordered[n] and report.batch_count==n-1 and report.review.id==ordered[n]
+        and report.review.uploaded==(n>1) and report.review.passes==false)
+end
+assert(#all.reports==4 and all.approved==nil and all.payment==nil)
+for _,mode in ipairs({'mixed-generation','wrong-sector','wrong-count','bad-revision','worker','selection','late-account','late-insert','not-active'}) do
+    local value,reason,review_count,check_count=all_host(mode)
+    assert(not value)
+    if mode=='worker' then assert(reason=='invalid_stream' and review_count==2 and check_count==0)
+    elseif mode=='selection' then assert(reason=='selection_changed' and review_count==3 and check_count==0)
+    elseif mode=='not-active' then assert(reason=='selection_changed' and review_count==0 and check_count==0)
+    elseif mode=='late-account' or mode=='late-insert' then assert(reason=='selection_changed' and review_count==4 and check_count==1)
+    elseif mode=='mixed-generation' then assert(reason=='selection_changed' and review_count==2 and check_count==0)
+    else assert(reason=='invalid_office_report' and review_count==2 and check_count==0) end
+end
+print('GSA_MTA_FINALE_OFFICE_FOUR_SECTORS_PASS '..cases)

@@ -309,7 +309,7 @@ local function host_case(mode)
             if mode=='worker-failed' then done(nil,'invalid_stream');return end
             local report={scope='protected_sector_only',assignment_id=snapshot.assignment_id,
                 revision=snapshot.revision,sector=snapshot.sector,batch_count=mode=='bad-count' and 2 or 1,
-                review={cloud_pass=false,pavement_pass=true}}
+                review={cloud_pass=false,pavement_pass=true},storage_revision='untrusted'}
             done(report);done(report)
         end)
     end
@@ -322,7 +322,8 @@ local function host_case(mode)
 end
 local verdict,err,replayed,checked=host_case('valid')
 assert(verdict and not err and replayed==1 and checked==2 and verdict.review.cloud_pass==false
-    and verdict.review.pavement_pass==true and verdict.batch_count==1)
+    and verdict.review.pavement_pass==true and verdict.batch_count==1
+    and verdict.storage_revision=='7')
 verdict,err,replayed,checked=host_case('storage-changed')
 assert(not verdict and err=='selection_changed' and replayed==1 and checked==2)
 verdict,err,replayed,checked=host_case('account-changed')

@@ -5374,6 +5374,39 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     source=fresh;event.onElementDimensionChange();source=nil
     assert(timer.killed and blips[#blips].destroyed)
     assert(GSA.codec.encode(fresh.account)==drain_saved and writes==drain_writes)
-    addEventHandler,setTimer,isTimer,killTimer,createBlip,setElementDimension,destroyElement=old_events,old_set,old_is,old_kill,old_blip,old_dim,old_destroy
     print('GSA_MTA_HIST02_PRIVATE_NEXT_VIEW_GUIDE_PASS 24')
+    -- Controls are public adjustment observations, not independent QC.
+    fresh={account={[key]=avenue.account[key],[drainage_key]=rider.account[drainage_key],
+        [shop_key]=receipt},x=100,y=200,z=3,dimension=4,interior=0}
+    assert(Story.start(fresh,'calm','HIST-03')=='started')
+    commands.gsasidewalksite(fresh)
+    deploy(fresh)
+    local bicycle=vehicles[#vehicles]
+    bicycle.driver=fresh
+    local function sidewalk(a)commands.gsasidewalkguide(fresh,'gsasidewalkguide',a)end
+    local first=#blips
+    sidewalk('on')
+    assert(blips[#blips].x==98 and blips[#blips].y==200 and blips[#blips].dimension==4)
+    assert(chat[#chat].message:find('Published control pass 1',1,true))
+    for i=0,8 do
+        bicycle.x=98+i*25;bicycle.y=200;bicycle.z=3
+        commands.gsasidewalkcapture(fresh)
+        pulse()
+        assert(blips[#blips].x==98+i*25 and blips[#blips].y==202 and blips[#blips-1].destroyed)
+        bicycle.y=202
+        commands.gsasidewalkcapture(fresh)
+        pulse()
+        assert(blips[#blips].x==(i==8 and 100 or 98+(i+1)*25) and blips[#blips].y==200 and blips[#blips-1].destroyed)
+    end
+    assert(#blips==first+19)
+    local sidewalk_saved=GSA.codec.encode(fresh.account);local sidewalk_writes=writes
+    sidewalk('status');assert(#blips==first+19 and writes==sidewalk_writes)
+    local old_guide=timer;sidewalk('off')
+    assert(old_guide.killed and blips[#blips].destroyed)
+    old_guide.fn();assert(#blips==first+19)
+    sidewalk('on');source=fresh;event.onPlayerLogout();source=nil
+    assert(timer.killed and blips[#blips].destroyed)
+    assert(GSA.codec.encode(fresh.account)==sidewalk_saved and writes==sidewalk_writes)
+    addEventHandler,setTimer,isTimer,killTimer,createBlip,setElementDimension,destroyElement=old_events,old_set,old_is,old_kill,old_blip,old_dim,old_destroy
+    print('GSA_MTA_HIST03_PRIVATE_NEXT_VIEW_GUIDE_PASS 18')
 end)()

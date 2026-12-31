@@ -240,7 +240,7 @@ local snapshot,reason,verified,pages=collect(good)
 assert(snapshot and not reason and verified==1 and pages==5 and snapshot.owner==owner
     and snapshot.storage_revision=='7' and snapshot.revision=='office-a'
     and snapshot.assignment_id==expected.assignment_id and snapshot.sector==expected.sector
-    and #snapshot.manifest==3 and snapshot.manifest[1].id=='A'
+    and snapshot.sector_count==1 and #snapshot.manifest==3 and snapshot.manifest[1].id=='A'
     and snapshot.manifest[2].id==expected.id and snapshot.manifest[3].id=='z')
 snapshot,reason,verified=collect(good,'late-insert')
 assert(not snapshot and reason=='selection_changed' and verified==1)
@@ -266,5 +266,73 @@ wrong=copy(good);wrong[1].revision='07'
 snapshot,reason=collect(wrong)
 assert(not snapshot and reason=='invalid_snapshot')
 snapshot,reason=collect({{complete=true,revision='7'}})
-assert(snapshot and not reason and #snapshot.manifest==0)
+assert(snapshot and not reason and #snapshot.manifest==0 and snapshot.sector_count==0)
 print('GSA_MTA_FINALE_OFFICE_MANIFEST_SNAPSHOT_PASS '..checked)
+
+-- Compose an authentic collection with a scheduled replay API double.
+-- The exact manifest worker is independently covered by sector replay tests.
+local original_review=Adapter.review_sector
+local host_cases=0
+local function host_case(mode)
+    selection.office_revision='office-a';player_account=owner
+    local queue,result,why,calls,reads,verifications,reviews={},nil,nil,0,0,0,0
+    local function later(fn) queue[#queue+1]=fn end
+    local storage={
+        snapshot=function(career,assignment_id,cursor,current,done)
+            assert(career=='career-1' and assignment_id==expected.assignment_id and current())
+            reads=reads+1;local page=reads
+            later(function()
+                if mode=='invalid-manifest' then done(nil,'registration_gap')
+                else done(good[page]);done(good[page]) end
+            end)
+        end,
+        verify_revision=function(career,assignment_id,revision,current,done)
+            assert(career=='career-1' and assignment_id==expected.assignment_id and revision=='7' and current())
+            verifications=verifications+1;local check=verifications
+            later(function()
+                if check==2 and mode=='storage-changed' then done(nil,'selection_changed')
+                else
+                    if check==2 and mode=='account-changed' then player_account=other end
+                    done(true)
+                end
+                done(true)
+            end)
+        end,
+    }
+    local function open_stream() error('replay API double owns stream') end
+    Adapter.review_sector=function(who,stream,read,snapshot,schedule,done)
+        assert(who==player and stream==open_stream and read==assignment and #snapshot.manifest==3)
+        assert(snapshot.owner==owner and snapshot.storage_revision=='7')
+        reviews=reviews+1
+        schedule(function()
+            if mode=='host-changed' then selection.office_revision='office-b' end
+            if mode=='worker-failed' then done(nil,'invalid_stream');return end
+            local report={scope='protected_sector_only',assignment_id=snapshot.assignment_id,
+                revision=snapshot.revision,sector=snapshot.sector,batch_count=mode=='bad-count' and 2 or 1,
+                review={cloud_pass=false,pavement_pass=true}}
+            done(report);done(report)
+        end)
+    end
+    Adapter.review_current_sector(player,storage,open_stream,assignment,expected.assignment_id,
+        'office-a',expected.sector,later,function(value,reason) calls=calls+1; result,why=value,reason end)
+    while #queue>0 do table.remove(queue,1)() end
+    Adapter.review_sector=original_review
+    assert(calls==1);host_cases=host_cases+1
+    return result,why,reviews,verifications
+end
+local verdict,err,replayed,checked=host_case('valid')
+assert(verdict and not err and replayed==1 and checked==2 and verdict.review.cloud_pass==false
+    and verdict.review.pavement_pass==true and verdict.batch_count==1)
+verdict,err,replayed,checked=host_case('storage-changed')
+assert(not verdict and err=='selection_changed' and replayed==1 and checked==2)
+verdict,err,replayed,checked=host_case('account-changed')
+assert(not verdict and err=='selection_changed' and replayed==1 and checked==2)
+verdict,err,replayed,checked=host_case('host-changed')
+assert(not verdict and err=='selection_changed' and checked==1)
+verdict,err,replayed,checked=host_case('worker-failed')
+assert(not verdict and err=='invalid_stream' and checked==1)
+verdict,err,replayed,checked=host_case('bad-count')
+assert(not verdict and err=='invalid_office_report' and checked==1)
+verdict,err,replayed,checked=host_case('invalid-manifest')
+assert(not verdict and err=='registration_gap' and replayed==0 and checked==0)
+print('GSA_MTA_FINALE_OFFICE_CURRENT_SECTOR_PASS '..host_cases)

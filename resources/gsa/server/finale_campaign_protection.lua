@@ -153,7 +153,7 @@ function P.collect_office_snapshot(player,registrations,current_assignment,assig
     if not owner then return done(nil,'selection_changed') end
     local career=getAccountName(owner)
     local closed,cursor,storage_revision=false,nil,nil
-    local manifest,seen,total,candidates={},{},0,0
+    local manifest,seen,total,candidates,sector_count={},{},0,0,0
     local function current()
         if closed or candidate_account(player)~=owner or getAccountName(owner)~=career then return false end
         local a=current_assignment(player,owner)
@@ -197,7 +197,7 @@ function P.collect_office_snapshot(player,registrations,current_assignment,assig
                     if not current() then return finish(nil,'selection_changed') end
                     if ok~=true then return finish(nil,reason or 'selection_changed') end
                     return finish({owner=owner,assignment_id=assignment,sector=sector,
-                        revision=revision,storage_revision=storage_revision,manifest=manifest})
+                        revision=revision,storage_revision=storage_revision,manifest=manifest,sector_count=sector_count})
                 end)
             end
             if type(row.batch)~='string' or #row.batch<1 or #row.batch>96 or seen[row.batch]
@@ -219,6 +219,7 @@ function P.collect_office_snapshot(player,registrations,current_assignment,assig
                 total=total+identity.return_count
                 if total>160000 then return finish(nil,'selection_too_large') end
                 manifest[#manifest+1]=identity
+                if identity.sector==sector then sector_count=sector_count+1 end
             end
             cursor={batch=row.batch,registered_at=row.registered_at,revision=storage_revision}
             return schedule(advance)
@@ -261,6 +262,60 @@ function P.review_sector(player,open_stream,current_assignment,snapshot,schedule
     local function digest(bytes) return hash('sha256',bytes) end
     return GSA.finale_office_replay.review_manifest(snapshot.manifest,assignment,sector,revision,digest,
         schedule,active,open_verified,done)
+end
+
+-- Future trusted host boundary: collection and replay are one private
+-- selection. Recheck the storage revision after the slow replay before
+-- returning a report; a new same-scope batch must never disappear.
+function P.review_current_sector(player,registrations,open_stream,current_assignment,assignment,revision,sector,schedule,done)
+    if type(done)~='function' then return end
+    if type(registrations)~='table' or type(registrations.verify_revision)~='function'
+            or type(open_stream)~='function' or type(current_assignment)~='function'
+            or type(schedule)~='function' then return done(nil,'invalid_office_snapshot') end
+    local owner=candidate_account(player)
+    if not owner then return done(nil,'selection_changed') end
+    local career=getAccountName(owner)
+    local closed,ready,replayed=false,false,false
+    local function current()
+        if closed or candidate_account(player)~=owner or getAccountName(owner)~=career then return false end
+        local a=current_assignment(player,owner)
+        return active_finale(a,assignment) and a.office_revision==revision
+    end
+    local function finish(result,why)
+        if closed then return end
+        closed=true
+        return done(result,why)
+    end
+    if not current() then return finish(nil,'selection_changed') end
+    return P.collect_office_snapshot(player,registrations,current_assignment,assignment,revision,sector,schedule,
+        function(snapshot,why)
+            if closed or ready then return end
+            ready=true
+            if not current() then return finish(nil,'selection_changed') end
+            if not snapshot then return finish(nil,why) end
+            if snapshot.owner~=owner or snapshot.assignment_id~=assignment or snapshot.revision~=revision
+                    or snapshot.sector~=sector then return finish(nil,'invalid_office_snapshot') end
+            local expected=snapshot.sector_count
+            if type(expected)~='number' or expected<0 or expected%1~=0 then
+                return finish(nil,'invalid_office_snapshot')
+            end
+            return P.review_sector(player,open_stream,current_assignment,snapshot,schedule,function(report,reason)
+                if closed or replayed then return end
+                replayed=true
+                if not current() then return finish(nil,'selection_changed') end
+                if not report then return finish(nil,reason) end
+                if type(report)~='table' or report.scope~='protected_sector_only' or report.assignment_id~=assignment
+                        or report.revision~=revision or report.sector~=sector or report.batch_count~=expected then
+                    return finish(nil,'invalid_office_report')
+                end
+                return registrations.verify_revision(career,assignment,snapshot.storage_revision,current,function(ok,err)
+                    if closed then return end
+                    if not current() then return finish(nil,'selection_changed') end
+                    if ok~=true then return finish(nil,err or 'selection_changed') end
+                    return finish(report)
+                end)
+            end)
+        end)
 end
 
 function P.review_sector_native(player,open_stream,current_assignment,snapshot,done)

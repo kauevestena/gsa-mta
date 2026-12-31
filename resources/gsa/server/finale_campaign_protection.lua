@@ -136,6 +136,97 @@ function P.review_office_batch(player,open_stream,current_assignment,expected,re
     end)
 end
 
+-- Collect the whole ordered durable selection for a future trusted host,
+-- rechecking the independent account marker for every candidate. The host
+-- revision must cover account registration/custody changes; the separate
+-- SQLite generation catches late durable registrations/publications.
+function P.collect_office_snapshot(player,registrations,current_assignment,assignment,revision,sector,schedule,done)
+    if type(done)~='function' then return end
+    if type(registrations)~='table' or type(registrations.snapshot)~='function'
+            or type(registrations.verify_revision)~='function' or type(current_assignment)~='function'
+            or type(schedule)~='function' or type(assignment)~='string'
+            or type(revision)~='string' or revision==''
+            or not GSA.finale_sector_geometry.anchors(sector) then
+        return done(nil,'invalid_office_snapshot')
+    end
+    local owner=candidate_account(player)
+    if not owner then return done(nil,'selection_changed') end
+    local career=getAccountName(owner)
+    local closed,cursor,storage_revision=false,nil,nil
+    local manifest,seen,total,candidates={},{},0,0
+    local function current()
+        if closed or candidate_account(player)~=owner or getAccountName(owner)~=career then return false end
+        local a=current_assignment(player,owner)
+        return active_finale(a,assignment) and a.office_revision==revision
+    end
+    local function finish(result,why)
+        if closed then return end
+        closed=true
+        return done(result,why)
+    end
+    local function valid_revision(value)
+        return type(value)=='string' and #value>=1 and #value<=16
+            and not value:find('[^0-9]') and (#value==1 or value:sub(1,1)~='0')
+    end
+    -- SQLite uses binary ASCII order for its tied registered batch IDs.
+    local function binary_after(a,b)
+        local limit=math.min(#a,#b)
+        for i=1,limit do
+            if a:byte(i)~=b:byte(i) then return a:byte(i)>b:byte(i) end
+        end
+        return #a>#b
+    end
+    local advance
+    advance=function()
+        if closed then return end
+        if not current() then return finish(nil,'selection_changed') end
+        local answered=false
+        return registrations.snapshot(career,assignment,cursor,current,function(row,why)
+            if closed or answered then return end
+            answered=true
+            if not current() then return finish(nil,'selection_changed') end
+            if type(row)~='table' then return finish(nil,why or 'invalid_snapshot') end
+            if not valid_revision(row.revision) then return finish(nil,'invalid_snapshot') end
+            if storage_revision and storage_revision~=row.revision then return finish(nil,'selection_changed') end
+            storage_revision=row.revision
+            if row.complete==true then
+                local verified=false
+                return registrations.verify_revision(career,assignment,storage_revision,current,function(ok,reason)
+                    if closed or verified then return end
+                    verified=true
+                    if not current() then return finish(nil,'selection_changed') end
+                    if ok~=true then return finish(nil,reason or 'selection_changed') end
+                    return finish({owner=owner,assignment_id=assignment,sector=sector,
+                        revision=revision,storage_revision=storage_revision,manifest=manifest})
+                end)
+            end
+            if type(row.batch)~='string' or #row.batch<1 or #row.batch>96 or seen[row.batch]
+                    or not row.batch:match('^[%w_-]+$') or type(row.registered_at)~='number'
+                    or not (row.registered_at>=0 and row.registered_at<math.huge) then
+                return finish(nil,'invalid_snapshot')
+            end
+            if cursor and (row.registered_at<cursor.registered_at
+                    or (row.registered_at==cursor.registered_at and not binary_after(row.batch,cursor.batch))) then
+                return finish(nil,'invalid_snapshot')
+            end
+            candidates=candidates+1
+            if candidates>160000 then return finish(nil,'selection_too_large') end
+            seen[row.batch]=true
+            local identity,error_name=P.inspect_office_candidate(player,current_assignment,assignment,revision,row)
+            if identity==nil then return finish(nil,error_name) end
+            if not current() then return finish(nil,'selection_changed') end
+            if identity~=false then
+                total=total+identity.return_count
+                if total>160000 then return finish(nil,'selection_too_large') end
+                manifest[#manifest+1]=identity
+            end
+            cursor={batch=row.batch,registered_at=row.registered_at,revision=storage_revision}
+            return schedule(advance)
+        end)
+    end
+    return schedule(advance)
+end
+
 -- Read-only server host entry point. snapshot and its ordered manifest are
 -- detached trusted inputs. The host must change office_revision with every
 -- change to their completeness or custody. No client event can supply them.

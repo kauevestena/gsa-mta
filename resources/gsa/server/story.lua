@@ -1169,7 +1169,7 @@ local career_words = {
     pt = {
         heading='Ato 1: %d/4 entregues. Recompensas da história: %d Coords, %d XP, %d de reputação (não é saldo).',
         available='Disponível na história', active='Em andamento', completed='Entregue', locked='Bloqueada',
-        resume='Retome: /gsastory %s.', guide='Radar privado opcional após definir o local: /%s on. Não concede crédito de levantamento.', start='Próxima: /gsastorystart %s [ordinary|calm].',
+        resume='Retome: /gsastory %s.', guide='Radar privado opcional após definir o local: /%s on pt. Não concede crédito de levantamento.', start='Próxima: /gsastorystart %s [ordinary|calm].',
         vehicle='Antes de aceitar: compre %s. Cotação de %d Coords. /gsastoryshop pt',
         bicycle='a bicicleta', scooter='a motoneta', car='o carro sedã',
         city='Conclua o trabalho ativo da Prefeitura antes de aceitar outro. /gsacitydrain status',

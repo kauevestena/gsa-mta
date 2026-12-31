@@ -1146,11 +1146,13 @@ end
 
 -- One read-only career overview from committed story states and the existing
 -- acceptance/ownership checks. No new prerequisites, rewards or storage.
+local career_radars={['HIST-01']='gsastoryguide',['HIST-02']='gsadrainguide',
+    ['HIST-03']='gsasidewalkguide',['HIST-04']='gsasignsguide'}
 local career_words = {
     en = {
         heading='Act 1: %d/4 delivered. Story rewards: %d Coords, %d XP, %d reputation (not wallet balance).',
         available='Available in story', active='Active', completed='Delivered', locked='Locked',
-        resume='Resume: /gsastory %s.', start='Next: /gsastorystart %s [ordinary|calm].',
+        resume='Resume: /gsastory %s.', guide='Optional private radar once a site is set: /%s on. It gives no survey credit.', start='Next: /gsastorystart %s [ordinary|calm].',
         vehicle='Before accepting: buy the %s. Quote %d Coords. /gsastoryshop en',
         bicycle='bicycle', scooter='scooter', car='survey car',
         city='Finish your active City Hall commission before accepting another. /gsacitydrain status',
@@ -1167,7 +1169,7 @@ local career_words = {
     pt = {
         heading='Ato 1: %d/4 entregues. Recompensas da história: %d Coords, %d XP, %d de reputação (não é saldo).',
         available='Disponível na história', active='Em andamento', completed='Entregue', locked='Bloqueada',
-        resume='Retome: /gsastory %s.', start='Próxima: /gsastorystart %s [ordinary|calm].',
+        resume='Retome: /gsastory %s.', guide='Radar privado opcional após definir o local: /%s on. Não concede crédito de levantamento.', start='Próxima: /gsastorystart %s [ordinary|calm].',
         vehicle='Antes de aceitar: compre %s. Cotação de %d Coords. /gsastoryshop pt',
         bicycle='a bicicleta', scooter='a motoneta', car='o carro sedã',
         city='Conclua o trabalho ativo da Prefeitura antes de aceitar outro. /gsacitydrain status',
@@ -1209,6 +1211,7 @@ addCommandHandler('gsacareer',function(player,_,locale,extra)
     local next_lines={}
     if next_state=='active' then
         next_lines[1]=w.resume:format(next_id:lower())
+        next_lines[2]=w.guide:format(career_radars[next_id])
     elseif next_state=='available' then
         local platform=required_platforms[next_id]
         local offer

@@ -5,6 +5,7 @@ local Rays=GSA.bus_reconstruction_lesson
 local Readiness=GSA.bus_capture_readiness
 local plans,marked_vehicles,timed_vehicles={},{},{}
 local target_vehicles,target_elements={},{}
+local guide_vehicles={}
 local cmd='gsabuslane'
 -- Follow the two defined legs from the far Port end through the bend,
 -- then out along Waterfront. This is an optional training itinerary.
@@ -135,7 +136,15 @@ local function clear_targets(plan)
         if isElement(marker) then destroyElement(marker) end
     end
 end
+local function stop_guide_auto(plan)
+    if not plan or not plan.guide_auto then return end
+    local timer=plan.guide_auto.timer
+    plan.guide_auto=nil
+    if guide_vehicles[plan.vehicle]==plan then guide_vehicles[plan.vehicle]=nil end
+    if timer and isTimer(timer) then killTimer(timer) end
+end
 local function clear_plan(player)
+    stop_guide_auto(plans[player])
     clear_targets(plans[player])
     stop_timed(plans[player])
     clear_marker(plans[player])
@@ -216,6 +225,7 @@ end
 
 local function show_guide(player,plan,vehicle,action)
     if action=='clear' then
+        stop_guide_auto(plan)
         if plan.guide_step then clear_marker(plan) end
         plan.guide_step=nil
         tell(player,'Guided practice cleared.')
@@ -229,7 +239,7 @@ local function show_guide(player,plan,vehicle,action)
         plan.guide_step=step
         tell(player,'Rehearse from the far Port end through the corner toward Waterfront. These are practice stations, not survey observations.')
     elseif action~=nil and action~='next' then
-        tell(player,'Use /'..cmd..' guide start, guide, guide next or guide clear.')
+        tell(player,'Use /'..cmd..' guide start, guide next, guide auto, guide pause or guide clear.')
         return
     end
     if not step then tell(player,'Use /'..cmd..' guide start to begin the practice route.'); return end
@@ -251,6 +261,7 @@ local function show_guide(player,plan,vehicle,action)
             return
         end
         if step==#guide_stations then
+            stop_guide_auto(plan)
             clear_marker(plan)
             plan.guide_step=nil
             tell(player,'Guided practice complete: six stops and the corner. No survey observations, campaign progress or rewards recorded.')
@@ -267,6 +278,50 @@ local function show_guide(player,plan,vehicle,action)
     end
     tell(player,string.format('Practice point %d/%d: %s, %.1f m away. Lane window %s. Use /%s guide next at the dot.',
         step,#guide_stations,guide_stations[step],distance,view.window_open and 'open' or 'closed',cmd))
+end
+-- A real driving convenience for the existing optional route: one current
+-- station at a time, no simulated completion, camera sample or reward.
+local function guide_auto(player,plan,vehicle,action)
+    if action=='pause' then
+        stop_guide_auto(plan)
+        tell(player,'Automatic guide paused; use guide next or guide auto to continue.')
+        return
+    end
+    if not plan.guide_step then tell(player,'Use /'..cmd..' guide start before guide auto.');return end
+    if plan.guide_auto then tell(player,'Automatic guide is already running.');return end
+    if guide_vehicles[vehicle] then tell(player,'This wagon already has an automatic guide.');return end
+    if isPedDead(player) then tell(player,'Use your living driver to continue the practice.');return end
+    local target=guide_world(plan,plan.guide_step)
+    if not isElement(plan.marker) and not set_marker(player,plan,guide_stations[plan.guide_step],target) then return end
+    local session={}
+    plan.guide_auto=session
+    local timer=setTimer(function()
+        if plans[player]~=plan or plan.guide_auto~=session then return end
+        if not isElement(player) or getPlayerAccount(player)~=plan.account
+            or isPedDead(player) or is_driver(player)~=vehicle
+            or getElementDimension(vehicle)~=plan.dimension or getElementDimension(player)~=plan.dimension
+            or getElementInterior(vehicle)~=0 or getElementInterior(player)~=0 then
+            stop_guide_auto(plan);clear_marker(plan);return
+        end
+        if not plan.guide_step or not isElement(plan.marker) then stop_guide_auto(plan);return end
+        local current=position(vehicle)
+        local hour,minute=getTime()
+        local view=A.read(plan.frame,current,hour,minute)
+        local goal=guide_world(plan,plan.guide_step)
+        if not view or not view.location_and_time_pass or not goal then return end
+        local dx,dy=goal[1]-current[1],goal[2]-current[2]
+        if dx*dx+dy*dy>guide_radius_m*guide_radius_m then return end
+        -- A callback can advance only the current station. Never skip
+        -- observations during delayed timers or claim travelled coverage.
+        if getPlayerAccount(player)~=plan.account or is_driver(player)~=vehicle then
+            stop_guide_auto(plan);clear_marker(plan);return
+        end
+        show_guide(player,plan,vehicle,'next')
+    end,500,0)
+    if not timer then plan.guide_auto=nil;tell(player,'Automatic guide timer unavailable. Use guide next.');return end
+    session.timer=timer
+    guide_vehicles[vehicle]=plan
+    tell(player,'Automatic guide running: the next private radar dot appears when you reach the current station inside the open lane. No survey credit.')
 end
 local function show(player,plan,vehicle)
     local hour,minute=getTime()
@@ -757,6 +812,7 @@ addCommandHandler(cmd,function(player,_,action,label,stop,first,second)
     if action=='deadline' then deadline_preview(player,label); return end
     if action=='unload' then original_upload_lesson(player,label,stop); return end
     if action=='marker' and label=='clear' then
+        stop_guide_auto(plans[player])
         clear_marker(plans[player])
         tell(player,'Practice radar dot cleared.')
         return
@@ -842,6 +898,7 @@ addCommandHandler(cmd,function(player,_,action,label,stop,first,second)
         return
     end
     if action=='guide' then
+        if label=='auto' or label=='pause' then guide_auto(player,plan,vehicle,label);return end
         show_guide(player,plan,vehicle,label)
         return
     end
@@ -962,15 +1019,21 @@ end)
 for _,event in ipairs({'onPlayerLogin','onPlayerLogout','onPlayerQuit'}) do
     addEventHandler(event,root,function() clear_plan(source) end)
 end
-addEventHandler('onPlayerWasted',root,function() stop_timed(plans[source]); clear_targets(plans[source]) end)
+addEventHandler('onPlayerWasted',root,function()
+    local plan=plans[source]
+    if plan and plan.guide_auto then stop_guide_auto(plan);clear_marker(plan) end
+    stop_timed(plan);clear_targets(plan)
+end)
 addEventHandler('onPlayerVehicleExit',root,function(vehicle)
     local plan=plans[source]
-    if plan and plan.vehicle==vehicle then stop_timed(plan); clear_targets(plan); clear_marker(plan) end
+    if plan and plan.vehicle==vehicle then stop_guide_auto(plan); stop_timed(plan); clear_targets(plan); clear_marker(plan) end
 end)
 for _,event in ipairs({'onElementDimensionChange','onElementInteriorChange'}) do
     addEventHandler(event,root,function()
         -- The source may be the vehicle or its occupant. Clearing the
         -- marker does not reset the reference frame or a remembered view.
+        stop_guide_auto(plans[source])
+        stop_guide_auto(guide_vehicles[source])
         clear_targets(plans[source])
         clear_targets(target_vehicles[source])
         stop_timed(plans[source])
@@ -980,6 +1043,7 @@ for _,event in ipairs({'onElementDimensionChange','onElementInteriorChange'}) do
     end)
 end
 addEventHandler('onElementDestroy',root,function()
+    stop_guide_auto(guide_vehicles[source])
     clear_targets(target_vehicles[source])
     local plan=target_elements[source]
     if plan then

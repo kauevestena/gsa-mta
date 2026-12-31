@@ -399,10 +399,10 @@ end
 -- Native server host for a trusted current assignment; never a client
 -- event. Keep its private SQLite connection owned until the bounded
 -- manifest and replay complete or the scheduler/selection fails.
-function P.review_current_sector_native(player,current_assignment,assignment,revision,sector,done)
+local function review_native(player,current_assignment,assignment,revision,execute,done)
     if type(done)~='function' then return end
-    if type(current_assignment)~='function' or type(revision)~='string' or revision==''
-            or not GSA.finale_sector_geometry.anchors(sector) then
+    if type(current_assignment)~='function' or type(assignment)~='string' or assignment==''
+            or type(revision)~='string' or revision=='' then
         return done(nil,'invalid_office_snapshot')
     end
     local owner=candidate_account(player)
@@ -451,10 +451,28 @@ function P.review_current_sector_native(player,current_assignment,assignment,rev
         end
         return schedule(function()
             if not current() then return finish(nil,'selection_changed') end
-            return P.review_current_sector(player,registrations,open_stream,current_assignment,
-                assignment,revision,sector,schedule,finish)
+            return execute(registrations,open_stream,schedule,finish)
         end)
     end)
+end
+
+function P.review_current_sector_native(player,current_assignment,assignment,revision,sector,done)
+    if type(done)~='function' then return end
+    if not GSA.finale_sector_geometry.anchors(sector) then return done(nil,'invalid_office_snapshot') end
+    return review_native(player,current_assignment,assignment,revision,function(registrations,open_stream,schedule,finish)
+        return P.review_current_sector(player,registrations,open_stream,current_assignment,
+            assignment,revision,sector,schedule,finish)
+    end,done)
+end
+
+-- The same private connection and scheduler now span all four guarded
+-- sector workers and the final generation readback. The owner and host
+-- revision are checked again after disposing both native handles.
+function P.review_current_sectors_native(player,current_assignment,assignment,revision,done)
+    return review_native(player,current_assignment,assignment,revision,function(registrations,open_stream,schedule,finish)
+        return P.review_current_sectors(player,registrations,open_stream,current_assignment,
+            assignment,revision,schedule,finish)
+    end,done)
 end
 
 function P.review_sector_native(player,open_stream,current_assignment,snapshot,done)

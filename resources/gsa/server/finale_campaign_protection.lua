@@ -323,6 +323,79 @@ function P.review_current_sector(player,registrations,open_stream,current_assign
         end)
 end
 
+-- Private all-sector review. The authoritative future assignment host
+-- must bump office_revision on every custody/selection change (including
+-- protection markers). This layer independently rejects a different
+-- SQLite storage generation between sectors or after the last worker.
+-- A complete result contains four individual reports, not approval,
+-- format validity, settlement, player command, or payout.
+function P.review_current_sectors(player,registrations,open_stream,current_assignment,assignment,revision,schedule,done)
+    if type(done)~='function' then return end
+    if type(registrations)~='table' or type(registrations.verify_revision)~='function'
+            or type(open_stream)~='function' or type(current_assignment)~='function'
+            or type(assignment)~='string' or assignment=='' or type(revision)~='string' or revision==''
+            or type(schedule)~='function' then return done(nil,'invalid_office_snapshot') end
+    local owner=candidate_account(player)
+    if not owner then return done(nil,'selection_changed') end
+    local career=getAccountName(owner)
+    local sectors=GSA.finale_sector_geometry.sector_ids()
+    local closed,index,storage_revision,reports=false,1,nil,{}
+    local function current()
+        if closed or candidate_account(player)~=owner or getAccountName(owner)~=career then return false end
+        local a=current_assignment(player,owner)
+        return active_finale(a,assignment) and a.office_revision==revision
+    end
+    local function finish(value,why)
+        if closed then return end
+        closed=true
+        reports=nil
+        return done(value,why)
+    end
+    local function valid_generation(value)
+        return type(value)=='string' and #value>=1 and #value<=16
+            and not value:find('[^0-9]') and (#value==1 or value:sub(1,1)~='0')
+            and tonumber(value)<=9007199254740991
+    end
+    local in_flight,checking=false,false
+    local advance
+    advance=function()
+        if closed or in_flight or checking then return end
+        if not current() then return finish(nil,'selection_changed') end
+        local sector=sectors[index]
+        if sector==nil then
+            checking=true
+            return registrations.verify_revision(career,assignment,storage_revision,current,function(ok,why)
+                if closed then return end
+                if not current() then return finish(nil,'selection_changed') end
+                if ok~=true then return finish(nil,why or 'selection_changed') end
+                return finish({scope='protected_sectors_only',assignment_id=assignment,
+                    revision=revision,storage_revision=storage_revision,reports=reports})
+            end)
+        end
+        local answered=false
+        in_flight=true
+        return P.review_current_sector(player,registrations,open_stream,current_assignment,assignment,revision,sector,schedule,
+            function(report,why)
+                if closed or answered then return end
+                answered,in_flight=true,false
+                if not current() then return finish(nil,'selection_changed') end
+                if report==nil then return finish(nil,why or 'invalid_office_report') end
+                if type(report)~='table' or report.scope~='protected_sector_only' or report.assignment_id~=assignment
+                        or report.revision~=revision or report.sector~=sector or not valid_generation(report.storage_revision)
+                        or type(report.batch_count)~='number' or not (report.batch_count>=0 and report.batch_count<=160000)
+                        or report.batch_count%1~=0 or type(report.review)~='table' or report.review.id~=sector then
+                    return finish(nil,'invalid_office_report')
+                end
+                if storage_revision and storage_revision~=report.storage_revision then return finish(nil,'selection_changed') end
+                storage_revision=report.storage_revision
+                reports[index]={sector=sector,batch_count=report.batch_count,review=report.review}
+                index=index+1
+                return schedule(advance)
+            end)
+    end
+    return schedule(advance)
+end
+
 -- Native server host for a trusted current assignment; never a client
 -- event. Keep its private SQLite connection owned until the bounded
 -- manifest and replay complete or the scheduler/selection fails.

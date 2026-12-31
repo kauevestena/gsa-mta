@@ -336,3 +336,72 @@ assert(not verdict and err=='invalid_office_report' and checked==1)
 verdict,err,replayed,checked=host_case('invalid-manifest')
 assert(not verdict and err=='registration_gap' and replayed==0 and checked==0)
 print('GSA_MTA_FINALE_OFFICE_CURRENT_SECTOR_PASS '..host_cases)
+
+-- A private native host owns its DB and scheduled work. The MTA API is
+-- doubled; this is not a live client/server or a player-facing command.
+local old_is_element=isElement
+local old_review_current=Adapter.review_current_sector
+local native_cases=0
+local function native_host(mode)
+    selection.office_revision='office-a';player_account=owner
+    local db,alive,queue,session={},true,{},true
+    local opens,closes,cancelled,completed,reviews=0,0,0,0,0
+    local output,why
+    isElement=function(x) return (x==db and alive) or old_is_element(x) end
+    function destroyElement(x)
+        assert(x==db and alive);alive=false;closes=closes+1
+        if mode=='teardown-switch' then player_account=other end
+    end
+    GSA.viaduct_office_read={native_schedule=function(on_fail)
+        local function schedule(fn)
+            if not session then return end
+            if mode=='scheduler-fail' then on_fail('office_schedule_unavailable');return end
+            queue[#queue+1]=function() if session then fn() end end
+        end
+        return schedule,function() assert(session);session=false;cancelled=cancelled+1 end
+    end}
+    GSA.finale_chunk_staging={open=function(done)
+        opens=opens+1
+        queue[#queue+1]=function()
+            if mode=='open-stale' then player_account=other end
+            if mode=='database-fail' then alive=false;done(false);return end
+            local function stream() end
+            local registrations={}
+            done(true,function()end,db,function()end,function()end,stream,registrations)
+            done(true,function()end,db,function()end,function()end,stream,registrations)
+        end
+    end}
+    Adapter.review_current_sector=function(who,registrations,stream,read,a,r,s,schedule,done)
+        assert(who==player and type(registrations)=='table' and type(stream)=='function' and read==assignment
+            and a==expected.assignment_id and r=='office-a' and s==expected.sector and alive)
+        reviews=reviews+1
+        schedule(function()
+            if mode=='review-stale' then selection.office_revision='office-b' end
+            if mode=='review-fail' then done(nil,'invalid_stream');return end
+            done({scope='protected_sector_only',review={cloud_pass=false,pavement_pass=true}})
+            done({scope='protected_sector_only'})
+        end)
+    end
+    if mode=='not-active' then selection.office_revision='office-b' end
+    Adapter.review_current_sector_native(player,assignment,expected.assignment_id,'office-a',expected.sector,
+        function(value,reason) completed=completed+1;output,why=value,reason end)
+    while #queue>0 do table.remove(queue,1)() end
+    Adapter.review_current_sector=old_review_current
+    isElement=old_is_element
+    assert(completed==1)
+    if mode=='not-active' then assert(opens==0 and cancelled==0 and closes==0 and reviews==0)
+    elseif mode=='database-fail' then assert(opens==1 and cancelled==1 and closes==0 and reviews==0)
+    else assert(opens==1 and cancelled==1 and closes==1) end
+    native_cases=native_cases+1
+    return output,why,reviews
+end
+local native,reason,reviews=native_host('valid')
+assert(native and not reason and native.review.pavement_pass==true and reviews==1)
+native,reason,reviews=native_host('open-stale');assert(not native and reason=='selection_changed' and reviews==0)
+native,reason,reviews=native_host('review-stale');assert(not native and reason=='selection_changed' and reviews==1)
+native,reason,reviews=native_host('teardown-switch');assert(not native and reason=='selection_changed' and reviews==1)
+native,reason,reviews=native_host('review-fail');assert(not native and reason=='invalid_stream' and reviews==1)
+native,reason,reviews=native_host('scheduler-fail');assert(not native and reason=='office_schedule_unavailable' and reviews==0)
+native,reason,reviews=native_host('database-fail');assert(not native and reason=='database' and reviews==0)
+native,reason,reviews=native_host('not-active');assert(not native and reason=='selection_changed' and reviews==0)
+print('GSA_MTA_FINALE_OFFICE_NATIVE_HOST_PASS '..native_cases)

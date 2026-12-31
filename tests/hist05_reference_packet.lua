@@ -2,7 +2,7 @@ local harness=dofile("tests/bus_photo_store_callbacks.lua")
 for _,name in ipairs({'codec','science','navigation','camera','panoramic_visibility','panoramic_quality','bus_lane',
     'bus_reference_thumbnail','bus_reference_sweep','bus_capture_readiness','bus_sweep_outcomes',
     'bus_observed_nav','bus_observation_clock','bus_photo_offload','bus_photo_batch','bus_reference_packet',
-    'bus_photo_buffer','bus_photo_async','bus_field_admission','bus_photo_recovery','bus_photo_office_selection','bus_photo_office_product','authorized_thumbnail','bus_photo_privacy','bus_photo_privacy_product','bus_inventory','bus_photo_office_scope'}) do
+    'bus_photo_buffer','bus_photo_async','bus_field_admission','bus_photo_recovery','bus_photo_office_selection','bus_photo_office_product','authorized_thumbnail','bus_photo_privacy','bus_photo_privacy_product','bus_derived_photo_format','bus_derived_product_async','bus_inventory','bus_photo_office_scope'}) do
     dofile('resources/gsa/core/'..name..'.lua')
 end
 local J,M,Clock=GSA.codec,GSA.bus_reference_packet,GSA.bus_observation_clock
@@ -588,6 +588,44 @@ do
     local _,canceled=privacy(false,'Arcade',false,function()allowed=false end,function()return allowed end)
     assert(canceled=='privacy_selection_changed')
     print('GSA_MTA_BUS_PROTECTED_PRIVACY_CALLER_CANCEL_PASS 1')
+    do
+    local function private_stage(revoke,wrong_scope,collision)
+        local q,calls,value,why,rows={},0,nil,nil,{}
+        local stage_id='private_attempt'
+        local available,discarded,receipt=true,0,nil
+        local function later(fn)q[#q+1]=fn;assert(#q==1)end
+        local staging={scope=function()return wrong_scope and 'other' or 'qa_field_offload','field-session' end,
+            begin=function(id,done)assert(id==stage_id);later(function()done(not collision)end) end,
+            append=function(id,i,row,done)assert(id==stage_id and i==#rows+1);rows[i]=row;later(function()done(true)end)end,
+            read=function(id,i,done)assert(id==stage_id);later(function()done(true,rows[i])end)end,
+            discard=function(id,done)assert(id==stage_id);discarded=discarded+1;rows={};later(function()done(true)end)end,
+            seal=function(id,bytes,sha,n,done)assert(id==stage_id and n==#rows);receipt={bytes=bytes,sha256=sha};later(function()done(true)end)end,
+            read_manifest=function(id,done)assert(id==stage_id);later(function()done(true,receipt)end)end}
+        adapter.office_private_stage(field_store,true,'Arcade',false,later,staging,stage_id,
+            function(r,e)calls=calls+1;value,why=r,e end,function()return available end)
+        harness.flush()
+        local ticks=0
+        while #q>0 do
+            ticks=ticks+1;local fn=table.remove(q,1)
+            if ticks==3 and revoke=='caller' then available=false end
+            if ticks==3 and revoke=='ledger' then account.data[k]=J.encode(swapped) end
+            fn();assert(ticks<120)
+        end
+        assert(calls==1)
+        return value,why,rows,discarded
+    end
+    local private,err,private_rows,discarded=private_stage()
+    assert(private and not err and discarded==0 and #private_rows==#pruned.selected_sample_ids)
+    assert(private.stage=='private_attempt' and private.manifest.full_texture_persisted==false)
+    assert(private.manifest.source=='private_reference_derivative_stage' and private.reward==nil)
+    local _,wrong,_,d=private_stage(nil,true);assert(wrong=='invalid_stage_scope' and d==0)
+    local _,collision,_,d=private_stage(nil,false,true);assert(collision=='stage_unavailable' and d==0)
+    local _,cancel,clean,d=private_stage('caller');assert(cancel=='product_selection_changed' and #clean==0 and d==1)
+    local _,shifted,clean,d=private_stage('ledger');assert(shifted=='office_scope_changed' and #clean==0 and d==1)
+    account.data[k]=ledger_bytes
+    assert(account.data[k]==ledger_bytes and harness.payloads[mid].payload==saved_payload)
+    print('GSA_MTA_BUS_PROTECTED_PRIVATE_STAGE_PASS 5')
+    end
     -- Reconnect can seed only from exactly matching durable inventory,
     -- not a successful Office read which omitted other interrupted rows.
     local function recovery(change,store)

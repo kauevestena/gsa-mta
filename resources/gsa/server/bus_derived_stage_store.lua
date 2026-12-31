@@ -48,6 +48,7 @@ local function bind(db,career,assignment)
  if not key(career) or not key(assignment) then return nil end
  local scope=career..'/'..assignment
  local api={}
+ function api.scope()return career,assignment end
  function api.begin(id,done)
   if not key(id) then return done(false) end
   query(db,function(ok,_,n)done(ok and n==1)end,begin_sql,scope,id)

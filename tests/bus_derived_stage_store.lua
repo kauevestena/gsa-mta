@@ -33,6 +33,7 @@ GSA.bus_derived_stage_store.open(function(ok,b,conn)assert(ok and conn==db and n
 flush()
 assert(bind and not bind('bad/name','a'))
 local api=assert(bind('career','assignment'))
+local bound_career,bound_assignment=api.scope();assert(bound_career=='career' and bound_assignment=='assignment')
 local scope,id='career/assignment','stage1'
 local function check(expected,invoke)
  local calls=0

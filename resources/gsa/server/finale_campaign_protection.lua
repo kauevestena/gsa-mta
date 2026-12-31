@@ -327,8 +327,8 @@ end
 -- must bump office_revision on every custody/selection change (including
 -- protection markers). This layer independently rejects a different
 -- SQLite storage generation between sectors or after the last worker.
--- A complete result contains four individual reports, not approval,
--- format validity, settlement, player command, or payout.
+-- A complete result contains four reports and their scientific limiting
+-- rows, not approval, format validity, settlement, player command or payout.
 function P.review_current_sectors(player,registrations,open_stream,current_assignment,assignment,revision,schedule,done)
     if type(done)~='function' then return end
     if type(registrations)~='table' or type(registrations.verify_revision)~='function'
@@ -368,8 +368,10 @@ function P.review_current_sectors(player,registrations,open_stream,current_assig
                 if closed then return end
                 if not current() then return finish(nil,'selection_changed') end
                 if ok~=true then return finish(nil,why or 'selection_changed') end
+                local metrics=GSA.finale_sector_review.protected_scientific_metrics(reports)
+                if not metrics then return finish(nil,'invalid_office_report') end
                 return finish({scope='protected_sectors_only',assignment_id=assignment,
-                    revision=revision,storage_revision=storage_revision,reports=reports})
+                    revision=revision,storage_revision=storage_revision,reports=reports,scientific_metrics=metrics})
             end)
         end
         local answered=false

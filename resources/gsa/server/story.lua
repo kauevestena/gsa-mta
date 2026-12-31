@@ -1156,6 +1156,9 @@ local career_words = {
         city='Finish your active City Hall commission before accepting another. /gsacitydrain status',
         university='Finish your active University commission before accepting another. /gsauniversity offers',
         end_act='Act 1 delivered. HIST-05 is not playable in MTA. /gsastory hist-05 for original briefing and practice.',
+        bus_active='Last committed HIST-05 assignment: %s. Paid jobs remain blocked. /gsabusclock en',
+        bus_expired='Last committed HIST-05 assignment: expired. /gsabusclock en; no settlement is available.',
+        bus_on_time='on time', bus_late='late',
         car_owned='Survey car owned. /gsastorycar deploys it for practice.',
         car_quote='Survey car quote: %d Coords. /gsastoryshop en',
         shortfall='You need %d more Coords. No purchase was made.',
@@ -1170,6 +1173,9 @@ local career_words = {
         city='Conclua o trabalho ativo da Prefeitura antes de aceitar outro. /gsacitydrain status',
         university='Conclua o trabalho ativo da Universidade antes de aceitar outro. /gsauniversity offers',
         end_act='Ato 1 entregue. HIST-05 ainda não é jogável no MTA. /gsastory hist-05 para briefing e prática.',
+        bus_active='Último contrato HIST-05 confirmado: %s. Trabalhos pagos bloqueados. /gsabusclock pt',
+        bus_expired='Último contrato HIST-05 confirmado: expirado. /gsabusclock pt; sem entrega disponível.',
+        bus_on_time='no prazo', bus_late='atrasado',
         car_owned='Carro sedã próprio. /gsastorycar o disponibiliza para prática.',
         car_quote='Cotação do carro sedã: %d Coords. /gsastoryshop pt',
         shortfall='Faltam %d Coords. Nenhuma compra foi feita.',
@@ -1225,9 +1231,26 @@ addCommandHandler('gsacareer',function(player,_,locale,extra)
         local offer,account=GSA.story_shop.inspect(player,'car')
         if not offer or account~=owner then tell(player,w.invalid);return end
         next_lines[1]=w.end_act
-        next_lines[2]=offer.owned and w.car_owned or w.car_quote:format(offer.price)
-        if not offer.owned and offer.balance<offer.price then
-            next_lines[3]=w.shortfall:format(offer.price-offer.balance)
+        -- A trusted host may already have committed HIST-05. Report that
+        -- exact saved clock without creating, resuming or settling it.
+        local host=GSA.bus_assignment_host
+        local bus,reason
+        if host and type(host.snapshot)=='function' then
+            bus,reason=host.snapshot(player)
+            if getPlayerAccount(player)~=owner or (not bus and reason~='no_active_assignment') then
+                tell(player,w.invalid);return
+            end
+        end
+        if bus then
+            if bus.status=='expired' and bus.expired==true then next_lines[2]=w.bus_expired
+            elseif bus.expired==false and (bus.status=='on_time' or bus.status=='late') then
+                next_lines[2]=w.bus_active:format(w['bus_'..bus.status])
+            else tell(player,w.invalid);return end
+        else
+            next_lines[2]=offer.owned and w.car_owned or w.car_quote:format(offer.price)
+            if not offer.owned and offer.balance<offer.price then
+                next_lines[3]=w.shortfall:format(offer.price-offer.balance)
+            end
         end
     else tell(player,w.invalid);return end
     if getPlayerAccount(player)~=owner then tell(player,w.invalid);return end

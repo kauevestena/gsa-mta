@@ -1,6 +1,10 @@
 -- Server API double: private command selects only the verified current host.
 local owner,p,other={name='qa'},{kind='player'},{kind='player'}
 local db={kind='db'}
+local stage_db={kind='db'}
+local stage_opens,stage_closes,stage_discards,stage_checks=0,0,0,0
+local stage_fail,stage_discard_fail=false,false
+local stage_ids={}
 local commands,events,messages,queue={}, {}, {}, {}
 local opens,closes,reviews,geometry_reviews,privacy_reviews=0,0,0,0,0
 local on_destroy
@@ -24,9 +28,30 @@ function addCommandHandler(name,fn)commands[name]=fn end
 function setTimer(fn,delay,repeats)assert(delay==1 and repeats==1);queue[#queue+1]=fn;return true end
 function addEventHandler(name,_,fn)events[name]=fn end
 function outputChatBox(s,who)assert(who==p);messages[#messages+1]=s end
-function destroyElement(e)assert(e==db);closes=closes+1;if on_destroy then on_destroy() end end
+function destroyElement(e)
+ if e==stage_db then stage_closes=stage_closes+1;return end
+ assert(e==db);closes=closes+1;if on_destroy then on_destroy() end
+end
+function getRealTime()return {timestamp=1000}end
+function getTickCount()return 100 end
+function hash(_,bytes)
+ local n=0;for i=1,#bytes do n=(n*31+bytes:byte(i))%2147483647 end
+ return string.rep(string.format('%08x',n),8)
+end
 GSA.bus_photo_store={open=function(done)
     opens=opens+1;queue[#queue+1]=function()done(true,function(career)assert(career=='qa');return {} end,db)end
+end}
+GSA.bus_derived_stage_store={open=function(done)
+ stage_opens=stage_opens+1
+ queue[#queue+1]=function()
+  done(true,function(c,a)
+   assert(c=='qa' and a==state.id)
+   return {discard=function(id,callback)
+    assert(stage_ids[id]);stage_discards=stage_discards+1
+    queue[#queue+1]=function()callback(not stage_discard_fail);callback(not stage_discard_fail)end
+   end}
+  end,stage_db)
+ end
 end}
 GSA.bus_campaign_protection={bind=function(who,id,read)
     assert(who==p and id==state.id and read==handle.current_assignment)
@@ -60,6 +85,16 @@ GSA.bus_campaign_protection={bind=function(who,id,read)
                         pending_unmasked_target_ids=prune and {'private-secret-sample'} or {'private-secret-sample','other-private-target'}},
                         private_pixels='must-never-show'})
                 end)
+            end)
+        end,
+        office_private_stage=function(store,prune,mode,confirmed,schedule,staging,id,done,current)
+            assert(mode=='Technical' and confirmed==false and not stage_ids[id]);stage_ids[id]=true
+            stage_checks=stage_checks+1
+            schedule(function()
+                if not current() then done(nil,'product_selection_changed');return end
+                if stage_fail then done(nil,'invalid_or_pending_derivative');return end
+                done({stage=id,manifest={sample_records=prune and {'one'} or {'one','two'}},
+                    secret='no-private-data-in-chat'})
             end)
         end,
         office_review=function(store,prune,done)
@@ -150,3 +185,21 @@ priv('all','en');table.remove(queue,1)();n=#messages;source=p;events.onPlayerLog
 priv('all','en');flush();assert(contains('3 sensitive regions',1) and privacy_reviews==5)
 assert(opens==22 and closes==22)
 print('GSA_MTA_BUS_OFFICE_PRIVACY_PREVIEW_PASS 5')
+
+local function fmt(...)commands.gsabusofficeformat(p,'gsabusofficeformat',...)end
+fmt('all','en');cmd();assert(contains('already running'));flush()
+assert(contains('2 derived photos verified',1) and contains('No product published'))
+fmt('prune-rejected','pt');flush()
+assert(contains('fotos derivadas verificadas: 1',1) and contains('Nenhum produto publicado'))
+stage_fail=true;fmt();flush();assert(contains('privacy needs explicit confirmation'));stage_fail=false
+stage_discard_fail=true;fmt();flush();assert(contains('cleanup could not be verified'));stage_discard_fail=false
+fmt();table.remove(queue,1)();table.remove(queue,1)();table.remove(queue,1)()
+-- A completed private stage must be discarded even after the user logs out.
+n=#messages;source=p;events.onPlayerLogout();flush();assert(#messages==n)
+fmt();table.remove(queue,1)();table.remove(queue,1)();n=#messages
+batch_ids={'A','E','F'};flush();assert(#messages==n+1 and contains('Protected photos changed'))
+fmt();flush();assert(contains('2 derived photos verified',1))
+for _,m in ipairs(messages) do assert(not m:find('no-private-data',1,true) and not m:find('preview-',1,true))end
+assert(stage_checks==7 and stage_opens==7 and stage_closes==7 and stage_discards==5)
+assert(opens==29 and closes==29)
+print('GSA_MTA_BUS_OFFICE_PRIVATE_FORMAT_PASS 7')

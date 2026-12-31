@@ -906,6 +906,7 @@ jobs:
       - run: ${{ matrix.lua }} tests/rain_full_office_review.lua resources/gsa
       - run: ${{ matrix.lua }} tests/bus_photo_privacy.lua resources/gsa
       - run: ${{ matrix.lua }} tests/bus_photo_privacy_product.lua resources/gsa
+      - run: ${{ matrix.lua }} tests/bus_derived_photo_format.lua resources/gsa
       - run: >-
           ${{ matrix.lua }} tests/rain_cumulative_office.lua resources/gsa
           shared-rain-cumulative-office/fixtures/hist-08-original-cumulative-office/0.1.0

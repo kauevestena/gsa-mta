@@ -328,7 +328,7 @@ end
 -- protection markers). This layer independently rejects a different
 -- SQLite storage generation between sectors or after the last worker.
 -- A complete result contains four reports and their scientific limiting
--- rows, not approval, format validity, settlement, player command or payout.
+-- rows and recollection guidance, not approval, format validity or payout.
 function P.review_current_sectors(player,registrations,open_stream,current_assignment,assignment,revision,schedule,done)
     if type(done)~='function' then return end
     if type(registrations)~='table' or type(registrations.verify_revision)~='function'
@@ -369,9 +369,11 @@ function P.review_current_sectors(player,registrations,open_stream,current_assig
                 if not current() then return finish(nil,'selection_changed') end
                 if ok~=true then return finish(nil,why or 'selection_changed') end
                 local metrics=GSA.finale_sector_review.protected_scientific_metrics(reports)
-                if not metrics then return finish(nil,'invalid_office_report') end
+                local guidance=metrics and GSA.finale_sector_review.protected_scientific_guidance(reports)
+                if not guidance then return finish(nil,'invalid_office_report') end
                 return finish({scope='protected_sectors_only',assignment_id=assignment,
-                    revision=revision,storage_revision=storage_revision,reports=reports,scientific_metrics=metrics})
+                    revision=revision,storage_revision=storage_revision,reports=reports,scientific_metrics=metrics,
+                    scientific_guidance=guidance})
             end)
         end
         local answered=false

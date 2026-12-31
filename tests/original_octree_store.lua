@@ -23,3 +23,15 @@ for i,row in ipairs(lines) do assert(row[2]==(i<=3 and a or b)) end
 assert(lines[1][1]:find('3145728',1,true) and lines[2][1]:find('1904',1,true) and lines[5][1]:find('250000',1,true))
 fn({},'gsacloudstore','en');assert(#lines==6)
 print('GSA_MTA_ORIGINAL_OCTREE_STORE_PASS 5 4 3 7 3 3 2')
+
+local pf=assert(io.open(assert(arg[3]),'rb'));local p=C.decode(pf:read('*a'));pf:close()
+assert(p.source.store_blob=='80074eab942ea26537c291e07fb27ebbcad5d752')
+for _,row in ipairs(p.admission_cases) do assert(O.admission(row.samples,row.budget_bytes,row.weight_bytes_decimal)==row.fits,row.id) end
+for _,row in ipairs(p.revision_cases) do local before=C.encode(row);local result=assert(O.replay_admission(row));assert(before==C.encode(row));for i,s in ipairs(row.steps) do local a=result[i];assert(a.accepted==s.accepted and a.revision==s.revision and a.derived_valid==s.derived_valid);same(a.committed_ids,s.committed_ids) end end
+for _,bad in ipairs({'0','01','-1','1e2','9223372036854775808','18446744073709551615'}) do assert(O.admission(0,48,bad)==nil) end
+assert(O.admission(2,48,'48')==false and O.admission(0,48,'9223372036854775807')==true)
+local pre=assert(cmds.gsacloudpreflight);pre(a,'gsacloudpreflight','en');pre(b,'gsacloudpreflight','pt');assert(#lines==12)
+for i=7,12 do assert(lines[i][2]==(i<=9 and a or b)) end
+assert(lines[7][1]:find('previous revision',1,true) and lines[11][1]:find('3145728',1,true))
+pre({},'gsacloudpreflight','en');assert(#lines==12)
+print('GSA_MTA_ORIGINAL_OCTREE_PREFLIGHT_PASS 8 5 6 2')

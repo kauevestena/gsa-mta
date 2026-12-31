@@ -1,6 +1,6 @@
--- Private navigation to the next committed synthetic HIST-01/02 station.
+-- Private navigation to the next committed synthetic HIST-01/02/03 station.
 -- No map placement, observation, account write or campaign credit.
-local Story,A,D,J=GSA.story,GSA.story_survey,GSA.drainage,GSA.codec
+local Story,A,D,W,J=GSA.story,GSA.story_survey,GSA.drainage,GSA.sidewalk,GSA.codec
 local sessions={}
 local profiles={
     facade={mission='HIST-01',key='gsa.story.hist01.survey.v1',campaign='gsa.story.hist01.v1',
@@ -21,6 +21,18 @@ local profiles={
             local report=D.inspect(survey)
             return report.next_position or survey.anchor,report.next_position and (report.next_side..' view for '..report.next_feature_id)
                 or 'site anchor (offload / Office)'
+        end},
+    sidewalk={mission='HIST-03',key='gsa.story.hist03.survey.v1',campaign='gsa.story.hist03.v1',
+        restore=function(raw)return W.restore(J.decode(raw))end,
+        target=function(survey)
+            local report=W.inspect(survey)
+            if report.next_control then
+                return report.next_control,'Published control pass '..report.next_control_pass
+            end
+            if report.next_position then
+                return report.next_position,string.format('Sidewalk segment %02d pass %d',report.next_segment,report.next_pass)
+            end
+            return survey.anchor,'site anchor (offload / Office)'
         end}
 }
 local function tell(player,text)outputChatBox('[GSA Story Guide] '..text,player,180,230,255)end
@@ -113,6 +125,9 @@ addCommandHandler('gsastoryguide',function(player,_,action,extra)
 end)
 addCommandHandler('gsadrainguide',function(player,_,action,extra)
     return command(profiles.drainage,'gsadrainguide',player,action,extra)
+end)
+addCommandHandler('gsasidewalkguide',function(player,_,action,extra)
+    return command(profiles.sidewalk,'gsasidewalkguide',player,action,extra)
 end)
 for _,event in ipairs({'onPlayerLogin','onPlayerLogout','onPlayerQuit','onPlayerWasted','onElementDimensionChange','onElementInteriorChange'}) do
     addEventHandler(event,root,function()stop(source)end)

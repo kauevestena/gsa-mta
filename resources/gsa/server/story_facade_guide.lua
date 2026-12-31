@@ -1,6 +1,6 @@
--- Private navigation to the next committed synthetic HIST-01/02/03 station.
+-- Private navigation to the next committed synthetic HIST-01/02/03/04 station.
 -- No map placement, observation, account write or campaign credit.
-local Story,A,D,W,J=GSA.story,GSA.story_survey,GSA.drainage,GSA.sidewalk,GSA.codec
+local Story,A,D,W,G,J=GSA.story,GSA.story_survey,GSA.drainage,GSA.sidewalk,GSA.signs,GSA.codec
 local sessions={}
 local profiles={
     facade={mission='HIST-01',key='gsa.story.hist01.survey.v1',campaign='gsa.story.hist01.v1',
@@ -32,6 +32,14 @@ local profiles={
             if report.next_position then
                 return report.next_position,string.format('Sidewalk segment %02d pass %d',report.next_segment,report.next_pass)
             end
+            return survey.anchor,'site anchor (offload / Office)'
+        end},
+    signs={mission='HIST-04',key='gsa.story.hist04.survey.v1',campaign='gsa.story.hist04.v1',
+        restore=function(raw)return G.restore(J.decode(raw))end,
+        target=function(survey)
+            local report=G.inspect(survey)
+            local station=report.next_control or report.next_station
+            if station then return station.position,station.feature_id..' '..station.side..' view' end
             return survey.anchor,'site anchor (offload / Office)'
         end}
 }
@@ -128,6 +136,9 @@ addCommandHandler('gsadrainguide',function(player,_,action,extra)
 end)
 addCommandHandler('gsasidewalkguide',function(player,_,action,extra)
     return command(profiles.sidewalk,'gsasidewalkguide',player,action,extra)
+end)
+addCommandHandler('gsasignsguide',function(player,_,action,extra)
+    return command(profiles.signs,'gsasignsguide',player,action,extra)
 end)
 for _,event in ipairs({'onPlayerLogin','onPlayerLogout','onPlayerQuit','onPlayerWasted','onElementDimensionChange','onElementInteriorChange'}) do
     addEventHandler(event,root,function()stop(source)end)

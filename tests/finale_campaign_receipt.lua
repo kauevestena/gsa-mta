@@ -182,3 +182,89 @@ getAccountData=getter
 selection.office_revision='office-a'
 assert(J.encode(assert(inspect()))==J.encode(expected))
 print('GSA_MTA_FINALE_OFFICE_ACCOUNT_CANDIDATE_PASS canonical independent account protection scoped to durable candidate')
+
+-- The storage cursor lists durable candidates, not protected evidence.
+-- Keep the original registration order across all four sectors, and
+-- verify the storage generation again after the final page.
+local a=copy(expected);a.id='A';a.sector='final_sector_port'
+local z=copy(expected);z.id='z';z.sector='final_sector_serra'
+local missing=copy(expected);missing.id='missing'
+local function put_identity(row)
+    local _,slot,data=P.protected_marker(row,pure_hash);account[slot]=data
+end
+put_identity(a);put_identity(z)
+local function row(identity,stamp,generation)
+    return {batch=identity.id,sha256=identity.sha256,registered_at=stamp,stored_at=9,revision=generation or '7'}
+end
+local good={row(a,1),row(expected,1),row(missing,2),row(z,2),{complete=true,revision='7'}}
+local checked=0
+local function collect(rows,mode)
+    selection.office_revision='office-a';player_account=owner
+    local queue,result,why,count,verify_count={},nil,nil,0,0
+    local called=0
+    local function later(fn) queue[#queue+1]=fn end
+    local storage={
+        snapshot=function(career,assignment_id,cursor,current,done)
+            assert(career=='career-1' and assignment_id==expected.assignment_id and current())
+            count=count+1;local page=count
+            if page==1 then assert(cursor==nil)
+            else
+                assert(cursor.batch==rows[page-1].batch and cursor.registered_at==rows[page-1].registered_at
+                    and cursor.revision==rows[page-1].revision)
+            end
+            later(function()
+                if mode=='swap' and page==2 then player_account=other end
+                if mode=='registration-gap' and page==1 then
+                    done(nil,'registration_gap')
+                else done(rows[page]);done(rows[page]) end
+            end)
+        end,
+        verify_revision=function(career,assignment_id,revision,current,done)
+            assert(career=='career-1' and assignment_id==expected.assignment_id and revision=='7' and current())
+            verify_count=verify_count+1
+            later(function()
+                if mode=='host-changed' then selection.office_revision='office-b' end
+                if mode=='late-insert' then done(nil,'selection_changed') else done(true) end
+                done(true)
+            end)
+        end,
+    }
+    local function finish(value,reason) called=called+1;result,why=value,reason end
+    Adapter.collect_office_snapshot(player,storage,assignment,expected.assignment_id,'office-a',
+        expected.sector,later,finish)
+    while #queue>0 do table.remove(queue,1)() end
+    assert(called==1);checked=checked+1
+    return result,why,verify_count,count
+end
+local snapshot,reason,verified,pages=collect(good)
+assert(snapshot and not reason and verified==1 and pages==5 and snapshot.owner==owner
+    and snapshot.storage_revision=='7' and snapshot.revision=='office-a'
+    and snapshot.assignment_id==expected.assignment_id and snapshot.sector==expected.sector
+    and #snapshot.manifest==3 and snapshot.manifest[1].id=='A'
+    and snapshot.manifest[2].id==expected.id and snapshot.manifest[3].id=='z')
+snapshot,reason,verified=collect(good,'late-insert')
+assert(not snapshot and reason=='selection_changed' and verified==1)
+snapshot,reason,verified=collect(good,'host-changed')
+assert(not snapshot and reason=='selection_changed' and verified==1)
+snapshot,reason,verified=collect(good,'swap')
+assert(not snapshot and reason=='selection_changed' and verified==0)
+local wrong=copy(good);wrong[2].revision='8'
+snapshot,reason,verified=collect(wrong)
+assert(not snapshot and reason=='selection_changed' and verified==0)
+wrong=copy(good);wrong[1],wrong[2]=wrong[2],wrong[1]
+snapshot,reason,verified=collect(wrong)
+assert(not snapshot and reason=='invalid_snapshot' and verified==0)
+wrong=copy(good);wrong[2]=copy(wrong[1])
+snapshot,reason=collect(wrong)
+assert(not snapshot and reason=='invalid_snapshot')
+wrong=copy(good);wrong[2].sha256=string.rep('f',64)
+snapshot,reason=collect(wrong)
+assert(not snapshot and reason=='different_campaign_receipt')
+snapshot,reason=collect(good,'registration-gap')
+assert(not snapshot and reason=='registration_gap')
+wrong=copy(good);wrong[1].revision='07'
+snapshot,reason=collect(wrong)
+assert(not snapshot and reason=='invalid_snapshot')
+snapshot,reason=collect({{complete=true,revision='7'}})
+assert(snapshot and not reason and #snapshot.manifest==0)
+print('GSA_MTA_FINALE_OFFICE_MANIFEST_SNAPSHOT_PASS '..checked)

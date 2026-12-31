@@ -312,7 +312,12 @@ function P.review_current_sector(player,registrations,open_stream,current_assign
                     if closed then return end
                     if not current() then return finish(nil,'selection_changed') end
                     if ok~=true then return finish(nil,err or 'selection_changed') end
-                    return finish(report)
+                    -- The private report carries the storage witness only after
+                    -- final readback, never an unverified token supplied by replay.
+                    -- A future multi-sector host must compare these exact values.
+                    return finish({scope=report.scope,assignment_id=assignment,revision=revision,
+                        sector=sector,batch_count=expected,review=report.review,
+                        storage_revision=snapshot.storage_revision})
                 end)
             end)
         end)

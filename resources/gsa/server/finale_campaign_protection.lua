@@ -318,6 +318,67 @@ function P.review_current_sector(player,registrations,open_stream,current_assign
         end)
 end
 
+-- Native server host for a trusted current assignment; never a client
+-- event. Keep its private SQLite connection owned until the bounded
+-- manifest and replay complete or the scheduler/selection fails.
+function P.review_current_sector_native(player,current_assignment,assignment,revision,sector,done)
+    if type(done)~='function' then return end
+    if type(current_assignment)~='function' or type(revision)~='string' or revision==''
+            or not GSA.finale_sector_geometry.anchors(sector) then
+        return done(nil,'invalid_office_snapshot')
+    end
+    local owner=candidate_account(player)
+    if not owner then return done(nil,'selection_changed') end
+    local career=getAccountName(owner)
+    local closed,opened,connection,close_schedule=false,false,nil,nil
+    local function current()
+        if closed or candidate_account(player)~=owner or getAccountName(owner)~=career then return false end
+        local a=current_assignment(player,owner)
+        return active_finale(a,assignment) and a.office_revision==revision
+    end
+    local function close_db(db)
+        if db~=nil and isElement(db) then destroyElement(db) end
+    end
+    local function finish(value,why)
+        if closed then return end
+        closed=true
+        if close_schedule then close_schedule() end
+        close_db(connection)
+        connection=nil
+        -- The handle has been released, but account/assignment may have
+        -- changed during teardown. Recheck it before exposing the result.
+        if candidate_account(player)~=owner or getAccountName(owner)~=career then
+            return done(nil,'selection_changed')
+        end
+        local a=current_assignment(player,owner)
+        if not active_finale(a,assignment) or a.office_revision~=revision then
+            return done(nil,'selection_changed')
+        end
+        return done(value,why)
+    end
+    if not current() then return finish(nil,'selection_changed') end
+    local schedule
+    schedule,close_schedule=GSA.viaduct_office_read.native_schedule(function(why) finish(nil,why) end)
+    return GSA.finale_chunk_staging.open(function(ok,_,db,__,___,open_stream,registrations)
+        if closed or opened then
+            if db~=connection then close_db(db) end
+            return
+        end
+        opened=true
+        connection=db
+        if not current() then return finish(nil,'selection_changed') end
+        if ok~=true or connection==nil or not isElement(connection) or type(open_stream)~='function'
+                or type(registrations)~='table' then
+            return finish(nil,'database')
+        end
+        return schedule(function()
+            if not current() then return finish(nil,'selection_changed') end
+            return P.review_current_sector(player,registrations,open_stream,current_assignment,
+                assignment,revision,sector,schedule,finish)
+        end)
+    end)
+end
+
 function P.review_sector_native(player,open_stream,current_assignment,snapshot,done)
     if type(done)~='function' then return end
     local closed,close=false,nil

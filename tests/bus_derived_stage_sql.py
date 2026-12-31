@@ -37,3 +37,18 @@ assert run("count_sql", s, t).fetchone() == (0,)
 assert run("count_sql", other, t).fetchone() == (1,)
 assert append(s, t, 1, "one", "001", "11") == 0
 print("GSA_MTA_BUS_DERIVED_PRIVATE_STAGE_SQL_PASS 8")
+
+# Reserved preview namespace only. Keep all other stages, including lookalikes.
+preview="preview-"+"a"*64
+assert begin(s,preview)==1 and begin(other,preview)==1
+assert append(s,preview,1,"p","pixels","digest")==1
+assert seal(s,preview,1,"manifest","digest")==1
+survivors=["publish-"+"a"*64,"preview-"+"A"*64,"preview-"+"a"*63,"preview-"+"g"*64,"preview-"+"a"*65]
+for v in survivors: assert begin(s,v)==1
+# Two rows in sealed scope plus one sentinel in other scope.
+assert run("count_preview_sql").fetchone()==(3,)
+assert run("sweep_preview_sql").rowcount==3
+assert run("count_preview_sql").fetchone()==(0,)
+for v in survivors: assert run("count_sql",s,v).fetchone()==(1,)
+assert run("count_sql",other,t).fetchone()==(1,)
+print("GSA_MTA_BUS_PREVIEW_STARTUP_RECOVERY_SQL_PASS 6")

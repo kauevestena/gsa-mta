@@ -28,9 +28,19 @@ local f=assert(io.open('resources/gsa/meta.xml','rb'));local xml=f:read('*a');f:
 assert(xml:find('<script src="server/bus_derived_stage_store.lua" type="server" />',1,true))
 dofile('resources/gsa/server/bus_derived_stage_store.lua')
 local bind
-answers={{}}
+-- Two concurrent callers must wait for the single verified startup sweep.
+local concurrent
+answers={{},{},{},{rows={{total=0}}}}
 GSA.bus_derived_stage_store.open(function(ok,b,conn)assert(ok and conn==db and not bind);bind=b end)
+GSA.bus_derived_stage_store.open(function(ok,b,conn)assert(ok and conn==db and not concurrent);concurrent=b end)
+assert(not bind and not concurrent)
 flush()
+assert(bind and concurrent)
+-- Later opens use schema only; no sweep can touch an active preview.
+answers={{}}
+local late=false
+GSA.bus_derived_stage_store.open(function(ok,b,conn)assert(ok and b and conn==db);late=true end)
+flush();assert(late)
 assert(bind and not bind('bad/name','a'))
 local api=assert(bind('career','assignment'))
 local bound_career,bound_assignment=api.scope();assert(bound_career=='career' and bound_assignment=='assignment')
@@ -64,3 +74,15 @@ reject=true;check(false,function(done)api.begin(id,done)end)
 reject=true;check(false,function(done)GSA.bus_derived_stage_store.open(done)end)
 assert(closed==1)
 print('GSA_MTA_BUS_DERIVED_PRIVATE_STAGE_CALLBACK_PASS 12')
+
+-- A failed post-delete count does not grant a bind; retry before any active session.
+dofile('resources/gsa/server/bus_derived_stage_store.lua')
+answers={{},{},{rows={{total=1}}}}
+local failed=false
+GSA.bus_derived_stage_store.open(function(ok,b)assert(not ok and b==nil);failed=true end)
+flush();assert(failed and closed==2)
+answers={{},{},{rows={{total=0}}}}
+local retried=false
+GSA.bus_derived_stage_store.open(function(ok,b)assert(ok and b);retried=true end)
+flush();assert(retried)
+print('GSA_MTA_BUS_PREVIEW_STARTUP_RECOVERY_PASS 5')

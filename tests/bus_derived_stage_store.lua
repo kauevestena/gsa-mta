@@ -86,3 +86,35 @@ local retried=false
 GSA.bus_derived_stage_store.open(function(ok,b)assert(ok and b);retried=true end)
 flush();assert(retried)
 print('GSA_MTA_BUS_PREVIEW_STARTUP_RECOVERY_PASS 5')
+
+-- An exceptional first callback cannot strand another connection in the
+-- detached recovery cohort. Preserve errors instead of concealing them.
+local function exceptional_cohort(total)
+ dofile('resources/gsa/server/bus_derived_stage_store.lua')
+ answers={{},{},{},{rows={{total=total}}}}
+ local first,second=0,0
+ local before=closed
+ local success=total==0
+ GSA.bus_derived_stage_store.open(function(ok,b,conn)
+  assert(ok==success and (b~=nil)==success and (conn~=nil)==success)
+  first=first+1
+  error('caller witness')
+ end)
+ GSA.bus_derived_stage_store.open(function(ok,b,conn)
+  assert(ok==success and (b~=nil)==success and (conn~=nil)==success)
+  second=second+1
+ end)
+ local ok,reason=pcall(flush)
+ assert(not ok and tostring(reason):find('caller witness',1,true))
+ assert(first==1 and second==1 and #q==0 and #answers==0)
+ assert(closed==before+(success and 0 or 2))
+ answers=success and {{}} or {{},{},{rows={{total=0}}}}
+ local later=false
+ GSA.bus_derived_stage_store.open(function(good,b,conn)
+  assert(good and b and conn==db);later=true
+ end)
+ flush();assert(later)
+end
+exceptional_cohort(0)
+exceptional_cohort(1)
+print('GSA_MTA_BUS_PREVIEW_RECOVERY_FANOUT_PASS 2')

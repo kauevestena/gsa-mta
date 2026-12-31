@@ -3720,6 +3720,24 @@ do
     local opened=assert(bind.begin('bus-a'))
     assert(opened.calendar_s==86340 and opened.state_after_clock=='Aceito' and opened.expired==false
         and opened.status=='on_time' and writes==count+1 and Host.active_for_account(a))
+    local function career(lang,...)
+        local before,old_writes=#chat,writes
+        local raw=GSA.codec.encode(a)
+        commands.gsacareer(p,'gsacareer',lang)
+        local lines={}
+        for i=before+1,#chat do
+            assert(chat[i].recipient==p and #chat[i].message<200)
+            lines[#lines+1]=chat[i].message
+        end
+        assert(GSA.codec.encode(a)==raw and old_writes==writes)
+        local result=table.concat(lines,'\n')
+        for _,needle in ipairs({...}) do assert(result:find(needle,1,true),result) end
+        assert(not result:find('/gsastorystart hist-05',1,true))
+        return result
+    end
+    local visible=career('en','Act 1: 4/4 delivered','HIST-05 is not playable','assignment: on time','/gsabusclock en','Paid jobs remain blocked')
+    assert(not visible:find('/gsastorycar',1,true))
+    career('pt','contrato HIST-05 confirmado: no prazo','/gsabusclock pt')
     local saved=a[k]
     assert(not bind.begin('bus-b') and a[k]==saved and writes==count+1)
     assert(bind.current_assignment(p,a).id=='bus-a' and not bind.current_assignment(p,other))
@@ -3738,12 +3756,25 @@ do
     local exact=a[k]
     p.account=other;assert(not resumed.advance() and not resumed.current_assignment(p,a));p.account=a
     a[k]=exact..' ';assert(Host.active_for_account(a)==nil and not resumed.current_assignment(p,a))
+    assert(career('en','could not be verified')=='[GSA Story] Campaign or paid receipt could not be verified.')
     commands.gsacitydrain(p,'gsacitydrain','start','7')
     assert(chat[#chat].message:find('verify its saved record',1,true))
     a[k]=exact
     tick=tick+36*60*1000-2000
     assert(resumed.advance().status=='late' and Host.active_for_account(a)==true)
+    career('en','assignment: late','Paid jobs remain blocked')
     tick=tick+1;assert(resumed.advance().expired and Host.active_for_account(a)==false)
+    local expired=career('pt','contrato HIST-05 confirmado: expirado','sem entrega disponível')
+    assert(not expired:find('Trabalhos pagos bloqueados',1,true))
+    local reader=getAccountData
+    getAccountData=function(owner,field)
+        local value=reader(owner,field)
+        if owner==a and field==k then p.account=other end
+        return value
+    end
+    assert(career('en','could not be verified')=='[GSA Story] Campaign or paid receipt could not be verified.')
+    getAccountData=reader;p.account=a
+    print('GSA_MTA_BUS_CAREER_COMMITTED_CLOCK_PASS 6')
     assert(not resumed.begin('bus-b') and other[k]==nil)
     getAccountName,getTime=old_name,old_time;tick=old_tick
     print('GSA_MTA_BUS_HOST_ASSIGNMENT_PASS 11')

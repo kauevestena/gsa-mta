@@ -473,3 +473,90 @@ for _,mode in ipairs({'mixed-generation','wrong-sector','wrong-count','bad-revis
     else assert(reason=='invalid_office_report' and review_count==2 and check_count==0) end
 end
 print('GSA_MTA_FINALE_OFFICE_FOUR_SECTORS_PASS '..cases)
+
+
+-- Real all-sector composition under one native-schedule/database API
+-- double. The existing one-sector doubles verify its replay worker.
+local all_native_cases=0
+local function native_all(mode)
+    selection.office_revision='office-a';player_account=owner
+    local db,alive,queue,session={},true,{},true
+    local opens,closes,cancelled,completed,reviewed,verified=0,0,0,0,0,0
+    local output,why
+    local function later(fn) queue[#queue+1]=fn end
+    isElement=function(x) return (x==db and alive) or old_is_element(x) end
+    function destroyElement(x)
+        assert(x==db and alive);alive=false;closes=closes+1
+        if mode=='teardown-switch' then player_account=other end
+    end
+    GSA.viaduct_office_read={native_schedule=function(on_fail)
+        return function(fn)
+            if not session then return end
+            if mode=='scheduler-fail' and reviewed==2 then on_fail('office_schedule_unavailable');return end
+            later(function() if session then fn() end end)
+        end,function() assert(session);session=false;cancelled=cancelled+1 end
+    end}
+    local function stream() error('sector API double owns streams') end
+    local registrations={verify_revision=function(career,a,r,current,reply)
+        assert(career=='career-1' and a==expected.assignment_id and r=='7' and current() and alive)
+        verified=verified+1
+        later(function()
+            if mode=='late-insertion' then reply(nil,'selection_changed') else reply(true) end
+            reply(true)
+        end)
+    end}
+    GSA.finale_chunk_staging={open=function(done)
+        opens=opens+1
+        later(function()
+            if mode=='open-stale' then player_account=other end
+            if mode=='database-fail' then alive=false;done(false);return end
+            done(true,function()end,db,function()end,function()end,stream,registrations)
+            done(true,function()end,db,function()end,function()end,stream,registrations)
+        end)
+    end}
+    local stored=Adapter.review_current_sector
+    Adapter.review_current_sector=function(who,reg,open,read,a,r,sector,schedule,reply)
+        assert(who==player and reg==registrations and open==stream and read==assignment and alive)
+        assert(a==expected.assignment_id and r=='office-a')
+        reviewed=reviewed+1
+        local n=reviewed
+        assert(sector==ordered[n])
+        -- As with asynchronous native storage, the reply arrives later.
+        later(function()
+            if mode=='worker' and n==2 then reply(nil,'invalid_stream');return end
+            local generation=mode=='mixed-generation' and n==3 and '9' or '7'
+            reply({scope='protected_sector_only',assignment_id=a,revision=r,sector=sector,
+                storage_revision=generation,batch_count=n,review={id=sector,passes=false}})
+            reply({scope='protected_sector_only'})
+        end)
+    end
+    if mode=='not-active' then selection.office_revision='office-b' end
+    Adapter.review_current_sectors_native(player,assignment,expected.assignment_id,'office-a',
+        function(value,reason)
+            assert(not session and not alive or mode=='not-active')
+            completed=completed+1;output,why=value,reason
+        end)
+    while #queue>0 do table.remove(queue,1)() end
+    Adapter.review_current_sector=stored
+    isElement=old_is_element
+    assert(completed==1)
+    if mode=='not-active' then assert(opens==0 and closes==0 and cancelled==0)
+    elseif mode=='database-fail' then assert(opens==1 and closes==0 and cancelled==1)
+    else assert(opens==1 and closes==1 and cancelled==1) end
+    all_native_cases=all_native_cases+1
+    return output,why,reviewed,verified
+end
+local value,why,seen,verified=native_all('valid')
+assert(value and not why and seen==4 and verified==1 and value.scope=='protected_sectors_only'
+    and #value.reports==4 and value.storage_revision=='7')
+for _,mode in ipairs({'mixed-generation','worker','scheduler-fail','late-insertion','teardown-switch','open-stale','database-fail','not-active'}) do
+    value,why,seen,verified=native_all(mode)
+    assert(not value)
+    if mode=='mixed-generation' then assert(why=='selection_changed' and seen==3 and verified==0)
+    elseif mode=='worker' then assert(why=='invalid_stream' and seen==2 and verified==0)
+    elseif mode=='scheduler-fail' then assert(why=='office_schedule_unavailable' and seen==2 and verified==0)
+    elseif mode=='late-insertion' or mode=='teardown-switch' then assert(why=='selection_changed' and seen==4 and verified==1)
+    elseif mode=='database-fail' then assert(why=='database' and seen==0)
+    else assert(why=='selection_changed' and seen==0 and verified==0) end
+end
+print('GSA_MTA_FINALE_OFFICE_FOUR_SECTOR_NATIVE_HOST_PASS '..all_native_cases)

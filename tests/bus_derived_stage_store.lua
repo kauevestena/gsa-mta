@@ -1,0 +1,65 @@
+-- Native API double, not a live MTA runtime. The Python companion
+-- executes the actual SQL in SQLite independently of this callback test.
+GSA={}
+local q,answers={},{}
+local db={};local closed=0
+function dbConnect(kind,path,_,__,options)
+ assert(kind=='sqlite' and path==':/gsa-hist05-private-derivatives-v1.sqlite')
+ assert(options=='share=0;batch=0;log=0');return db
+end
+function destroyElement(e)assert(e==db);closed=closed+1 end
+function hash(algorithm,bytes)assert(algorithm=='sha256');return string.rep(bytes=='123' and '1' or '2',64)end
+local reject=false
+function dbQuery(fn,_,conn,sql,...)
+ assert(conn==db and type(sql)=='string')
+ if reject then reject=false;return false end
+ local a=table.remove(answers,1);assert(a,'unexpected query')
+ local args={...};if a.args then assert(#args==#a.args);for i,v in ipairs(args) do assert(v==a.args[i])end end
+ local handle={rows=a.rows or {},affected=a.affected,polls=0}
+ q[#q+1]=function()
+  fn(handle);fn(handle) -- duplicate callback cannot poll or complete twice
+  assert(handle.polls==1)
+ end
+ return true
+end
+function dbPoll(h,delay)assert(delay==0);h.polls=h.polls+1;return h.rows,h.affected end
+local function flush()while #q>0 do table.remove(q,1)()end;assert(#answers==0)end
+local f=assert(io.open('resources/gsa/meta.xml','rb'));local xml=f:read('*a');f:close()
+assert(xml:find('<script src="server/bus_derived_stage_store.lua" type="server" />',1,true))
+dofile('resources/gsa/server/bus_derived_stage_store.lua')
+local bind
+answers={{}}
+GSA.bus_derived_stage_store.open(function(ok,b,conn)assert(ok and conn==db and not bind);bind=b end)
+flush()
+assert(bind and not bind('bad/name','a'))
+local api=assert(bind('career','assignment'))
+local scope,id='career/assignment','stage1'
+local function check(expected,invoke)
+ local calls=0
+ invoke(function(ok,row)calls=calls+1;assert(ok==expected);if type(row)=='table' then assert(row.bytes=='123' and row.sha256==string.rep('1',64)) end end)
+ flush();assert(calls==1)
+end
+answers={{args={scope,id},affected=1}}
+check(true,function(done)api.begin(id,done)end)
+answers={{args={scope,id},affected=0}}
+check(false,function(done)api.begin(id,done)end)
+local row={id='sample',bytes='123',sha256=string.rep('1',64)}
+answers={{args={scope,id,1,row.id,row.bytes,row.sha256,scope,id,scope,id,1},affected=1}}
+check(true,function(done)api.append(id,1,row,done)end)
+check(false,function(done)api.append(id,2,{id='bad',bytes='123',sha256=string.rep('2',64)},done)end)
+answers={{args={scope,id,1},rows={{sample_text='i:sample',payload_text='p:123',digest_text='h:'..row.sha256}}}}
+check(true,function(done)api.read(id,1,done)end)
+answers={{args={scope,id,1},rows={{sample_text='i:sample',payload_text='p:123',digest_text='h:'..string.rep('2',64)}}}}
+check(false,function(done)api.read(id,1,done)end)
+answers={{args={row.bytes,row.sha256,scope,id,scope,id,1,scope,id,1},affected=1}}
+check(true,function(done)api.seal(id,row.bytes,row.sha256,1,done)end)
+answers={{args={scope,id,0},rows={{sample_text='i:',payload_text='p:123',digest_text='h:'..row.sha256}}}}
+check(true,function(done)api.read_manifest(id,done)end)
+answers={{args={scope,id}},{args={scope,id},rows={{total=0}}}}
+check(true,function(done)api.discard(id,done)end)
+answers={{args={scope,id}},{args={scope,id},rows={{total=1}}}}
+check(false,function(done)api.discard(id,done)end)
+reject=true;check(false,function(done)api.begin(id,done)end)
+reject=true;check(false,function(done)GSA.bus_derived_stage_store.open(done)end)
+assert(closed==1)
+print('GSA_MTA_BUS_DERIVED_PRIVATE_STAGE_CALLBACK_PASS 12')

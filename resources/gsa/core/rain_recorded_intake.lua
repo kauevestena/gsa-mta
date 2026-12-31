@@ -3,7 +3,7 @@
 -- are published until the whole protected selection has been checked.
 -- The bounded prepared Office prototype accepts 7,200 raw returns; this is
 -- not a gameplay or original mission limit. No batch is silently omitted.
-local O={max_tick_returns=128,max_returns=7200}
+local O={max_tick_returns=128,max_returns=7200,full_contract_returns=160000}
 GSA.rain_recorded_intake=O
 local Slice,Ranges,Read=assert(GSA.tunnel_slice),assert(GSA.rain_range_replay),assert(GSA.rain_read_batch)
 local function id(value)
@@ -18,7 +18,7 @@ local function ordinal(a,b)
     return #a<#b
 end
 
-function O.start(open,assignment,selected,schedule,current,done)
+local function start(open,assignment,selected,schedule,current,done,limit)
     if not id(assignment) or not Slice.valid_return_array(selected,1,256)
             or current(assignment)~=true then return done(false,'invalid_office_selection') end
     local batches,seen={},{}
@@ -77,7 +77,7 @@ function O.start(open,assignment,selected,schedule,current,done)
                 function(ok,batch)
                     if finished then return end
                     if not ok or not valid() then return fail('protected_batch_unavailable') end
-                    if batch.return_count+total>O.max_returns then return fail('office_return_limit') end
+                    if batch.return_count+total>limit then return fail('office_return_limit') end
                     total=total+batch.return_count
                     raw=batch.slices
                     slice_at,return_at=1,1
@@ -111,7 +111,7 @@ function O.start(open,assignment,selected,schedule,current,done)
             points[#points+1]={id=p.id,position_enu_m={p.east,p.north,p.up},intensity=p.intensity,
                 time_s=p.time_s,number=p.number}
             passes[#passes+1]=index-1
-            if #points>O.max_returns then return fail('office_return_limit') end
+            if #points>limit then return fail('office_return_limit') end
         end
         return_at=return_at+#samples
         if return_at>#s.returns then
@@ -120,4 +120,14 @@ function O.start(open,assignment,selected,schedule,current,done)
         wake()
     end
     wake()
+end
+
+-- The prepared review remains capped at 7,200; full intake is a separate
+-- private path for future bounded Office stages, not a delivery permission.
+function O.start(open,assignment,selected,schedule,current,done)
+    return start(open,assignment,selected,schedule,current,done,O.max_returns)
+end
+
+function O.start_full(open,assignment,selected,schedule,current,done)
+    return start(open,assignment,selected,schedule,current,done,O.full_contract_returns)
 end

@@ -5281,3 +5281,72 @@ print('GSA_MTA_STORY_OFFLOAD_SNAPSHOT_PASS 4 16')
 print('GSA_MTA_STORY_CAMPAIGN_COMMIT_PASS 7')
 
 print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
+
+;(function()
+    local fresh={account={},x=100,y=200,z=3,dimension=4,interior=0}
+    assert(Story.start(fresh,'ordinary')=='started')
+    commands.gsastorysite(fresh,'gsastorysite')
+    local old_events,old_set,old_is,old_kill,old_blip,old_dim,old_destroy=addEventHandler,setTimer,isTimer,killTimer,createBlip,setElementDimension,destroyElement
+    local event,timer,blips={},nil,{}
+    local fail_dimension=false
+    addEventHandler=function(n,_,fn)event[n]=fn;return true end
+    setTimer=function(fn,ms,loops) assert(ms==1000 and loops==0);timer={fn=fn};return timer end
+    isTimer=function(t)return t and not t.killed end
+    killTimer=function(t)assert(not t.killed);t.killed=true;return true end
+    createBlip=function(x,y,z,_,_,_,_,_,_,_,_,visible)
+        assert(visible==fresh)
+        local b={x=x,y=y,z=z};blips[#blips+1]=b;return b
+    end
+    setElementDimension=function(b,d)if fail_dimension then return false end;b.dimension=d;return true end
+    destroyElement=function(b)assert(not b.destroyed);b.destroyed=true;return true end
+    dofile(resource..'/server/story_facade_guide.lua')
+    local function cmd(a)commands.gsastoryguide(fresh,'gsastoryguide',a)end
+    local function pulse()
+        local n=writes
+        timer.fn()
+        assert(writes==n)
+    end
+    local raw=GSA.codec.encode(fresh.account)
+    local n=writes
+    cmd('on')
+    assert(#blips==1 and blips[1].x==100 and blips[1].y==200 and blips[1].dimension==4)
+    pulse();cmd('status');assert(#blips==1 and GSA.codec.encode(fresh.account)==raw and writes==n)
+    cmd('on');assert(#blips==1)
+    for i=1,20 do
+        fresh.x=100+(i-1)*10
+        commands.gsastorycapture(fresh,'gsastorycapture')
+        pulse()
+        local expected=i==20 and 100 or 100+i*10
+        assert(blips[#blips].x==expected and blips[#blips-1].destroyed)
+    end
+    local captured=GSA.codec.encode(fresh.account);local count=writes
+    cmd('status');assert(GSA.codec.encode(fresh.account)==captured and writes==count)
+    local saved_timer=timer
+    cmd('off');assert(saved_timer.killed and blips[#blips].destroyed)
+    saved_timer.fn();assert(#blips==21)
+    cmd('on');fresh.dimension=5;pulse();assert(timer.killed and blips[#blips].destroyed)
+    fresh.dimension=4;cmd('on')
+    local a=fresh.account
+    fresh.account={};pulse();assert(timer.killed and blips[#blips].destroyed)
+    fresh.account=a;cmd('on')
+    local k='gsa.story.hist01.survey.v1';local data=a[k];a[k]='bad'
+    pulse();assert(timer.killed and blips[#blips].destroyed);a[k]=data
+    fail_dimension=true;cmd('on');assert(blips[#blips].destroyed);fail_dimension=false
+    cmd('on');source=fresh;event.onPlayerLogout();source=nil;assert(timer.killed and blips[#blips].destroyed)
+    cmd('on');source=fresh;event.onElementInteriorChange();source=nil;assert(timer.killed and blips[#blips].destroyed)
+    -- The guide never creates or edits account data, even during a
+    -- mocked account change while the current field receipt is read.
+    local read=getAccountData
+    local alternate={}
+    getAccountData=function(owner,key)
+        local result=read(owner,key)
+        if owner==a and key==k then fresh.account=alternate end
+        return result
+    end
+    local before=#blips
+    cmd('on');assert(#blips==before and next(alternate)==nil)
+    getAccountData=read;fresh.account=a
+    assert(GSA.codec.encode(a)==captured and writes==count)
+    addEventHandler,setTimer,isTimer,killTimer,createBlip,setElementDimension,destroyElement=old_events,old_set,old_is,old_kill,old_blip,old_dim,old_destroy
+    print('GSA_MTA_HIST01_PRIVATE_NEXT_STATION_GUIDE_PASS 20')
+end)()

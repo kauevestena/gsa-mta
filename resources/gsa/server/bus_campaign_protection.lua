@@ -143,8 +143,16 @@ function M.bind(player,assignment,current_assignment,loss_assignment)
             local entry=ledger.batches[i]
             if not entry then
                 if async_resolve then
-                    return resolve(rows,machine,prune,checksum,unchanged,function(value,why)
-                        if not unchanged() then return finish(nil,'office_scope_changed') end
+                    return resolve(rows,machine,prune,checksum,unchanged,function(value,why,discard)
+                        if why=='staged_derivative_cleanup_failed' then return finish(nil,why) end
+                        if not unchanged() then
+                            if value and type(discard)=='function' then
+                                return discard(function(ok)
+                                    finish(nil,ok==true and 'office_scope_changed' or 'staged_derivative_cleanup_failed')
+                                end)
+                            end
+                            return finish(nil,'office_scope_changed')
+                        end
                         finish(value,why)
                     end)
                 end
@@ -296,6 +304,45 @@ function M.bind(player,assignment,current_assignment,loss_assignment)
                 function(ok,result)
                     if not guarded() then return finish(nil,'privacy_selection_changed') end
                     if ok then finish(result) else finish(nil,result) end
+                end)
+        end,false,nil,true)
+    end,office_private_stage=function(store,prune,mode,confirmed,schedule,staging,stage_id,done,caller_current)
+        -- Store bound to the same verified career and assignment. Stage IDs
+        -- are chosen by a trusted server caller, never by a client event.
+        if type(done)~='function' then return false end
+        if (mode~='Arcade' and mode~='Technical') or type(confirmed)~='boolean' or type(schedule)~='function'
+            or type(caller_current)~='function' or type(staging)~='table' or type(staging.scope)~='function'
+            or type(staging.discard)~='function' or not key(stage_id) then
+            done(nil,'invalid_stage_scope');return false end
+        local function bound()
+            local ok,c,a=pcall(staging.scope)
+            local current,allowed=pcall(caller_current)
+            return ok and c==career and a==assignment and current and allowed==true
+        end
+        if not bound() then done(nil,'invalid_stage_scope');return false end
+        local function discard(callback)
+            local called=false
+            local function once(ok)if not called then called=true;callback(ok==true) end end
+            local ok=pcall(staging.discard,stage_id,once)
+            if not ok then once(false) end
+        end
+        return office_read(store,prune,done,function(rows,machine,selection,checksum,current,finish)
+            local function guarded()return current() and bound() end
+            if not guarded() then return finish(nil,'product_selection_changed') end
+            local summaries,why=GSA.bus_photo_office_selection.inspect_prepared(rows,machine,checksum)
+            if not summaries then return finish(nil,why) end
+            return GSA.bus_derived_product_async.start({contract_id='HIST-05',prune_rejected=selection,
+                mode=mode,privacy_masks_applied=confirmed,artifacts=summaries},checksum,schedule,guarded,staging,stage_id,
+                function(ok,result)
+                    if not ok then return finish(nil,result) end
+                    if not guarded() then
+                        return discard(function(cleared)
+                            finish(nil,cleared and 'product_selection_changed' or 'staged_derivative_cleanup_failed')
+                        end)
+                    end
+                    -- The stage remains isolated and its caller owns its
+                    -- eventual disposal. No acceptance or publication.
+                    finish(result,nil,discard)
                 end)
         end,false,nil,true)
     end,office_fraction=function(store,prune,done)

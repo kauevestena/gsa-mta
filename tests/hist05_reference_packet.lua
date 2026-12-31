@@ -2,7 +2,7 @@ local harness=dofile("tests/bus_photo_store_callbacks.lua")
 for _,name in ipairs({'codec','science','navigation','camera','panoramic_visibility','panoramic_quality','bus_lane',
     'bus_reference_thumbnail','bus_reference_sweep','bus_capture_readiness','bus_sweep_outcomes',
     'bus_observed_nav','bus_observation_clock','bus_photo_offload','bus_photo_batch','bus_reference_packet',
-    'bus_photo_buffer','bus_photo_async','bus_field_admission','bus_photo_recovery','bus_photo_office_selection','bus_photo_office_product','bus_inventory','bus_photo_office_scope'}) do
+    'bus_photo_buffer','bus_photo_async','bus_field_admission','bus_photo_recovery','bus_photo_office_selection','bus_photo_office_product','authorized_thumbnail','bus_photo_privacy','bus_photo_privacy_product','bus_inventory','bus_photo_office_scope'}) do
     dofile('resources/gsa/core/'..name..'.lua')
 end
 local J,M,Clock=GSA.codec,GSA.bus_reference_packet,GSA.bus_observation_clock
@@ -555,6 +555,35 @@ do
     harness.manifests[mid]=manifest
     assert(select(2,review(false,function()assignment_state.revision=5 end))=='office_scope_changed')
     assert(account.data[k]==ledger_bytes)
+    -- Protected privacy calculation remains private and is invalidated even
+    -- after the authoritative read, while scheduled photo processing runs.
+    local function privacy(prune,mode,confirmed,revoke)
+        local q,calls,value,why={},0,nil,nil
+        adapter.office_privacy(field_store,prune,mode,confirmed,function(fn)
+            q[#q+1]=fn;assert(#q==1)
+        end,function(r,e)calls=calls+1;value,why=r,e end)
+        harness.flush()
+        local ticks=0
+        while #q>0 do
+            ticks=ticks+1; local fn=table.remove(q,1)
+            if ticks==2 and revoke then revoke() end
+            fn();assert(ticks<=23)
+        end
+        assert(calls==1)
+        return value,why,ticks
+    end
+    local masked=assert(privacy(false,'Arcade',false))
+    assert(#masked.product.product_samples==22 and masked.privacy.privacy_compliant)
+    assert(masked.privacy.total_sensitive_regions==masked.privacy.applied_mask_count)
+    local checked=assert(privacy(true,'Technical',true))
+    assert(J.encode(checked.product.selected_sample_ids)==J.encode(pruned.selected_sample_ids))
+    assert(checked.privacy.privacy_compliant)
+    local _,stale=privacy(false,'Arcade',false,function()assignment_state.revision=6 end)
+    assert(stale=='office_scope_changed')
+    local _,shift=privacy(false,'Arcade',false,function()account.data[k]=J.encode(swapped) end)
+    assert(shift=='office_scope_changed');account.data[k]=ledger_bytes
+    assert(account.data[k]==ledger_bytes and harness.payloads[mid].payload==saved_payload)
+    print('GSA_MTA_BUS_PROTECTED_PRIVACY_PASS 4')
     -- Reconnect can seed only from exactly matching durable inventory,
     -- not a successful Office read which omitted other interrupted rows.
     local function recovery(change,store)

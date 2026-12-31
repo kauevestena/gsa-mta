@@ -67,6 +67,35 @@ function R.start(player,bind_store,current_assignment,snapshot,schedule,done)
     end)
 end
 
+-- Consume one reviewed selection with the active contract's filter toggle.
+-- The prepared prototype's report is a read-only result, not permission to
+-- invoke a reward, delivery, or career transition.
+function R.review(player,bind_store,current_assignment,snapshot,schedule,done)
+    if type(done)~='function' then return end
+    if type(current_assignment)~='function' then return done(false,'invalid_office_snapshot') end
+    local recipe
+    local function same_recipe(p,a)
+        local current=current_assignment(p,a)
+        if type(current)~='table' or type(current.filter_selected)~='boolean' then return nil end
+        local value=current.filter_selected and 'filtered' or 'unfiltered'
+        if recipe and value~=recipe then return nil end
+        recipe=value
+        return current
+    end
+    return R.start(player,bind_store,same_recipe,snapshot,schedule,function(ok,input)
+        if not ok then return done(false,input) end
+        -- No yielding or external call during the bounded prepared review.
+        -- R.start checked all custody and the current active catalog before
+        -- publishing this input. The host's filter is bound for every read.
+        if not recipe then return done(false,'invalid_office_recipe') end
+        local valid,report=pcall(GSA.rain_cumulative_office.review_prepared,
+            input.points,#input.batch_ids,recipe)
+        if not valid or not report then return done(false,'invalid_prepared_office_review') end
+        done(true,{batch_ids=input.batch_ids,source_passes=input.source_passes,
+            eligible_raw_returns=input.eligible_raw_returns,recipe=recipe,report=report})
+    end)
+end
+
 -- Reuse the existing bounded native FIFO; waiting for disk does not spin.
 function R.start_native(player,bind_store,current_assignment,snapshot,done)
     if type(done)~='function' then return end

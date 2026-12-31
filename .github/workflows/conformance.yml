@@ -896,6 +896,7 @@ jobs:
       - run: ${{ matrix.lua }} tests/rain_custody_roundtrip.lua resources/gsa
       - run: ${{ matrix.lua }} tests/rain_recorded_intake.lua resources/gsa
       - run: ${{ matrix.lua }} tests/rain_office_read.lua resources/gsa
+      - run: ${{ matrix.lua }} tests/rain_office_review.lua resources/gsa
       - run: >-
           ${{ matrix.lua }} tests/rain_cumulative_office.lua resources/gsa
           shared-rain-cumulative-office/fixtures/hist-08-original-cumulative-office/0.1.0

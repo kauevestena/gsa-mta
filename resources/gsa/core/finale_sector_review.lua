@@ -96,3 +96,82 @@ function F.summarize(quality, upload_failure, format_failure)
     for i, name in ipairs(order) do result.metrics[i] = selected[name] end
     return result
 end
+
+-- Project only verified scientific rows into the existing original roll-up.
+-- A missing independent plane sample was +infinity and failed in the
+-- original evaluator; an absent pavement RMSE was insufficient data.
+-- Preserve the distinction without returning a non-finite JSON number.
+-- No upload/format predicate, approval, recollection geometry or settlement.
+local pavement_rows = {
+    {'pavement_elevation_rmse_m','cq.failure.pavement_elevation_rmse'},
+    {'pavement_cross_slope_rmse','cq.failure.pavement_cross_slope'},
+    {'pavement_rut_depth_rmse_mm','cq.failure.pavement_rut_depth'},
+    {'pavement_iri_rmse_m_per_km','cq.failure.pavement_iri_roughness'},
+}
+local function finite_nonnegative(v)
+    return type(v)=='number' and v>=0 and v<math.huge
+end
+local function row(name,value,passed)
+    return {name=name,value=value,status=passed and 'passed' or 'failed'}
+end
+function F.protected_scientific_metrics(reports)
+    if type(reports)~='table' or #reports~=#sectors then return nil end
+    local quality={}
+    for i,sector in ipairs(sectors) do
+        local r=reports[i]
+        local q=type(r)=='table' and r.review
+        if type(q)~='table' or r.sector~=sector[1] or q.id~=sector[1]
+                or type(q.cloud)~='table' or type(q.pavement)~='table' then return nil end
+        local g,p,road=q.cloud.grid,q.cloud.planes,q.pavement.pavement
+        if type(g)~='table' or type(p)~='table' or type(road)~='table'
+                or not finite_nonnegative(g.coverage) or g.coverage>1
+                or not finite_nonnegative(g.mean_density)
+                or type(g.coverage_pass)~='boolean' or type(g.density_pass)~='boolean'
+                or type(p.passes)~='boolean' or type(p.patches)~='table' or #p.patches~=2
+                or not finite_nonnegative(road.coverage) or road.coverage>1
+                or type(road.failure_keys)~='table' then return nil end
+        local worst=0
+        local all_planes=true
+        for _,patch in ipairs(p.patches) do
+            if type(patch)~='table' or not finite_nonnegative(patch.sample_count)
+                    or patch.sample_count%1~=0 or type(patch.passed)~='boolean' then return nil end
+            if patch.sample_count==0 then
+                if patch.passed or patch.rmse_m~=nil then return nil end
+                worst=math.huge
+            else
+                if not finite_nonnegative(patch.rmse_m) then return nil end
+                worst=math.max(worst,patch.rmse_m)
+            end
+            all_planes=all_planes and patch.passed
+        end
+        if all_planes~=p.passes then return nil end
+        local failures={}
+        for _,key in ipairs(road.failure_keys) do
+            if type(key)~='string' then return nil end
+            failures[key]=true
+        end
+        local cloud={row('lidar_coverage',g.coverage,g.coverage_pass),
+            row('lidar_density_points_per_m2',g.mean_density,g.density_pass),
+            row('plane_to_plane_rmse_m',worst,p.passes)}
+        local pavement={row('pavement_coverage',road.coverage,not failures['cq.failure.pavement_coverage'])}
+        if road.rmse~=nil and (type(road.rmse)~='table' or #road.rmse~=4) then return nil end
+        for j,metric in ipairs(pavement_rows) do
+            if road.rmse==nil then
+                if not failures[metric[2]] then return nil end
+                pavement[#pavement+1]={name=metric[1],status='insufficient_data'}
+            else
+                if not finite_nonnegative(road.rmse[j]) then return nil end
+                pavement[#pavement+1]=row(metric[1],road.rmse[j],not failures[metric[2]])
+            end
+        end
+        quality[i]={id=sector[1],cloud_metrics=cloud,pavement_metrics=pavement,reasons={},areas={}}
+    end
+    local selected=F.summarize(quality).metrics
+    for _,metric in ipairs(selected) do
+        if metric.value==math.huge then
+            metric.value=nil
+            metric.unbounded=true
+        end
+    end
+    return selected
+end

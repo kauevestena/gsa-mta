@@ -1,5 +1,5 @@
 local root=assert(arg[1])
-for _,name in ipairs({'codec','finale_sector_geometry','finale_campaign_receipt'}) do
+for _,name in ipairs({'codec','finale_sector_geometry','finale_sector_review','finale_campaign_receipt'}) do
     dofile(root..'/core/'..name..'.lua')
 end
 local P,J=GSA.finale_campaign_receipt,GSA.codec
@@ -413,7 +413,20 @@ print('GSA_MTA_FINALE_OFFICE_NATIVE_HOST_PASS '..native_cases)
 -- independent tests above. One scheduler turn and one sector at a time.
 local cases=0
 local ordered=GSA.finale_sector_geometry.sector_ids()
-local function all_host(mode)
+local function metric_review(sector,n)
+    local good=n>1
+    local patches={{sample_count=10,passed=true,rmse_m=.02},
+        {sample_count=good and 10 or 0,passed=good,rmse_m=good and .03 or nil}}
+    local road={coverage=good and .96 or 0,rmse=good and {.01,.003,1,.2} or nil,
+        failure_keys=good and {} or {'cq.failure.pavement_coverage','cq.failure.pavement_elevation_rmse',
+            'cq.failure.pavement_cross_slope','cq.failure.pavement_rut_depth','cq.failure.pavement_iri_roughness'}}
+    return {id=sector,uploaded=good,passes=false,
+        cloud={grid={coverage=good and .95 or 0,mean_density=good and 20 or 0,
+            coverage_pass=good,density_pass=good},planes={passes=good,patches=patches}},
+        pavement={pavement=road}}
+end
+
+local function all_host(mode,count_case)
     selection.office_revision='office-a';player_account=owner
     local queue,output,why,calls,checked,reviewed={},nil,nil,0,0,0
     local function later(fn) queue[#queue+1]=fn end
@@ -439,8 +452,9 @@ local function all_host(mode)
             if n==2 and mode=='worker' then done(nil,'invalid_stream');return end
             local record={scope='protected_sector_only',assignment_id=a,revision=r,sector=sector,
                 storage_revision=n==2 and mode=='mixed-generation' and '8' or '7',
-                batch_count=n-1,review={id=sector,uploaded=n>1,passes=false}}
+                batch_count=n-1,review=metric_review(sector,n)}
             if n==2 and mode=='wrong-sector' then record.review.id=ordered[1] end
+            if n==2 and mode=='bad-metrics' then record.review.cloud.grid.coverage=nil end
             if n==2 and mode=='wrong-count' then record.batch_count=math.huge end
             if n==2 and mode=='bad-revision' then record.storage_revision='07' end
             done(record);done({scope='protected_sector_only'})
@@ -451,7 +465,7 @@ local function all_host(mode)
         later,function(value,reason) calls=calls+1;output,why=value,reason end)
     while #queue>0 do table.remove(queue,1)() end
     Adapter.review_current_sector=stored
-    assert(calls==1);cases=cases+1
+    assert(calls==1);if count_case~=false then cases=cases+1 end
     return output,why,reviewed,checked
 end
 local all,why,viewed,checked=all_host('valid')
@@ -462,6 +476,12 @@ for n,report in ipairs(all.reports) do
         and report.review.uploaded==(n>1) and report.review.passes==false)
 end
 assert(#all.reports==4 and all.approved==nil and all.payment==nil)
+assert(#all.scientific_metrics==8 and all.scientific_metrics[3].unbounded==true
+    and all.scientific_metrics[3].status=='failed' and all.scientific_metrics[3].value==nil
+    and all.scientific_metrics[8].status=='insufficient_data' and all.scientific_metrics[8].unbounded==nil)
+local malformed,metric_reason,metric_seen,metric_checked=all_host('bad-metrics',false)
+assert(not malformed and metric_reason=='invalid_office_report' and metric_seen==4 and metric_checked==1)
+print('GSA_MTA_FINALE_PROTECTED_METRIC_HOST_PASS 1')
 for _,mode in ipairs({'mixed-generation','wrong-sector','wrong-count','bad-revision','worker','selection','late-account','late-insert','not-active'}) do
     local value,reason,review_count,check_count=all_host(mode)
     assert(not value)
@@ -526,7 +546,7 @@ local function native_all(mode)
             if mode=='worker' and n==2 then reply(nil,'invalid_stream');return end
             local generation=mode=='mixed-generation' and n==3 and '9' or '7'
             reply({scope='protected_sector_only',assignment_id=a,revision=r,sector=sector,
-                storage_revision=generation,batch_count=n,review={id=sector,passes=false}})
+                storage_revision=generation,batch_count=n,review=metric_review(sector,n)})
             reply({scope='protected_sector_only'})
         end)
     end
@@ -548,7 +568,8 @@ local function native_all(mode)
 end
 local value,why,seen,verified=native_all('valid')
 assert(value and not why and seen==4 and verified==1 and value.scope=='protected_sectors_only'
-    and #value.reports==4 and value.storage_revision=='7')
+    and #value.reports==4 and value.storage_revision=='7' and #value.scientific_metrics==8
+    and value.scientific_metrics[3].unbounded==true)
 for _,mode in ipairs({'mixed-generation','worker','scheduler-fail','late-insertion','teardown-switch','open-stale','database-fail','not-active'}) do
     value,why,seen,verified=native_all(mode)
     assert(not value)

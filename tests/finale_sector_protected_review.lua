@@ -10,7 +10,11 @@ local id, port = 'final_sector_old_center', 'final_sector_port'
 local a = G.anchors(id)
 local west, north = a.start[1], a.start[2]
 
-local function witness(mode)
+local function witness(mode,sector)
+    sector=sector or id
+    local anchor=G.anchors(sector)
+    local west,north=anchor.start[1],anchor.start[2]
+    local other=sector==port and id or port
     local rows, slices = {}, {}
     for station=0,63 do
         local repeats = (mode == 'no_road_check' and (station == 47 or station == 48)) and 0
@@ -21,7 +25,7 @@ local function witness(mode)
                     local e, nn = west+station+.20+j*.019+repeat_pass*.0001,north+offset
                     local seq = #rows+1
                     rows[seq] = {sample_id=tostring(seq),physical_timestamp_seconds=seq/1000,return_number=1,
-                        synthetic_rain=false,position_enu_m={e,nn,G.surface_up(id,e,nn)}}
+                        synthetic_rain=false,position_enu_m={e,nn,G.surface_up(sector,e,nn)}}
                 end
             end
         end
@@ -35,13 +39,13 @@ local function witness(mode)
     -- a distinct incoming row for original pavement fitting.
     rows[#rows+1] = rows[5]
     local e, nn = west+48.5,north
-    local p = G.surface_up(id,e,nn)
+    local p = G.surface_up(sector,e,nn)
     rows[#rows+1] = {sample_id='9001',physical_timestamp_seconds=10,return_number=1,
         synthetic_rain=true,position_enu_m={e,nn,p}}
     rows[#rows+1] = {sample_id='9002',physical_timestamp_seconds=11,return_number=1,
         synthetic_rain=false,position_enu_m={e,nn,p+.401}}
     slices[#slices+1] = {rack_needs_calibration=false,samples=rows}
-    return {{sector=port,slices=slices},{sector=id,slices=slices}}
+    return {{sector=other,slices=slices},{sector=sector,slices=slices}}
 end
 
 for _, witness_key in ipairs({'all_pass','no_road_check','no_centre_camera'}) do
@@ -99,3 +103,48 @@ for _,stale in ipairs({'selection','cloud','pavement'}) do
 end
 assert(not O.begin_sector(witness('all_pass'),id,function() return false end))
 print('GSA_MTA_FINALE_OFFICE_SECTOR_WORKER_PASS exact independent checks and stale selection discarded')
+
+
+-- Actual protected replay results, not synthetic metric-row inputs.
+-- Missing check samples are unbounded failures, not the same as
+-- insufficient pavement observations. The original first-limit/tie
+-- selection applies to each scientific row, never a city average.
+local F=GSA.finale_sector_review
+local sectors=G.sector_ids()
+local function review_all(modes)
+    local reports={}
+    for i,sector in ipairs(sectors) do
+        local batches=modes[i]=='missing_upload' and {} or witness(modes[i] or 'all_pass',sector)
+        reports[i]={sector=sector,review=O.review_sector(batches,sector)}
+    end
+    return reports
+end
+local reports=review_all({'all_pass','missing_upload','no_road_check','missing_upload'})
+local before=J.encode(reports)
+local selected=assert(F.protected_scientific_metrics(reports))
+assert(#selected==8 and selected[1].name=='lidar_coverage'
+    and selected[1].sector_id==sectors[2] and selected[1].value==0 and not selected[1].passed)
+assert(selected[2].name=='lidar_density_points_per_m2' and selected[2].sector_id==sectors[2])
+assert(selected[3].name=='plane_to_plane_rmse_m' and selected[3].sector_id==sectors[2]
+    and selected[3].status=='failed' and selected[3].unbounded==true and selected[3].value==nil)
+assert(selected[4].name=='pavement_coverage' and selected[4].sector_id==sectors[2])
+for i=5,8 do
+    assert(selected[i].sector_id==sectors[2] and selected[i].status=='insufficient_data'
+        and selected[i].value==nil and selected[i].unbounded==nil)
+end
+assert(J.encode(reports)==before and J.encode(selected):find('unbounded',1,true))
+selected[1].value=99
+assert(F.protected_scientific_metrics(reports)[1].value==0)
+local with_gap=review_all({'no_road_check','all_pass','all_pass','all_pass'})
+local metrics=assert(F.protected_scientific_metrics(with_gap))
+assert(metrics[3].sector_id==sectors[1] and metrics[3].unbounded==true)
+local all_ready=review_all({'all_pass','all_pass','all_pass','all_pass'})
+local a=assert(F.protected_scientific_metrics(all_ready))
+assert(a[2].sector_id==sectors[1] and a[2].value==20 and a[2].passed)
+assert(a[3].unbounded==nil and type(a[3].value)=='number')
+local swapped={reports[2],reports[1],reports[3],reports[4]}
+assert(not F.protected_scientific_metrics(swapped))
+assert(not F.protected_scientific_metrics({reports[1],reports[2],reports[3]}))
+reports[2].review.cloud.planes.patches[1].passed=true
+assert(not F.protected_scientific_metrics(reports))
+print('GSA_MTA_FINALE_PROTECTED_SCIENTIFIC_METRICS_PASS 7')

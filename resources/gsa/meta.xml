@@ -93,6 +93,7 @@
     <script src="core/bus_photo_privacy.lua" type="server" />
     <script src="core/bus_photo_privacy_product.lua" type="server" />
     <script src="core/bus_derived_photo_format.lua" type="server" />
+    <script src="core/bus_derived_product_stage.lua" type="server" />
     <script src="core/drainage.lua" type="server" />
     <script src="core/drainage_story_custody.lua" type="server" />
     <script src="core/optional_contract_clock.lua" type="server" />

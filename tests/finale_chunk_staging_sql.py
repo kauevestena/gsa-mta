@@ -158,7 +158,11 @@ class FinaleStagingSQL(unittest.TestCase):
                 db.execute(SQL["stage"], (scope, batch, 1, "one", scope, batch, seal))
                 db.execute(SQL["publish"], (scope, batch, seal, "manifest", 9, scope, batch, seal, scope, batch, 1))
 
+            def revision(scope):
+                return db.execute(SQL["read_office_revision"], (scope,)).fetchone()
+
             self.assertEqual(get(a), (0, 0, None, None, None, None))
+            self.assertEqual(revision(a), (0, 0))
             register(a, "z", 3)
             publish(a, "z")
             register(a, "a", 3)
@@ -168,6 +172,8 @@ class FinaleStagingSQL(unittest.TestCase):
             self.assertEqual(get(a), (5, 0, "a", 3, seal, 9))
             self.assertEqual(get(a, (3, "a")), (5, 0, "z", 3, seal, 9))
             self.assertEqual(get(a, (3, "z")), (5, 0, None, None, None, None))
+            self.assertEqual(revision(a), (5, 0))
+            self.assertEqual(revision(b), (1, 1))
             self.assertEqual(get(b), (1, 1, None, None, None, None))
             register(b, "newer", 1)
             self.assertEqual(get(a), (5, 0, "a", 3, seal, 9))
@@ -176,9 +182,11 @@ class FinaleStagingSQL(unittest.TestCase):
             self.assertEqual(get(a, (3, "a")), (5, 0, "z", 3, seal, 9))
             publish(a, "pending")                # Appears before the old cursor.
             self.assertEqual(get(a, (3, "a")), (6, 0, "z", 3, seal, 9))
+            self.assertEqual(revision(a), (6, 0))
             self.assertEqual(get(a), (6, 0, "pending", 0, seal, 9))
             publish(a, "legacy_unregistered")
             self.assertEqual(get(a), (7, 1, "pending", 0, seal, 9))
+            self.assertEqual(revision(a), (7, 1))
 
 
 if __name__ == "__main__":

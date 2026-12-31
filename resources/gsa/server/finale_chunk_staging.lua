@@ -88,6 +88,17 @@ WITH scope_key(scope,first_page) AS (VALUES (?,?)),
 SELECT revision.*,candidate.batch,candidate.registered_at,candidate.digest,candidate.stored_at
 FROM revision LEFT JOIN candidate ON 1=1
 ]]
+-- Recheck a fully scanned scope after the bounded Office worker finishes.
+-- A late registration/publication must invalidate the earlier selection.
+local read_office_revision=[[
+WITH scope_key(scope) AS (VALUES (?))
+SELECT COALESCE(v.generation,0) AS generation, EXISTS (
+ SELECT 1 FROM published_packages p
+ LEFT JOIN registered_batches r ON r.scope=p.scope AND r.batch=p.batch
+ WHERE p.scope=s.scope AND r.batch IS NULL
+) AS registration_gap
+FROM scope_key s LEFT JOIN office_revision v ON v.scope=s.scope
+]]
 local reserve=[[
 INSERT OR IGNORE INTO staged_packages(scope,batch,digest) VALUES (?,?,?)
 ]]
@@ -381,6 +392,30 @@ local function snapshot(db,career,assignment,cursor,current,done)
     end,next_office_snapshot,career..'/'..assignment,cursor and 0 or 1,t,id)
 end
 
+-- Private readback, not a receipt or an authorization to deliver. Use
+-- this after a long Office worker to reject a late same-scope insertion.
+local function verify_revision(db,career,assignment,revision,current,done)
+    if not key(career) or not key(assignment) or type(revision)~='string'
+            or #revision<1 or #revision>16 or revision:find('[^0-9]')
+            or (#revision>1 and revision:sub(1,1)=='0') or type(current)~='function' then
+        return done(nil,'invalid_revision')
+    end
+    if current()~=true then return done(nil,'selection_changed') end
+    query(db,function(ok,rows)
+        if current()~=true then return done(nil,'selection_changed') end
+        if not ok then return done(nil,'database') end
+        local row=rows[1]
+        if #rows~=1 or not row or not timestamp(row.generation) or row.generation%1~=0
+                or row.generation>9007199254740991
+                or (row.registration_gap~=0 and row.registration_gap~=1) then
+            return done(nil,'invalid_snapshot')
+        end
+        if row.registration_gap==1 then return done(nil,'registration_gap') end
+        if string.format('%.0f',row.generation)~=revision then return done(nil,'selection_changed') end
+        return done(true)
+    end,read_office_revision,career..'/'..assignment)
+end
+
 function Store.open(done)
     local db=dbConnect('sqlite',DB,'','','share=0;batch=0;log=0')
     if not db then return done(false) end
@@ -397,6 +432,7 @@ function Store.open(done)
                     remember=function(...) return register_batch(db,...) end,
                     next=function(...) return read_next_registration(db,...) end,
                     snapshot=function(...) return snapshot(db,...) end,
+                    verify_revision=function(...) return verify_revision(db,...) end,
                 })
         end
         return query(db,function(ok)

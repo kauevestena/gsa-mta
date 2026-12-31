@@ -5347,6 +5347,33 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     cmd('on');assert(#blips==before and next(alternate)==nil)
     getAccountData=read;fresh.account=a
     assert(GSA.codec.encode(a)==captured and writes==count)
-    addEventHandler,setTimer,isTimer,killTimer,createBlip,setElementDimension,destroyElement=old_events,old_set,old_is,old_kill,old_blip,old_dim,old_destroy
     print('GSA_MTA_HIST01_PRIVATE_NEXT_STATION_GUIDE_PASS 20')
+    fresh={account={[key]=avenue.account[key]},x=100,y=200,z=3,dimension=4,interior=0}
+    assert(Story.start(fresh,'calm','HIST-02')=='started')
+    commands.gsadrainsite(fresh,'gsadrainsite')
+    local function drain(a)commands.gsadrainguide(fresh,'gsadrainguide',a)end
+    local count_before=#blips
+    drain('on')
+    assert(blips[#blips].x==98 and blips[#blips].dimension==4)
+    for i=1,12 do
+        fresh.x=100+(i-1)*15-2
+        commands.gsadraincapture(fresh)
+        pulse()
+        assert(blips[#blips].x==100+(i-1)*15+2 and blips[#blips-1].destroyed)
+        fresh.x=100+(i-1)*15+2
+        commands.gsadraincapture(fresh)
+        pulse()
+        assert(blips[#blips].x==(i==12 and 100 or 100+i*15-2) and blips[#blips-1].destroyed)
+    end
+    assert(#blips==count_before+25)
+    local drain_saved=GSA.codec.encode(fresh.account);local drain_writes=writes
+    drain('status');assert(#blips==count_before+25 and writes==drain_writes)
+    local prior_timer=timer;drain('off');assert(prior_timer.killed and blips[#blips].destroyed)
+    prior_timer.fn();assert(#blips==count_before+25)
+    drain('on')
+    source=fresh;event.onElementDimensionChange();source=nil
+    assert(timer.killed and blips[#blips].destroyed)
+    assert(GSA.codec.encode(fresh.account)==drain_saved and writes==drain_writes)
+    addEventHandler,setTimer,isTimer,killTimer,createBlip,setElementDimension,destroyElement=old_events,old_set,old_is,old_kill,old_blip,old_dim,old_destroy
+    print('GSA_MTA_HIST02_PRIVATE_NEXT_VIEW_GUIDE_PASS 24')
 end)()

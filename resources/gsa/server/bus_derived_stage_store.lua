@@ -27,6 +27,17 @@ UPDATE private_derivatives SET payload=?,digest=? WHERE scope=? AND stage=? AND 
  AND (SELECT MAX(ordinal) FROM private_derivatives WHERE scope=? AND stage=?)=?]]
 local discard_sql=[[DELETE FROM private_derivatives WHERE scope=? AND stage=?]]
 local count_sql=[[SELECT COUNT(*) AS total FROM private_derivatives WHERE scope=? AND stage=?]]
+-- Only the reserved ephemeral preview namespace. Purge while no caller
+-- has received a bind, before a fresh resource instance can start work.
+-- Do not touch other private stages, protected photos or career state.
+local sweep_preview_sql=[[DELETE FROM private_derivatives WHERE stage GLOB 'preview-*'
+ AND length(stage)=72 AND substr(stage,9) NOT GLOB '*[^0-9a-f]*']]
+local count_preview_sql=[[SELECT COUNT(*) AS total FROM private_derivatives WHERE stage GLOB 'preview-*'
+ AND length(stage)=72 AND substr(stage,9) NOT GLOB '*[^0-9a-f]*']]
+local recovered=false
+local recovering=false
+local recovery_waiters={}
+
 local function key(v)return type(v)=='string' and #v>0 and #v<=96 and not not v:match('^[%w_-]+$') end
 local function ordinal(i)return type(i)=='number' and i>=1 and i<=100000 and i%1==0 end
 local function exact(bytes,sha)
@@ -93,12 +104,38 @@ local function bind(db,career,assignment)
  end
  return api
 end
+local function deliver(db,done,ok)
+ if not ok then destroyElement(db);return done(false) end
+ done(true,function(career,assignment)return bind(db,career,assignment)end,db)
+end
+local function complete_recovery(ok)
+ -- Publish readiness before invoking callbacks: reentrant opens cannot
+ -- start another sweep once a controller can hold an active stage.
+ local success=ok==true
+ recovered=success
+ recovering=false
+ local waiters=recovery_waiters
+ recovery_waiters={}
+ for _,w in ipairs(waiters) do deliver(w.db,w.done,success) end
+end
+local function recover_once(db,done)
+ if recovered then return deliver(db,done,true) end
+ recovery_waiters[#recovery_waiters+1]={db=db,done=done}
+ if recovering then return end
+ recovering=true
+ query(db,function(ok)
+  if not ok then return complete_recovery(false) end
+  query(db,function(good,rows)
+   complete_recovery(good and #rows==1 and type(rows[1])=='table' and rows[1].total==0)
+  end,count_preview_sql)
+ end,sweep_preview_sql)
+end
 function M.open(done)
  local db=dbConnect('sqlite',DB,'','','share=0;batch=0;log=0')
  if not db then return done(false) end
  query(db,function(ok)
-  if not ok then destroyElement(db);return done(false) end
-  done(true,function(career,assignment)return bind(db,career,assignment)end,db)
+  if not ok then return deliver(db,done,false) end
+  recover_once(db,done)
  end,schema)
 end
 return M

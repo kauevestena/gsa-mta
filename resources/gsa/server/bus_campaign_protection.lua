@@ -278,19 +278,25 @@ function M.bind(player,assignment,current_assignment,loss_assignment)
         return office_read(store,prune,done,GSA.bus_photo_office_selection.from_prepared)
     end,office_review=function(store,prune,done)
         return office_read(store,prune,done,GSA.bus_photo_office_scope.review_prepared)
-    end,office_privacy=function(store,prune,mode,confirmed,schedule,done)
+    end,office_privacy=function(store,prune,mode,confirmed,schedule,done,caller_current)
         -- A private calculation over authoritative protected records only.
         -- The current account, assignment revision and ledger are checked
         -- during each callback, not just at the initial database read.
         if type(done)~='function' then return false end
         if (mode~='Arcade' and mode~='Technical') or type(confirmed)~='boolean'
-            or type(schedule)~='function' then done(nil,'invalid_privacy_scope');return false end
+            or type(schedule)~='function' or (caller_current~=nil and type(caller_current)~='function')
+            then done(nil,'invalid_privacy_scope');return false end
         return office_read(store,prune,done,function(rows,machine,selection,checksum,current,finish)
+            local function guarded()return current() and (caller_current==nil or caller_current()==true) end
+            if not guarded() then return finish(nil,'privacy_selection_changed') end
             local summaries,why=GSA.bus_photo_office_selection.inspect_prepared(rows,machine,checksum)
             if not summaries then return finish(nil,why) end
             return GSA.bus_photo_privacy_product.start({contract_id='HIST-05',prune_rejected=selection,
-                mode=mode,privacy_masks_applied=confirmed,artifacts=summaries},checksum,schedule,current,
-                function(ok,result)if ok then finish(result) else finish(nil,result) end end)
+                mode=mode,privacy_masks_applied=confirmed,artifacts=summaries},checksum,schedule,guarded,
+                function(ok,result)
+                    if not guarded() then return finish(nil,'privacy_selection_changed') end
+                    if ok then finish(result) else finish(nil,result) end
+                end)
         end,false,nil,true)
     end,office_fraction=function(store,prune,done)
         -- A selected-face count does not need detached ray reconstruction.

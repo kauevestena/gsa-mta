@@ -1,0 +1,83 @@
+-- Server-internal HIST-08 Office intake. The progression host supplies its
+-- current protected LiDAR receipt catalog and a revision for that catalog.
+-- Neither a client selection nor possession of a custody marker grants review.
+local R={}
+GSA.rain_office_read=R
+local Protection,Intake,Slice=assert(GSA.rain_protection),assert(GSA.rain_recorded_intake),assert(GSA.tunnel_slice)
+
+local function id(s)
+    return type(s)=='string' and #s>0 and #s<=96 and not s:find('[^A-Za-z0-9_%-]')
+end
+
+local function catalog(a)
+    local rows=a and a.protected_lidar_batches
+    if not Slice.valid_return_array(rows,0,256) then return nil end
+    local selected,seen={},{}
+    for _,row in ipairs(rows) do
+        if type(row)~='table' or not id(row.id) or seen[row.id]
+                or type(row.registered_at_s)~='number' or not (row.registered_at_s>=0)
+                or row.registered_at_s>=math.huge then return nil end
+        selected[#selected+1]={id=row.id,registered_at_s=row.registered_at_s}
+        seen[row.id]=row.registered_at_s
+    end
+    return selected,seen
+end
+
+-- Trusted snapshot only identifies the account, assignment and catalog revision.
+-- Derive the input list from the active contract, not snapshot-supplied IDs.
+function R.start(player,bind_store,current_assignment,snapshot,schedule,done)
+    if type(done)~='function' then return end
+    if type(bind_store)~='function' or type(current_assignment)~='function'
+            or type(schedule)~='function' or type(snapshot)~='table'
+            or snapshot.owner==nil or not id(snapshot.assignment_id)
+            or type(snapshot.revision)~='string' or snapshot.revision=='' then
+        return done(false,'invalid_office_snapshot')
+    end
+    local owner,assignment,revision=snapshot.owner,snapshot.assignment_id,snapshot.revision
+    local function active(p,a)
+        if a~=owner then return nil end
+        local current=current_assignment(p,a)
+        if type(current)=='table' and current.office_revision==revision then return current end
+    end
+    local _,open,owns=Protection.bind(player,bind_store,active)
+    if not open or not owns(assignment) then return done(false,'selection_changed') end
+    local selected,seen=catalog(active(player,owner))
+    if not selected then return done(false,'invalid_office_catalog') end
+    local function still_selected()
+        if not owns(assignment) then return false end
+        local rows,now=catalog(active(player,owner))
+        if not rows or #rows~=#selected then return false end
+        for k,v in pairs(seen) do if now[k]~=v then return false end end
+        return true
+    end
+    if #selected==0 then
+        return done(false,'city.office.requires_lidar')
+    end
+    local function current(a)
+        return a==assignment and owns(assignment)
+    end
+    local function verified_open(a,batch,answer)
+        if a~=assignment or seen[batch]==nil or not still_selected() then return answer(nil) end
+        return open(a,batch,answer)
+    end
+    return Intake.start(verified_open,assignment,selected,schedule,current,function(ok,result)
+        if not ok then return done(false,result) end
+        if not still_selected() then return done(false,'selection_changed') end
+        done(true,result)
+    end)
+end
+
+-- Reuse the existing bounded native FIFO; waiting for disk does not spin.
+function R.start_native(player,bind_store,current_assignment,snapshot,done)
+    if type(done)~='function' then return end
+    local closed,close=false,nil
+    local function finish(ok,value)
+        if closed then return end
+        closed=true
+        close()
+        done(ok,value)
+    end
+    local schedule
+    schedule,close=GSA.viaduct_office_read.native_schedule(function(reason) finish(false,reason) end)
+    R.start(player,bind_store,current_assignment,snapshot,schedule,finish)
+end

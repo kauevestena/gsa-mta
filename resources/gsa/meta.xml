@@ -255,6 +255,7 @@
     <script src="server/finale_chunk_staging.lua" type="server" />
     <script src="server/finale_campaign_protection.lua" type="server" />
     <script src="server/viaduct_office_read.lua" type="server" />
+    <script src="server/rain_office_read.lua" type="server" />
     <script src="server/drainage.lua" type="server" />
     <script src="server/drainage_commission_practice.lua" type="server" />
     <script src="server/park_photo_worksheet.lua" type="server" />

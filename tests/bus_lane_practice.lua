@@ -662,6 +662,73 @@ guide('clear','Guided practice cleared')
 assert(blips[#blips].destroyed)
 wagon.point=at(0,0)
 print('GSA_MTA_BUS_GUIDED_ROUTE_PASS')
+do
+    local old_set,old_is,old_kill=setTimer,isTimer,killTimer
+    local timer,fail_timer=nil,false
+    setTimer=function(cb,ms,loops)
+        assert(ms==500 and loops==0 and (not timer or timer.killed))
+        if fail_timer then return false end
+        timer={cb=cb};return timer
+    end
+    isTimer=function(t)return t and not t.killed end
+    killTimer=function(t)assert(not t.killed);t.killed=true;return true end
+    local function tick()
+        local before=#lines
+        timer.cb()
+        local result=''
+        for i=before+1,#lines do
+            assert(lines[i][1]==player)
+            result=result..' '..lines[i][2]
+        end
+        return result
+    end
+    guide('auto','guide start before guide auto')
+    guide('start','point 1/7: port-03')
+    fail_timer=true;guide('auto','timer unavailable');fail_timer=false
+    guide('auto','Automatic guide running')
+    guide('auto','already running')
+    local first=blips[#blips]
+    wagon.point=at(0,205.999);assert(tick()=='' and not first.destroyed)
+    wagon.point=at(0,206);hour,minute=16,0;assert(tick()=='' and not first.destroyed)
+    hour,minute=10,0;wagon.point=at(2.251,210);assert(tick()=='' and not first.destroyed)
+    wagon.point=at(0,206)
+    fail_dimension=true
+    assert(tick():find('unavailable',1,true) and not first.destroyed)
+    fail_dimension=false
+    assert(tick():find('point 2/7: port-02',1,true) and first.destroyed)
+    local second=blips[#blips]
+    assert(tick()=='' and not second.destroyed)
+    guide('pause','Automatic guide paused')
+    assert(timer.killed and tick()=='' and not second.destroyed)
+    guide('auto','Automatic guide running');local live=timer
+    wagon.point=at(0,170);assert(tick():find('point 3/7',1,true))
+    wagon.point=at(0,130);assert(tick():find('point 4/7',1,true))
+    wagon.point=at(0,0);assert(tick():find('point 5/7',1,true))
+    wagon.point=at(130,0);assert(tick():find('point 6/7',1,true))
+    wagon.point=at(170,0);assert(tick():find('point 7/7',1,true))
+    wagon.point=at(210,0);assert(tick():find('Guided practice complete',1,true) and live.killed)
+    assert(tick()=='' and blips[#blips].destroyed)
+    guide('start','point 1/7');guide('auto','Automatic guide running')
+    local last=blips[#blips];local previous=player.account
+    player.account={race='different'}
+    assert(tick()=='' and timer.killed and last.destroyed)
+    player.account=previous
+    guide('clear','Guided practice cleared')
+    guide('start','point 1/7');guide('auto','Automatic guide running')
+    source=wagon;events.onElementDimensionChange();source=nil;assert(timer.killed and blips[#blips].destroyed)
+    guide('auto','Automatic guide running')
+    source=player;events.onPlayerVehicleExit(wagon);source=nil;assert(timer.killed)
+    guide('auto','Automatic guide running')
+    source=player;events.onPlayerWasted();source=nil;assert(timer.killed and blips[#blips].destroyed)
+    guide('clear','Guided practice cleared')
+    guide('start','point 1/7');guide('auto','Automatic guide running')
+    source=player;events.onPlayerLogout();source=nil;assert(timer.killed and blips[#blips].destroyed)
+    assert(tick()=='')
+    wagon.point=at(0,0);ask(player,'start','Modeled corner set')
+    setTimer,isTimer,killTimer=old_set,old_is,old_kill
+    print('GSA_MTA_BUS_AUTO_GUIDE_PASS 18')
+end
+
 
 
 

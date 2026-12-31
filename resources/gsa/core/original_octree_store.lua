@@ -57,3 +57,28 @@ function O.replay(c)
  end
  return results
 end
+
+-- The original's signed-long record weights can exceed exact Lua-double integers.
+-- Only convert a positive canonical decimal after proving it <= the small budget.
+function O.admission(n,budget,weight)
+ if not whole(n) or not whole(budget) or budget==0 or budget>O.ram_max or type(weight)~='string' or not weight:match('^[1-9]%d*$') or #weight>19 or (#weight==19 and weight>'9223372036854775807') then return nil end
+ if n==0 then return true end
+ local limit=string.format("%.0f",budget)
+ if #weight>#limit or (#weight==#limit and weight>limit) then return false end
+ return math.min(n,O.chunk_capacity)<=math.floor(budget/tonumber(weight))
+end
+-- A miniature detached revision witness. A rejected preflight cannot clear
+-- the previously committed records or invalidate their derived data.
+function O.replay_admission(c)
+ if type(c)~='table' or type(c.steps)~='table' or O.admission(0,c.budget_bytes,c.weight_bytes_decimal)~=true then return nil end
+ local revision,committed,derived,results=0,{},false,{}
+ for _,step in ipairs(c.steps) do
+  if type(step)~='table' or type(step.sample_ids)~='table' then return nil end
+  local ids={};for i,id in ipairs(step.sample_ids) do if not whole(id) then return nil end;ids[i]=id end
+  local accepted=O.admission(#ids,c.budget_bytes,c.weight_bytes_decimal)
+  if accepted then revision=revision+1;committed=ids;derived=true end
+  local snapshot={};for i,id in ipairs(committed) do snapshot[i]=id end
+  results[#results+1]={accepted=accepted,revision=revision,committed_ids=snapshot,derived_valid=derived}
+ end
+ return results
+end

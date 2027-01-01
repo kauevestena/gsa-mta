@@ -131,8 +131,8 @@ addCommandHandler('gsasignssite', function(player, _, intent, locale, extra)
         tell(player, 'Site already set. /gsasignssite relocate moves it here and discards exposures.')
         return
     end
-    if getElementInterior(player) ~= 0 or isPedDead(player) or not isPedOnGround(player) then
-        tell(player, 'Stand outdoors on clear, level ground to set the avenue route.')
+    if getElementInterior(player) ~= 0 or isPedDead(player) or getPedOccupiedVehicle(player) or not isPedOnGround(player) then
+        tell(player, 'Stand on foot outdoors on clear, level ground to set the avenue route.')
         return
     end
     local survey = A.new({getElementPosition(player)}, getElementDimension(player), getElementInterior(player))

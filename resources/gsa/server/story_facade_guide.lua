@@ -7,14 +7,14 @@ local words={
         segment='Sidewalk segment %02d pass %d',sign='%s %s view',
         dot='Private radar dot: %s. Synthetic field guidance, not an observed feature or approval.',
         current='Current guide: %s.',off='Private story guide is off.',cleared='Private story guide cleared.',
-        already='Private story guide is already on.',login='Log in and accept %s first.',
+        world='Private 3D station marker enabled; it gives no survey credit.',already='Private story guide is already on.',login='Log in and accept %s first.',
         site='Set up an active outdoor %s survey site in this dimension first.',
         timer='Private guide timer unavailable. Use /gsastory.'},
     pt={anchor='origem do trabalho (descarga / escritório)',view='vista %s de %s',control='Controle publicado, passagem %s',
         segment='Trecho de calçada %02d, passagem %d',sign='%s, vista %s',
         dot='Radar privado: %s. Orientação de campo sintética, não é observação nem aprovação.',
         current='Guia atual: %s.',off='O guia privado está desligado.',cleared='Guia privado desativado.',
-        already='O guia privado já está ligado.',login='Entre na conta e aceite %s primeiro.',
+        world='Marcador 3D privado da estação ativado; não concede crédito de levantamento.',already='O guia privado já está ligado.',login='Entre na conta e aceite %s primeiro.',
         site='Defina primeiro um local externo ativo de %s nesta dimensão.',
         timer='Temporizador do guia indisponível. Use /gsastory.'}
 }
@@ -64,9 +64,14 @@ local profiles={
         end}
 }
 local function tell(player,text)outputChatBox('[GSA Story Guide] '..text,player,180,230,255)end
+local function destroy_world(s)
+    local marker=s.world_marker;s.world_marker=nil
+    if marker and isElement(marker) then destroyElement(marker) end
+end
 local function destroy(s)
     local marker=s.marker;s.marker=nil
     if marker and isElement(marker) then destroyElement(marker) end
+    destroy_world(s)
 end
 local function stop(player)
     local s=sessions[player]
@@ -83,6 +88,22 @@ end
 local function scope(player,survey)
     return survey.interior==0 and getElementDimension(player)==survey.dimension and getElementInterior(player)==0
 end
+-- The optional 3D corona is presentation only: same public station,
+-- private at creation, no marker-hit handler or evidence writes.
+local function sync_world(player,s,target,survey,raw,campaign_raw)
+    if not s.world then destroy_world(s);return true end
+    if s.world_marker and isElement(s.world_marker) then return true end
+    local marker=createMarker(target[1],target[2],target[3],'corona',0.8,95,215,235,180,player)
+    if not marker then stop(player);return false end
+    s.world_marker=marker
+    if not setElementDimension(marker,survey.dimension)
+        or owner(player)~=s.owner or not scope(player,survey)
+        or getAccountData(s.owner,s.profile.key)~=raw
+        or getAccountData(s.owner,s.profile.campaign)~=campaign_raw or owner(player)~=s.owner then
+        stop(player);return false
+    end
+    return true
+end
 local function refresh(player,s)
     if sessions[player]~=s then return false end
     if owner(player)~=s.owner or isPedDead(player) then stop(player);return false end
@@ -95,7 +116,7 @@ local function refresh(player,s)
     if type(raw)~='string' or owner(player)~=s.owner or getAccountData(s.owner,profile.campaign)~=campaign_raw or owner(player)~=s.owner then stop(player);return false end
     -- Unchanged verified snapshot needs only its boundary and owner check,
     -- not recomputing projections for every exposure on every poll.
-    if raw==s.raw and campaign_raw==s.campaign_raw and s.survey and scope(player,s.survey) and isElement(s.marker) then return true end
+    if raw==s.raw and campaign_raw==s.campaign_raw and s.survey and scope(player,s.survey) and isElement(s.marker) and (not s.world or (s.world_marker and isElement(s.world_marker))) then return true end
     local ok,survey=pcall(profile.restore,raw,campaign)
     if not ok or not scope(player,survey) then stop(player);return false end
     local target,label=profile.target(survey,s.lang)
@@ -104,6 +125,7 @@ local function refresh(player,s)
     end
     if s.target and s.target[1]==target[1] and s.target[2]==target[2] and s.target[3]==target[3]
         and scope(player,survey) and isElement(s.marker) then
+        if not sync_world(player,s,target,survey,raw,campaign_raw) then return false end
         s.raw,s.survey,s.campaign_raw=raw,survey,campaign_raw
         if s.label~=label then s.label=label;tell(player,words[s.lang].dot:format(label))end
         return true
@@ -118,6 +140,7 @@ local function refresh(player,s)
         or getAccountData(s.owner,profile.key)~=raw or getAccountData(s.owner,profile.campaign)~=campaign_raw or owner(player)~=s.owner then
         stop(player);return false
     end
+    if not sync_world(player,s,target,survey,raw,campaign_raw) then return false end
     s.raw,s.survey,s.target,s.label,s.campaign_raw=raw,survey,target,label,campaign_raw
     tell(player,words[s.lang].dot:format(label))
     return true
@@ -127,17 +150,22 @@ local function command(profile,cmd,player,action,locale,extra)
     local existing=sessions[player]
     local lang=locale and locale:lower() or (existing and existing.profile==profile and existing.lang) or 'en'
     local w=words[lang]
-    if extra or not w or (action~='on' and action~='off' and action~='status') then
-        tell(player,'Usage / Uso: /'..cmd..' on|off|status [en|pt] ('..profile.mission..').');return
+    if extra or not w or (action~='on' and action~='world' and action~='off' and action~='status') then
+        tell(player,'Usage / Uso: /'..cmd..' on|world|off|status [en|pt] ('..profile.mission..').');return
     end
     if action=='off' then
         if existing and existing.profile==profile then stop(player)end
         tell(player,w.cleared);return
     end
-    if existing and existing.profile==profile and existing.lang~=lang then
-        -- Re-evaluate the label against the same committed snapshot, retaining
-        -- the private marker if its target has not changed.
-        existing.lang=lang;existing.raw=nil
+    if existing and existing.profile==profile then
+        if existing.lang~=lang then
+            -- Re-evaluate the label without replacing the private target.
+            existing.lang=lang;existing.raw=nil
+        end
+        if action=='world' or action=='on' then
+            local desired=action=='world'
+            if existing.world~=desired then existing.world=desired;existing.raw=nil end
+        end
     end
     if action=='status' then
         if existing and existing.profile==profile and refresh(player,existing) then tell(player,w.current:format(existing.label))
@@ -146,16 +174,17 @@ local function command(profile,cmd,player,action,locale,extra)
     end
     if existing then
         if existing.profile~=profile then stop(player)
-        elseif refresh(player,existing) then tell(player,w.already);return end
+        elseif refresh(player,existing) then tell(player,action=='world' and w.world or w.already);return end
     end
     local a=owner(player)
     if not a then tell(player,w.login:format(profile.mission));return end
-    local s={owner=a,profile=profile,lang=lang}
+    local s={owner=a,profile=profile,lang=lang,world=action=='world'}
     sessions[player]=s
     if not refresh(player,s) then tell(player,w.site:format(profile.mission));return end
     local timer=setTimer(function()refresh(player,s)end,1000,0)
     if not timer then stop(player);tell(player,w.timer);return end
     s.timer=timer
+    if s.world then tell(player,w.world)end
 end
 addCommandHandler('gsastoryguide',function(player,_,action,locale,extra)
     return command(profiles.facade,'gsastoryguide',player,action,locale,extra)

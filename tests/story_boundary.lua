@@ -5297,7 +5297,9 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     assert(Story.start(fresh,'ordinary')=='started')
     commands.gsastorysite(fresh,'gsastorysite')
     local old_events,old_set,old_is,old_kill,old_blip,old_dim,old_destroy=addEventHandler,setTimer,isTimer,killTimer,createBlip,setElementDimension,destroyElement
-    local event,timer,blips={},nil,{}
+    local event,timer,blips,worlds={},nil,{},{}
+    local old_marker=createMarker
+    local fail_marker=false
     local fail_dimension=false
     addEventHandler=function(n,_,fn)event[n]=fn;return true end
     setTimer=function(fn,ms,loops) assert(ms==1000 and loops==0);timer={fn=fn};return timer end
@@ -5307,10 +5309,32 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
         assert(visible==fresh)
         local b={x=x,y=y,z=z};blips[#blips+1]=b;return b
     end
+    createMarker=function(x,y,z,kind,size,r,g,b,a,visible)
+        assert(visible==fresh and kind=='corona' and size==0.8 and r==95 and g==215 and b==235 and a==180)
+        if fail_marker then return false end
+        local marker={x=x,y=y,z=z};worlds[#worlds+1]=marker;return marker
+    end
     setElementDimension=function(b,d)if fail_dimension then return false end;b.dimension=d;return true end
     destroyElement=function(b)assert(not b.destroyed);b.destroyed=true;return true end
     dofile(resource..'/server/story_facade_guide.lua')
     local function cmd(a)commands.gsastoryguide(fresh,'gsastoryguide',a)end
+    local function world_witness()
+        local w,b=worlds[#worlds],blips[#blips]
+        assert(w and not w.destroyed and b and not b.destroyed and w.x==b.x and w.y==b.y and w.z==b.z and w.dimension==b.dimension)
+    end
+    local function mode(name)
+        local before=#blips;local count=#worlds;local snapshot=GSA.codec.encode(fresh.account);local writes_before=writes
+        commands[name](fresh,name,'world','pt')
+        assert(#worlds==count+1 and #blips==before and chat[#chat].message:find('Marcador 3D privado',1,true))
+        world_witness()
+        commands[name](fresh,name,'status','en')
+        world_witness();assert(#blips==before and #worlds==count+1)
+        commands[name](fresh,name,'on')
+        assert(worlds[#worlds].destroyed and #blips==before)
+        commands[name](fresh,name,'world')
+        world_witness();assert(#blips==before and #worlds==count+2)
+        assert(writes==writes_before and GSA.codec.encode(fresh.account)==snapshot)
+    end
     local function pulse()
         local n=writes
         timer.fn()
@@ -5331,17 +5355,19 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     commands.gsastoryguide(fresh,'gsastoryguide','status','es')
     assert(chat[#chat].message:find('Usage / Uso:',1,true) and #blips==1)
     assert(GSA.codec.encode(fresh.account)==raw)
+    mode('gsastoryguide')
     for i=1,20 do
         fresh.x=100+(i-1)*10
         commands.gsastorycapture(fresh,'gsastorycapture')
         pulse()
         local expected=i==20 and 100 or 100+i*10
         assert(blips[#blips].x==expected and blips[#blips-1].destroyed)
+        world_witness();assert(worlds[#worlds-1].destroyed)
     end
     local captured=GSA.codec.encode(fresh.account);local count=writes
     cmd('status');assert(GSA.codec.encode(fresh.account)==captured and writes==count)
     local saved_timer=timer
-    cmd('off');assert(saved_timer.killed and blips[#blips].destroyed)
+    cmd('off');assert(saved_timer.killed and blips[#blips].destroyed and worlds[#worlds].destroyed)
     saved_timer.fn();assert(#blips==21)
     cmd('on');fresh.dimension=5;pulse();assert(timer.killed and blips[#blips].destroyed)
     fresh.dimension=4;cmd('on')
@@ -5380,20 +5406,23 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     commands.gsadrainguide(fresh,'gsadrainguide','status','en')
     assert(chat[#chat].message:find('west view',1,true) and #blips==drain_lang_count)
     assert(writes==drain_lang_writes and GSA.codec.encode(fresh.account)==drain_lang_raw)
+    mode('gsadrainguide')
     for i=1,12 do
         fresh.x=100+(i-1)*15-2
         commands.gsadraincapture(fresh)
         pulse()
         assert(blips[#blips].x==100+(i-1)*15+2 and blips[#blips-1].destroyed)
+        world_witness();assert(worlds[#worlds-1].destroyed)
         fresh.x=100+(i-1)*15+2
         commands.gsadraincapture(fresh)
         pulse()
         assert(blips[#blips].x==(i==12 and 100 or 100+i*15-2) and blips[#blips-1].destroyed)
+        world_witness()
     end
     assert(#blips==count_before+25)
     local drain_saved=GSA.codec.encode(fresh.account);local drain_writes=writes
     drain('status');assert(#blips==count_before+25 and writes==drain_writes)
-    local prior_timer=timer;drain('off');assert(prior_timer.killed and blips[#blips].destroyed)
+    local prior_timer=timer;drain('off');assert(prior_timer.killed and blips[#blips].destroyed and worlds[#worlds].destroyed)
     prior_timer.fn();assert(#blips==count_before+25)
     drain('on')
     source=fresh;event.onElementDimensionChange();source=nil
@@ -5419,21 +5448,24 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     commands.gsasidewalkguide(fresh,'gsasidewalkguide','status','en')
     assert(chat[#chat].message:find('Published control pass 1',1,true) and #blips==first+1)
     assert(writes==sidewalk_lang_writes and GSA.codec.encode(fresh.account)==sidewalk_lang_raw)
+    mode('gsasidewalkguide')
     for i=0,8 do
         bicycle.x=98+i*25;bicycle.y=200;bicycle.z=3
         commands.gsasidewalkcapture(fresh)
         pulse()
         assert(blips[#blips].x==98+i*25 and blips[#blips].y==202 and blips[#blips-1].destroyed)
+        world_witness()
         bicycle.y=202
         commands.gsasidewalkcapture(fresh)
         pulse()
         assert(blips[#blips].x==(i==8 and 100 or 98+(i+1)*25) and blips[#blips].y==200 and blips[#blips-1].destroyed)
+        world_witness()
     end
     assert(#blips==first+19)
     local sidewalk_saved=GSA.codec.encode(fresh.account);local sidewalk_writes=writes
     sidewalk('status');assert(#blips==first+19 and writes==sidewalk_writes)
     local old_guide=timer;sidewalk('off')
-    assert(old_guide.killed and blips[#blips].destroyed)
+    assert(old_guide.killed and blips[#blips].destroyed and worlds[#worlds].destroyed)
     old_guide.fn();assert(#blips==first+19)
     sidewalk('on');source=fresh;event.onPlayerLogout();source=nil
     assert(timer.killed and blips[#blips].destroyed)
@@ -5457,6 +5489,7 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     commands.gsasignsguide(fresh,'gsasignsguide','status','en')
     assert(chat[#chat].message:find('west view',1,true) and #blips==first_sign+1)
     assert(writes==signs_lang_writes and GSA.codec.encode(fresh.account)==signs_lang_raw)
+    mode('gsasignsguide')
     for i,index in ipairs(order) do
         for _,offset in ipairs({-3,3}) do
             assert(blips[#blips].x==100+index*18+offset and blips[#blips].y==200 and blips[#blips].dimension==4)
@@ -5466,24 +5499,39 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
                 commands.gsasignscapture(fresh)
                 assert(chat[#chat].message:find('Glare obscured sign_01',1,true))
                 pulse()
-                assert(#blips==before and blips[#blips].x==115)
+                assert(#blips==before and blips[#blips].x==115);world_witness()
             end
             scooter_bike.x=100+index*18+offset;scooter_bike.y=200;scooter_bike.z=3
             commands.gsasignscapture(fresh)
             pulse()
             local next_x=offset==-3 and (100+index*18+3) or (i==#order and 100 or 100+order[i+1]*18-3)
-            assert(blips[#blips].x==next_x and blips[#blips-1].destroyed)
+            assert(blips[#blips].x==next_x and blips[#blips-1].destroyed);world_witness()
         end
     end
     assert(#blips==first_sign+29)
     local signs_saved=GSA.codec.encode(fresh.account);local signs_writes=writes
     signs('status');assert(#blips==first_sign+29 and writes==signs_writes)
-    local old_sign_timer=timer;signs('off');assert(old_sign_timer.killed and blips[#blips].destroyed)
+    local old_sign_timer=timer;signs('off');assert(old_sign_timer.killed and blips[#blips].destroyed and worlds[#worlds].destroyed)
     old_sign_timer.fn();assert(#blips==first_sign+29)
     signs('on');source=fresh;event.onElementInteriorChange();source=nil
     assert(timer.killed and blips[#blips].destroyed)
     assert(GSA.codec.encode(fresh.account)==signs_saved and writes==signs_writes)
+    signs('on')
+    local stale_world_timer=timer;local previous_blip=blips[#blips]
+    fail_dimension=true;signs('world');fail_dimension=false
+    assert(stale_world_timer.killed and previous_blip.destroyed and worlds[#worlds].destroyed)
+    assert(GSA.codec.encode(fresh.account)==signs_saved and writes==signs_writes)
+    fail_marker=true
+    commands.gsasignsguide(fresh,'gsasignsguide','world')
+    assert(blips[#blips].destroyed and GSA.codec.encode(fresh.account)==signs_saved and writes==signs_writes)
+    fail_marker=false
+    signs('world');world_witness()
+    source=fresh;event.onPlayerLogout();source=nil
+    assert(timer.killed and blips[#blips].destroyed and worlds[#worlds].destroyed)
+    assert(GSA.codec.encode(fresh.account)==signs_saved and writes==signs_writes)
+    createMarker=old_marker
     addEventHandler,setTimer,isTimer,killTimer,createBlip,setElementDimension,destroyElement=old_events,old_set,old_is,old_kill,old_blip,old_dim,old_destroy
     print('GSA_MTA_HIST04_PRIVATE_NEXT_VIEW_GUIDE_PASS 28')
     print('GSA_MTA_ACT1_PRIVATE_RADAR_LOCALE_PASS 4')
+    print('GSA_MTA_ACT1_PRIVATE_WORLD_GUIDE_PASS 4 90')
 end)()

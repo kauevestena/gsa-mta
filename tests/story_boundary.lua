@@ -3557,7 +3557,7 @@ do
     assert(not inactive:find('private radar',1,true))
     career(start,'pt',{'Ato 1: 0/4 entregues','Fachadas da Rua do Comércio · Disponível na história','Placas da Avenida · Bloqueada'})
     assert(Story.start(start,'calm')=='started')
-    career(start,'pt',{'HIST-01 · Fachadas da Rua do Comércio · Em andamento','Retome: /gsastory hist-01','Radar privado opcional','/gsastoryguide on'})
+    career(start,'pt',{'HIST-01 · Fachadas da Rua do Comércio · Em andamento','Retome: /gsastory hist-01','Radar privado opcional','/gsastoryguide on pt'})
     local act2={account={[key]=avenue.account[key]}}
     assert(Story.start(act2,'calm','HIST-02')=='started')
     career(act2,'en',{'Resume: /gsastory hist-02','Optional private radar once a site is set','/gsadrainguide on'})
@@ -3566,7 +3566,7 @@ do
     two.account[shop_key]=avenue.account[shop_key]
     career(two,'pt',{'Próxima: /gsastorystart hist-03'})
     assert(Story.start(two,'calm','HIST-03')=='started')
-    career(two,'pt',{'Retome: /gsastory hist-03','/gsasidewalkguide on','Não concede crédito de levantamento'})
+    career(two,'pt',{'Retome: /gsastory hist-03','/gsasidewalkguide on pt','Não concede crédito de levantamento'})
     local three={account={[key]=avenue.account[key],[drainage_key]=avenue.account[drainage_key],
         [hist03_key]=avenue.account[hist03_key],[shop_key]=avenue.account[shop_key]}}
     career(three,'pt',{'Ato 1: 3/4 entregues','compre a motoneta','1193 Coords'})
@@ -5318,10 +5318,19 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     end
     local raw=GSA.codec.encode(fresh.account)
     local n=writes
-    cmd('on')
+    commands.gsastoryguide(fresh,'gsastoryguide','on','pt')
+    assert(chat[#chat].message:find('Radar privado:',1,true))
     assert(#blips==1 and blips[1].x==100 and blips[1].y==200 and blips[1].dimension==4)
     pulse();cmd('status');assert(#blips==1 and GSA.codec.encode(fresh.account)==raw and writes==n)
     cmd('on');assert(#blips==1)
+    commands.gsastoryguide(fresh,'gsastoryguide','status','pt')
+    assert(chat[#chat].recipient==fresh and chat[#chat].message:find('Guia atual:',1,true))
+    cmd('status');assert(chat[#chat].message:find('Guia atual:',1,true))
+    commands.gsastoryguide(fresh,'gsastoryguide','status','en')
+    assert(chat[#chat].message:find('Current guide:',1,true) and #blips==1 and writes==n)
+    commands.gsastoryguide(fresh,'gsastoryguide','status','es')
+    assert(chat[#chat].message:find('Usage / Uso:',1,true) and #blips==1)
+    assert(GSA.codec.encode(fresh.account)==raw)
     for i=1,20 do
         fresh.x=100+(i-1)*10
         commands.gsastorycapture(fresh,'gsastorycapture')
@@ -5365,6 +5374,12 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     local count_before=#blips
     drain('on')
     assert(blips[#blips].x==98 and blips[#blips].dimension==4)
+    local drain_lang_count=#blips;local drain_lang_writes=writes;local drain_lang_raw=GSA.codec.encode(fresh.account)
+    commands.gsadrainguide(fresh,'gsadrainguide','status','pt')
+    assert(chat[#chat].message:find('vista oeste',1,true) and #blips==drain_lang_count)
+    commands.gsadrainguide(fresh,'gsadrainguide','status','en')
+    assert(chat[#chat].message:find('west view',1,true) and #blips==drain_lang_count)
+    assert(writes==drain_lang_writes and GSA.codec.encode(fresh.account)==drain_lang_raw)
     for i=1,12 do
         fresh.x=100+(i-1)*15-2
         commands.gsadraincapture(fresh)
@@ -5398,6 +5413,12 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     sidewalk('on')
     assert(blips[#blips].x==98 and blips[#blips].y==200 and blips[#blips].dimension==4)
     assert(chat[#chat].message:find('Published control pass 1',1,true))
+    local sidewalk_lang_writes=writes;local sidewalk_lang_raw=GSA.codec.encode(fresh.account)
+    commands.gsasidewalkguide(fresh,'gsasidewalkguide','status','pt')
+    assert(chat[#chat].message:find('Controle publicado, passagem 1',1,true) and #blips==first+1)
+    commands.gsasidewalkguide(fresh,'gsasidewalkguide','status','en')
+    assert(chat[#chat].message:find('Published control pass 1',1,true) and #blips==first+1)
+    assert(writes==sidewalk_lang_writes and GSA.codec.encode(fresh.account)==sidewalk_lang_raw)
     for i=0,8 do
         bicycle.x=98+i*25;bicycle.y=200;bicycle.z=3
         commands.gsasidewalkcapture(fresh)
@@ -5430,6 +5451,12 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     local order={0,13,1,2,3,4,5,6,7,8,9,10,11,12}
     local first_sign=#blips
     signs('on')
+    local signs_lang_writes=writes;local signs_lang_raw=GSA.codec.encode(fresh.account)
+    commands.gsasignsguide(fresh,'gsasignsguide','status','pt')
+    assert(chat[#chat].message:find('vista oeste',1,true) and #blips==first_sign+1)
+    commands.gsasignsguide(fresh,'gsasignsguide','status','en')
+    assert(chat[#chat].message:find('west view',1,true) and #blips==first_sign+1)
+    assert(writes==signs_lang_writes and GSA.codec.encode(fresh.account)==signs_lang_raw)
     for i,index in ipairs(order) do
         for _,offset in ipairs({-3,3}) do
             assert(blips[#blips].x==100+index*18+offset and blips[#blips].y==200 and blips[#blips].dimension==4)
@@ -5458,4 +5485,5 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     assert(GSA.codec.encode(fresh.account)==signs_saved and writes==signs_writes)
     addEventHandler,setTimer,isTimer,killTimer,createBlip,setElementDimension,destroyElement=old_events,old_set,old_is,old_kill,old_blip,old_dim,old_destroy
     print('GSA_MTA_HIST04_PRIVATE_NEXT_VIEW_GUIDE_PASS 28')
+    print('GSA_MTA_ACT1_PRIVATE_RADAR_LOCALE_PASS 4')
 end)()

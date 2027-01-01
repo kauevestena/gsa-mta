@@ -2,12 +2,32 @@
 -- No map placement, observation, account write or campaign credit.
 local Story,A,D,W,G,J=GSA.story,GSA.story_survey,GSA.drainage,GSA.sidewalk,GSA.signs,GSA.codec
 local sessions={}
+local words={
+    en={anchor='site anchor (offload / Office)',view='%s view for %s',control='Published control pass %s',
+        segment='Sidewalk segment %02d pass %d',sign='%s %s view',
+        dot='Private radar dot: %s. Synthetic field guidance, not an observed feature or approval.',
+        current='Current guide: %s.',off='Private story guide is off.',cleared='Private story guide cleared.',
+        already='Private story guide is already on.',login='Log in and accept %s first.',
+        site='Set up an active outdoor %s survey site in this dimension first.',
+        timer='Private guide timer unavailable. Use /gsastory.'},
+    pt={anchor='origem do trabalho (descarga / escritório)',view='vista %s de %s',control='Controle publicado, passagem %s',
+        segment='Trecho de calçada %02d, passagem %d',sign='%s, vista %s',
+        dot='Radar privado: %s. Orientação de campo sintética, não é observação nem aprovação.',
+        current='Guia atual: %s.',off='O guia privado está desligado.',cleared='Guia privado desativado.',
+        already='O guia privado já está ligado.',login='Entre na conta e aceite %s primeiro.',
+        site='Defina primeiro um local externo ativo de %s nesta dimensão.',
+        timer='Temporizador do guia indisponível. Use /gsastory.'}
+}
+local function side_label(side,lang)
+    if lang~='pt' then return side end
+    return ({west='oeste',east='leste',north='norte',south='sul',left='esquerda',right='direita'})[side] or side
+end
 local profiles={
     facade={mission='HIST-01',key='gsa.story.hist01.survey.v1',campaign='gsa.story.hist01.v1',
         restore=function(raw)return A.restore(J.decode(raw))end,
-        target=function(survey)
+        target=function(survey,lang)
             local report=A.inspect(survey)
-            return report.next_station or survey.anchor,report.next_feature_id or 'site anchor (offload / Office)'
+            return report.next_station or survey.anchor,report.next_feature_id or words[lang].anchor
         end},
     drainage={mission='HIST-02',key='gsa.story.hist02.survey.v1',campaign='gsa.story.hist02.v1',
         restore=function(raw,campaign)
@@ -17,30 +37,30 @@ local profiles={
             assert(survey.weather_model==expected,'Drainage weather model mismatch')
             return survey
         end,
-        target=function(survey)
+        target=function(survey,lang)
             local report=D.inspect(survey)
-            return report.next_position or survey.anchor,report.next_position and (report.next_side..' view for '..report.next_feature_id)
-                or 'site anchor (offload / Office)'
+            return report.next_position or survey.anchor,report.next_position and words[lang].view:format(side_label(report.next_side,lang),report.next_feature_id)
+                or words[lang].anchor
         end},
     sidewalk={mission='HIST-03',key='gsa.story.hist03.survey.v1',campaign='gsa.story.hist03.v1',
         restore=function(raw)return W.restore(J.decode(raw))end,
-        target=function(survey)
+        target=function(survey,lang)
             local report=W.inspect(survey)
             if report.next_control then
-                return report.next_control,'Published control pass '..report.next_control_pass
+                return report.next_control,words[lang].control:format(report.next_control_pass)
             end
             if report.next_position then
-                return report.next_position,string.format('Sidewalk segment %02d pass %d',report.next_segment,report.next_pass)
+                return report.next_position,words[lang].segment:format(report.next_segment,report.next_pass)
             end
-            return survey.anchor,'site anchor (offload / Office)'
+            return survey.anchor,words[lang].anchor
         end},
     signs={mission='HIST-04',key='gsa.story.hist04.survey.v1',campaign='gsa.story.hist04.v1',
         restore=function(raw)return G.restore(J.decode(raw))end,
-        target=function(survey)
+        target=function(survey,lang)
             local report=G.inspect(survey)
             local station=report.next_control or report.next_station
-            if station then return station.position,station.feature_id..' '..station.side..' view' end
-            return survey.anchor,'site anchor (offload / Office)'
+            if station then return station.position,words[lang].sign:format(station.feature_id,side_label(station.side,lang)) end
+            return survey.anchor,words[lang].anchor
         end}
 }
 local function tell(player,text)outputChatBox('[GSA Story Guide] '..text,player,180,230,255)end
@@ -78,13 +98,15 @@ local function refresh(player,s)
     if raw==s.raw and campaign_raw==s.campaign_raw and s.survey and scope(player,s.survey) and isElement(s.marker) then return true end
     local ok,survey=pcall(profile.restore,raw,campaign)
     if not ok or not scope(player,survey) then stop(player);return false end
-    local target,label=profile.target(survey)
+    local target,label=profile.target(survey,s.lang)
     if owner(player)~=s.owner or getAccountData(s.owner,profile.key)~=raw or getAccountData(s.owner,profile.campaign)~=campaign_raw or owner(player)~=s.owner then
         stop(player);return false
     end
     if s.target and s.target[1]==target[1] and s.target[2]==target[2] and s.target[3]==target[3]
-        and s.label==label and scope(player,survey) and isElement(s.marker) then
-        s.raw,s.survey,s.campaign_raw=raw,survey,campaign_raw;return true
+        and scope(player,survey) and isElement(s.marker) then
+        s.raw,s.survey,s.campaign_raw=raw,survey,campaign_raw
+        if s.label~=label then s.label=label;tell(player,words[s.lang].dot:format(label))end
+        return true
     end
     destroy(s)
     -- visibleTo is specified at creation; no broadcast blip even transiently.
@@ -97,48 +119,55 @@ local function refresh(player,s)
         stop(player);return false
     end
     s.raw,s.survey,s.target,s.label,s.campaign_raw=raw,survey,target,label,campaign_raw
-    tell(player,'Private radar dot: '..label..'. Synthetic field guidance, not an observed feature or approval.')
+    tell(player,words[s.lang].dot:format(label))
     return true
 end
-local function command(profile,cmd,player,action,extra)
+local function command(profile,cmd,player,action,locale,extra)
     if not isElement(player) or getElementType(player)~='player' then return end
-    if extra or (action~='on' and action~='off' and action~='status') then
-        tell(player,'Use /'..cmd..' on, off or status during active '..profile.mission..'.');return
+    local existing=sessions[player]
+    local lang=locale and locale:lower() or (existing and existing.profile==profile and existing.lang) or 'en'
+    local w=words[lang]
+    if extra or not w or (action~='on' and action~='off' and action~='status') then
+        tell(player,'Usage / Uso: /'..cmd..' on|off|status [en|pt] ('..profile.mission..').');return
     end
     if action=='off' then
-        if sessions[player] and sessions[player].profile==profile then stop(player)end
-        tell(player,'Private story guide cleared.');return
+        if existing and existing.profile==profile then stop(player)end
+        tell(player,w.cleared);return
     end
-    local existing=sessions[player]
+    if existing and existing.profile==profile and existing.lang~=lang then
+        -- Re-evaluate the label against the same committed snapshot, retaining
+        -- the private marker if its target has not changed.
+        existing.lang=lang;existing.raw=nil
+    end
     if action=='status' then
-        if existing and existing.profile==profile and refresh(player,existing) then tell(player,'Current guide: '..existing.label..'.')
-        else tell(player,'Private story guide is off.');end
+        if existing and existing.profile==profile and refresh(player,existing) then tell(player,w.current:format(existing.label))
+        else tell(player,w.off)end
         return
     end
     if existing then
         if existing.profile~=profile then stop(player)
-        elseif refresh(player,existing) then tell(player,'Private story guide is already on.');return end
+        elseif refresh(player,existing) then tell(player,w.already);return end
     end
     local a=owner(player)
-    if not a then tell(player,'Log in and accept '..profile.mission..' first.');return end
-    local s={owner=a,profile=profile}
+    if not a then tell(player,w.login:format(profile.mission));return end
+    local s={owner=a,profile=profile,lang=lang}
     sessions[player]=s
-    if not refresh(player,s) then tell(player,'Set up an active outdoor '..profile.mission..' survey site in this dimension first.');return end
+    if not refresh(player,s) then tell(player,w.site:format(profile.mission));return end
     local timer=setTimer(function()refresh(player,s)end,1000,0)
-    if not timer then stop(player);tell(player,'Private guide timer unavailable. Use /gsastory.');return end
+    if not timer then stop(player);tell(player,w.timer);return end
     s.timer=timer
 end
-addCommandHandler('gsastoryguide',function(player,_,action,extra)
-    return command(profiles.facade,'gsastoryguide',player,action,extra)
+addCommandHandler('gsastoryguide',function(player,_,action,locale,extra)
+    return command(profiles.facade,'gsastoryguide',player,action,locale,extra)
 end)
-addCommandHandler('gsadrainguide',function(player,_,action,extra)
-    return command(profiles.drainage,'gsadrainguide',player,action,extra)
+addCommandHandler('gsadrainguide',function(player,_,action,locale,extra)
+    return command(profiles.drainage,'gsadrainguide',player,action,locale,extra)
 end)
-addCommandHandler('gsasidewalkguide',function(player,_,action,extra)
-    return command(profiles.sidewalk,'gsasidewalkguide',player,action,extra)
+addCommandHandler('gsasidewalkguide',function(player,_,action,locale,extra)
+    return command(profiles.sidewalk,'gsasidewalkguide',player,action,locale,extra)
 end)
-addCommandHandler('gsasignsguide',function(player,_,action,extra)
-    return command(profiles.signs,'gsasignsguide',player,action,extra)
+addCommandHandler('gsasignsguide',function(player,_,action,locale,extra)
+    return command(profiles.signs,'gsasignsguide',player,action,locale,extra)
 end)
 for _,event in ipairs({'onPlayerLogin','onPlayerLogout','onPlayerQuit','onPlayerWasted','onElementDimensionChange','onElementInteriorChange'}) do
     addEventHandler(event,root,function()stop(source)end)

@@ -5299,8 +5299,27 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
 
 ;(function()
     local fresh={account={},x=100,y=200,z=3,dimension=4,interior=0}
+    local function preview_site(cmd,count,lo,hi,nlo,nhi)
+        local saved=GSA.codec.encode(fresh.account);local write_count=writes
+        local before=#chat
+        commands[cmd](fresh,cmd,'preview','en')
+        assert(#chat==before+2 and chat[#chat-1].recipient==fresh and chat[#chat].recipient==fresh)
+        assert(chat[#chat-1].message:find(count..' public views; east offsets '..lo..' to '..hi..' m, north '..nlo..' to '..nhi,1,true))
+        assert(chat[#chat].message:find('No terrain or obstruction check',1,true))
+        commands[cmd](fresh,cmd,'preview','pt')
+        assert(chat[#chat-1].message:find(count..' vistas públicas',1,true))
+        commands[cmd](fresh,cmd,'previe')
+        assert(chat[#chat].message:find('Usage / Uso:',1,true))
+        commands[cmd](fresh,cmd,'relocate','unexpected')
+        assert(chat[#chat].message:find('Usage / Uso:',1,true))
+        commands[cmd](fresh,cmd,'preview','es')
+        assert(chat[#chat].message:find('Usage / Uso:',1,true))
+        assert(writes==write_count and GSA.codec.encode(fresh.account)==saved)
+    end
     assert(Story.start(fresh,'ordinary')=='started')
+    preview_site('gsastorysite',20,0,190,0,0)
     commands.gsastorysite(fresh,'gsastorysite')
+    preview_site('gsastorysite',20,0,190,0,0)
     local old_events,old_set,old_is,old_kill,old_blip,old_dim,old_destroy=addEventHandler,setTimer,isTimer,killTimer,createBlip,setElementDimension,destroyElement
     local event,timer,blips,worlds={},nil,{},{}
     local old_marker=createMarker
@@ -5400,7 +5419,9 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     print('GSA_MTA_HIST01_PRIVATE_NEXT_STATION_GUIDE_PASS 20')
     fresh={account={[key]=avenue.account[key]},x=100,y=200,z=3,dimension=4,interior=0}
     assert(Story.start(fresh,'calm','HIST-02')=='started')
+    preview_site('gsadrainsite',24,-2,167,0,0)
     commands.gsadrainsite(fresh,'gsadrainsite')
+    preview_site('gsadrainsite',24,-2,167,0,0)
     local function drain(a)commands.gsadrainguide(fresh,'gsadrainguide',a)end
     local count_before=#blips
     drain('on')
@@ -5438,7 +5459,9 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     fresh={account={[key]=avenue.account[key],[drainage_key]=rider.account[drainage_key],
         [shop_key]=receipt},x=100,y=200,z=3,dimension=4,interior=0}
     assert(Story.start(fresh,'calm','HIST-03')=='started')
+    preview_site('gsasidewalksite',18,-2,198,0,2)
     commands.gsasidewalksite(fresh)
+    preview_site('gsasidewalksite',18,-2,198,0,2)
     deploy(fresh)
     local bicycle=vehicles[#vehicles]
     bicycle.driver=fresh
@@ -5480,7 +5503,9 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
         [hist03_key]=avenue.account[hist03_key],[shop_key]=receipt,[scooter_key]=scooter_receipt},
         x=100,y=200,z=3,dimension=4,interior=0}
     assert(Story.start(fresh,'calm','HIST-04')=='started')
+    preview_site('gsasignssite',28,-3,237,0,0)
     commands.gsasignssite(fresh)
+    preview_site('gsasignssite',28,-3,237,0,0)
     deploy_scooter(fresh)
     local scooter_bike=vehicles[#vehicles]
     scooter_bike.driver=fresh
@@ -5539,4 +5564,5 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     print('GSA_MTA_HIST04_PRIVATE_NEXT_VIEW_GUIDE_PASS 28')
     print('GSA_MTA_ACT1_PRIVATE_RADAR_LOCALE_PASS 4')
     print('GSA_MTA_ACT1_PRIVATE_WORLD_GUIDE_PASS 4 90')
+    print('GSA_MTA_ACT1_SITE_PREVIEW_NO_WRITE_PASS 4 90')
 end)()

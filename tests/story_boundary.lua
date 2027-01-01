@@ -5393,6 +5393,35 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
         timer.fn()
         assert(writes==n)
     end
+    local function anchor_modes(cmd,key,next_e)
+        local original=fresh
+        local old_blips,old_worlds,old_timer=blips,worlds,timer
+        fresh={account=GSA.codec.decode(GSA.codec.encode(original.account)),x=100,y=200,z=3,dimension=4,interior=0}
+        if cmd=='gsastoryguide' then
+            local site=GSA.story_survey.restore(GSA.codec.decode(fresh.account[key]))
+            assert(GSA.story_survey.capture(site,{100,200,3},{0,0,0}))
+            fresh.account[key]=GSA.codec.encode(site)
+        end
+        local snapshot=GSA.codec.encode(fresh.account);local writes_before=writes
+        blips,worlds,timer={},{},nil
+        commands[cmd](fresh,cmd,'on','en')
+        assert(#blips==1 and blips[1].x==next_e and #worlds==0)
+        commands[cmd](fresh,cmd,'anchor-world','pt')
+        assert(blips[1].destroyed and #blips==2 and blips[2].x==100 and blips[2].y==200 and blips[2].z==3)
+        world_witness()
+        assert(chat[#chat].message:find('retorno à origem salva',1,true))
+        pulse();commands[cmd](fresh,cmd,'status','en')
+        assert(chat[#chat].message:find('site anchor',1,true) and #blips==2 and #worlds==1)
+        commands[cmd](fresh,cmd,'anchor')
+        assert(#blips==2 and worlds[1].destroyed and not blips[2].destroyed)
+        commands[cmd](fresh,cmd,'world')
+        assert(blips[2].destroyed and #blips==3 and blips[3].x==next_e);world_witness()
+        commands[cmd](fresh,cmd,'off')
+        assert(timer.killed and blips[3].destroyed and worlds[#worlds].destroyed)
+        assert(writes==writes_before and GSA.codec.encode(fresh.account)==snapshot)
+        fresh=original;blips,worlds,timer=old_blips,old_worlds,old_timer
+    end
+    anchor_modes('gsastoryguide','gsa.story.hist01.survey.v1',110)
     local raw=GSA.codec.encode(fresh.account)
     local n=writes
     commands.gsastoryguide(fresh,'gsastoryguide','on','pt')
@@ -5453,6 +5482,7 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     commands.gsadrainsite(fresh,'gsadrainsite')
     anchor_status('gsadrainsite','HIST-02','gsa.story.hist02.survey.v1',true)
     preview_site('gsadrainsite',24,-2,167,0,0)
+    anchor_modes('gsadrainguide','gsa.story.hist02.survey.v1',98)
     local function drain(a)commands.gsadrainguide(fresh,'gsadrainguide',a)end
     local count_before=#blips
     drain('on')
@@ -5495,6 +5525,7 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     commands.gsasidewalksite(fresh)
     anchor_status('gsasidewalksite','HIST-03','gsa.story.hist03.survey.v1',true)
     preview_site('gsasidewalksite',18,-2,198,0,2)
+    anchor_modes('gsasidewalkguide','gsa.story.hist03.survey.v1',98)
     deploy(fresh)
     local bicycle=vehicles[#vehicles]
     bicycle.driver=fresh
@@ -5541,6 +5572,7 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     commands.gsasignssite(fresh)
     anchor_status('gsasignssite','HIST-04','gsa.story.hist04.survey.v1',true)
     preview_site('gsasignssite',28,-3,237,0,0)
+    anchor_modes('gsasignsguide','gsa.story.hist04.survey.v1',97)
     deploy_scooter(fresh)
     local scooter_bike=vehicles[#vehicles]
     scooter_bike.driver=fresh
@@ -5601,4 +5633,5 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     print('GSA_MTA_ACT1_PRIVATE_WORLD_GUIDE_PASS 4 90')
     print('GSA_MTA_ACT1_SITE_PREVIEW_NO_WRITE_PASS 4 90')
     print('GSA_MTA_ACT1_SITE_ANCHOR_STATUS_PASS 4')
+    print('GSA_MTA_ACT1_PRIVATE_ANCHOR_GUIDE_PASS 4')
 end)()

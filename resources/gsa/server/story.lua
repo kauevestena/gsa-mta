@@ -443,7 +443,7 @@ end)
 
 -- A prospective span is a read-only planning hint, not a site placement,
 -- terrain/obstruction check, or exposure. Unknown intents fail closed.
-function Story.siteIntent(player,cmd,mission,intent,locale,extra)
+function Story.siteIntent(player,cmd,mission,intent,locale,extra,account,site_key,loader)
     if intent=='preview' and not extra then
         local lang=locale and locale:lower() or 'en'
         local modules={['HIST-01']=GSA.story_survey,['HIST-02']=GSA.drainage,
@@ -461,17 +461,51 @@ function Story.siteIntent(player,cmd,mission,intent,locale,extra)
             end
             return false
         end
+    elseif intent=='status' and not extra then
+        local lang=locale and locale:lower() or 'en'
+        if lang=='en' or lang=='pt' then
+            local pt=lang=='pt'
+            local raw=getAccountData(account,site_key)
+            local survey,_,loaded=loader()
+            if getPlayerAccount(player)~=account or getAccountData(account,site_key)~=raw
+                or (survey and raw~=loaded) then
+                tell(player,pt and 'Estado do local não verificado; tente novamente.' or 'Site state not verified; try again.')
+            elseif not raw then
+                tell(player,pt and 'Nenhum local salvo; use preview antes de definir.' or 'No saved site; use preview before setup.')
+            elseif not survey then
+                tell(player,pt and 'Local salvo não pôde ser verificado; nada foi alterado.' or 'Saved site could not be verified; nothing was changed.')
+            elseif getElementDimension(player)~=survey.dimension or getElementInterior(player)~=survey.interior then
+                tell(player,pt and 'Local salvo em outra dimensão ou interior. Nenhum offset calculado.' or 'Saved site is in another dimension or interior. No offset calculated.')
+            else
+                local x,y,z=getElementPosition(player)
+                local function finite(v) return type(v)=='number' and v==v and math.abs(v)<math.huge end
+                if not (finite(x) and finite(y) and finite(z)) then
+                    tell(player,pt and 'Posição atual indisponível.' or 'Current position unavailable.')
+                else
+                    local e,n,u=survey.anchor[1]-x,survey.anchor[2]-y,survey.anchor[3]-z
+                    local distance=math.sqrt(e*e+n*n)
+                    if not (finite(e) and finite(n) and finite(u) and finite(distance)) then
+                        tell(player,pt and 'Posição atual indisponível.' or 'Current position unavailable.')
+                    elseif pt then
+                        tell(player,('Origem salva de %s: Leste %.1f m, Norte %.1f m, vertical %.1f m; distância horizontal %.1f m.'):format(mission,e,n,u,distance))
+                    else
+                        tell(player,('Saved %s anchor: east %.1f m, north %.1f m, up %.1f m; horizontal distance %.1f m.'):format(mission,e,n,u,distance))
+                    end
+                end
+            end
+            return false
+        end
     elseif not locale and not extra and (intent==nil or intent=='relocate') then
         return true
     end
-    tell(player,'Usage / Uso: /'..cmd..' [preview [en|pt] | relocate]')
+    tell(player,'Usage / Uso: /'..cmd..' [preview [en|pt] | status [en|pt] | relocate]')
     return false
 end
 
 addCommandHandler('gsastorysite', function(player, _, intent, locale, extra)
     local account = activeAccount(player)
     if not account then return end
-    if not Story.siteIntent(player,'gsastorysite','HIST-01',intent,locale,extra) then return end
+    if not Story.siteIntent(player,'gsastorysite','HIST-01',intent,locale,extra,account,survey_key,function() return loadSurvey(account) end) then return end
     local expected=getAccountData(account,survey_key)
     if expected and intent ~= 'relocate' then
         tell(player, 'Site already set. Use /gsastorysite relocate to move it here and discard exposures and their protection.')

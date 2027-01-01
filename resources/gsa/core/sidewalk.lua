@@ -74,6 +74,11 @@ local function station(position)
     end
 end
 
+-- Published camera station centers only. No target/check truth or scene validation.
+function W.public_site_span()
+    return {count=(W.target_count+1)*#passes,east_min=-2,east_max=W.target_count*W.spacing-2,north_min=passes[1].y,north_max=passes[#passes].y}
+end
+
 function W.new(anchor, dimension, interior, offer_id)
     contract_route(offer_id)
     return {schema_version = 1, anchor = anchor, dimension = dimension, interior = interior,

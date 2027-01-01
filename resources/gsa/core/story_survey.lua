@@ -16,6 +16,11 @@ local function vector(v)
     return type(v) == 'table' and #v == 3 and finite(v[1]) and finite(v[2]) and finite(v[3])
 end
 
+-- Published camera station centers only. No target/check truth or scene validation.
+function A.public_site_span()
+    return {count=#ids,east_min=0,east_max=(#ids-1)*spacing,north_min=0,north_max=0}
+end
+
 function A.new(anchor, dimension, interior)
     return {schema_version = 1, anchor = anchor, dimension = dimension, interior = interior, exposures = {}}
 end

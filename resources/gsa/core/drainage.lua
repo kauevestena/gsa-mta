@@ -85,6 +85,11 @@ local function valid_capture_weather(model, wet)
     return (model == nil and wet == nil) or (model == D.captured_weather_model and type(wet) == 'boolean')
 end
 
+-- Published camera station centers only. No target/check truth or scene validation.
+function D.public_site_span()
+    return {count=D.target_count*2,east_min=-2,east_max=(D.target_count-1)*spacing+2,north_min=0,north_max=0}
+end
+
 function D.new(anchor, dimension, interior, variant, offer_id, weather_model)
     local scope = offer_scope(offer_id)
     assert(not scope or variant == scope.variant,

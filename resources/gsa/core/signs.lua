@@ -43,6 +43,11 @@ local function station(position)
     end
 end
 
+-- Published camera station centers only. No target/check truth or scene validation.
+function A.public_site_span()
+    return {count=(last_control+1)*2,east_min=-3,east_max=last_control*A.spacing+3,north_min=0,north_max=0}
+end
+
 function A.new(anchor, dimension, interior)
     return {schema_version = 1, anchor = anchor, dimension = dimension, interior = interior, exposures = {}}
 end

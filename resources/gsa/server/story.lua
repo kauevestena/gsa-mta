@@ -441,9 +441,37 @@ addCommandHandler('gsastoryframing', function(player, _, ...)
         :format(framing.covered_cells,framing.total_cells,framing.covered_area_m2,framing.total_area_m2))
 end)
 
-addCommandHandler('gsastorysite', function(player, _, intent)
+-- A prospective span is a read-only planning hint, not a site placement,
+-- terrain/obstruction check, or exposure. Unknown intents fail closed.
+function Story.siteIntent(player,cmd,mission,intent,locale,extra)
+    if intent=='preview' and not extra then
+        local lang=locale and locale:lower() or 'en'
+        local modules={['HIST-01']=GSA.story_survey,['HIST-02']=GSA.drainage,
+            ['HIST-03']=GSA.sidewalk,['HIST-04']=GSA.signs}
+        local span=modules[mission] and modules[mission].public_site_span()
+        if span and (lang=='en' or lang=='pt') then
+            if lang=='pt' then
+                tell(player,('Prévia de %s: %d vistas públicas; offsets Leste %g a %g m, Norte %g a %g m, a partir da origem proposta.'):format(
+                    mission,span.count,span.east_min,span.east_max,span.north_min,span.north_max))
+                tell(player,'Não verifica terreno ou obstáculos. Nenhum local, foto ou dado salvo foi alterado.')
+            else
+                tell(player,('Preview %s: %d public views; east offsets %g to %g m, north %g to %g m from the proposed anchor.'):format(
+                    mission,span.count,span.east_min,span.east_max,span.north_min,span.north_max))
+                tell(player,'No terrain or obstruction check. No site, exposure or save was changed.')
+            end
+            return false
+        end
+    elseif not locale and not extra and (intent==nil or intent=='relocate') then
+        return true
+    end
+    tell(player,'Usage / Uso: /'..cmd..' [preview [en|pt] | relocate]')
+    return false
+end
+
+addCommandHandler('gsastorysite', function(player, _, intent, locale, extra)
     local account = activeAccount(player)
     if not account then return end
+    if not Story.siteIntent(player,'gsastorysite','HIST-01',intent,locale,extra) then return end
     local expected=getAccountData(account,survey_key)
     if expected and intent ~= 'relocate' then
         tell(player, 'Site already set. Use /gsastorysite relocate to move it here and discard exposures and their protection.')

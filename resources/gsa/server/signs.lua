@@ -125,7 +125,7 @@ end
 addCommandHandler('gsasignssite', function(player, _, intent, locale, extra)
     local account = activeAccount(player)
     if not account then return end
-    if not Story.siteIntent(player,'gsasignssite','HIST-04',intent,locale,extra) then return end
+    if not Story.siteIntent(player,'gsasignssite','HIST-04',intent,locale,extra,account,key,function() return readSurvey(account) end) then return end
     local expected=getAccountData(account,key)
     if expected and intent ~= 'relocate' then
         tell(player, 'Site already set. /gsasignssite relocate moves it here and discards exposures.')

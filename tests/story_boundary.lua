@@ -5316,9 +5316,38 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
         assert(chat[#chat].message:find('Usage / Uso:',1,true))
         assert(writes==write_count and GSA.codec.encode(fresh.account)==saved)
     end
+    local function anchor_status(cmd,mission,key,has_site)
+        local saved=GSA.codec.encode(fresh.account);local write_count=writes
+        local before=#chat
+        commands[cmd](fresh,cmd,'status','en')
+        assert(#chat==before+1 and chat[#chat].recipient==fresh)
+        if not has_site then
+            assert(chat[#chat].message:find('No saved site',1,true))
+        else
+            local x,y,z,dim=fresh.x,fresh.y,fresh.z,fresh.dimension
+            fresh.x=x-3;fresh.y=y-4;fresh.z=z-2
+            commands[cmd](fresh,cmd,'status','en')
+            assert(chat[#chat].message:find('Saved '..mission..' anchor: east 3.0 m, north 4.0 m, up 2.0 m; horizontal distance 5.0 m.',1,true))
+            commands[cmd](fresh,cmd,'status','pt')
+            assert(chat[#chat].message:find('distância horizontal 5.0 m',1,true))
+            fresh.dimension=dim+1
+            commands[cmd](fresh,cmd,'status','en')
+            assert(chat[#chat].message:find('No offset calculated',1,true))
+            fresh.x=x;fresh.y=y;fresh.z=z;fresh.dimension=dim
+            local original=fresh.account[key];fresh.account[key]='malformed'
+            commands[cmd](fresh,cmd,'status','en')
+            assert(chat[#chat].message:find('Saved site could not be verified',1,true))
+            fresh.account[key]=original
+        end
+        commands[cmd](fresh,cmd,'status','es')
+        assert(chat[#chat].message:find('Usage / Uso:',1,true))
+        assert(writes==write_count and GSA.codec.encode(fresh.account)==saved)
+    end
     assert(Story.start(fresh,'ordinary')=='started')
+    anchor_status('gsastorysite','HIST-01','gsa.story.hist01.survey.v1',false)
     preview_site('gsastorysite',20,0,190,0,0)
     commands.gsastorysite(fresh,'gsastorysite')
+    anchor_status('gsastorysite','HIST-01','gsa.story.hist01.survey.v1',true)
     preview_site('gsastorysite',20,0,190,0,0)
     local old_events,old_set,old_is,old_kill,old_blip,old_dim,old_destroy=addEventHandler,setTimer,isTimer,killTimer,createBlip,setElementDimension,destroyElement
     local event,timer,blips,worlds={},nil,{},{}
@@ -5419,8 +5448,10 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     print('GSA_MTA_HIST01_PRIVATE_NEXT_STATION_GUIDE_PASS 20')
     fresh={account={[key]=avenue.account[key]},x=100,y=200,z=3,dimension=4,interior=0}
     assert(Story.start(fresh,'calm','HIST-02')=='started')
+    anchor_status('gsadrainsite','HIST-02','gsa.story.hist02.survey.v1',false)
     preview_site('gsadrainsite',24,-2,167,0,0)
     commands.gsadrainsite(fresh,'gsadrainsite')
+    anchor_status('gsadrainsite','HIST-02','gsa.story.hist02.survey.v1',true)
     preview_site('gsadrainsite',24,-2,167,0,0)
     local function drain(a)commands.gsadrainguide(fresh,'gsadrainguide',a)end
     local count_before=#blips
@@ -5459,8 +5490,10 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     fresh={account={[key]=avenue.account[key],[drainage_key]=rider.account[drainage_key],
         [shop_key]=receipt},x=100,y=200,z=3,dimension=4,interior=0}
     assert(Story.start(fresh,'calm','HIST-03')=='started')
+    anchor_status('gsasidewalksite','HIST-03','gsa.story.hist03.survey.v1',false)
     preview_site('gsasidewalksite',18,-2,198,0,2)
     commands.gsasidewalksite(fresh)
+    anchor_status('gsasidewalksite','HIST-03','gsa.story.hist03.survey.v1',true)
     preview_site('gsasidewalksite',18,-2,198,0,2)
     deploy(fresh)
     local bicycle=vehicles[#vehicles]
@@ -5503,8 +5536,10 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
         [hist03_key]=avenue.account[hist03_key],[shop_key]=receipt,[scooter_key]=scooter_receipt},
         x=100,y=200,z=3,dimension=4,interior=0}
     assert(Story.start(fresh,'calm','HIST-04')=='started')
+    anchor_status('gsasignssite','HIST-04','gsa.story.hist04.survey.v1',false)
     preview_site('gsasignssite',28,-3,237,0,0)
     commands.gsasignssite(fresh)
+    anchor_status('gsasignssite','HIST-04','gsa.story.hist04.survey.v1',true)
     preview_site('gsasignssite',28,-3,237,0,0)
     deploy_scooter(fresh)
     local scooter_bike=vehicles[#vehicles]
@@ -5565,4 +5600,5 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     print('GSA_MTA_ACT1_PRIVATE_RADAR_LOCALE_PASS 4')
     print('GSA_MTA_ACT1_PRIVATE_WORLD_GUIDE_PASS 4 90')
     print('GSA_MTA_ACT1_SITE_PREVIEW_NO_WRITE_PASS 4 90')
+    print('GSA_MTA_ACT1_SITE_ANCHOR_STATUS_PASS 4')
 end)()

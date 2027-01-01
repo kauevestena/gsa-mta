@@ -128,7 +128,7 @@ end
 addCommandHandler('gsadrainsite', function(player, _, intent, locale, extra)
     local campaign, account = active(player)
     if not campaign then return end
-    if not Story.siteIntent(player,'gsadrainsite','HIST-02',intent,locale,extra) then return end
+    if not Story.siteIntent(player,'gsadrainsite','HIST-02',intent,locale,extra,account,survey_key,function() return loadSurvey(account,campaign) end) then return end
     local expected=getAccountData(account,survey_key)
     if expected and intent ~= 'relocate' then
         tell(player, 'Site already set. Use /gsadrainsite relocate to move it here and discard exposures.')

@@ -5343,11 +5343,26 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
         assert(chat[#chat].message:find('Usage / Uso:',1,true))
         assert(writes==write_count and GSA.codec.encode(fresh.account)==saved)
     end
+    local function reject_mounted_site(cmd,has_site)
+        local saved=GSA.codec.encode(fresh.account);local write_count=writes
+        local prior=fresh.vehicle
+        fresh.vehicle={type='vehicle'}
+        commands[cmd](fresh,cmd,has_site and 'relocate' or nil)
+        assert(chat[#chat].recipient==fresh and chat[#chat].message:find('on foot',1,true))
+        assert(writes==write_count and GSA.codec.encode(fresh.account)==saved)
+        -- Read-only planning/status stays available while mounted.
+        commands[cmd](fresh,cmd,'preview','en')
+        commands[cmd](fresh,cmd,'status','en')
+        assert(writes==write_count and GSA.codec.encode(fresh.account)==saved)
+        fresh.vehicle=prior
+    end
     assert(Story.start(fresh,'ordinary')=='started')
     anchor_status('gsastorysite','HIST-01','gsa.story.hist01.survey.v1',false)
+    reject_mounted_site('gsastorysite',false)
     preview_site('gsastorysite',20,0,190,0,0)
     commands.gsastorysite(fresh,'gsastorysite')
     anchor_status('gsastorysite','HIST-01','gsa.story.hist01.survey.v1',true)
+    reject_mounted_site('gsastorysite',true)
     preview_site('gsastorysite',20,0,190,0,0)
     local old_events,old_set,old_is,old_kill,old_blip,old_dim,old_destroy=addEventHandler,setTimer,isTimer,killTimer,createBlip,setElementDimension,destroyElement
     local event,timer,blips,worlds={},nil,{},{}
@@ -5478,9 +5493,11 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     fresh={account={[key]=avenue.account[key]},x=100,y=200,z=3,dimension=4,interior=0}
     assert(Story.start(fresh,'calm','HIST-02')=='started')
     anchor_status('gsadrainsite','HIST-02','gsa.story.hist02.survey.v1',false)
+    reject_mounted_site('gsadrainsite',false)
     preview_site('gsadrainsite',24,-2,167,0,0)
     commands.gsadrainsite(fresh,'gsadrainsite')
     anchor_status('gsadrainsite','HIST-02','gsa.story.hist02.survey.v1',true)
+    reject_mounted_site('gsadrainsite',true)
     preview_site('gsadrainsite',24,-2,167,0,0)
     anchor_modes('gsadrainguide','gsa.story.hist02.survey.v1',98)
     local function drain(a)commands.gsadrainguide(fresh,'gsadrainguide',a)end
@@ -5521,9 +5538,11 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
         [shop_key]=receipt},x=100,y=200,z=3,dimension=4,interior=0}
     assert(Story.start(fresh,'calm','HIST-03')=='started')
     anchor_status('gsasidewalksite','HIST-03','gsa.story.hist03.survey.v1',false)
+    reject_mounted_site('gsasidewalksite',false)
     preview_site('gsasidewalksite',18,-2,198,0,2)
     commands.gsasidewalksite(fresh)
     anchor_status('gsasidewalksite','HIST-03','gsa.story.hist03.survey.v1',true)
+    reject_mounted_site('gsasidewalksite',true)
     preview_site('gsasidewalksite',18,-2,198,0,2)
     anchor_modes('gsasidewalkguide','gsa.story.hist03.survey.v1',98)
     deploy(fresh)
@@ -5568,9 +5587,11 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
         x=100,y=200,z=3,dimension=4,interior=0}
     assert(Story.start(fresh,'calm','HIST-04')=='started')
     anchor_status('gsasignssite','HIST-04','gsa.story.hist04.survey.v1',false)
+    reject_mounted_site('gsasignssite',false)
     preview_site('gsasignssite',28,-3,237,0,0)
     commands.gsasignssite(fresh)
     anchor_status('gsasignssite','HIST-04','gsa.story.hist04.survey.v1',true)
+    reject_mounted_site('gsasignssite',true)
     preview_site('gsasignssite',28,-3,237,0,0)
     anchor_modes('gsasignsguide','gsa.story.hist04.survey.v1',97)
     deploy_scooter(fresh)
@@ -5634,4 +5655,5 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     print('GSA_MTA_ACT1_SITE_PREVIEW_NO_WRITE_PASS 4 90')
     print('GSA_MTA_ACT1_SITE_ANCHOR_STATUS_PASS 4')
     print('GSA_MTA_ACT1_PRIVATE_ANCHOR_GUIDE_PASS 4')
+    print('GSA_MTA_ACT1_SITE_ON_FOOT_PASS 4 8')
 end)()

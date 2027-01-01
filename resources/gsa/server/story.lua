@@ -1126,6 +1126,30 @@ local facade_original_steps = {
     },
 }
 
+-- Original neutral source geometry, not the portable MTA site or a
+-- mission acceptance check. The shared witness keeps the pinned source.
+local facade_original_geometry = {
+    en = {
+        title = "Original Commerce tutorial geometry",
+        steps = {
+            "20 facade panels: 10 m centre spacing; each 8 m wide, 2 m high and 0.2 m deep.",
+            "Centre span 190 m; outer edge span 198 m; 160 m total panel width with nineteen 2 m gaps.",
+            "Original ENU centres: E 500020 to 500210, N 7400005, U 101 m; authored ground top U 100 m.",
+            "48 neutral source objects in Old Center. Do not treat these coordinates as a native MTA route or live survey observations.",
+        },
+        notice = "Source geometry reference only. Reading does not create a site, accept observations or pay a reward.",
+    },
+    pt = {
+        title = "Geometria original do tutorial da Rua do Comércio",
+        steps = {
+            "20 painéis de fachada: centros a cada 10 m; 8 m de largura, 2 m de altura e 0,2 m de profundidade.",
+            "Distância entre centros extremos: 190 m; extensão externa: 198 m; 160 m de painéis e dezenove vãos de 2 m.",
+            "Centros ENU originais: E 500020 a 500210, N 7400005, U 101 m; topo do terreno original U 100 m.",
+            "48 objetos neutros no Centro Antigo. Estas coordenadas não representam uma rota nativa do MTA nem observações de campo.",
+        },
+        notice = "Apenas referência geométrica original. A leitura não cria local, aceita observações nem paga recompensa.",
+    },
+}
 local drainage_original_summary = {
     en = {
         title = "Lost storm drains",
@@ -1353,9 +1377,10 @@ addCommandHandler('gsastory', function(player, _, argument, action, language)
     local localized = read_action == 'summary' and read_only_summaries[mission]
         or read_action == 'brief' and read_only_briefings[mission]
         or read_action == 'steps' and mission == 'HIST-01' and facade_original_steps
+        or read_action == 'geometry' and mission == 'HIST-01' and facade_original_geometry
     if localized then
         if not isElement(player) or getElementType(player) ~= 'player' then return end
-        if read_action == 'steps' or (read_action == 'summary' and keys[mission]) then
+        if read_action == 'steps' or read_action == 'geometry' or (read_action == 'summary' and keys[mission]) then
             local campaign, _, reason = Story.load(player, mission)
             if not campaign then
                 if reason ~= 'player_required' then

@@ -1109,6 +1109,53 @@ do
     print('GSA_MTA_HIST01_ORIGINAL_TUTORIAL_LABELS_PASS 9')
 end
 
+do
+    local previous_chat=chat; chat={}
+    local file=assert(io.open(resource..'/../../tests/fixtures/original-commerce-block-witness.json','rb'))
+    local witness=assert(GSA.codec.decode(file:read('*a')));file:close()
+    local f=witness.facade_sequence
+    assert(witness.source_revision=='babe171a62490d7e338d924fbfa574ca68148340' and witness.source_objects==48
+        and f.count==20 and f.center_spacing_m==10 and f.width_m==8 and f.height_m==2 and f.depth_m==0.2
+        and (f.count-1)*f.center_spacing_m==f.center_span_m and f.center_span_m+f.width_m==f.outer_span_m
+        and f.count*f.width_m==f.total_panel_width_m and f.outer_span_m-f.total_panel_width_m==(f.count-1)*f.gap_m
+        and f.first_center_enu_m[1]==500020 and f.last_center_enu_m[1]==500210 and f.first_center_enu_m[2]==7400005
+        and f.first_center_enu_m[3]==101 and witness.ground_top_u_m==100)
+    local active=P.new('calm','HIST-01');assert(P.start(active)=='started')
+    local complete=P.new('ordinary','HIST-01');assert(P.start(complete)=='started' and P.deliver(complete,'contract_hist_01',true)=='settled')
+    local people={another,{account={[key]=GSA.codec.encode(active),['gsa.story.hist01.survey.v1']='unchanged'}},
+        {account={[key]=GSA.codec.encode(complete),['gsa.fleet.v1']='unchanged'}}}
+    local old_writes=writes
+    for _,person in ipairs(people) do
+        local saved=GSA.codec.encode(person.account)
+        for _,lang in ipairs({'en','pt'}) do
+            local first=#chat
+            commands.gsastory(person,'gsastory','HiSt-01','GeOmEtRy',lang)
+            assert(#chat==first+6)
+            local combined={}
+            for i=first+1,#chat do
+                assert(chat[i].recipient==person and #chat[i].message<200)
+                combined[#combined+1]=chat[i].message
+            end
+            local all=table.concat(combined,' ')
+            for _,n in ipairs({'20','190 m','198 m','160 m','500020','500210','7400005','48'}) do assert(all:find(n,1,true)) end
+            assert(all:find(lang=='en' and 'not treat these coordinates as a native MTA route' or 'não representam uma rota nativa do MTA',1,true))
+            assert(all:find(lang=='en' and 'does not create a site' or 'não cria local',1,true))
+        end
+        assert(GSA.codec.encode(person.account)==saved and writes==old_writes)
+    end
+    for _,row in ipairs({{another,'es','Usage: /gsastory hist-01 geometry [en|pt]'},
+        {guest,'pt','Log in'},{{account={[key]='invalid saved state'}},'en','Campaign save could not be loaded.'}}) do
+        local first,saved=#chat,GSA.codec.encode(row[1].account)
+        commands.gsastory(row[1],'gsastory','hist-01','geometry',row[2])
+        assert(#chat==first+1 and chat[#chat].recipient==row[1] and chat[#chat].message:find(row[3],1,true))
+        assert(GSA.codec.encode(row[1].account)==saved and writes==old_writes)
+    end
+    local first=#chat;commands.gsastory(false,'gsastory','hist-01','geometry','pt')
+    assert(#chat==first and writes==old_writes)
+    chat=previous_chat
+    print('GSA_MTA_HIST01_ORIGINAL_COMMERCE_GEOMETRY_PASS 6 20 190 198 160')
+end
+
 assert(Story.deliver(player, 'contract_hist_01', report) == 'not_started')
 assert(writes == 0)
 

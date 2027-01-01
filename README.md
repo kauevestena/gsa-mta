@@ -88,6 +88,8 @@ Read the [original Commerce Street dialogue](https://github.com/kauevestena/gsa-
 
 Use `/gsastory hist-01 summary en` or `/gsastory hist-01 summary pt` for the [original Commerce Street title and summary](https://github.com/kauevestena/gsa-spec/blob/1ecbfd174659fb0dcddfa92ddd6108073e1217df/fixtures/hist-01-original-briefing/0.1.0/card.json). This reference does not start or deliver the survey. The existing `brief` command still shows dialogue with the original delivery gate.
 
+Use `/gsastory hist-01 geometry [en|pt]` for the [original Commerce tutorial coordinate and size witness](https://github.com/kauevestena/gsa-spec/blob/3e38b36304b4d1bb2b082d1a1014d828d4d46a82/fixtures/original-commerce-block/0.1.0/witness.json): 20 panels, 190 m centre span, 198 m outer span, 160 m of panel width and 19 gaps of 2 m. It describes the source neutral geometry, not a native MTA route or an active site, and writes no observation or career data.
+
 Use `/gsastory hist-01 steps [en|pt]` for the [four original Commerce Street tutorial instructions](https://github.com/kauevestena/gsa-spec/blob/8b59399b71592bf644f859052533a265806a4441/fixtures/hist-01-original-tutorial-labels/0.1.0/steps.json). This is a read-only reference for field photos, office processing, conditional rework and approved delivery. Reading it does not start the survey, declare a QC issue, or grant payment.
 
 ## HIST-02 Lost storm drains

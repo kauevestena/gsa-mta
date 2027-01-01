@@ -1217,7 +1217,7 @@ local career_words = {
     en = {
         heading='Act 1: %d/4 delivered. Story rewards: %d Coords, %d XP, %d reputation (not wallet balance).',
         available='Available in story', active='Active', completed='Delivered', locked='Locked',
-        resume='Resume: /gsastory %s.', site='If no site is set, stand in a clear level area and use /%s.', deploy='If needed, deploy your owned platform: /%s.', world='Optional private 3D station marker: /%s world. No survey credit.', guide='Optional private radar once a site is set: /%s on. It gives no survey credit.', start='Next: /gsastorystart %s [ordinary|calm].',
+        resume='Resume: /gsastory %s.', site='If no site is set, stand on foot in a clear level area and use /%s.', site_help='Read-only station preview: /%s preview en; saved anchor offset: /%s status en.', anchor_help='After setup, return to the saved anchor with /%s anchor en or /%s anchor-world en. No survey credit.', deploy='If needed, deploy your owned platform: /%s.', world='Optional private 3D station marker: /%s world. No survey credit.', guide='Optional private radar once a site is set: /%s on. It gives no survey credit.', start='Next: /gsastorystart %s [ordinary|calm].',
         vehicle='Before accepting: buy the %s. Quote %d Coords. /gsastoryshop en',
         bicycle='bicycle', scooter='scooter', car='survey car',
         city='Finish your active City Hall commission before accepting another. /gsacitydrain status',
@@ -1234,7 +1234,7 @@ local career_words = {
     pt = {
         heading='Ato 1: %d/4 entregues. Recompensas da história: %d Coords, %d XP, %d de reputação (não é saldo).',
         available='Disponível na história', active='Em andamento', completed='Entregue', locked='Bloqueada',
-        resume='Retome: /gsastory %s.', site='Se o local ainda não foi definido, use /%s em uma área plana e livre.', deploy='Se necessário, disponibilize a plataforma que possui: /%s.', world='Marcador 3D privado opcional: /%s world pt. Não concede crédito de levantamento.', guide='Radar privado opcional após definir o local: /%s on pt. Não concede crédito de levantamento.', start='Próxima: /gsastorystart %s [ordinary|calm].',
+        resume='Retome: /gsastory %s.', site='Se o local ainda não foi definido, use /%s a pé em uma área plana e livre.', site_help='Prévia das estações: /%s preview pt; diferença até a origem salva: /%s status pt. Somente leitura.', anchor_help='Após definir o local, volte à origem salva com /%s anchor pt ou /%s anchor-world pt. Sem crédito de levantamento.', deploy='Se necessário, disponibilize a plataforma que possui: /%s.', world='Marcador 3D privado opcional: /%s world pt. Não concede crédito de levantamento.', guide='Radar privado opcional após definir o local: /%s on pt. Não concede crédito de levantamento.', start='Próxima: /gsastorystart %s [ordinary|calm].',
         vehicle='Antes de aceitar: compre %s. Cotação de %d Coords. /gsastoryshop pt',
         bicycle='a bicicleta', scooter='a motoneta', car='o carro sedã',
         city='Conclua o trabalho ativo da Prefeitura antes de aceitar outro. /gsacitydrain status',
@@ -1280,6 +1280,8 @@ addCommandHandler('gsacareer',function(player,_,locale,extra)
         if career_deploy[next_id] then next_lines[#next_lines+1]=w.deploy:format(career_deploy[next_id]) end
         next_lines[#next_lines+1]=w.guide:format(career_radars[next_id])
         next_lines[#next_lines+1]=w.world:format(career_radars[next_id])
+        next_lines[#next_lines+1]=w.site_help:format(career_sites[next_id],career_sites[next_id])
+        next_lines[#next_lines+1]=w.anchor_help:format(career_radars[next_id],career_radars[next_id])
     elseif next_state=='available' then
         local platform=required_platforms[next_id]
         local offer

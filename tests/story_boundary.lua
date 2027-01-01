@@ -3554,31 +3554,35 @@ do
     end
     local start={account={}}
     local inactive=career(start,'en',{'Act 1: 0/4 delivered','0 Coords, 0 XP, 0 reputation','HIST-01 · Commerce Street facades · Available in story','HIST-04 · Avenue Traffic Signs · Locked','/gsastorystart hist-01'})
-    assert(not inactive:find('private radar',1,true))
+    assert(not inactive:find('private radar',1,true) and not inactive:find('anchor-world',1,true))
     career(start,'pt',{'Ato 1: 0/4 entregues','Fachadas da Rua do Comércio · Disponível na história','Placas da Avenida · Bloqueada'})
     assert(Story.start(start,'calm')=='started')
-    local first=career(start,'pt',{'HIST-01 · Fachadas da Rua do Comércio · Em andamento','Retome: /gsastory hist-01','Radar privado opcional','/gsastoryguide on pt','/gsastorysite','/gsastoryguide world pt'})
+    local first=career(start,'pt',{'HIST-01 · Fachadas da Rua do Comércio · Em andamento','Retome: /gsastory hist-01','Radar privado opcional','/gsastoryguide on pt','/gsastorysite','/gsastoryguide world pt', '/gsastorysite preview pt', '/gsastorysite status pt', '/gsastoryguide anchor pt', '/gsastoryguide anchor-world pt'})
+    career(start,'en',{'/gsastorysite preview en','/gsastorysite status en','/gsastoryguide anchor en','/gsastoryguide anchor-world en'})
     assert(not first:find('/gsadrainguide',1,true) and not first:find('/gsastorybike',1,true))
     local act2={account={[key]=avenue.account[key]}}
     assert(Story.start(act2,'calm','HIST-02')=='started')
-    local second=career(act2,'en',{'Resume: /gsastory hist-02','Optional private radar once a site is set','/gsadrainguide on','/gsadrainsite','/gsadrainguide world'})
+    local second=career(act2,'en',{'Resume: /gsastory hist-02','Optional private radar once a site is set','/gsadrainguide on','/gsadrainsite','/gsadrainguide world', '/gsadrainsite preview en', '/gsadrainsite status en', '/gsadrainguide anchor en', '/gsadrainguide anchor-world en'})
+    career(act2,'pt',{'/gsadrainsite preview pt','/gsadrainsite status pt','/gsadrainguide anchor pt','/gsadrainguide anchor-world pt'})
     assert(not second:find('/gsastorysite',1,true) and not second:find('/gsastorybike',1,true))
     local two={account={[key]=avenue.account[key],[drainage_key]=avenue.account[drainage_key]}}
     career(two,'en',{'Act 1: 2/4 delivered','HIST-03 · Accessible sidewalk · Available in story','buy the bicycle','398 Coords'})
     two.account[shop_key]=avenue.account[shop_key]
     career(two,'pt',{'Próxima: /gsastorystart hist-03'})
     assert(Story.start(two,'calm','HIST-03')=='started')
-    local third=career(two,'pt',{'Retome: /gsastory hist-03','/gsasidewalkguide on pt','Não concede crédito de levantamento','/gsasidewalksite','/gsastorybike','/gsasidewalkguide world pt'})
+    local third=career(two,'pt',{'Retome: /gsastory hist-03','/gsasidewalkguide on pt','Não concede crédito de levantamento','/gsasidewalksite','/gsastorybike','/gsasidewalkguide world pt', '/gsasidewalksite preview pt', '/gsasidewalksite status pt', '/gsasidewalkguide anchor pt', '/gsasidewalkguide anchor-world pt'})
+    career(two,'en',{'/gsasidewalksite preview en','/gsasidewalksite status en','/gsasidewalkguide anchor en','/gsasidewalkguide anchor-world en'})
     assert(not third:find('/gsastoryscooter',1,true) and not third:find('/gsasignssite',1,true))
     local three={account={[key]=avenue.account[key],[drainage_key]=avenue.account[drainage_key],
         [hist03_key]=avenue.account[hist03_key],[shop_key]=avenue.account[shop_key]}}
     career(three,'pt',{'Ato 1: 3/4 entregues','compre a motoneta','1193 Coords'})
     three.account[scooter_key]=scooter_receipt
     assert(Story.start(three,'calm','HIST-04')=='started')
-    local fourth=career(three,'en',{'Resume: /gsastory hist-04','/gsasignsguide on','It gives no survey credit.','/gsasignssite','/gsastoryscooter','/gsasignsguide world'})
+    local fourth=career(three,'en',{'Resume: /gsastory hist-04','/gsasignsguide on','It gives no survey credit.','/gsasignssite','/gsastoryscooter','/gsasignsguide world', '/gsasignssite preview en', '/gsasignssite status en', '/gsasignsguide anchor en', '/gsasignsguide anchor-world en'})
+    career(three,'pt',{'/gsasignssite preview pt','/gsasignssite status pt','/gsasignsguide anchor pt','/gsasignsguide anchor-world pt'})
     assert(not fourth:find('/gsastorybike',1,true) and not fourth:find('/gsasidewalksite',1,true))
     local all=career(avenue,'en',{'Act 1: 4/4 delivered','505 XP, 16 reputation','HIST-05 is not playable','Survey car owned'})
-    assert(not all:find('/gsastorystart hist-05',1,true) and not all:find('private radar',1,true))
+    assert(not all:find('/gsastorystart hist-05',1,true) and not all:find('private radar',1,true) and not all:find('anchor-world',1,true))
     local not_yet={account={}}
     for k,v in pairs(avenue.account) do if k~=car_key then not_yet.account[k]=v end end
     career(not_yet,'pt',{'Ato 1: 4/4','Cotação do carro sedã: 4428 Coords'})
@@ -3615,6 +3619,7 @@ do
     print('GSA_MTA_CAREER_DASHBOARD_PASS 16')
     print('GSA_MTA_CAREER_PRIVATE_GUIDE_DISCOVERY_PASS 4')
     print('GSA_MTA_CAREER_SITE_PREPARATION_DISCOVERY_PASS 4')
+    print('GSA_MTA_ACT1_CAREER_ANCHOR_DISCOVERY_PASS 4 8')
 end
 do
     -- Both accounts have the same completed prerequisites; only the alternate

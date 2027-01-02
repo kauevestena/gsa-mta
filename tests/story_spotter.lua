@@ -3,7 +3,7 @@ local root_path=assert(arg[1])
 local fixture=assert(arg[2])
 for _,m in ipairs({'codec','science','camera','platform','quality','facades','progression','story_images','story_survey','story_bundle',
     'story_photo_custody','drainage','drainage_story_custody','sidewalk','sidewalk_story_custody','signs','signs_story_custody',
-    'original_early_spotter','original_mud_puddles','original_early_alley_dogs','original_city_lens_cleaning_reference'}) do dofile(root_path..'/core/'..m..'.lua') end
+    'original_early_spotter','original_mud_puddles','original_early_alley_dogs','original_pigeon_proximity','original_city_lens_cleaning_reference'}) do dofile(root_path..'/core/'..m..'.lua') end
 local J,A,M=GSA.codec,GSA.story_survey,GSA.originalEarlySpotter
 local f=assert(io.open(fixture,'rb'));local trace=J.decode(f:read('*a'));f:close()
 local function same(a,b) return J.encode(a)==J.encode(b)end
@@ -61,7 +61,7 @@ function hash(kind,bytes)
     return string.rep(string.format('%08x',n),8)
 end
 function createBlip(x,y,z,icon,size,r,g,b,a,order,distance,visible)
-    assert(visible and visible.type=='player' and distance==100 and ((r==255 and g==136) or (r==127 and g==85) or (r==158 and g==100)))
+    assert(visible and visible.type=='player' and distance==100 and ((r==255 and g==136) or (r==127 and g==85) or (r==158 and g==100) or (r==66 and g==162)))
     local b={type='blip',x=x,y=y,z=z,owner=visible,color=r};blips[#blips+1]=b;return b
 end
 function setElementDimension(b,d)b.dimension=d;return true end
@@ -338,3 +338,55 @@ assert(t.account[key]==protected_t and t.account[ck]==career_t)
 commands.gsastorydog(calm,nil,'treat','en')
 assert(message(calm,'Dog calmed;',nchat)==0)
 print('GSA_MTA_PRIVATE_EARLY_DOG_TREAT_PASS 2 1 1')
+
+-- Private source-relative pigeon rehearsal. The native player's positions
+-- drive the marker and observed dwell; stock map birds are not claimed.
+local bird=player(2000,2100,12)
+assert(Story.start(bird,'ordinary')=='started');commands.gsastorysite(bird)
+commands.gsastorycapture(bird);commands.gsastoryoffload(bird)
+local bird_before=record(bird)
+local bird_photo=J.encode(bird_before.exposures[1]);local bird_receipt=bird_before.protection
+local bird_career=bird.account[ck]
+local before_birds=#blips
+bird.x=2070;bird.y=2103
+commands.gsastorypigeons(bird,nil,'start','en')
+assert(#blips==before_birds+1)
+local flock=blips[#blips];assert(flock.owner==bird and flock.dimension==12 and flock.color==66)
+close(flock.x,2070);close(flock.y,2103);close(flock.z,5.6)
+local bird_chat=#chat
+commands.gsastorypigeons(bird,nil,'start','en')
+assert(message(bird,'already active',bird_chat)==1)
+advance(7);assert(record(bird).lens_obstruction==0)
+advance(1);assert(record(bird).lens_obstruction==.16)
+assert(message(bird,'Pigeons splattered your lens',bird_chat)==1)
+assert(J.encode(record(bird).exposures[1])==bird_photo and same(record(bird).protection,bird_receipt))
+commands.gsastorycapture(bird)
+local first_bird_photo=J.encode(record(bird).exposures[2])
+assert(record(bird).exposures[2].lens_obstruction==.16)
+bird.x=2080;advance(1);close(flock.x,2080)
+advance(98);assert(record(bird).lens_obstruction==.16)
+advance(6);assert(record(bird).lens_obstruction==.16)
+advance(1);assert(record(bird).lens_obstruction==.32 and message(bird,'Pigeons splattered your lens',bird_chat)==2)
+commands.gsastorycapture(bird)
+assert(record(bird).exposures[3].lens_obstruction==.32 and J.encode(record(bird).exposures[2])==first_bird_photo)
+local second_bird_photo=J.encode(record(bird).exposures[3])
+advance(35);assert(flock.destroyed)
+commands.gsastorypigeons(bird,nil,'status','en')
+assert(message(bird,'0.0 s remaining',bird_chat)==1)
+commands.gsastoryspotters(bird,nil,'clean','en');advance(13)
+assert(record(bird).lens_obstruction==0)
+assert(J.encode(record(bird).exposures[1])==bird_photo and J.encode(record(bird).exposures[2])==first_bird_photo and J.encode(record(bird).exposures[3])==second_bird_photo)
+assert(same(record(bird).protection,bird_receipt) and bird.account[ck]==bird_career)
+-- Calm, disconnect, false acknowledgment and skipped time cannot create
+-- a splatter or a public marker.
+local before_calm=#blips
+commands.gsastorypigeons(calm,nil,'start','en');assert(#blips==before_calm and record(calm).lens_obstruction==nil)
+local skipped=player(2300,2400,13);assert(Story.start(skipped,'ordinary')=='started');commands.gsastorysite(skipped)
+skipped.x=2370;skipped.y=2403;commands.gsastorypigeons(skipped,nil,'start','en');local skipped_marker=blips[#blips]
+advance(5);tick=tick+1000;globals_timer.fn()
+assert(skipped_marker.destroyed and record(skipped).lens_obstruction==0)
+commands.gsastorypigeons(skipped,nil,'start','en');advance(7)
+local saved_bird=skipped.account[key];local bird_msg=#chat
+fail_write=true;advance(1);fail_write=false
+assert(skipped.account[key]==saved_bird and message(skipped,'Pigeons splattered your lens',bird_msg)==0)
+print('GSA_MTA_PRIVATE_PIGEON_CUSTODY_PASS 2 1 1')

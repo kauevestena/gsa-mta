@@ -472,6 +472,7 @@ jobs:
       # Byte-exact shared spec 47a0b62075ce8bb6c917583b6d961f64fd864134 fixture.
       - run: echo "bda4750ced2ecddfe157c24217a999dcbf18cd625ba62e3e21250a4d576fcda8  tests/fixtures/original-early-spotter.json" | sha256sum --check
       - run: ${{ matrix.lua }} tests/original_mud_puddles.lua resources/gsa tests/fixtures/original-mud-puddles.json
+      - run: ${{ matrix.lua }} tests/original_pigeon_proximity.lua resources/gsa tests/fixtures/original-pigeon-proximity.json
       # Byte-exact shared-spec c9ede82445c58b4438a15c62a927c810ab2eeb8c trace.
       - run: echo "db03f5020290a3629964aeaa8b10edd87bae98a574f584fc43dc876d448c9156  tests/fixtures/original-early-alley-dogs.json" | sha256sum --check
       - run: ${{ matrix.lua }} tests/original_early_alley_dogs.lua resources/gsa tests/fixtures/original-early-alley-dogs.json

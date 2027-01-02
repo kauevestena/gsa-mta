@@ -1,0 +1,23 @@
+{
+  "scope": "original_live_pigeon_proximity_not_coordinator_rate",
+  "source": {
+    "original_revision": "1db0140b0797818020cda4c97115e67db3e03b2e",
+    "handler_blob": "6ef3d9ba2f79de51e7251a9f55fafad3563c73f2",
+    "order_blob": "4e20cc8c844a562e5b65f4d03652fa98b81a066e"
+  },
+  "state_columns": ["dwell_s","cooldown_s","obstruction","cleaning_s"],
+  "cases": [
+    {"id":"edge_qualifies_and_triggers","before":[1.5,0,0.2,2],"pos":[500355.5,7400380,90],"dt_s":0.125,"event":"pigeon","visible":true,"calm":false,"smoke":false,"flock":[500350,7400380,103.5],"after":[0,24.875,0.36,0],"trigger":true},
+    {"id":"outside_decays","before":[1.5,0,0.2,2],"pos":[500355.51,7400380,103.5],"dt_s":0.25,"event":"pigeon","visible":true,"calm":false,"smoke":false,"flock":[500350,7400380,103.5],"after":[1.25,0,0.2,2],"trigger":false},
+    {"id":"south_follows_player","before":[0,0,0,0],"pos":[500150,7400001.5,100],"dt_s":0.5,"event":"pigeon","visible":true,"calm":false,"smoke":false,"flock":[500150,7399996,102.6],"after":[0.5,0,0,0],"trigger":false},
+    {"id":"south_clamp_and_saturation","before":[1.5,0,0.95,2],"pos":[500195,7399996,120],"dt_s":0.125,"event":"pigeon","visible":true,"calm":false,"smoke":false,"flock":[500190,7399996,102.6],"after":[0,24.875,1,0],"trigger":true},
+    {"id":"strict_south_boundary","before":[1,0,0,0],"pos":[500150,7400090,100],"dt_s":0.25,"event":"pigeon","visible":true,"calm":false,"smoke":false,"flock":[500350,7400380,103.5],"after":[0.75,0,0,0],"trigger":false},
+    {"id":"cooldown_expires_after_proximity","before":[0.125,0.125,0.36,0],"pos":[500350,7400380,100],"dt_s":0.125,"event":"pigeon","visible":true,"calm":false,"smoke":false,"flock":[500350,7400380,103.5],"after":[0,0,0.36,0],"trigger":false},
+    {"id":"next_tick_admitted","before":[0,0,0.36,0],"pos":[500350,7400380,100],"dt_s":0.125,"event":"pigeon","visible":true,"calm":false,"smoke":false,"flock":[500350,7400380,103.5],"after":[0.125,0,0.36,0],"trigger":false},
+    {"id":"calm_clears_dwell","before":[1,7,0.36,2],"pos":[500350,7400380,100],"dt_s":0.25,"event":"pigeon","visible":true,"calm":true,"smoke":false,"flock":null,"after":[0,6.75,0.36,2],"trigger":false},
+    {"id":"no_event_clears_dwell","before":[1,7,0.36,2],"pos":[500350,7400380,100],"dt_s":0.25,"event":null,"visible":false,"calm":false,"smoke":false,"flock":null,"after":[0,6.75,0.36,2],"trigger":false},
+    {"id":"other_event_preserves_dwell","before":[1,7,0.36,2],"pos":[500350,7400380,100],"dt_s":0.25,"event":"marathon","visible":true,"calm":false,"smoke":false,"flock":null,"after":[1,6.75,0.36,2],"trigger":false},
+    {"id":"invisible_flock_preserves_dwell","before":[1,7,0.36,2],"pos":[500350,7400380,100],"dt_s":0.25,"event":"pigeon","visible":false,"calm":false,"smoke":false,"flock":null,"after":[1,6.75,0.36,2],"trigger":false},
+    {"id":"smoke_skips_both_handlers","before":[1.5,0.125,0.36,2],"pos":[500350,7400380,100],"dt_s":0.25,"event":"pigeon","visible":true,"calm":false,"smoke":true,"flock":null,"after":[1.5,0.125,0.36,2],"trigger":false}
+  ]
+}

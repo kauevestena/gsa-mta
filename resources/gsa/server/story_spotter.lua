@@ -2,7 +2,7 @@
 -- Two original Commerce spotters projected relative to the portable west
 -- origin; private blips and optional local client-only character visuals.
 local A,Story,J=GSA.story_survey,GSA.story,GSA.codec
-local Model,Lens,Mud,Dog=GSA.originalEarlySpotter,GSA.originalCityLensCleaningReference,GSA.originalMudPuddles,GSA.originalEarlyAlleyDogs
+local Model,Lens,Mud,Dog,Pigeon=GSA.originalEarlySpotter,GSA.originalCityLensCleaningReference,GSA.originalMudPuddles,GSA.originalEarlyAlleyDogs,GSA.originalPigeonProximity
 local H={}
 GSA.story_spotter=H
 local key,campaign_key='gsa.story.hist01.survey.v1','gsa.story.hist01.v1'
@@ -46,6 +46,14 @@ local dog_words={
         disabled='Ensaio de cão de rua desativado.',treated='Cão acalmado; fotos anteriores e efeitos já aplicados não mudaram.',inactive='Não há cão ativo para acalmar.',status='Ensaio de cão %s; perseguição %.1f s; espera %.1f s.',on_label='ativado',off_label='desativado',
         usage='Use /gsastorydog on|off|status|treat [en|pt].'}
 }
+local pigeon_words={
+    en={off='No active ordinary portable handcart route.',armed='Pigeon-flock rehearsal started for 35 physical seconds. A private blue radar dot follows the original south-corridor flock. Move away before sustained proximity.',
+        splash='Pigeons splattered your lens. Review affected photos and clean if needed.',disabled='Pigeon rehearsal stopped; lens condition is unchanged.',already='Pigeon rehearsal already active.',
+        status='Pigeon rehearsal %.1f s remaining; dwell %.2f s; cooldown %.2f s.',usage='Use /gsastorypigeons start|off|status [en|pt].'},
+    pt={off='Não há rota comum portátil de carrinho ativa.',armed='Ensaio de pombos iniciado por 35 segundos físicos. O ponto azul privado segue o bando no corredor sul original. Afaste-se antes de permanecer perto.',
+        splash='Pombos respingaram na lente. Revise as fotos afetadas e limpe se necessário.',disabled='Ensaio de pombos encerrado; a condição da lente não mudou.',already='Ensaio de pombos já ativo.',
+        status='Ensaio de pombos: %.1f s restantes; proximidade %.2f s; espera %.2f s.',usage='Use /gsastorypigeons start|off|status [en|pt].'}
+}
 local function tell(p,text)outputChatBox('[GSA Spotters] '..text,p,255,185,110)end
 local function finite(v)return type(v)=='number' and v==v and math.abs(v)<math.huge end
 local function owner(player)
@@ -53,7 +61,17 @@ local function owner(player)
     local a=getPlayerAccount(player)
     return a and not isGuestAccount(a) and a or nil
 end
+local function hide_pigeon(s)
+    if s.pigeon_blip and isElement(s.pigeon_blip) then destroyElement(s.pigeon_blip) end
+    s.pigeon_blip=nil;s.pigeon_display=nil
+end
+local function stop_pigeon(s)
+    s.pigeon_remaining=0;s.pigeon_observed=false;s.pigeon_near=false
+    if s.pigeon then s.pigeon.dwell=0 end
+    hide_pigeon(s)
+end
 local function hide(s)
+    hide_pigeon(s)
     if s.visual_sent and isElement(s.player) then
         triggerClientEvent(s.player,'gsa:spotterVisualSites',resourceRoot,{active=false})
     end
@@ -80,6 +98,7 @@ local function suspend(player)
     s.near,s.stopped=false,false
     s.lens.cleaning_seconds=0
     s.dog_observed=false
+    stop_pigeon(s)
     if s.dogs then s.dogs=Dog.step(s.dogs,{position={500020,7399993,100},dt_s=0,mode="Handcart",protected=true,fled=false}) end
 end
 local function scope(player,field)
@@ -230,6 +249,46 @@ local function advance_dog(s,prior,position,dt)
     s.dog_observed=in_route
     return model,events and events[1]
 end
+-- Only the modeled south corridor is part of this portable Commerce
+-- rehearsal. Source ENU offsets are translated to the verified site.
+local function pigeon_position(field,position)
+    local dx,dy,dz=position[1]-field.anchor[1],position[2]-field.anchor[2],position[3]-field.anchor[3]
+    if dx< -10 or dx>200 or dy< -10 or dy>25 or math.abs(dz)>3 then return nil end
+    return {500020+dx,7399993+dy,100+dz}
+end
+local function show_pigeon(player,s,prior,flock)
+    if not flock or s.pigeon_remaining<=0 then hide_pigeon(s);return still(player,prior) end
+    if not still(player,prior) then return false end
+    local p={prior.field.anchor[1]+flock[1]-500020,prior.field.anchor[2]+flock[2]-7399993,prior.field.anchor[3]+flock[3]-100}
+    if not s.pigeon_blip or not isElement(s.pigeon_blip) then
+        local b=createBlip(p[1],p[2],p[3],0,2,66,162,221,255,0,100,player)
+        if not b or not setElementDimension(b,prior.field.dimension) then
+            if b and isElement(b) then destroyElement(b) end
+            return false
+        end
+        s.pigeon_blip=b
+    elseif not s.pigeon_display or s.pigeon_display[1]~=p[1] or s.pigeon_display[2]~=p[2] or s.pigeon_display[3]~=p[3] then
+        if setElementPosition(s.pigeon_blip,p[1],p[2],p[3])~=true then return false end
+    end
+    s.pigeon_display=p
+    return still(player,prior)
+end
+local function advance_pigeon(s,prior,position,dt)
+    local original=pigeon_position(prior.field,position)
+    -- No unobserved dwell or invented duration across the first sample.
+    local elapsed=(s.pigeon_observed or s.pigeon_remaining<=0) and dt or 0
+    local remaining=math.max(0,s.pigeon_remaining-elapsed)
+    local active=remaining>0 and original~=nil
+    local target=active and Pigeon.flock(original) or nil
+    local near=target and ((original[1]-target[1])^2+(original[2]-target[2])^2<=5.5^2) or false
+    -- On a newly observed entrance, do not credit the preceding unknown
+    -- movement as dwell; the physical cooldown still advances normally.
+    local new_entry=near and not s.pigeon_near and s.pigeon.cooldown<=0
+    local state,trigger,flock=Pigeon.step(s.pigeon,{position=original or {500020,7399993,100},
+        dt_s=new_entry and 0 or elapsed,event=active and 'pigeon' or nil,visible=active,calm=not active,smoke=false})
+    if not state then return nil end
+    return state,remaining,trigger,flock,near
+end
 local function attach(player,prior,lang)
     if not timer or not isTimer(timer) then return nil end
     local existing=sessions[player]
@@ -249,7 +308,7 @@ local function attach(player,prior,lang)
     local s={player=player,visual_sent=false,account=prior.account,signature=signature,raw=prior.raw,field=prior.field,
         model=Model.new(),lens=Lens.initial(prior.field.lens_obstruction),last=getTickCount()%wrap,
         stopped=false,near=false,spots=mapped(prior.field),blips={},lang=lang or 'en',mud=Mud.new(),
-        mud_enabled=false,mud_sites=mapped_mud(prior.field),mud_blips={},dogs=Dog.new(),dog_enabled=false,dog_observed=false}
+        mud_enabled=false,mud_sites=mapped_mud(prior.field),mud_blips={},dogs=Dog.new(),dog_enabled=false,dog_observed=false,pigeon=Pigeon.new(),pigeon_remaining=0,pigeon_observed=false,pigeon_near=false}
     if not s.lens then return nil end
     sessions[player]=s
     if not show_blips(player,s,prior) or not still(player,prior) then clear(player);return nil end
@@ -283,6 +342,7 @@ local function sample(player)
         s.model=Model.step(s.model,{position=prior.field.anchor,dt_s=dt,collecting=false,protected=true},s.spots)
         s.mud=Mud.step(s.mud,{position=prior.field.anchor,dt_s=dt,mode="OnFoot",speed_mps=0,raining=false},s.mud_sites)
         s.dogs=Dog.step(s.dogs,{position={500020,7399993,100},dt_s=dt,mode="Handcart",protected=true,fled=false})
+        s.pigeon=Pigeon.step(s.pigeon,{position={500020,7399993,100},dt_s=dt,visible=false,calm=true,smoke=false})
         return
     end
     local s=attach(player,prior)
@@ -299,6 +359,7 @@ local function sample(player)
         s.model.attention,s.model.warning,s.model.active=0,false,nil
         s.lens.cleaning_seconds=0;s.near,s.stopped=false,false
         s.dog_observed=false;s.dogs=Dog.step(s.dogs,{position={500020,7399993,100},dt_s=0,mode="Handcart",protected=true,fled=false})
+        stop_pigeon(s)
         if not show_dog_blip(player,s,prior) then clear(player) end
         return
     end
@@ -321,11 +382,14 @@ local function sample(player)
     end
     local dogs,dog_event=advance_dog(s,prior,position,dt)
     if not dogs then clear(player);return end
+    local pigeon,remaining,pigeon_splash,flock,pigeon_near=advance_pigeon(s,prior,position,dt)
+    if not pigeon then clear(player);return end
+    if pigeon_splash then lens=Lens.apply(lens,{operation='splatter',event='pigeon'}) end
     local stopped=speed<.1
     -- The original cleaning exclusion is a bomb warning, not the early
     -- flyer warning. This first encounter has no bomb or F16 coordinator.
     local cleaned
-    lens,cleaned=Lens.apply(lens,{operation='tick',dt_s=dt,speed_mps=stopped and s.stopped and not events.flyer and not splash and speed or 1,held=false,warning=false})
+    lens,cleaned=Lens.apply(lens,{operation='tick',dt_s=dt,speed_mps=stopped and s.stopped and not events.flyer and not splash and not pigeon_splash and speed or 1,held=false,warning=false})
     if not lens then clear(player);return end
     if lens.obstruction~=prior.field.lens_obstruction then
         local replacement=J.decode(prior.raw)
@@ -340,7 +404,9 @@ local function sample(player)
     if not still(player,prior) then clear(player);return end
     s.raw,s.field,s.model,s.lens,s.near,s.stopped,s.mud=prior.raw,prior.field,next,lens,near,stopped,mud_state
     s.dogs=dogs
-    if not show_dog_blip(player,s,prior) then clear(player);return end
+    s.pigeon,s.pigeon_remaining,s.pigeon_observed,s.pigeon_near=pigeon,remaining,true,pigeon_near
+    if not show_dog_blip(player,s,prior) or not show_pigeon(player,s,prior,flock) then clear(player);return end
+    if pigeon_splash then tell(player,pigeon_words[s.pigeon_lang or s.lang].splash) end
     if dog_event and dog_event.warning then tell(player,dog_words[s.dog_lang or s.lang].warning) end
     if dog_event and dog_event.contact then tell(player,dog_words[s.dog_lang or s.lang].contact) end
     if events.warning then tell(player,words[s.lang].warn) end
@@ -445,6 +511,28 @@ addCommandHandler('gsastorydog',function(player,_,action,lang,extra)
     end
     local dog=s.dogs[1]
     tell(player,dog_words[lang].status:format(s.dog_enabled and dog_words[lang].on_label or dog_words[lang].off_label,dog.active and dog.elapsed or 0,dog.cooldown))
+end)
+addCommandHandler('gsastorypigeons',function(player,_,action,lang,extra)
+    lang=lang or 'en'
+    if not owner(player) then return end
+    if extra or not pigeon_words[lang] or (action~='start' and action~='off' and action~='status') then return tell(player,pigeon_words.en.usage) end
+    local prior=snapshot(player)
+    if not prior or prior.field.spotter_challenge~=true then return tell(player,pigeon_words[lang].off) end
+    local s=attach(player,prior)
+    if not s then return tell(player,pigeon_words[lang].off) end
+    s.pigeon_lang=lang
+    if action=='off' then stop_pigeon(s);return tell(player,pigeon_words[lang].disabled) end
+    if action=='start' then
+        if s.pigeon_remaining>0 then return tell(player,pigeon_words[lang].already) end
+        local position=motion(player)
+        local original=position and pigeon_position(prior.field,position)
+        if not original or not still(player,prior) then return tell(player,pigeon_words[lang].off) end
+        s.pigeon_remaining,s.pigeon_observed,s.pigeon_near=35,false,false
+        s.pigeon.dwell=0
+        if not show_pigeon(player,s,prior,Pigeon.flock(original)) then clear(player);return end
+        return tell(player,pigeon_words[lang].armed)
+    end
+    tell(player,pigeon_words[lang].status:format(s.pigeon_remaining,s.pigeon.dwell,s.pigeon.cooldown))
 end)
 -- A starting/restarting client may request only its own optional view.
 -- The implicit authenticated client is the only player identity used.

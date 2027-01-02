@@ -1,12 +1,13 @@
 -- Live server-position encounter for the portable ordinary HIST-01 survey.
 -- Two original Commerce spotters projected relative to the portable west
--- origin; private blips identify their sites, not native character actors.
+-- origin; private blips and optional local client-only character visuals.
 local A,Story,J=GSA.story_survey,GSA.story,GSA.codec
 local Model,Lens=GSA.originalEarlySpotter,GSA.originalCityLensCleaningReference
 local H={}
 GSA.story_spotter=H
 local key,campaign_key='gsa.story.hist01.survey.v1','gsa.story.hist01.v1'
 local sessions={}
+local requests={}
 local timer
 local wrap,interval,max_gap=4294967296,250,500
 local words={
@@ -37,6 +38,10 @@ local function owner(player)
     return a and not isGuestAccount(a) and a or nil
 end
 local function hide(s)
+    if s.visual_sent and isElement(s.player) then
+        triggerClientEvent(s.player,'gsa:spotterVisualSites',resourceRoot,{active=false})
+    end
+    s.visual_sent=false
     for _,b in ipairs(s.blips) do if isElement(b) then destroyElement(b) end end
     s.blips={}
 end
@@ -110,10 +115,24 @@ local function mapped(field)
     end
     return spots
 end
+local function publish_visual(player,s,prior)
+    if not still(player,prior) then return false end
+    if not s.visual_sent then
+        local sites={}
+        for _,sp in ipairs(s.spots) do
+            sites[#sites+1]={id=sp.id,position={sp.position[1],sp.position[2],sp.position[3]}}
+        end
+        s.visual_sent=triggerClientEvent(player,'gsa:spotterVisualSites',resourceRoot,
+            {active=true,dimension=prior.field.dimension,sites=sites})==true
+    end
+    -- Local art is optional; never let a failed presentation change
+    -- collection, lens, money or custody.
+    return still(player,prior)
+end
 local function show_blips(player,s,prior)
     local intact=#s.blips==#s.spots
     for _,b in ipairs(s.blips) do if not isElement(b) then intact=false end end
-    if intact then return true end
+    if intact then return publish_visual(player,s,prior) end
     hide(s)
     for _,sp in ipairs(s.spots) do
         local p=sp.position
@@ -125,7 +144,7 @@ local function show_blips(player,s,prior)
         end
         s.blips[#s.blips+1]=b
     end
-    return still(player,prior)
+    return publish_visual(player,s,prior)
 end
 local function attach(player,prior,lang)
     if not timer or not isTimer(timer) then return nil end
@@ -143,7 +162,7 @@ local function attach(player,prior,lang)
         return existing
     end
     clear(player)
-    local s={account=prior.account,signature=signature,raw=prior.raw,field=prior.field,
+    local s={player=player,visual_sent=false,account=prior.account,signature=signature,raw=prior.raw,field=prior.field,
         model=Model.new(),lens=Lens.initial(prior.field.lens_obstruction),last=getTickCount()%wrap,
         stopped=false,near=false,spots=mapped(prior.field),blips={},lang=lang or 'en'}
     if not s.lens then return nil end
@@ -266,9 +285,22 @@ addCommandHandler('gsastoryspotters',function(player,_,action,lang,extra)
     end
     tell(player,words[lang].status:format(100*s.lens.obstruction,s.lens.cleaning_seconds,s.model.cooldown))
 end)
+-- A starting/restarting client may request only its own optional view.
+-- The implicit authenticated client is the only player identity used.
+addEvent('gsa:spotterVisualRequest',true)
+addEventHandler('gsa:spotterVisualRequest',resourceRoot,function()
+    if source~=resourceRoot or not owner(client) then return end
+    local now=getTickCount()%wrap
+    if requests[client] and (now-requests[client])%wrap<1000 then return end
+    requests[client]=now
+    if sessions[client] then sessions[client].visual_sent=false end
+    if not H.resume(client) then
+        triggerClientEvent(client,'gsa:spotterVisualSites',resourceRoot,{active=false})
+    end
+end,false)
 addEventHandler('onPlayerLogin',root,function() H.resume(source) end)
 for _,event in ipairs({'onPlayerLogout','onPlayerQuit','onPlayerWasted'}) do
-    addEventHandler(event,root,function() clear(source) end)
+    addEventHandler(event,root,function() requests[source]=nil;clear(source) end)
 end
 for _,event in ipairs({'onElementDimensionChange','onElementInteriorChange','onPlayerVehicleEnter','onPlayerVehicleExit','onPlayerSpawn'}) do
     addEventHandler(event,root,function()

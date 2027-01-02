@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "source_revision": "babe171a62490d7e338d924fbfa574ca68148340",
+  "source_path": "game/world/tutorial-block.json",
+  "source_sha256": "31c363416742d70127461ef5f57868defca905e876a7566dc67cfa43aab8286e",
+  "scope": "original_neutral_geometry_only_not_native_traversal_or_mission_acceptance",
+  "facade_sequence": {
+    "count": 20,
+    "first_center_enu_m": [
+      500020,
+      7400005,
+      101
+    ],
+    "last_center_enu_m": [
+      500210,
+      7400005,
+      101
+    ],
+    "center_spacing_m": 10,
+    "width_m": 8,
+    "height_m": 2,
+    "depth_m": 0.2,
+    "center_span_m": 190,
+    "outer_span_m": 198,
+    "total_panel_width_m": 160,
+    "gap_m": 2
+  },
+  "ground_top_u_m": 100,
+  "source_objects": 48,
+  "source_region": "old_center",
+  "notes": [
+    "No engine-native transform or route/road construction is declared.",
+    "The original main avenue reference and Commerce tutorial scene have distinct authored vertical values; connecting terrain and vehicle contact need native evidence.",
+    "Do not treat the existing OTA Depot Quarter exercise as this same source block without an independently verified frame mapping."
+  ]
+}

@@ -2,7 +2,7 @@
 -- Two original Commerce spotters projected relative to the portable west
 -- origin; private blips and optional local client-only character visuals.
 local A,Story,J=GSA.story_survey,GSA.story,GSA.codec
-local Model,Lens,Mud,Dog,Pigeon=GSA.originalEarlySpotter,GSA.originalCityLensCleaningReference,GSA.originalMudPuddles,GSA.originalEarlyAlleyDogs,GSA.originalPigeonProximity
+local Model,Lens,Mud,Dog,Pigeon,Marathon=GSA.originalEarlySpotter,GSA.originalCityLensCleaningReference,GSA.originalMudPuddles,GSA.originalEarlyAlleyDogs,GSA.originalPigeonProximity,GSA.originalMarathonProximity
 local H={}
 GSA.story_spotter=H
 local key,campaign_key='gsa.story.hist01.survey.v1','gsa.story.hist01.v1'
@@ -54,6 +54,16 @@ local pigeon_words={
         splash='Pombos respingaram na lente. Revise as fotos afetadas e limpe se necessário.',disabled='Ensaio de pombos encerrado; a condição da lente não mudou.',already='Ensaio de pombos já ativo.',
         status='Ensaio de pombos: %.1f s restantes; proximidade %.2f s; espera %.2f s.',usage='Use /gsastorypigeons start|off|status [en|pt].'}
 }
+local marathon_words={
+    en={off='No active ordinary portable handcart route.',armed='Street-marathon radar rehearsal started. Green marker follows the original source path at a nominal 60-tick/s rehearsal clock. This does not change native controls or capture.',
+        approach='Near the marathon: original portable throttle cap 35%. Native controls unchanged.',dog='Dog stumble takes precedence: original throttle cap 25%, brake floor 40%. Native controls unchanged.',
+        disabled='Marathon rehearsal stopped.',already='Marathon rehearsal already active.',status='Marathon rehearsal %.1f s remaining; last modeled full-throttle command %.0f%%.',
+        usage='Use /gsastorymarathon start|off|status [en|pt].'},
+    pt={off='Não há rota comum portátil de carrinho ativa.',armed='Ensaio de maratona iniciado. Marcador verde segue o percurso original em relógio de ensaio nominal de 60 ticks/s. Não altera controles nativos nem capturas.',
+        approach='Próximo à maratona: limite original de aceleração portátil 35%. Controles nativos inalterados.',dog='Tropeço do cão tem prioridade: limite de aceleração 25%, freio mínimo 40%. Controles nativos inalterados.',
+        disabled='Ensaio de maratona encerrado.',already='Ensaio de maratona já ativo.',status='Ensaio de maratona: %.1f s restantes; último comando de aceleração modelado %.0f%%.',
+        usage='Use /gsastorymarathon start|off|status [en|pt].'}
+}
 local function tell(p,text)outputChatBox('[GSA Spotters] '..text,p,255,185,110)end
 local function finite(v)return type(v)=='number' and v==v and math.abs(v)<math.huge end
 local function owner(player)
@@ -70,7 +80,16 @@ local function stop_pigeon(s)
     if s.pigeon then s.pigeon.dwell=0 end
     hide_pigeon(s)
 end
+local function hide_marathon(s)
+    if s.marathon_blip and isElement(s.marathon_blip) then destroyElement(s.marathon_blip) end
+    s.marathon_blip=nil;s.marathon_display=nil
+end
+local function stop_marathon(s)
+    s.marathon_remaining=0;s.marathon_clock=0;s.marathon_center=nil;s.marathon_reason=nil;s.marathon_cap=1;s.marathon_observed=false
+    hide_marathon(s)
+end
 local function hide(s)
+    hide_marathon(s)
     hide_pigeon(s)
     if s.visual_sent and isElement(s.player) then
         triggerClientEvent(s.player,'gsa:spotterVisualSites',resourceRoot,{active=false})
@@ -99,6 +118,7 @@ local function suspend(player)
     s.lens.cleaning_seconds=0
     s.dog_observed=false
     stop_pigeon(s)
+    stop_marathon(s);s.dog_stumble_ref=0
     if s.dogs then s.dogs=Dog.step(s.dogs,{position={500020,7399993,100},dt_s=0,mode="Handcart",protected=true,fled=false}) end
 end
 local function scope(player,field)
@@ -289,6 +309,49 @@ local function advance_pigeon(s,prior,position,dt)
     if not state then return nil end
     return state,remaining,trigger,flock,near
 end
+local function show_marathon(player,s,prior,center)
+    if not center or s.marathon_remaining<=0 then hide_marathon(s);return still(player,prior) end
+    if not still(player,prior) then return false end
+    local p={prior.field.anchor[1]+center[1]-500020,prior.field.anchor[2]+center[2]-7399993,prior.field.anchor[3]+center[3]-100}
+    if not s.marathon_blip or not isElement(s.marathon_blip) then
+        local b=createBlip(p[1],p[2],p[3],0,2,83,189,112,255,0,100,player)
+        if not b or not setElementDimension(b,prior.field.dimension) then
+            if b and isElement(b) then destroyElement(b) end
+            return false
+        end
+        s.marathon_blip=b
+    elseif not s.marathon_display or s.marathon_display[1]~=p[1] or s.marathon_display[2]~=p[2] or s.marathon_display[3]~=p[3] then
+        if setElementPosition(s.marathon_blip,p[1],p[2],p[3])~=true then return false end
+    end
+    s.marathon_display=p
+    return still(player,prior)
+end
+local function advance_marathon(player,s,prior,position,dt)
+    if s.marathon_remaining<=0 then return true end
+    local original=pigeon_position(prior.field,position)
+    local cap,reason={1,0,0,false},nil
+    -- Full-throttle hypothetical portable command, not native control.
+    -- Compare to the preceding centre before evaluating the new source tick.
+    if original then cap,reason=Marathon.control('Handcart',original,s.marathon_center,s.dog_stumble_ref,{1,0,0,false}) end
+    if not cap then return false end
+    if not still(player,prior) then return false end
+    local old_reason=s.marathon_reason
+    s.marathon_cap,s.marathon_reason=cap[1],reason
+    s.marathon_clock=s.marathon_clock+(s.marathon_observed and dt or 0)
+    s.marathon_observed=true
+    s.marathon_remaining=math.max(0,35-s.marathon_clock)
+    if s.marathon_remaining<=0 then stop_marathon(s);return still(player,prior) end
+    local center,ok=Marathon.center(math.floor(s.marathon_clock*60+.5),original or {500020,7399993,100},
+        original and 'marathon' or nil,original~=nil,not original,s.marathon_center,false)
+    if not ok then return false end
+    s.marathon_center=center
+    if not show_marathon(player,s,prior,center) then return false end
+    if reason and reason~=old_reason then
+        local w=marathon_words[s.marathon_lang or s.lang]
+        tell(player,reason=='dog' and w.dog or w.approach)
+    end
+    return true
+end
 local function attach(player,prior,lang)
     if not timer or not isTimer(timer) then return nil end
     local existing=sessions[player]
@@ -308,7 +371,7 @@ local function attach(player,prior,lang)
     local s={player=player,visual_sent=false,account=prior.account,signature=signature,raw=prior.raw,field=prior.field,
         model=Model.new(),lens=Lens.initial(prior.field.lens_obstruction),last=getTickCount()%wrap,
         stopped=false,near=false,spots=mapped(prior.field),blips={},lang=lang or 'en',mud=Mud.new(),
-        mud_enabled=false,mud_sites=mapped_mud(prior.field),mud_blips={},dogs=Dog.new(),dog_enabled=false,dog_observed=false,pigeon=Pigeon.new(),pigeon_remaining=0,pigeon_observed=false,pigeon_near=false}
+        mud_enabled=false,mud_sites=mapped_mud(prior.field),mud_blips={},dogs=Dog.new(),dog_enabled=false,dog_observed=false,pigeon=Pigeon.new(),pigeon_remaining=0,pigeon_observed=false,pigeon_near=false,marathon_remaining=0,marathon_clock=0,marathon_cap=1,marathon_observed=false,dog_stumble_ref=0}
     if not s.lens then return nil end
     sessions[player]=s
     if not show_blips(player,s,prior) or not still(player,prior) then clear(player);return nil end
@@ -359,7 +422,7 @@ local function sample(player)
         s.model.attention,s.model.warning,s.model.active=0,false,nil
         s.lens.cleaning_seconds=0;s.near,s.stopped=false,false
         s.dog_observed=false;s.dogs=Dog.step(s.dogs,{position={500020,7399993,100},dt_s=0,mode="Handcart",protected=true,fled=false})
-        stop_pigeon(s)
+        stop_pigeon(s);stop_marathon(s);s.dog_stumble_ref=0
         if not show_dog_blip(player,s,prior) then clear(player) end
         return
     end
@@ -402,6 +465,9 @@ local function sample(player)
         end
     end
     if not still(player,prior) then clear(player);return end
+    if not advance_marathon(player,s,prior,position,dt) then clear(player);return end
+    s.dog_stumble_ref=math.max(0,s.dog_stumble_ref-dt)
+    if dog_event and dog_event.contact then s.dog_stumble_ref=1.2 end
     s.raw,s.field,s.model,s.lens,s.near,s.stopped,s.mud=prior.raw,prior.field,next,lens,near,stopped,mud_state
     s.dogs=dogs
     s.pigeon,s.pigeon_remaining,s.pigeon_observed,s.pigeon_near=pigeon,remaining,true,pigeon_near
@@ -533,6 +599,30 @@ addCommandHandler('gsastorypigeons',function(player,_,action,lang,extra)
         return tell(player,pigeon_words[lang].armed)
     end
     tell(player,pigeon_words[lang].status:format(s.pigeon_remaining,s.pigeon.dwell,s.pigeon.cooldown))
+end)
+addCommandHandler('gsastorymarathon',function(player,_,action,lang,extra)
+    lang=lang or 'en'
+    if not owner(player) then return end
+    if extra or not marathon_words[lang] or (action~='start' and action~='off' and action~='status') then return tell(player,marathon_words.en.usage) end
+    local prior=snapshot(player)
+    if not prior or prior.field.spotter_challenge~=true then return tell(player,marathon_words[lang].off) end
+    local s=attach(player,prior)
+    if not s then return tell(player,marathon_words[lang].off) end
+    s.marathon_lang=lang
+    if action=='off' then stop_marathon(s);return tell(player,marathon_words[lang].disabled) end
+    if action=='start' then
+        if s.marathon_remaining>0 then return tell(player,marathon_words[lang].already) end
+        local position=motion(player);local original=position and pigeon_position(prior.field,position)
+        if not original or not still(player,prior) then return tell(player,marathon_words[lang].off) end
+        s.marathon_remaining,s.marathon_clock,s.marathon_cap,s.marathon_observed=35,0,1,false
+        s.marathon_reason=nil
+        local center,ok=Marathon.center(0,original,'marathon',true,false,nil,false)
+        if not ok then clear(player);return end
+        s.marathon_center=center
+        if not show_marathon(player,s,prior,center) then clear(player);return end
+        return tell(player,marathon_words[lang].armed)
+    end
+    tell(player,marathon_words[lang].status:format(s.marathon_remaining,100*s.marathon_cap))
 end)
 -- A starting/restarting client may request only its own optional view.
 -- The implicit authenticated client is the only player identity used.

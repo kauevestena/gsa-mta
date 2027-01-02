@@ -1,0 +1,513 @@
+{
+  "scope": "original_marathon_placement_and_next_tick_input_not_event_scheduler",
+  "source": {
+    "original_revision": "1db0140b0797818020cda4c97115e67db3e03b2e",
+    "handler_blob": "6ef3d9ba2f79de51e7251a9f55fafad3563c73f2",
+    "order_blob": "4e20cc8c844a562e5b65f4d03652fa98b81a066e"
+  },
+  "input_columns": [
+    "throttle",
+    "brake",
+    "steer",
+    "interact"
+  ],
+  "placement": [
+    {
+      "id": "south_tick0",
+      "tick": 0,
+      "position": [
+        500100,
+        7399990,
+        100
+      ],
+      "event": "marathon",
+      "visible": true,
+      "calm": false,
+      "prior_center": null,
+      "skip_handler": false,
+      "after_center": [
+        500182.0,
+        7399993.5,
+        100
+      ]
+    },
+    {
+      "id": "south_tick100",
+      "tick": 100,
+      "position": [
+        500300,
+        7400089.9,
+        90
+      ],
+      "event": "marathon",
+      "visible": true,
+      "calm": false,
+      "prior_center": null,
+      "skip_handler": false,
+      "after_center": [
+        500105.913470129,
+        7399993.5,
+        100
+      ]
+    },
+    {
+      "id": "north_boundary",
+      "tick": 100,
+      "position": [
+        500300,
+        7400090,
+        110
+      ],
+      "event": "marathon",
+      "visible": true,
+      "calm": false,
+      "prior_center": null,
+      "skip_handler": false,
+      "after_center": [
+        500360,
+        7400239.951360226,
+        100
+      ]
+    },
+    {
+      "id": "north_tick1000",
+      "tick": 1000,
+      "position": [
+        500350,
+        7400500,
+        105
+      ],
+      "event": "marathon",
+      "visible": true,
+      "calm": false,
+      "prior_center": null,
+      "skip_handler": false,
+      "after_center": [
+        500360,
+        7400208.335114526,
+        100
+      ]
+    },
+    {
+      "id": "calm_clears",
+      "tick": 100,
+      "position": [
+        500300,
+        7399990,
+        100
+      ],
+      "event": "marathon",
+      "visible": true,
+      "calm": true,
+      "prior_center": [
+        500100,
+        7399993.5,
+        100
+      ],
+      "skip_handler": false,
+      "after_center": null
+    },
+    {
+      "id": "invisible_clears",
+      "tick": 100,
+      "position": [
+        500300,
+        7399990,
+        100
+      ],
+      "event": "marathon",
+      "visible": false,
+      "calm": false,
+      "prior_center": [
+        500100,
+        7399993.5,
+        100
+      ],
+      "skip_handler": false,
+      "after_center": null
+    },
+    {
+      "id": "other_event_clears",
+      "tick": 100,
+      "position": [
+        500300,
+        7399990,
+        100
+      ],
+      "event": "pigeon",
+      "visible": true,
+      "calm": false,
+      "prior_center": [
+        500100,
+        7399993.5,
+        100
+      ],
+      "skip_handler": false,
+      "after_center": null
+    },
+    {
+      "id": "no_event_clears",
+      "tick": 100,
+      "position": [
+        500300,
+        7399990,
+        100
+      ],
+      "event": null,
+      "visible": false,
+      "calm": false,
+      "prior_center": [
+        500100,
+        7399993.5,
+        100
+      ],
+      "skip_handler": false,
+      "after_center": null
+    },
+    {
+      "id": "smoke_skips",
+      "tick": 100,
+      "position": [
+        500300,
+        7399990,
+        100
+      ],
+      "event": "marathon",
+      "visible": true,
+      "calm": false,
+      "prior_center": [
+        500100,
+        7399993.5,
+        100
+      ],
+      "skip_handler": true,
+      "after_center": [
+        500100,
+        7399993.5,
+        100
+      ]
+    }
+  ],
+  "controls": [
+    {
+      "id": "foot_inside",
+      "mode": "OnFoot",
+      "position": [
+        4.19,
+        0,
+        25
+      ],
+      "prior_center": [
+        0,
+        0,
+        100
+      ],
+      "dog_stumble_s": 0,
+      "input": [
+        0.8,
+        0.1,
+        -0.3,
+        true
+      ],
+      "output": [
+        0.35,
+        0.1,
+        -0.3,
+        true
+      ]
+    },
+    {
+      "id": "cart_edge",
+      "mode": "Handcart",
+      "position": [
+        4.2,
+        0,
+        100
+      ],
+      "prior_center": [
+        0,
+        0,
+        100
+      ],
+      "dog_stumble_s": 0,
+      "input": [
+        0.8,
+        0.1,
+        -0.3,
+        true
+      ],
+      "output": [
+        0.8,
+        0.1,
+        -0.3,
+        true
+      ]
+    },
+    {
+      "id": "cart_outside",
+      "mode": "Handcart",
+      "position": [
+        4.21,
+        0,
+        100
+      ],
+      "prior_center": [
+        0,
+        0,
+        100
+      ],
+      "dog_stumble_s": 0,
+      "input": [
+        0.8,
+        0.1,
+        -0.3,
+        true
+      ],
+      "output": [
+        0.8,
+        0.1,
+        -0.3,
+        true
+      ]
+    },
+    {
+      "id": "bike_inside",
+      "mode": "Bicycle",
+      "position": [
+        0,
+        0,
+        50
+      ],
+      "prior_center": [
+        0,
+        0,
+        100
+      ],
+      "dog_stumble_s": 0,
+      "input": [
+        0.2,
+        0.7,
+        0.4,
+        false
+      ],
+      "output": [
+        0.2,
+        0.7,
+        0.4,
+        false
+      ]
+    },
+    {
+      "id": "scooter_inside",
+      "mode": "Scooter",
+      "position": [
+        3,
+        2,
+        100
+      ],
+      "prior_center": [
+        0,
+        0,
+        100
+      ],
+      "dog_stumble_s": 0,
+      "input": [
+        1,
+        0,
+        0.1,
+        true
+      ],
+      "output": [
+        0.35,
+        0,
+        0.1,
+        true
+      ]
+    },
+    {
+      "id": "car_inside",
+      "mode": "Car",
+      "position": [
+        0,
+        0,
+        100
+      ],
+      "prior_center": [
+        0,
+        0,
+        100
+      ],
+      "dog_stumble_s": 0,
+      "input": [
+        1,
+        0,
+        0.1,
+        true
+      ],
+      "output": [
+        1,
+        0,
+        0.1,
+        true
+      ]
+    },
+    {
+      "id": "kombi_inside",
+      "mode": "Kombi",
+      "position": [
+        0,
+        0,
+        100
+      ],
+      "prior_center": [
+        0,
+        0,
+        100
+      ],
+      "dog_stumble_s": 0.8,
+      "input": [
+        1,
+        0,
+        0.1,
+        true
+      ],
+      "output": [
+        1,
+        0,
+        0.1,
+        true
+      ]
+    },
+    {
+      "id": "pickup_inside",
+      "mode": "Pickup",
+      "position": [
+        0,
+        0,
+        100
+      ],
+      "prior_center": [
+        0,
+        0,
+        100
+      ],
+      "dog_stumble_s": 0,
+      "input": [
+        1,
+        0,
+        0.1,
+        true
+      ],
+      "output": [
+        1,
+        0,
+        0.1,
+        true
+      ]
+    },
+    {
+      "id": "van_inside",
+      "mode": "Van",
+      "position": [
+        0,
+        0,
+        100
+      ],
+      "prior_center": [
+        0,
+        0,
+        100
+      ],
+      "dog_stumble_s": 0,
+      "input": [
+        1,
+        0,
+        0.1,
+        true
+      ],
+      "output": [
+        1,
+        0,
+        0.1,
+        true
+      ]
+    },
+    {
+      "id": "dog_priority",
+      "mode": "Handcart",
+      "position": [
+        2,
+        0,
+        100
+      ],
+      "prior_center": [
+        0,
+        0,
+        100
+      ],
+      "dog_stumble_s": 0.3,
+      "input": [
+        0.8,
+        0.1,
+        -0.3,
+        true
+      ],
+      "output": [
+        0.25,
+        0.4,
+        -0.3,
+        true
+      ]
+    },
+    {
+      "id": "dog_outside",
+      "mode": "Scooter",
+      "position": [
+        50,
+        0,
+        100
+      ],
+      "prior_center": [
+        0,
+        0,
+        100
+      ],
+      "dog_stumble_s": 0.3,
+      "input": [
+        0.1,
+        0.6,
+        -0.3,
+        false
+      ],
+      "output": [
+        0.1,
+        0.6,
+        -0.3,
+        false
+      ]
+    },
+    {
+      "id": "no_center",
+      "mode": "OnFoot",
+      "position": [
+        0,
+        0,
+        100
+      ],
+      "prior_center": null,
+      "dog_stumble_s": 0,
+      "input": [
+        0.8,
+        0.3,
+        0,
+        false
+      ],
+      "output": [
+        0.8,
+        0.3,
+        0,
+        false
+      ]
+    }
+  ]
+}

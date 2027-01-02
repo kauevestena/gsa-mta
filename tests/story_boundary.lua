@@ -5461,6 +5461,22 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     end
     setElementDimension=function(b,d)if fail_dimension then return false end;b.dimension=d;return true end
     destroyElement=function(b)assert(not b.destroyed);b.destroyed=true;return true end
+    local old_guide_trigger=triggerClientEvent
+    local guide_views={}
+    local views_count=0
+    triggerClientEvent=function(to,name,origin,view)
+        assert(to==fresh and name=='gsa:storyGuideView' and origin==resourceRoot and type(view)=='table')
+        local allowed=view.active and {active=true,mission=true,locale=true,label=true,returning=true,world=true} or {active=true}
+        for field in pairs(view) do assert(allowed[field],'Unexpected guide HUD field '..field) end
+        if view.active then
+            assert(type(view.label)=='string' and #view.label<=120 and type(view.returning)=='boolean'
+                and type(view.world)=='boolean' and (view.locale=='en' or view.locale=='pt'))
+            guide_views[view.mission]=true
+        end
+        views_count=views_count+1
+        guide_views.last=view
+        return true
+    end
     dofile(resource..'/server/story_facade_guide.lua')
     local function cmd(a)commands.gsastoryguide(fresh,'gsastoryguide',a)end
     local function world_witness()
@@ -5498,7 +5514,10 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
         blips,worlds,timer={},{},nil
         commands[cmd](fresh,cmd,'on','en')
         assert(#blips==1 and blips[1].x==next_e and #worlds==0)
+        assert(guide_views.last.active and not guide_views.last.returning and guide_views.last.locale=='en')
+        local published=views_count;pulse();assert(views_count==published)
         commands[cmd](fresh,cmd,'anchor-world','pt')
+        assert(guide_views.last.active and guide_views.last.returning and guide_views.last.world and guide_views.last.locale=='pt')
         assert(blips[1].destroyed and #blips==2 and blips[2].x==100 and blips[2].y==200 and blips[2].z==3)
         world_witness()
         assert(chat[#chat].message:find('retorno à origem salva',1,true))
@@ -5510,6 +5529,7 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
         assert(blips[2].destroyed and #blips==3 and blips[3].x==next_e);world_witness()
         commands[cmd](fresh,cmd,'off')
         assert(timer.killed and blips[3].destroyed and worlds[#worlds].destroyed)
+        assert(guide_views.last.active==false)
         assert(writes==writes_before and GSA.codec.encode(fresh.account)==snapshot)
         fresh=original;blips,worlds,timer=old_blips,old_worlds,old_timer
     end
@@ -5724,6 +5744,10 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     source=fresh;event.onPlayerLogout();source=nil
     assert(timer.killed and blips[#blips].destroyed and worlds[#worlds].destroyed)
     assert(GSA.codec.encode(fresh.account)==signs_saved and writes==signs_writes)
+    assert(guide_views['HIST-01'] and guide_views['HIST-02'] and guide_views['HIST-03'] and guide_views['HIST-04']
+        and guide_views.last.active==false)
+    triggerClientEvent=old_guide_trigger
+    print('GSA_MTA_ACT1_PRIVATE_GUIDE_HUD_SNAPSHOT_PASS 4')
     createMarker=old_marker
     addEventHandler,setTimer,isTimer,killTimer,createBlip,setElementDimension,destroyElement=old_events,old_set,old_is,old_kill,old_blip,old_dim,old_destroy
     print('GSA_MTA_HIST04_PRIVATE_NEXT_VIEW_GUIDE_PASS 28')

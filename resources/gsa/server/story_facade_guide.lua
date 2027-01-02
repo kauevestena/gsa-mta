@@ -73,12 +73,25 @@ local function destroy(s)
     if marker and isElement(marker) then destroyElement(marker) end
     destroy_world(s)
 end
+-- Presentation snapshot contains only the already public guide label.
+-- No account ID, field coordinates, observations or protected data leave
+-- the server. No client event is registered to request or alter it.
+local function publish(player,s)
+    local returning=s.anchor or s.label==words[s.lang].anchor
+    local fingerprint=table.concat({s.profile.mission,s.lang,s.label,tostring(returning),tostring(s.world)},'|')
+    if s.published==fingerprint then return end
+    if triggerClientEvent(player,'gsa:storyGuideView',resourceRoot,{active=true,
+        mission=s.profile.mission,locale=s.lang,label=s.label,returning=returning==true,world=s.world==true}) then
+        s.published=fingerprint
+    end
+end
 local function stop(player)
     local s=sessions[player]
     if not s then return end
     sessions[player]=nil
     destroy(s)
     if s.timer and isTimer(s.timer) then killTimer(s.timer) end
+    if isElement(player) then triggerClientEvent(player,'gsa:storyGuideView',resourceRoot,{active=false}) end
 end
 local function owner(player)
     if not isElement(player) or getElementType(player)~='player' then return nil end
@@ -116,7 +129,7 @@ local function refresh(player,s)
     if type(raw)~='string' or owner(player)~=s.owner or getAccountData(s.owner,profile.campaign)~=campaign_raw or owner(player)~=s.owner then stop(player);return false end
     -- Unchanged verified snapshot needs only its boundary and owner check,
     -- not recomputing projections for every exposure on every poll.
-    if raw==s.raw and campaign_raw==s.campaign_raw and s.survey and scope(player,s.survey) and isElement(s.marker) and (not s.world or (s.world_marker and isElement(s.world_marker))) then return true end
+    if raw==s.raw and campaign_raw==s.campaign_raw and s.survey and scope(player,s.survey) and isElement(s.marker) and (not s.world or (s.world_marker and isElement(s.world_marker))) then publish(player,s);return true end
     local ok,survey=pcall(profile.restore,raw,campaign)
     if not ok or not scope(player,survey) then stop(player);return false end
     local target,label
@@ -129,6 +142,7 @@ local function refresh(player,s)
         if not sync_world(player,s,target,survey,raw,campaign_raw) then return false end
         s.raw,s.survey,s.campaign_raw=raw,survey,campaign_raw
         if s.label~=label then s.label=label;tell(player,words[s.lang].dot:format(label))end
+        publish(player,s)
         return true
     end
     destroy(s)
@@ -144,6 +158,7 @@ local function refresh(player,s)
     if not sync_world(player,s,target,survey,raw,campaign_raw) then return false end
     s.raw,s.survey,s.target,s.label,s.campaign_raw=raw,survey,target,label,campaign_raw
     tell(player,words[s.lang].dot:format(label))
+    publish(player,s)
     return true
 end
 local function command(profile,cmd,player,action,locale,extra)

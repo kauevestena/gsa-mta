@@ -311,6 +311,7 @@
     <script src="server/port_works_practice.lua" type="server" />
     <script src="server/finale_practice.lua" type="server" />
     <script src="client/main.lua" type="client" />
+    <script src="client/story_guide_hud.lua" type="client" />
     <script src="client/radio.lua" type="client" />
     <script src="client/bus_course_mount.lua" type="client" />
     <file src="audio/radio/packaged/geodesia.ogg" />

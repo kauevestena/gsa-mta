@@ -23,7 +23,7 @@ end
 assert(count==16)
 print('GSA_MTA_ORIGINAL_EARLY_SPOTTER_PASS '..count)
 
-local commands,events,chat,blips={}, {}, {}, {}
+local commands,events,chat,blips,visual={}, {}, {}, {}, {}
 local tick,clock,fail_write,inject_position=0,0,false,nil
 local globals_timer
 root={type='root'};resourceRoot={type='resource'}
@@ -47,6 +47,12 @@ function isPedDead(p)return p.dead end
 function getPedOccupiedVehicle(p)return p.vehicle end
 function addCommandHandler(n,fn)commands[n]=fn end
 function addEventHandler(n,_,fn)events[n]=fn end
+function addEvent(n,remote)assert(n=='gsa:spotterVisualRequest' and remote) end
+function triggerClientEvent(p,name,origin,value)
+    assert(p and p.type=='player' and name=='gsa:spotterVisualSites' and origin==resourceRoot)
+    visual[#visual+1]={recipient=p,payload=J.decode(J.encode(value))}
+    return true
+end
 function outputChatBox(message,recipient)chat[#chat+1]={message=message,recipient=recipient}end
 function hash(kind,bytes)
     assert(kind=='sha256')
@@ -91,6 +97,15 @@ commands.gsastorysite(p);commands.gsastorysite(calm)
 assert(record(p).spotter_challenge and record(p).schema_version==2 and record(p).lens_obstruction==0 and record(calm).schema_version==1 and record(calm).spotter_challenge==nil)
 assert(#blips==2 and blips[1].owner==p and blips[1].dimension==4 and blips[2].owner==p)
 close(blips[1].x,138);close(blips[1].y,209.6);close(blips[2].x,232);close(blips[2].y,209.6)
+assert(#visual==1 and visual[1].recipient==p and visual[1].payload.active and visual[1].payload.dimension==4)
+assert(visual[1].payload.sites[1].position[1]==138 and visual[1].payload.sites[2].position[1]==232)
+-- Spoofed source or guest does not expose another player's route.
+source=p;client=calm;events['gsa:spotterVisualRequest']();assert(#visual==1)
+source=resourceRoot;client=calm;events['gsa:spotterVisualRequest']();assert(#visual==2 and visual[2].recipient==calm and not visual[2].payload.active)
+client=p;events['gsa:spotterVisualRequest']();assert(#visual==3 and visual[3].recipient==p and visual[3].payload.active)
+events['gsa:spotterVisualRequest']();assert(#visual==3)
+source=nil;client=nil
+
 commands.gsastorycapture(p)
 assert(A.inspect(record(p)).valid_images==1)
 commands.gsastoryoffload(p)
@@ -158,10 +173,12 @@ assert(calm.account[key]~=nil and record(calm).spotter_challenge==nil and messag
 -- Keep the cooldown and progress detached on vehicle/dimension changes.
 local before_blips=#blips
 p.dimension=5;fire('onElementDimensionChange',p)
+assert(visual[#visual].recipient==p and not visual[#visual].payload.active)
 assert(blips[1].destroyed and blips[2].destroyed)
 advance(8)
 p.dimension=4;fire('onElementDimensionChange',p)
 assert(#blips==before_blips+2 and blips[#blips].owner==p)
+assert(visual[#visual].recipient==p and visual[#visual].payload.active)
 -- No cross-account writes when a native position read changes owner.
 local old=p.account;local replacement={}
 local before=old[key]
@@ -208,3 +225,4 @@ assert(upgraded.schema_version==2 and upgraded.spotter_challenge and upgraded.le
 assert(same(upgraded.protection,legacy_receipt) and same(upgraded.exposures,original.exposures))
 assert(GSA.story_photo_custody.open(upgraded,legacy_receipt,function(b)return hash('sha256',b)end))
 print('GSA_MTA_LIVE_SPOTTER_CUSTODY_PASS 2')
+print('GSA_MTA_PRIVATE_SPOTTER_VISUAL_SCOPE_PASS 2')

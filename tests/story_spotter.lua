@@ -3,7 +3,7 @@ local root_path=assert(arg[1])
 local fixture=assert(arg[2])
 for _,m in ipairs({'codec','science','camera','platform','quality','facades','progression','story_images','story_survey','story_bundle',
     'story_photo_custody','drainage','drainage_story_custody','sidewalk','sidewalk_story_custody','signs','signs_story_custody',
-    'original_early_spotter','original_mud_puddles','original_early_alley_dogs','original_pigeon_proximity','original_city_lens_cleaning_reference'}) do dofile(root_path..'/core/'..m..'.lua') end
+    'original_early_spotter','original_mud_puddles','original_early_alley_dogs','original_pigeon_proximity','original_marathon_proximity','original_city_lens_cleaning_reference'}) do dofile(root_path..'/core/'..m..'.lua') end
 local J,A,M=GSA.codec,GSA.story_survey,GSA.originalEarlySpotter
 local f=assert(io.open(fixture,'rb'));local trace=J.decode(f:read('*a'));f:close()
 local function same(a,b) return J.encode(a)==J.encode(b)end
@@ -61,7 +61,7 @@ function hash(kind,bytes)
     return string.rep(string.format('%08x',n),8)
 end
 function createBlip(x,y,z,icon,size,r,g,b,a,order,distance,visible)
-    assert(visible and visible.type=='player' and distance==100 and ((r==255 and g==136) or (r==127 and g==85) or (r==158 and g==100) or (r==66 and g==162)))
+    assert(visible and visible.type=='player' and distance==100 and ((r==255 and g==136) or (r==127 and g==85) or (r==158 and g==100) or (r==66 and g==162) or (r==83 and g==189)))
     local b={type='blip',x=x,y=y,z=z,owner=visible,color=r};blips[#blips+1]=b;return b
 end
 function setElementDimension(b,d)b.dimension=d;return true end
@@ -390,3 +390,39 @@ local saved_bird=skipped.account[key];local bird_msg=#chat
 fail_write=true;advance(1);fail_write=false
 assert(skipped.account[key]==saved_bird and message(skipped,'Pigeons splattered your lens',bird_msg)==0)
 print('GSA_MTA_PRIVATE_PIGEON_CUSTODY_PASS 2 1 1')
+
+-- Original moving marathon center and preceding sampled input advisory.
+-- No native controls, photos, or campaign bytes are written.
+local runner=player(2600,2700,15)
+assert(Story.start(runner,'ordinary')=='started');commands.gsastorysite(runner)
+commands.gsastorycapture(runner);commands.gsastoryoffload(runner)
+local run_raw,run_career=runner.account[key],runner.account[ck]
+runner.x=2762;runner.y=2700.5
+local start_blips=#blips
+commands.gsastorymarathon(runner,nil,'start','en')
+assert(#blips==start_blips+1)
+local pack=blips[#blips];assert(pack.owner==runner and pack.dimension==15 and pack.color==83)
+close(pack.x,2762);close(pack.y,2700.5)
+local run_chat=#chat
+advance(1)
+assert(message(runner,'original portable throttle cap 35%',run_chat)==1)
+commands.gsastorymarathon(runner,nil,'status','en')
+assert(message(runner,'35%',run_chat)==2)
+advance(1)
+close(pack.x,2700+math.cos(15*.018)*62)
+-- Old centre supplied the advisory before the new marker was placed.
+runner.x=2600;advance(1)
+commands.gsastorymarathon(runner,nil,'status','en');assert(message(runner,'100%',run_chat)==1)
+assert(runner.account[key]==run_raw and runner.account[ck]==run_career)
+-- Ordinary private practice expires and cannot leak outside its scope.
+advance(138);assert(pack.destroyed)
+commands.gsastorymarathon(runner,nil,'status','en');assert(message(runner,'0.0 s remaining',run_chat)==1)
+local calm_before=#blips
+commands.gsastorymarathon(calm,nil,'start','en');assert(#blips==calm_before)
+commands.gsastorymarathon(runner,nil,'start','en');local again=blips[#blips]
+advance(1);runner.dimension=16;fire('onElementDimensionChange',runner);assert(again.destroyed)
+runner.dimension=15;fire('onElementDimensionChange',runner)
+commands.gsastorymarathon(runner,nil,'start','en');local gap_marker=blips[#blips]
+tick=tick+1000;globals_timer.fn();assert(gap_marker.destroyed)
+assert(runner.account[key]==run_raw and runner.account[ck]==run_career)
+print('GSA_MTA_PRIVATE_MARATHON_ADVISORY_PASS 1 1 2')

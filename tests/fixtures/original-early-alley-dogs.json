@@ -1,0 +1,35 @@
+{
+  "scope":"original_early_alley_dog_unobstructed_trace_not_bicycle_coordinator",
+  "source":{"original_revision":"1db0140b0797818020cda4c97115e67db3e03b2e","handler_blob":"6ef3d9ba2f79de51e7251a9f55fafad3563c73f2","gimbalina_blob":"c7ec1d2385c978cda1b7415872e097fbc0af41c0"},
+  "homes":[["street_dog_commerce",500096,7400002,100],["street_dog_drainage",500172,7400138,100],["street_dog_sidewalk",500120,7400306.5,100]],
+  "constants":{"admit_distance_inclusive_m":15,"abort_distance_exclusive_m":24,"abort_time_s":10,"first_bark_cooldown_s":1.6,"repeat_bark_cooldown_s":2.1,"chase_after_s":2.5,"chase_speed_mps":2.6,"move_if_distance_gt_m":0.8,"contact_distance_exclusive_m":1.65,"cooldown_s":35,"stumble_s":1.2,"blur_floor_s":0.9,"stress_increment":20,"throttle_cap":0.25,"brake_floor":0.4},
+  "columns":["active","elapsed_s","cooldown_s","east_offset_m","warning_event","bark_event","contact_event"],
+  "sequences":[
+    {"id":"warning-contact-protection-and-reentry","steps":[
+      {"dt":0.5,"east_offset":0,"mode":"Handcart","protected":false,"fled":false,"expected":[true,0.5,0,0,true,true,false]},
+      {"dt":1.9,"east_offset":0,"mode":"Handcart","protected":false,"fled":false,"expected":[true,2.4,0,0,false,true,false]},
+      {"dt":0.1,"east_offset":0,"mode":"Handcart","protected":false,"fled":false,"expected":[true,2.5,0,0,false,false,true]},
+      {"dt":0.25,"east_offset":0,"mode":"Handcart","protected":false,"fled":false,"expected":[true,2.75,0,0,false,false,false]},
+      {"dt":0.5,"east_offset":0,"mode":"Handcart","protected":true,"fled":false,"expected":[false,2.75,0,0,false,false,false]},
+      {"dt":0.5,"east_offset":0,"mode":"OnFoot","protected":false,"fled":false,"expected":[true,0.5,0,0,true,true,false]},
+      {"dt":0.1,"east_offset":0,"mode":"Car","protected":false,"fled":false,"expected":[false,0.5,0,0,false,false,false]},
+      {"dt":0.1,"east_offset":0,"mode":"Bicycle","protected":false,"fled":true,"expected":[false,0.5,0,0,false,false,false]}
+    ]},
+    {"id":"strict-abort-and-cooldown","steps":[
+      {"dt":0.25,"east_offset":15,"mode":"Scooter","protected":false,"fled":false,"expected":[true,0.25,0,0,true,true,false]},
+      {"dt":0.25,"east_offset":24,"mode":"Scooter","protected":false,"fled":false,"expected":[true,0.5,0,0,false,false,false]},
+      {"dt":0.25,"east_offset":24.001,"mode":"Scooter","protected":false,"fled":false,"expected":[false,0.75,35,0,false,false,false]},
+      {"dt":34.75,"east_offset":0,"mode":"Scooter","protected":false,"fled":false,"expected":[false,0.75,0.25,0,false,false,false]},
+      {"dt":0.25,"east_offset":0,"mode":"Scooter","protected":false,"fled":false,"expected":[true,0.25,0,0,true,true,false]}
+    ]},
+    {"id":"contact-uses-distance-before-movement","steps":[
+      {"dt":2.4,"east_offset":1.7,"mode":"Bicycle","protected":false,"fled":false,"expected":[true,2.4,0,0,true,true,false]},
+      {"dt":0.1,"east_offset":1.7,"mode":"Bicycle","protected":false,"fled":false,"expected":[true,2.5,0,0.26,false,false,false]},
+      {"dt":0.1,"east_offset":1.7,"mode":"Bicycle","protected":false,"fled":false,"expected":[true,2.6,0,0.52,false,false,true]}
+    ]},
+    {"id":"timeout-before-move","steps":[
+      {"dt":9.9,"east_offset":0,"mode":"OnFoot","protected":false,"fled":false,"expected":[true,9.9,0,0,true,true,true]},
+      {"dt":0.1,"east_offset":0,"mode":"OnFoot","protected":false,"fled":false,"expected":[false,10,35,0,false,false,false]}
+    ]}
+  ]
+}

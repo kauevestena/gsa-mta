@@ -3,7 +3,7 @@ local root_path=assert(arg[1])
 local fixture=assert(arg[2])
 for _,m in ipairs({'codec','science','camera','platform','quality','facades','progression','story_images','story_survey','story_bundle',
     'story_photo_custody','drainage','drainage_story_custody','sidewalk','sidewalk_story_custody','signs','signs_story_custody',
-    'original_early_spotter','original_city_lens_cleaning_reference'}) do dofile(root_path..'/core/'..m..'.lua') end
+    'original_early_spotter','original_mud_puddles','original_city_lens_cleaning_reference'}) do dofile(root_path..'/core/'..m..'.lua') end
 local J,A,M=GSA.codec,GSA.story_survey,GSA.originalEarlySpotter
 local f=assert(io.open(fixture,'rb'));local trace=J.decode(f:read('*a'));f:close()
 local function same(a,b) return J.encode(a)==J.encode(b)end
@@ -61,7 +61,7 @@ function hash(kind,bytes)
     return string.rep(string.format('%08x',n),8)
 end
 function createBlip(x,y,z,icon,size,r,g,b,a,order,distance,visible)
-    assert(visible and visible.type=='player' and distance==100 and r==255 and g==136)
+    assert(visible and visible.type=='player' and distance==100 and ((r==255 and g==136) or (r==127 and g==85)))
     local b={type='blip',x=x,y=y,z=z,owner=visible};blips[#blips+1]=b;return b
 end
 function setElementDimension(b,d)b.dimension=d;return true end
@@ -226,3 +226,42 @@ assert(same(upgraded.protection,legacy_receipt) and same(upgraded.exposures,orig
 assert(GSA.story_photo_custody.open(upgraded,legacy_receipt,function(b)return hash('sha256',b)end))
 print('GSA_MTA_LIVE_SPOTTER_CUSTODY_PASS 2')
 print('GSA_MTA_PRIVATE_SPOTTER_VISUAL_SCOPE_PASS 2')
+
+-- Dry portable handcart opt-in uses real position/speed, not client-supplied
+-- contact or duration. Previous raw/protected custody remains immutable.
+local m=player(400,500,6)
+assert(Story.start(m,'ordinary')=='started');commands.gsastorysite(m)
+commands.gsastorycapture(m);commands.gsastoryoffload(m)
+local clean=J.encode(record(m).exposures[1]);local proof=record(m).protection
+local mud_blips=#blips
+commands.gsastorymud(m,nil,'on','en')
+assert(#blips==mud_blips+2 and blips[#blips].owner==m and blips[#blips].dimension==6)
+close(blips[mud_blips+1].x,428);close(blips[mud_blips+1].y,503)
+m.x=428;m.y=503;m.vx=.02498 -- 1.249 m/s, below the handcart gate
+advance(1);assert(record(m).lens_obstruction==0)
+m.vx=.025 -- 1.25 m/s
+advance(1);assert(record(m).lens_obstruction==.28)
+local polluted=record(m);assert(J.encode(polluted.exposures[1])==clean and same(polluted.protection,proof))
+assert(message(m,'Mud splashed your lens',0)==1)
+m.x=508;m.y=502.5;advance(31);assert(record(m).lens_obstruction==.28)
+advance(1);assert(record(m).lens_obstruction==.56 and message(m,'Mud splashed your lens',0)==2)
+commands.gsastorymud(m,nil,'off','en');assert(record(m).lens_obstruction==.56)
+assert(blips[mud_blips+1].destroyed and blips[mud_blips+2].destroyed)
+m.vx=0;commands.gsastorycapture(m)
+local contaminated=record(m)
+assert(#contaminated.exposures==2 and contaminated.exposures[2].lens_obstruction==.56)
+local raw_mud=J.encode(contaminated.exposures[2])
+commands.gsastoryspotters(m,nil,'clean','en');advance(13)
+assert(record(m).lens_obstruction==0 and J.encode(record(m).exposures[2])==raw_mud)
+assert(same(record(m).protection,proof) and J.encode(record(m).exposures[1])==clean)
+commands.gsastorymud(m,nil,'on','en');local new_mud_count=#blips
+m.dimension=8;fire('onElementDimensionChange',m)
+assert(blips[new_mud_count].destroyed and blips[new_mud_count-1].destroyed)
+commands.gsastorymud(calm,nil,'on','en')
+assert(record(calm).lens_obstruction==nil)
+local unverified=player(700,800,7);assert(Story.start(unverified,'ordinary')=='started');commands.gsastorysite(unverified)
+commands.gsastorymud(unverified,nil,'on','en');unverified.x=728;unverified.y=803;unverified.vx=.025
+local prior_mud=unverified.account[key];local msg_start=#chat
+fail_write=true;advance(1);fail_write=false
+assert(unverified.account[key]==prior_mud and message(unverified,'Mud splashed your lens',msg_start)==0)
+print('GSA_MTA_LIVE_DRY_MUD_CUSTODY_PASS 2')

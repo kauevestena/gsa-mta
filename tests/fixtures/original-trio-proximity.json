@@ -1,0 +1,407 @@
+{
+  "scope": "original_trio_placement_horn_and_cooldown_not_scheduler",
+  "source": {
+    "original_revision": "1db0140b0797818020cda4c97115e67db3e03b2e",
+    "handler_blob": "6ef3d9ba2f79de51e7251a9f55fafad3563c73f2",
+    "order_blob": "4e20cc8c844a562e5b65f4d03652fa98b81a066e",
+    "stabilizer_blob": "c7ec1d2385c978cda1b7415872e097fbc0af41c0"
+  },
+  "cases": [
+    {
+      "id": "south_inside_ignores_up",
+      "position": [
+        500130.999,
+        7399989.5,
+        40
+      ],
+      "dt_s": 0.1,
+      "tick": 0,
+      "event": "trio",
+      "visible": true,
+      "calm": false,
+      "skip_handlers": false,
+      "before_cooldown_s": 0,
+      "before_stress": 20,
+      "fled": false,
+      "center": [
+        500118.0,
+        7399989.5,
+        100.0
+      ],
+      "yaw_quarter_turn": -1,
+      "horn": true,
+      "after_cooldown_s": 3.4,
+      "after_stress": 30
+    },
+    {
+      "id": "strict_edge",
+      "position": [
+        500131,
+        7399989.5,
+        100
+      ],
+      "dt_s": 0.1,
+      "tick": 0,
+      "event": "trio",
+      "visible": true,
+      "calm": false,
+      "skip_handlers": false,
+      "before_cooldown_s": 0,
+      "before_stress": 20,
+      "fled": false,
+      "center": [
+        500118.0,
+        7399989.5,
+        100.0
+      ],
+      "yaw_quarter_turn": -1,
+      "horn": false,
+      "after_cooldown_s": 0,
+      "after_stress": 20
+    },
+    {
+      "id": "outside",
+      "position": [
+        500131.001,
+        7399989.5,
+        100
+      ],
+      "dt_s": 0.1,
+      "tick": 0,
+      "event": "trio",
+      "visible": true,
+      "calm": false,
+      "skip_handlers": false,
+      "before_cooldown_s": 0,
+      "before_stress": 20,
+      "fled": false,
+      "center": [
+        500118.0,
+        7399989.5,
+        100.0
+      ],
+      "yaw_quarter_turn": -1,
+      "horn": false,
+      "after_cooldown_s": 0,
+      "after_stress": 20
+    },
+    {
+      "id": "cooldown_positive_until_later",
+      "position": [
+        500118,
+        7399989.5,
+        100
+      ],
+      "dt_s": 0.1,
+      "tick": 0,
+      "event": "trio",
+      "visible": true,
+      "calm": false,
+      "skip_handlers": false,
+      "before_cooldown_s": 0.1,
+      "before_stress": 20,
+      "fled": false,
+      "center": [
+        500118.0,
+        7399989.5,
+        100.0
+      ],
+      "yaw_quarter_turn": -1,
+      "horn": false,
+      "after_cooldown_s": 0,
+      "after_stress": 20
+    },
+    {
+      "id": "following_tick_horn",
+      "position": [
+        500118,
+        7399989.5,
+        100
+      ],
+      "dt_s": 0.1,
+      "tick": 0,
+      "event": "trio",
+      "visible": true,
+      "calm": false,
+      "skip_handlers": false,
+      "before_cooldown_s": 0,
+      "before_stress": 20,
+      "fled": false,
+      "center": [
+        500118.0,
+        7399989.5,
+        100.0
+      ],
+      "yaw_quarter_turn": -1,
+      "horn": true,
+      "after_cooldown_s": 3.4,
+      "after_stress": 30
+    },
+    {
+      "id": "large_dt_cools_after_horn",
+      "position": [
+        500118,
+        7399989.5,
+        100
+      ],
+      "dt_s": 4,
+      "tick": 0,
+      "event": "trio",
+      "visible": true,
+      "calm": false,
+      "skip_handlers": false,
+      "before_cooldown_s": 0,
+      "before_stress": 20,
+      "fled": false,
+      "center": [
+        500118.0,
+        7399989.5,
+        100.0
+      ],
+      "yaw_quarter_turn": -1,
+      "horn": true,
+      "after_cooldown_s": 0,
+      "after_stress": 30
+    },
+    {
+      "id": "stress_clamped",
+      "position": [
+        500118,
+        7399989.5,
+        100
+      ],
+      "dt_s": 0.1,
+      "tick": 0,
+      "event": "trio",
+      "visible": true,
+      "calm": false,
+      "skip_handlers": false,
+      "before_cooldown_s": 0,
+      "before_stress": 95,
+      "fled": false,
+      "center": [
+        500118.0,
+        7399989.5,
+        100.0
+      ],
+      "yaw_quarter_turn": -1,
+      "horn": true,
+      "after_cooldown_s": 3.4,
+      "after_stress": 100
+    },
+    {
+      "id": "fled_still_horn",
+      "position": [
+        500118,
+        7399989.5,
+        100
+      ],
+      "dt_s": 0.1,
+      "tick": 0,
+      "event": "trio",
+      "visible": true,
+      "calm": false,
+      "skip_handlers": false,
+      "before_cooldown_s": 0,
+      "before_stress": 100,
+      "fled": true,
+      "center": [
+        500118.0,
+        7399989.5,
+        100.0
+      ],
+      "yaw_quarter_turn": -1,
+      "horn": true,
+      "after_cooldown_s": 3.4,
+      "after_stress": 100
+    },
+    {
+      "id": "south_tick_200_reversed",
+      "position": [
+        500100,
+        7400089.9,
+        100
+      ],
+      "dt_s": 0.1,
+      "tick": 200,
+      "event": "trio",
+      "visible": true,
+      "calm": false,
+      "skip_handlers": false,
+      "before_cooldown_s": 0,
+      "before_stress": 20,
+      "fled": false,
+      "center": [
+        500127.5961605481,
+        7399989.5,
+        100
+      ],
+      "yaw_quarter_turn": 1,
+      "horn": false,
+      "after_cooldown_s": 0,
+      "after_stress": 20
+    },
+    {
+      "id": "north_exact_boundary",
+      "position": [
+        500240,
+        7400090,
+        100
+      ],
+      "dt_s": 0.1,
+      "tick": 100,
+      "event": "trio",
+      "visible": true,
+      "calm": false,
+      "skip_handlers": false,
+      "before_cooldown_s": 0,
+      "before_stress": 20,
+      "fled": false,
+      "center": [
+        500271.8254099389,
+        7400236,
+        100
+      ],
+      "yaw_quarter_turn": 1,
+      "horn": false,
+      "after_cooldown_s": 0,
+      "after_stress": 20
+    },
+    {
+      "id": "north_inside",
+      "position": [
+        500271,
+        7400236,
+        100
+      ],
+      "dt_s": 0.1,
+      "tick": 100,
+      "event": "trio",
+      "visible": true,
+      "calm": false,
+      "skip_handlers": false,
+      "before_cooldown_s": 0,
+      "before_stress": 20,
+      "fled": false,
+      "center": [
+        500271.8254099389,
+        7400236,
+        100
+      ],
+      "yaw_quarter_turn": 1,
+      "horn": true,
+      "after_cooldown_s": 3.4,
+      "after_stress": 30
+    },
+    {
+      "id": "calm_suppresses_but_decays",
+      "position": [
+        500118,
+        7399989.5,
+        100
+      ],
+      "dt_s": 0.1,
+      "tick": 0,
+      "event": "trio",
+      "visible": true,
+      "calm": true,
+      "skip_handlers": false,
+      "before_cooldown_s": 2.0,
+      "before_stress": 20,
+      "fled": false,
+      "center": null,
+      "yaw_quarter_turn": null,
+      "horn": false,
+      "after_cooldown_s": 1.9,
+      "after_stress": 20
+    },
+    {
+      "id": "invisible_suppresses_but_decays",
+      "position": [
+        500118,
+        7399989.5,
+        100
+      ],
+      "dt_s": 0.1,
+      "tick": 0,
+      "event": "trio",
+      "visible": false,
+      "calm": false,
+      "skip_handlers": false,
+      "before_cooldown_s": 2.0,
+      "before_stress": 20,
+      "fled": false,
+      "center": null,
+      "yaw_quarter_turn": null,
+      "horn": false,
+      "after_cooldown_s": 1.9,
+      "after_stress": 20
+    },
+    {
+      "id": "other_event_decays",
+      "position": [
+        500118,
+        7399989.5,
+        100
+      ],
+      "dt_s": 0.1,
+      "tick": 0,
+      "event": "marathon",
+      "visible": true,
+      "calm": false,
+      "skip_handlers": false,
+      "before_cooldown_s": 2.0,
+      "before_stress": 20,
+      "fled": false,
+      "center": null,
+      "yaw_quarter_turn": null,
+      "horn": false,
+      "after_cooldown_s": 1.9,
+      "after_stress": 20
+    },
+    {
+      "id": "no_event_decays",
+      "position": [
+        500118,
+        7399989.5,
+        100
+      ],
+      "dt_s": 0.1,
+      "tick": 0,
+      "event": null,
+      "visible": false,
+      "calm": false,
+      "skip_handlers": false,
+      "before_cooldown_s": 2.0,
+      "before_stress": 20,
+      "fled": false,
+      "center": null,
+      "yaw_quarter_turn": null,
+      "horn": false,
+      "after_cooldown_s": 1.9,
+      "after_stress": 20
+    },
+    {
+      "id": "smoke_skips_both",
+      "position": [
+        500118,
+        7399989.5,
+        100
+      ],
+      "dt_s": 0.1,
+      "tick": 0,
+      "event": "trio",
+      "visible": true,
+      "calm": false,
+      "skip_handlers": true,
+      "before_cooldown_s": 2.0,
+      "before_stress": 20,
+      "fled": false,
+      "center": null,
+      "yaw_quarter_turn": null,
+      "horn": false,
+      "after_cooldown_s": 2.0,
+      "after_stress": 20
+    }
+  ]
+}

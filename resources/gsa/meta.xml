@@ -50,6 +50,7 @@
     <script src="core/original_city_lens_cleaning_reference.lua" type="server" />
     <script src="core/original_early_spotter.lua" type="server" />
     <script src="core/original_mud_puddles.lua" type="server" />
+    <script src="core/original_pigeon_proximity.lua" type="server" />
     <script src="core/original_early_alley_dogs.lua" type="server" />
     <script src="core/original_camera_quality_reference.lua" type="server" />
     <script src="core/original_auto_camera_coverage_reference.lua" type="server" />

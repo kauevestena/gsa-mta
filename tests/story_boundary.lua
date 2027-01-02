@@ -3663,6 +3663,31 @@ do
         and chat[#chat].message:find('could not be verified',1,true) and writes==old_writes
         and next(prior)==nil and next(replacement)==nil)
     getAccountData=read
+    -- The same four active accounts have their own existing commands,
+    -- yet the dashboard never calls them or changes any committed bytes.
+    local workflow={{start,'gsastory'},{act2,'gsadrain'},{two,'gsasidewalk'},{three,'gsasigns'}}
+    for _,row in ipairs(workflow) do
+        local field=row[2]
+        for _,suffix in ipairs({'capture','offload','redact','review','deliver'}) do
+            assert(type(commands[field..suffix])=='function')
+        end
+        for _,lang in ipairs({'en','pt'}) do
+            local actual=career(row[1],lang,{'/'..field..'capture','/'..field..'offload',
+                '/'..field..'redact','/'..field..'review','/'..field..'deliver'})
+            assert(actual:find(lang=='en' and 'no approval is implied' or 'sem aprovação implícita',1,true))
+            for _,other in ipairs(workflow) do
+                if other[2]~=field then
+                    assert(not actual:find('/'..other[2]..'capture',1,true))
+                    assert(not actual:find('/'..other[2]..'deliver',1,true))
+                end
+            end
+        end
+    end
+    for _,entry in ipairs({{fresh,'en'},{avenue,'pt'}}) do
+        local actual=career(entry[1],entry[2],{})
+        for _,row in ipairs(workflow) do assert(not actual:find('/'..row[2]..'capture',1,true)) end
+    end
+    print('GSA_MTA_ACT1_CAREER_FIELD_OFFICE_DISCOVERY_PASS 4 8')
     print('GSA_MTA_CAREER_DASHBOARD_PASS 16')
     print('GSA_MTA_CAREER_PRIVATE_GUIDE_DISCOVERY_PASS 4')
     print('GSA_MTA_CAREER_SITE_PREPARATION_DISCOVERY_PASS 4')

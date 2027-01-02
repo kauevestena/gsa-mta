@@ -39,12 +39,12 @@ local mud_words={
 local dog_words={
     en={off='No active ordinary portable handcart route.',armed='Street-dog radar rehearsal enabled. The purple dot marks the original Commerce dog. Move away when warned.',
         warning='Street dog warning. Walk away from the purple dot.',contact='Street dog contact: modeled 1.2 s stumble. Native movement and captures are unchanged.',
-        disabled='Street-dog rehearsal disabled.',status='Street-dog rehearsal %s; chase %.1f s; cooldown %.1f s.',on_label='on',off_label='off',
-        usage='Use /gsastorydog on|off|status [en|pt].'},
+        disabled='Street-dog rehearsal disabled.',treated='Dog calmed; previous photos and already-applied effects remain unchanged.',inactive='No active street dog to calm.',status='Street-dog rehearsal %s; chase %.1f s; cooldown %.1f s.',on_label='on',off_label='off',
+        usage='Use /gsastorydog on|off|status|treat [en|pt].'},
     pt={off='Não há rota comum portátil de carrinho ativa.',armed='Ensaio de cão de rua no radar ativado. O ponto roxo marca o cão original do Comércio. Afaste-se ao receber o aviso.',
         warning='Aviso de cão de rua. Afaste-se do ponto roxo.',contact='Contato com cão: tropeço modelado de 1,2 s. Movimento nativo e capturas não mudaram.',
-        disabled='Ensaio de cão de rua desativado.',status='Ensaio de cão %s; perseguição %.1f s; espera %.1f s.',on_label='ativado',off_label='desativado',
-        usage='Use /gsastorydog on|off|status [en|pt].'}
+        disabled='Ensaio de cão de rua desativado.',treated='Cão acalmado; fotos anteriores e efeitos já aplicados não mudaram.',inactive='Não há cão ativo para acalmar.',status='Ensaio de cão %s; perseguição %.1f s; espera %.1f s.',on_label='ativado',off_label='desativado',
+        usage='Use /gsastorydog on|off|status|treat [en|pt].'}
 }
 local function tell(p,text)outputChatBox('[GSA Spotters] '..text,p,255,185,110)end
 local function finite(v)return type(v)=='number' and v==v and math.abs(v)<math.huge end
@@ -415,7 +415,7 @@ end)
 addCommandHandler('gsastorydog',function(player,_,action,lang,extra)
     lang=lang or 'en'
     if not owner(player) then return end
-    if extra or not dog_words[lang] or (action~='on' and action~='off' and action~='status') then return tell(player,dog_words.en.usage) end
+    if extra or not dog_words[lang] or (action~='on' and action~='off' and action~='status' and action~='treat') then return tell(player,dog_words.en.usage) end
     local prior=snapshot(player)
     if not prior or prior.field.spotter_challenge~=true then return tell(player,dog_words[lang].off) end
     local s=attach(player,prior)
@@ -432,6 +432,16 @@ addCommandHandler('gsastorydog',function(player,_,action,lang,extra)
         if s.dog_blip and isElement(s.dog_blip) then destroyElement(s.dog_blip) end
         s.dog_blip=nil;s.dog_display=nil
         return tell(player,dog_words[lang].disabled)
+    end
+    if action=='treat' then
+        if not s.dog_enabled then return tell(player,dog_words[lang].inactive) end
+        local dogs,handled=Dog.pacify(s.dogs)
+        if not dogs then clear(player);return end
+        if not handled then return tell(player,dog_words[lang].inactive) end
+        if not still(player,prior) then clear(player);return end
+        s.dogs=dogs
+        if not show_dog_blip(player,s,prior) then clear(player);return end
+        return tell(player,dog_words[lang].treated)
     end
     local dog=s.dogs[1]
     tell(player,dog_words[lang].status:format(s.dog_enabled and dog_words[lang].on_label or dog_words[lang].off_label,dog.active and dog.elapsed or 0,dog.cooldown))

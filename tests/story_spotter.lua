@@ -311,3 +311,30 @@ dog=blips[#blips];close(dog.x,976)
 local saved=d.account;d.account={};local replaced=d.account
 advance(1);assert(dog.destroyed and next(replaced)==nil and saved[key]==prior_dog)
 print('GSA_MTA_PRIVATE_EARLY_ALLEY_DOG_PASS 1 1 2')
+
+-- Original active-only recovery is a free direct interaction; the
+-- private Commerce marker returns home with a full 35 s cooldown.
+local t=player(1100,1200,11)
+assert(Story.start(t,'ordinary')=='started');commands.gsastorysite(t)
+commands.gsastorycapture(t);commands.gsastoryoffload(t)
+local protected_t=t.account[key];local career_t=t.account[ck]
+commands.gsastorydog(t,nil,'on','en');local marker=blips[#blips]
+local nchat=#chat
+commands.gsastorydog(t,nil,'treat','en')
+assert(message(t,'No active street dog to calm.',nchat)==1)
+t.x=1177.7;t.y=1209;advance(1)
+assert(message(t,'Street dog warning',nchat)==1)
+commands.gsastorydog(t,nil,'treat','en')
+assert(message(t,'Dog calmed;',nchat)==1);close(marker.x,1176);close(marker.y,1209)
+commands.gsastorydog(t,nil,'status','en')
+assert(message(t,'cooldown 35.0 s',nchat)==1)
+advance(139);assert(message(t,'Street dog warning',nchat)==1 and message(t,'Street dog contact',nchat)==0)
+advance(1);assert(message(t,'Street dog warning',nchat)==2)
+for i=1,11 do advance(1) end
+assert(message(t,'Street dog contact',nchat)==1)
+commands.gsastorydog(t,nil,'treat','en')
+assert(message(t,'Dog calmed;',nchat)==2);close(marker.x,1176)
+assert(t.account[key]==protected_t and t.account[ck]==career_t)
+commands.gsastorydog(calm,nil,'treat','en')
+assert(message(calm,'Dog calmed;',nchat)==0)
+print('GSA_MTA_PRIVATE_EARLY_DOG_TREAT_PASS 2 1 1')

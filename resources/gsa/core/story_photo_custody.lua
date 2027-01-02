@@ -43,7 +43,7 @@ function S.open(field,protection,sha256)
     if not ok or type(packet)~='table' or packet.kind~=KIND or packet.contract_id~=B.contract_id
         or not valid(packet.field) then return nil,'invalid_protection' end
     local protected=packet.field
-    if protected.redacted_through~=nil or protected.protection~=nil
+    if protected.redacted_through~=nil or protected.protection~=nil or protected.spotter_challenge~=nil or protected.lens_obstruction~=nil
         or protected.dimension~=field.dimension or protected.interior~=field.interior
         or J.encode(protected.anchor)~=J.encode(field.anchor)
         or #protected.exposures==0 or #protected.exposures>#field.exposures then

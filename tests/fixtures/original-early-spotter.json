@@ -1,0 +1,49 @@
+{
+  "scope": "original_early_spotter_warning_and_flyer_not_mission_gate",
+  "source": {
+    "original_revision": "1db0140b0797818020cda4c97115e67db3e03b2e",
+    "handler_blob": "6ef3d9ba2f79de51e7251a9f55fafad3563c73f2",
+    "landmarks_blob": "71f4e4da4c5fe8e085e3a6ffe419aeeaf6454a0a"
+  },
+  "constants": {
+    "nearest_distance_exclusive_m": 15,
+    "warning_seconds": 1,
+    "flyer_seconds": 4.2,
+    "flyer_distance_inclusive_m": 14,
+    "cooldown_seconds": 35,
+    "attention_decay_per_second": 1.5,
+    "warning_clear_attention_at_most_s": 0.1,
+    "persistent_obstruction_increment": 0.35
+  },
+  "spotters": [
+    {"id": "spotter_commerce_west", "faction": "SociedadeDaTerraPlana", "position_enu": [500058,7400002.6,100], "banner": "TERRA PLANA"},
+    {"id": "spotter_commerce_mid", "faction": "MafiaDoMapaVelho", "position_enu": [500152,7400002.6,100], "banner": "MAPA 1974"},
+    {"id": "spotter_drainage", "faction": "MapaFacilSa", "position_enu": [500315,7400138.8,100], "banner": "MAPAFÁCIL"},
+    {"id": "spotter_signs", "faction": "SociedadeDaTerraPlana", "position_enu": [500330,7400360.8,100], "banner": "SEM GPS!"}
+  ],
+  "columns": ["attention_s","cooldown_s","warning_shown","active_spotter_id","warning_event","flyer_event"],
+  "sequences": [
+    {"id":"strict-admission-and-inclusive-flyer","steps":[
+      {"dt_s":5,"position_enu":[500043,7400002.6,999],"collecting":true,"protected":false,"expected":[0,0,false,null,false,false]},
+      {"dt_s":0.75,"position_enu":[500043.5,7400002.6,100],"collecting":true,"protected":false,"expected":[0.75,0,false,"spotter_commerce_west",false,false]},
+      {"dt_s":0.25,"position_enu":[500043.5,7400002.6,100],"collecting":true,"protected":false,"expected":[1,0,true,"spotter_commerce_west",true,false]},
+      {"dt_s":3.25,"position_enu":[500043.5,7400002.6,100],"collecting":true,"protected":false,"expected":[4.25,0,true,"spotter_commerce_west",false,false]},
+      {"dt_s":0.25,"position_enu":[500044,7400002.6,100],"collecting":true,"protected":false,"expected":[0,35,false,"spotter_commerce_west",false,true]},
+      {"dt_s":1,"position_enu":[500152,7400002.6,100],"collecting":true,"protected":false,"expected":[0,34,false,null,false,false]},
+      {"dt_s":33.75,"position_enu":[500152,7400002.6,100],"collecting":true,"protected":false,"expected":[0,0.25,false,null,false,false]},
+      {"dt_s":0.25,"position_enu":[500152,7400002.6,100],"collecting":true,"protected":false,"expected":[0.25,0,false,"spotter_commerce_mid",false,false]}
+    ]},
+    {"id":"protection-decay-and-shared-attention","steps":[
+      {"dt_s":1,"position_enu":[500058,7400002.6,100],"collecting":true,"protected":true,"expected":[0,0,false,null,false,false]},
+      {"dt_s":1.5,"position_enu":[500058,7400002.6,100],"collecting":true,"protected":false,"expected":[1.5,0,true,"spotter_commerce_west",true,false]},
+      {"dt_s":0.5,"position_enu":[500058,7400002.6,100],"collecting":true,"protected":true,"expected":[0.75,0,true,"spotter_commerce_west",false,false]},
+      {"dt_s":0.5,"position_enu":[500152,7400002.6,100],"collecting":true,"protected":false,"expected":[1.25,0,true,"spotter_commerce_mid",false,false]},
+      {"dt_s":0.75,"position_enu":[500152,7400002.6,100],"collecting":false,"protected":false,"expected":[0.125,0,true,"spotter_commerce_mid",false,false]},
+      {"dt_s":0.025,"position_enu":[500152,7400002.6,100],"collecting":false,"protected":false,"expected":[0.0875,0,false,null,false,false]}
+    ]},
+    {"id":"exact-flyer-timer","steps":[
+      {"dt_s":4.2,"position_enu":[500315,7400138.8,100],"collecting":true,"protected":false,"expected":[0,35,false,"spotter_drainage",true,true]},
+      {"dt_s":0.5,"position_enu":[500330,7400360.8,100],"collecting":true,"protected":true,"expected":[0,34.5,false,null,false,false]}
+    ]}
+  ]
+}

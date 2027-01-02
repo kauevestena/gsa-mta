@@ -23,13 +23,13 @@ local function side_label(side,lang)
     return ({west='oeste',east='leste',north='norte',south='sul',left='esquerda',right='direita'})[side] or side
 end
 local profiles={
-    facade={mission='HIST-01',key='gsa.story.hist01.survey.v1',campaign='gsa.story.hist01.v1',
+    facade={mission='HIST-01',custody=GSA.story_photo_custody,key='gsa.story.hist01.survey.v1',campaign='gsa.story.hist01.v1',
         restore=function(raw)return A.restore(J.decode(raw))end,
         target=function(survey,lang)
             local report=A.inspect(survey)
             return report.next_station or survey.anchor,report.next_feature_id or words[lang].anchor
         end},
-    drainage={mission='HIST-02',key='gsa.story.hist02.survey.v1',campaign='gsa.story.hist02.v1',
+    drainage={mission='HIST-02',custody=GSA.drainage_story_custody,key='gsa.story.hist02.survey.v1',campaign='gsa.story.hist02.v1',
         restore=function(raw,campaign)
             local survey=D.restore(J.decode(raw),campaign.variant)
             local cal=campaign.drainage_calendar
@@ -42,7 +42,7 @@ local profiles={
             return report.next_position or survey.anchor,report.next_position and words[lang].view:format(side_label(report.next_side,lang),report.next_feature_id)
                 or words[lang].anchor
         end},
-    sidewalk={mission='HIST-03',key='gsa.story.hist03.survey.v1',campaign='gsa.story.hist03.v1',
+    sidewalk={mission='HIST-03',custody=GSA.sidewalk_story_custody,key='gsa.story.hist03.survey.v1',campaign='gsa.story.hist03.v1',
         restore=function(raw)return W.restore(J.decode(raw))end,
         target=function(survey,lang)
             local report=W.inspect(survey)
@@ -54,7 +54,7 @@ local profiles={
             end
             return survey.anchor,words[lang].anchor
         end},
-    signs={mission='HIST-04',key='gsa.story.hist04.survey.v1',campaign='gsa.story.hist04.v1',
+    signs={mission='HIST-04',custody=GSA.signs_story_custody,key='gsa.story.hist04.survey.v1',campaign='gsa.story.hist04.v1',
         restore=function(raw)return G.restore(J.decode(raw))end,
         target=function(survey,lang)
             local report=G.inspect(survey)
@@ -73,16 +73,16 @@ local function destroy(s)
     if marker and isElement(marker) then destroyElement(marker) end
     destroy_world(s)
 end
--- Presentation snapshot contains the public guide label and count of stored exposures.
+-- Presentation snapshot contains the public guide label and verified aggregate exposure counts.
 -- No account ID, field coordinates, observations or protected data leave
 -- the server. No client event is registered to request or alter it.
 local function publish(player,s)
     local returning=s.anchor or s.label==words[s.lang].anchor
     local frames=#s.survey.exposures
-    local fingerprint=table.concat({s.profile.mission,s.lang,s.label,tostring(returning),tostring(s.world),tostring(frames)},'|')
+    local fingerprint=table.concat({s.profile.mission,s.lang,s.label,tostring(returning),tostring(s.world),tostring(frames),tostring(s.pending),tostring(s.protected)},'|')
     if s.published==fingerprint then return end
     if triggerClientEvent(player,'gsa:storyGuideView',resourceRoot,{active=true,
-        mission=s.profile.mission,locale=s.lang,label=s.label,returning=returning==true,world=s.world==true,frames=frames}) then
+        mission=s.profile.mission,locale=s.lang,label=s.label,returning=returning==true,world=s.world==true,frames=frames,pending=s.pending,protected=s.protected}) then
         s.published=fingerprint
     end
 end
@@ -118,6 +118,19 @@ local function sync_world(player,s,target,survey,raw,campaign_raw)
     end
     return true
 end
+-- Only a verified immutable protected prefix can be subtracted from
+-- the committed field count. A corrupt receipt is unknown, never zero.
+local function custody_counts(profile,survey)
+    local frames=#survey.exposures
+    if survey.protection==nil then return frames,0 end
+    local function digest(bytes)
+        local value=hash('sha256',bytes)
+        return type(value)=='string' and value:lower() or nil
+    end
+    local ok,protected=pcall(profile.custody.open,survey,survey.protection,digest)
+    if not ok or not protected then return false,false end
+    return frames-#protected.exposures,#protected.exposures
+end
 local function refresh(player,s)
     if sessions[player]~=s then return false end
     if owner(player)~=s.owner or isPedDead(player) then stop(player);return false end
@@ -133,6 +146,7 @@ local function refresh(player,s)
     if raw==s.raw and campaign_raw==s.campaign_raw and s.survey and scope(player,s.survey) and isElement(s.marker) and (not s.world or (s.world_marker and isElement(s.world_marker))) then publish(player,s);return true end
     local ok,survey=pcall(profile.restore,raw,campaign)
     if not ok or not scope(player,survey) then stop(player);return false end
+    local pending,protected=custody_counts(profile,survey)
     local target,label
     if s.anchor then target,label=survey.anchor,words[s.lang].anchor else target,label=profile.target(survey,s.lang) end
     if owner(player)~=s.owner or getAccountData(s.owner,profile.key)~=raw or getAccountData(s.owner,profile.campaign)~=campaign_raw or owner(player)~=s.owner then
@@ -141,7 +155,7 @@ local function refresh(player,s)
     if s.target and s.target[1]==target[1] and s.target[2]==target[2] and s.target[3]==target[3]
         and scope(player,survey) and isElement(s.marker) then
         if not sync_world(player,s,target,survey,raw,campaign_raw) then return false end
-        s.raw,s.survey,s.campaign_raw=raw,survey,campaign_raw
+        s.raw,s.survey,s.campaign_raw,s.pending,s.protected=raw,survey,campaign_raw,pending,protected
         if s.label~=label then s.label=label;tell(player,words[s.lang].dot:format(label))end
         publish(player,s)
         return true
@@ -157,7 +171,7 @@ local function refresh(player,s)
         stop(player);return false
     end
     if not sync_world(player,s,target,survey,raw,campaign_raw) then return false end
-    s.raw,s.survey,s.target,s.label,s.campaign_raw=raw,survey,target,label,campaign_raw
+    s.raw,s.survey,s.target,s.label,s.campaign_raw,s.pending,s.protected=raw,survey,target,label,campaign_raw,pending,protected
     tell(player,words[s.lang].dot:format(label))
     publish(player,s)
     return true

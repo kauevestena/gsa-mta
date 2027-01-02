@@ -5468,7 +5468,7 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     local last_frames={}
     triggerClientEvent=function(to,name,origin,view)
         assert(to==fresh and name=='gsa:storyGuideView' and origin==resourceRoot and type(view)=='table')
-        local allowed=view.active and {active=true,mission=true,locale=true,label=true,returning=true,world=true,frames=true} or {active=true}
+        local allowed=view.active and {active=true,mission=true,locale=true,label=true,returning=true,world=true,frames=true,pending=true,protected=true} or {active=true}
         for field in pairs(view) do assert(allowed[field],'Unexpected guide HUD field '..field) end
         if view.active then
             assert(type(view.label)=='string' and #view.label<=120 and type(view.returning)=='boolean'
@@ -5477,6 +5477,9 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
                 ['HIST-03']='gsa.story.hist03.survey.v1',['HIST-04']='gsa.story.hist04.survey.v1'}
             local recorded=#GSA.codec.decode(fresh.account[keys[view.mission]]).exposures
             assert(view.frames==recorded,'HUD count differs from committed exposures')
+            assert((view.pending==false and view.protected==false) or
+                (type(view.pending)=='number' and type(view.protected)=='number' and view.pending+view.protected==recorded),
+                'HUD custody sum or unknown state invalid')
             if last_frames[view.mission]~=nil and last_frames[view.mission]~=view.frames then frame_updates=frame_updates+1 end
             last_frames[view.mission]=view.frames
             guide_views[view.mission]=true
@@ -5541,6 +5544,33 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
         assert(writes==writes_before and GSA.codec.encode(fresh.account)==snapshot)
         fresh=original;blips,worlds,timer=old_blips,old_worlds,old_timer
     end
+    local function custody_modes(cmd,key,custody)
+        local original=fresh
+        local old_blips,old_worlds,old_timer=blips,worlds,timer
+        fresh={account=GSA.codec.decode(GSA.codec.encode(original.account)),x=100,y=200,z=3,dimension=4,interior=0}
+        blips,worlds,timer={},{},nil
+        local field=GSA.codec.decode(fresh.account[key])
+        assert(#field.exposures>1)
+        local prefix=GSA.codec.decode(GSA.codec.encode(field))
+        table.remove(prefix.exposures)
+        prefix.protection=nil;prefix.redacted_through=0
+        local function digest(bytes)return hash('sha256',bytes):lower()end
+        field.protection=assert(custody.seal(prefix,digest))
+        fresh.account[key]=GSA.codec.encode(field)
+        local good=fresh.account[key];local count=writes
+        commands[cmd](fresh,cmd,'anchor','en')
+        assert(guide_views.last.pending==1 and guide_views.last.protected==#field.exposures-1)
+        local marker=blips[#blips];local events_before=views_count
+        pulse();assert(views_count==events_before and blips[#blips]==marker)
+        field.protection.digest=string.rep('0',64)
+        fresh.account[key]=GSA.codec.encode(field)
+        pulse();assert(guide_views.last.pending==false and guide_views.last.protected==false and blips[#blips]==marker)
+        fresh.account[key]=good
+        pulse();assert(guide_views.last.pending==1 and guide_views.last.protected==#field.exposures-1)
+        commands[cmd](fresh,cmd,'off')
+        assert(writes==count and fresh.account[key]==good)
+        fresh=original;blips,worlds,timer=old_blips,old_worlds,old_timer
+    end
     anchor_modes('gsastoryguide','gsa.story.hist01.survey.v1',110)
     local raw=GSA.codec.encode(fresh.account)
     local n=writes
@@ -5594,6 +5624,7 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     cmd('on');assert(#blips==before and next(alternate)==nil)
     getAccountData=read;fresh.account=a
     assert(GSA.codec.encode(a)==captured and writes==count)
+    custody_modes('gsastoryguide','gsa.story.hist01.survey.v1',GSA.story_photo_custody)
     print('GSA_MTA_HIST01_PRIVATE_NEXT_STATION_GUIDE_PASS 20')
     fresh={account={[key]=avenue.account[key]},x=100,y=200,z=3,dimension=4,interior=0}
     assert(Story.start(fresh,'calm','HIST-02')=='started')
@@ -5637,6 +5668,7 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     source=fresh;event.onElementDimensionChange();source=nil
     assert(timer.killed and blips[#blips].destroyed)
     assert(GSA.codec.encode(fresh.account)==drain_saved and writes==drain_writes)
+    custody_modes('gsadrainguide','gsa.story.hist02.survey.v1',GSA.drainage_story_custody)
     print('GSA_MTA_HIST02_PRIVATE_NEXT_VIEW_GUIDE_PASS 24')
     -- Controls are public adjustment observations, not independent QC.
     fresh={account={[key]=avenue.account[key],[drainage_key]=rider.account[drainage_key],
@@ -5686,6 +5718,7 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     sidewalk('on');source=fresh;event.onPlayerLogout();source=nil
     assert(timer.killed and blips[#blips].destroyed)
     assert(GSA.codec.encode(fresh.account)==sidewalk_saved and writes==sidewalk_writes)
+    custody_modes('gsasidewalkguide','gsa.story.hist03.survey.v1',GSA.sidewalk_story_custody)
     print('GSA_MTA_HIST03_PRIVATE_NEXT_VIEW_GUIDE_PASS 18')
     fresh={account={[key]=avenue.account[key],[drainage_key]=avenue.account[drainage_key],
         [hist03_key]=avenue.account[hist03_key],[shop_key]=receipt,[scooter_key]=scooter_receipt},
@@ -5752,12 +5785,14 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     source=fresh;event.onPlayerLogout();source=nil
     assert(timer.killed and blips[#blips].destroyed and worlds[#worlds].destroyed)
     assert(GSA.codec.encode(fresh.account)==signs_saved and writes==signs_writes)
+    custody_modes('gsasignsguide','gsa.story.hist04.survey.v1',GSA.signs_story_custody)
     assert(guide_views['HIST-01'] and guide_views['HIST-02'] and guide_views['HIST-03'] and guide_views['HIST-04']
         and guide_views.last.active==false)
     assert(frame_updates>=90,'Committed exposure count did not refresh across all four guides')
     triggerClientEvent=old_guide_trigger
     print('GSA_MTA_ACT1_PRIVATE_GUIDE_HUD_SNAPSHOT_PASS 4')
     print('GSA_MTA_ACT1_PRIVATE_GUIDE_FRAME_COUNT_PASS 4')
+    print('GSA_MTA_ACT1_PRIVATE_GUIDE_CUSTODY_COUNT_PASS 4')
     createMarker=old_marker
     addEventHandler,setTimer,isTimer,killTimer,createBlip,setElementDimension,destroyElement=old_events,old_set,old_is,old_kill,old_blip,old_dim,old_destroy
     print('GSA_MTA_HIST04_PRIVATE_NEXT_VIEW_GUIDE_PASS 28')

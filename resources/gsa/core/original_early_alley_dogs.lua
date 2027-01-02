@@ -30,11 +30,9 @@ function P.new()
     end
     return out
 end
-function P.step(prior,input)
-    if type(prior)~='table' or #prior~=#homes or type(input)~='table'
-        or not nonnegative(input.dt_s) or not xyz(input.position) or not modes[input.mode]
-        or type(input.protected)~='boolean' or type(input.fled)~='boolean' then return nil end
-    local out,events,active={}, {},0
+local function copy_prior(prior)
+    if type(prior)~='table' or #prior~=#homes then return nil end
+    local out,active={},0
     for i,h in ipairs(homes) do
         local d=prior[i]
         if type(d)~='table' or d.id~=h[1] or type(d.active)~='boolean' or type(d.contact)~='boolean'
@@ -43,9 +41,29 @@ function P.step(prior,input)
         if d.active then active=active+1 end
         out[i]={id=d.id,active=d.active,elapsed=d.elapsed,cooldown=d.cooldown,bark_cooldown=d.bark_cooldown,
             position={d.position[1],d.position[2],d.position[3]},contact=d.contact}
-        events[i]={warning=false,bark=false,contact=false}
     end
     if active>1 then return nil end
+    return out,active
+end
+-- Original direct E pacification. No clock or other effect advances.
+function P.pacify(prior)
+    local out=copy_prior(prior)
+    if not out then return nil end
+    for i,d in ipairs(out) do
+        if d.active then
+            d.active,d.cooldown,d.position=false,35,home(homes[i])
+            return out,true
+        end
+    end
+    return out,false
+end
+function P.step(prior,input)
+    if type(input)~='table' or not nonnegative(input.dt_s) or not xyz(input.position)
+        or not modes[input.mode] or type(input.protected)~='boolean' or type(input.fled)~='boolean' then return nil end
+    local out,active=copy_prior(prior)
+    if not out then return nil end
+    local events={}
+    for i=1,#homes do events[i]={warning=false,bark=false,contact=false} end
     local dt=input.dt_s
     for i,h in ipairs(homes) do
         local d,e=out[i],events[i]

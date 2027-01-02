@@ -475,6 +475,9 @@ jobs:
       # Byte-exact shared-spec c9ede82445c58b4438a15c62a927c810ab2eeb8c trace.
       - run: echo "db03f5020290a3629964aeaa8b10edd87bae98a574f584fc43dc876d448c9156  tests/fixtures/original-early-alley-dogs.json" | sha256sum --check
       - run: ${{ matrix.lua }} tests/original_early_alley_dogs.lua resources/gsa tests/fixtures/original-early-alley-dogs.json
+      # Exact shared-spec 5f4cdfb920f664dc44e4d8c94378b283e10ce9d4 direct interaction trace.
+      - run: echo "f208df46a9ff98737f84c426517d3bc0c3707eb2fd0cd7fc0459ec08747f1083  tests/fixtures/original-early-dog-pacification.json" | sha256sum --check
+      - run: ${{ matrix.lua }} tests/original_early_dog_pacification.lua resources/gsa tests/fixtures/original-early-dog-pacification.json
       - run: ${{ matrix.lua }} tests/story_spotter.lua resources/gsa tests/fixtures/original-early-spotter.json
       - run: ${{ matrix.lua }} tests/story_spotter_visual_client.lua resources/gsa
       - run: echo "c812683e0673ae55c65abb374060a53009725fd4b7b3060dcc6b7fcb83b58d4d  tests/fixtures/original-camera-quality.json" | sha256sum --check

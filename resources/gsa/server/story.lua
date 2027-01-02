@@ -302,7 +302,7 @@ local function activeAccount(player)
         tell(player, campaign.state == 'completed' and messages.already_settled or 'Accept HIST-01 with /gsastorystart.')
         return
     end
-    return account
+    return account,campaign
 end
 
 local function adviseFacade(player, survey, report)
@@ -503,7 +503,7 @@ function Story.siteIntent(player,cmd,mission,intent,locale,extra,account,site_ke
 end
 
 addCommandHandler('gsastorysite', function(player, _, intent, locale, extra)
-    local account = activeAccount(player)
+    local account,campaign = activeAccount(player)
     if not account then return end
     if not Story.siteIntent(player,'gsastorysite','HIST-01',intent,locale,extra,account,survey_key,function() return loadSurvey(account) end) then return end
     local expected=getAccountData(account,survey_key)
@@ -516,6 +516,10 @@ addCommandHandler('gsastorysite', function(player, _, intent, locale, extra)
         return
     end
     local survey = A.new({getElementPosition(player)}, getElementDimension(player), getElementInterior(player))
+    if GSA.story_spotter then
+        local old=expected and loadSurvey(account)
+        GSA.story_spotter.configure_site(survey,campaign.variant,old)
+    end
     -- A new site or explicit relocation must commit against exactly
     -- the field state read before acquiring the replacement position.
     local bytes=J.encode(survey)
@@ -526,13 +530,21 @@ addCommandHandler('gsastorysite', function(player, _, intent, locale, extra)
     end
     tell(player, 'Synthetic Commerce Street is set up. Capture here, then move east 10 m between stations.')
     showSurvey(player, survey)
+    if survey.spotter_challenge and GSA.story_spotter then
+        if GSA.story_spotter.resume(player) then
+            tell(player,'Ordinary route: two fictional spotter sites are marked in orange. /gsastoryspotters status or clean.')
+        else
+            tell(player,'Spotter route not verified; retry /gsastoryspotters status.')
+        end
+    end
 end)
 
 local capture_messages = {
     outside_route = 'Return to the survey route along the starting east-west line.',
     capture_limit = 'Image limit reached. Use /gsastoryreset confirm to clear exposures and their protection and keep the site.',
     frame_unavailable = 'Camera position or motion unavailable.',
-    motion_blur = 'Image blurred. Stop or slow down and retry.'
+    motion_blur = 'Image blurred. Stop or slow down and retry.',
+    lens_obstruction = 'Lens obstruction exceeds 20%. Stop and use /gsastoryspotters clean, then retake.'
 }
 
 addCommandHandler('gsastorycapture', function(player)
@@ -553,7 +565,13 @@ addCommandHandler('gsastorycapture', function(player)
         tell(player, capture_messages.frame_unavailable)
         return
     end
-    local image, rejected = A.capture(survey, {getElementPosition(player)}, {vx * 50, vy * 50, vz * 50})
+    local obstruction
+    local position={getElementPosition(player)}
+    if survey.spotter_challenge then
+        obstruction=GSA.story_spotter and GSA.story_spotter.capture_obstruction(player,account,survey,expected)
+        if obstruction==nil then tell(player,'Spotter state not verified. Retry /gsastoryspotters status.');return end
+    end
+    local image, rejected = A.capture(survey, position, {vx * 50, vy * 50, vz * 50},obstruction)
     if not image then tell(player, capture_messages[rejected]); return end
     -- Only report a recorded exposure when the same account can read
     -- exactly the new bytes derived from its still-current field snapshot.
@@ -1464,7 +1482,10 @@ addCommandHandler('gsastory', function(player, _, argument, action, language)
     elseif view.state == 'active' then
         tell(player, 'HIST-01 is active (' .. campaign.variant .. ').')
         local survey, problem = loadSurvey(account)
-        if survey then showSurvey(player, survey) else tell(player, problem) end
+        if survey then
+            showSurvey(player, survey)
+            if survey.spotter_challenge then tell(player,'Spotter route: /gsastoryspotters status or clean.') end
+        else tell(player, problem) end
     else
         tell(player, string.format('HIST-01 complete. %d Coords, %d XP, %d reputation. Unlocked %s. Use /gsastory hist-02.',
             view.story_coords, view.story_xp, view.story_reputation, view.unlocked[1]))

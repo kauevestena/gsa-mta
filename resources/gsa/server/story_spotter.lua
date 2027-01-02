@@ -1,0 +1,288 @@
+-- Live server-position encounter for the portable ordinary HIST-01 survey.
+-- Two original Commerce spotters projected relative to the portable west
+-- origin; private blips identify their sites, not native character actors.
+local A,Story,J=GSA.story_survey,GSA.story,GSA.codec
+local Model,Lens=GSA.originalEarlySpotter,GSA.originalCityLensCleaningReference
+local H={}
+GSA.story_spotter=H
+local key,campaign_key='gsa.story.hist01.survey.v1','gsa.story.hist01.v1'
+local sessions={}
+local timer
+local wrap,interval,max_gap=4294967296,250,500
+local words={
+    en={off='No active ordinary outdoor spotter route here. Calm City is unaffected.',
+        armed='Spotter challenge enabled. Orange radar dots mark two fictional Commerce spotters. Keep moving, or clean your lens after an interruption.',
+        warn='A faction spotter is warning you. Move away from the orange radar dot before your lens is obstructed.',
+        flyer='A spotter obstructed your lens with a flyer. Retake affected photos after cleaning.',
+        cleaned='Lens cleaned. Earlier contaminated photos remain unchanged.',
+        clean='Cleaning requested. Stay stopped below 0.1 m/s for 3 seconds.',
+        clear='Lens is clear.',fail='Spotter state not verified. Retry status before capture.',
+        status='Lens obstruction %.0f%%; stopped cleaning %.1f/3 s; spotter cooldown %.1f s.',
+        usage='Use /gsastoryspotters on|status|clean [en|pt].'},
+    pt={off='Não há rota externa comum de olheiros ativa aqui. Cidade Calma não é afetada.',
+        armed='Desafio de olheiros ativado. Pontos laranja no radar marcam dois olheiros fictícios do Comércio. Afaste-se ou limpe a lente após uma interrupção.',
+        warn='Um olheiro está alertando você. Afaste-se do ponto laranja antes que a lente seja obstruída.',
+        flyer='Um olheiro obstruiu a lente com um panfleto. Recolete as fotos afetadas após limpar.',
+        cleaned='Lente limpa. Fotos contaminadas anteriores permanecem inalteradas.',
+        clean='Limpeza solicitada. Fique parado abaixo de 0,1 m/s por 3 segundos.',
+        clear='Lente limpa.',fail='Estado dos olheiros não verificado. Consulte o estado antes de fotografar.',
+        status='Obstrução da lente %.0f%%; limpeza parada %.1f/3 s; espera dos olheiros %.1f s.',
+        usage='Use /gsastoryspotters on|status|clean [en|pt].'}
+}
+local function tell(p,text)outputChatBox('[GSA Spotters] '..text,p,255,185,110)end
+local function finite(v)return type(v)=='number' and v==v and math.abs(v)<math.huge end
+local function owner(player)
+    if not isElement(player) or getElementType(player)~='player' then return nil end
+    local a=getPlayerAccount(player)
+    return a and not isGuestAccount(a) and a or nil
+end
+local function hide(s)
+    for _,b in ipairs(s.blips) do if isElement(b) then destroyElement(b) end end
+    s.blips={}
+end
+local function clear(player)
+    local s=sessions[player]
+    if not s then return end
+    sessions[player]=nil
+    hide(s)
+end
+local function suspend(player)
+    local s=sessions[player]
+    if not s then return end
+    hide(s)
+    -- Scoped interaction stops immediately; transient timers are retained
+    -- and decay without spawning any events while the player is away.
+    s.near,s.stopped=false,false
+    s.lens.cleaning_seconds=0
+end
+local function scope(player,field)
+    return not isPedDead(player) and not getPedOccupiedVehicle(player) and field.interior==0
+        and getElementInterior(player)==0 and getElementDimension(player)==field.dimension
+end
+local function still(player,snapshot,scope_required)
+    return owner(player)==snapshot.account
+        and (scope_required==false or scope(player,snapshot.field)) and owner(player)==snapshot.account
+        and getAccountData(snapshot.account,campaign_key)==snapshot.campaign_raw
+        and getAccountData(snapshot.account,key)==snapshot.raw and owner(player)==snapshot.account
+end
+local function snapshot(player,scope_required)
+    local campaign,account,_,_,campaign_raw=Story.load(player,'HIST-01')
+    if not campaign or campaign.state~='active' or campaign.variant~='ordinary'
+        or type(campaign_raw)~='string' or owner(player)~=account then return nil end
+    local raw=getAccountData(account,key)
+    if type(raw)~='string' then return nil end
+    local s=sessions[player]
+    local field
+    if s and s.account==account and s.raw==raw then field=s.field
+    else
+        local ok
+        ok,field=pcall(function()return A.restore(J.decode(raw))end)
+        if not ok then return nil end
+    end
+    local result={account=account,campaign_raw=campaign_raw,raw=raw,field=field}
+    if not still(player,result,scope_required) then return nil end
+    return result
+end
+local function save(player,prior,field)
+    local bytes=J.encode(field)
+    if not still(player,prior) or setAccountData(prior.account,key,bytes)~=true
+        or getAccountData(prior.account,key)~=bytes or owner(player)~=prior.account
+        or getAccountData(prior.account,campaign_key)~=prior.campaign_raw
+        or owner(player)~=prior.account then return false end
+    prior.raw,prior.field=bytes,field
+    return true
+end
+local function site_signature(field)
+    return J.encode({field.anchor,field.dimension,field.interior})
+end
+local function mapped(field)
+    local spots={}
+    for i,r in ipairs(Model.positions()) do
+        if i<=2 then
+            -- Align original first facade center (500020,7400005,101)
+            -- with the MTA first virtual target (0,12,1) relative to
+            -- the saved anchor. Not a native São Datum map claim.
+            spots[#spots+1]={id=r.id,position={
+                field.anchor[1]+(r.position[1]-500020),
+                field.anchor[2]+(r.position[2]-7399993),
+                field.anchor[3]+(r.position[3]-100)}}
+        end
+    end
+    return spots
+end
+local function show_blips(player,s,prior)
+    local intact=#s.blips==#s.spots
+    for _,b in ipairs(s.blips) do if not isElement(b) then intact=false end end
+    if intact then return true end
+    hide(s)
+    for _,sp in ipairs(s.spots) do
+        local p=sp.position
+        local b=createBlip(p[1],p[2],p[3],0,2,255,136,38,255,0,100,player)
+        if not b or not setElementDimension(b,prior.field.dimension) then
+            if b and isElement(b) then destroyElement(b) end
+            hide(s)
+            return false
+        end
+        s.blips[#s.blips+1]=b
+    end
+    return still(player,prior)
+end
+local function attach(player,prior,lang)
+    if not timer or not isTimer(timer) then return nil end
+    local existing=sessions[player]
+    local signature=site_signature(prior.field)
+    if existing and existing.account==prior.account and existing.signature==signature then
+        if lang then existing.lang=lang end
+        existing.raw,existing.field=prior.raw,prior.field
+        if existing.lens.obstruction~=prior.field.lens_obstruction then
+            existing.lens=Lens.initial(prior.field.lens_obstruction)
+            existing.last=getTickCount()%wrap
+            existing.stopped=false
+        end
+        if not show_blips(player,existing,prior) then clear(player);return nil end
+        return existing
+    end
+    clear(player)
+    local s={account=prior.account,signature=signature,raw=prior.raw,field=prior.field,
+        model=Model.new(),lens=Lens.initial(prior.field.lens_obstruction),last=getTickCount()%wrap,
+        stopped=false,near=false,spots=mapped(prior.field),blips={},lang=lang or 'en'}
+    if not s.lens then return nil end
+    sessions[player]=s
+    if not show_blips(player,s,prior) or not still(player,prior) then clear(player);return nil end
+    return s
+end
+function H.resume(player)
+    local prior=snapshot(player,false)
+    if not prior or prior.field.spotter_challenge~=true then clear(player);return nil end
+    if not scope(player,prior.field) then suspend(player);return nil end
+    return attach(player,prior)
+end
+local function motion(player)
+    local x,y,z=getElementPosition(player)
+    local vx,vy,vz=getElementVelocity(player)
+    if not (finite(x) and finite(y) and finite(z) and finite(vx) and finite(vy) and finite(vz)) then return nil end
+    local velocity=50*math.sqrt(vx*vx+vy*vy+vz*vz)
+    if not finite(velocity) then return nil end
+    return {x,y,z},velocity
+end
+local function sample(player)
+    local prior=snapshot(player,false)
+    if not prior or prior.field.spotter_challenge~=true then clear(player);return end
+    if not scope(player,prior.field) then
+        local s=sessions[player]
+        if not s or s.account~=prior.account or s.signature~=site_signature(prior.field) then clear(player);return end
+        local now=getTickCount()%wrap
+        local elapsed=(now-s.last)%wrap
+        s.last=now
+        suspend(player)
+        local dt=elapsed<=max_gap and elapsed/1000 or 0
+        s.model=Model.step(s.model,{position=prior.field.anchor,dt_s=dt,collecting=false,protected=true},s.spots)
+        return
+    end
+    local s=attach(player,prior)
+    if not s then return end
+    local now=getTickCount()%wrap
+    local elapsed=(now-s.last)%wrap
+    s.last=now
+    if elapsed==0 then return end
+    local position,speed=motion(player)
+    if not position or not still(player,prior) then clear(player);return end
+    -- The original advances physical ticks. Never fabricate continuous
+    -- eligibility, stopped time or an encounter over unobserved intervals.
+    if elapsed>max_gap then
+        s.model.attention,s.model.warning,s.model.active=0,false,nil
+        s.lens.cleaning_seconds=0;s.near,s.stopped=false,false
+        return
+    end
+    local dt=elapsed/1000
+    local near=Model.nearest(position,s.spots)~=nil
+    -- First observed entry starts at zero: don't count travel into range
+    -- or a moving-to-stopped transition before the first qualifying sample.
+    local eligible=near and s.near
+    local next,events=Model.step(s.model,{position=position,dt_s=dt,collecting=eligible,protected=false},s.spots)
+    local lens=s.lens
+    if events.flyer then lens=Lens.apply(lens,{operation='splatter',event='flyer'}) end
+    local stopped=speed<.1
+    -- The original cleaning exclusion is a bomb warning, not the early
+    -- flyer warning. This first encounter has no bomb or F16 coordinator.
+    local cleaned
+    lens,cleaned=Lens.apply(lens,{operation='tick',dt_s=dt,speed_mps=stopped and s.stopped and not events.flyer and speed or 1,held=false,warning=false})
+    if not lens then clear(player);return end
+    if lens.obstruction~=prior.field.lens_obstruction then
+        local replacement=J.decode(prior.raw)
+        replacement.lens_obstruction=lens.obstruction
+        if not save(player,prior,replacement) then
+            -- Never confirm an unverified splatter/clean or let a stale
+            -- tick overwrite a shutter or transfer that committed first.
+            clear(player)
+            return
+        end
+    end
+    if not still(player,prior) then clear(player);return end
+    s.raw,s.field,s.model,s.lens,s.near,s.stopped=prior.raw,prior.field,next,lens,near,stopped
+    if events.warning then tell(player,words[s.lang].warn) end
+    if events.flyer then tell(player,words[s.lang].flyer) end
+    if cleaned then tell(player,words[s.lang].cleaned) end
+end
+-- Server-only acquisition hook: immutable per-frame obstruction is copied
+-- from this exact committed field, never client input or a future lens state.
+function H.capture_obstruction(player,account,field,raw)
+    local prior=snapshot(player)
+    if not prior or prior.account~=account or prior.raw~=raw
+        or prior.field.lens_obstruction~=field.lens_obstruction or field.spotter_challenge~=true then return nil end
+    local s=attach(player,prior)
+    if not s or not still(player,prior) then return nil end
+    return prior.field.lens_obstruction
+end
+-- New ordinary outdoor sites participate automatically. A legacy portable
+-- site keeps its original behavior until explicit opt-in or relocation.
+function H.configure_site(field,variant,old)
+    if variant=='ordinary' and field.interior==0 then
+        field.schema_version=2
+        field.spotter_challenge=true
+        field.lens_obstruction=old and old.spotter_challenge and old.lens_obstruction or 0
+    end
+end
+addCommandHandler('gsastoryspotters',function(player,_,action,lang,extra)
+    lang=lang or 'en'
+    if not owner(player) then return end
+    if extra or not words[lang] or (action~='on' and action~='status' and action~='clean') then return tell(player,words.en.usage) end
+    local prior=snapshot(player)
+    if not prior then return tell(player,words[lang].off) end
+    if prior.field.spotter_challenge~=true then
+        if action~='on' then return tell(player,words[lang].off) end
+        local replacement=J.decode(prior.raw)
+        H.configure_site(replacement,'ordinary')
+        if not save(player,prior,replacement) then return tell(player,words[lang].fail) end
+    end
+    local s=attach(player,prior,lang)
+    if not s then return tell(player,words[lang].fail) end
+    if action=='on' then return tell(player,words[lang].armed) end
+    if action=='clean' then
+        if s.lens.obstruction<=0 then return tell(player,words[lang].clear) end
+        s.lens=Lens.apply(s.lens,{operation='request'})
+        s.stopped=false
+        return tell(player,words[lang].clean)
+    end
+    tell(player,words[lang].status:format(100*s.lens.obstruction,s.lens.cleaning_seconds,s.model.cooldown))
+end)
+addEventHandler('onPlayerLogin',root,function() H.resume(source) end)
+for _,event in ipairs({'onPlayerLogout','onPlayerQuit','onPlayerWasted'}) do
+    addEventHandler(event,root,function() clear(source) end)
+end
+for _,event in ipairs({'onElementDimensionChange','onElementInteriorChange','onPlayerVehicleEnter','onPlayerVehicleExit','onPlayerSpawn'}) do
+    addEventHandler(event,root,function()
+        if owner(source) then H.resume(source) end
+    end)
+end
+addEventHandler('onResourceStart',resourceRoot,function()
+    for _,player in ipairs(getElementsByType('player')) do H.resume(player) end
+end)
+addEventHandler('onResourceStop',resourceRoot,function()
+    for player in pairs(sessions) do clear(player) end
+end)
+-- Timer only polls admitted sessions; legacy, Calm and idle players are not
+-- scanned. Site setup, reconnect, status or first capture resumes a lease.
+timer=setTimer(function()
+    for player in pairs(sessions) do sample(player) end
+end,interval,0)

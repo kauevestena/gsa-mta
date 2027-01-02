@@ -1,0 +1,210 @@
+-- Actual resource command handlers and measured server API doubles.
+local root_path=assert(arg[1])
+local fixture=assert(arg[2])
+for _,m in ipairs({'codec','science','camera','platform','quality','facades','progression','story_images','story_survey','story_bundle',
+    'story_photo_custody','drainage','drainage_story_custody','sidewalk','sidewalk_story_custody','signs','signs_story_custody',
+    'original_early_spotter','original_city_lens_cleaning_reference'}) do dofile(root_path..'/core/'..m..'.lua') end
+local J,A,M=GSA.codec,GSA.story_survey,GSA.originalEarlySpotter
+local f=assert(io.open(fixture,'rb'));local trace=J.decode(f:read('*a'));f:close()
+local function same(a,b) return J.encode(a)==J.encode(b)end
+local function close(a,b) assert(math.abs(a-b)<1e-8,tostring(a)..' differs from '..tostring(b))end
+local count=0
+for _,seq in ipairs(trace.sequences) do
+    local state=M.new()
+    for _,row in ipairs(seq.steps) do
+        local events
+        state,events=M.step(state,{position=row.position_enu,dt_s=row.dt_s,collecting=row.collecting,protected=row.protected},M.positions())
+        assert(state)
+        close(state.attention,row.expected[1]);close(state.cooldown,row.expected[2]);assert(state.warning==row.expected[3])
+        assert((state.active or J.null)==row.expected[4] and events.warning==row.expected[5] and events.flyer==row.expected[6])
+        count=count+1
+    end
+end
+assert(count==16)
+print('GSA_MTA_ORIGINAL_EARLY_SPOTTER_PASS '..count)
+
+local commands,events,chat,blips={}, {}, {}, {}
+local tick,clock,fail_write,inject_position=0,0,false,nil
+local globals_timer
+root={type='root'};resourceRoot={type='resource'}
+function isElement(el)return type(el)=='table' and not el.destroyed end
+function getElementType(el)return el.type end
+function getPlayerAccount(p)return p.account end
+function isGuestAccount(a)return a.guest==true end
+function getAccountData(a,k)return a[k] or false end
+function setAccountData(a,k,v)
+    if fail_write then return true end -- deliberately false success acknowledgement
+    a[k]=v;return true
+end
+function getElementPosition(p)
+    if inject_position then local q=inject_position;inject_position=nil;q(p) end
+    return p.x,p.y,p.z
+end
+function getElementVelocity(p)return p.vx or 0,p.vy or 0,p.vz or 0 end
+function getElementDimension(p)return p.dimension or 0 end
+function getElementInterior(p)return p.interior or 0 end
+function isPedDead(p)return p.dead end
+function getPedOccupiedVehicle(p)return p.vehicle end
+function addCommandHandler(n,fn)commands[n]=fn end
+function addEventHandler(n,_,fn)events[n]=fn end
+function outputChatBox(message,recipient)chat[#chat+1]={message=message,recipient=recipient}end
+function hash(kind,bytes)
+    assert(kind=='sha256')
+    local n=0
+    for i=1,#bytes do n=(131*n+bytes:byte(i))%2147483647 end
+    return string.rep(string.format('%08x',n),8)
+end
+function createBlip(x,y,z,icon,size,r,g,b,a,order,distance,visible)
+    assert(visible and visible.type=='player' and distance==100 and r==255 and g==136)
+    local b={type='blip',x=x,y=y,z=z,owner=visible};blips[#blips+1]=b;return b
+end
+function setElementDimension(b,d)b.dimension=d;return true end
+function destroyElement(b)b.destroyed=true;return true end
+function getTickCount()return tick end
+function setTimer(fn,period,n)
+    assert(period==250 and n==0);globals_timer={fn=fn};return globals_timer
+end
+function isTimer(t)return t==globals_timer end
+local function fire(event,p)source=p;events[event]();source=nil end
+local function advance(n)
+    for i=1,n do tick=tick+250;globals_timer.fn() end
+end
+local function message(p,part,start)
+    local count=0
+    for i=(start or 0)+1,#chat do
+        if chat[i].recipient==p and chat[i].message:find(part,1,true) then count=count+1 end
+    end
+    return count
+end
+local function player(x,y,d)
+    return {type='player',account={},x=x,y=y,z=3,dimension=d or 0}
+end
+dofile(root_path..'/server/story.lua');dofile(root_path..'/server/story_spotter.lua')
+local Story=GSA.story
+local key,ck='gsa.story.hist01.survey.v1','gsa.story.hist01.v1'
+local function record(p)return A.restore(J.decode(p.account[key]))end
+local p=player(100,200,4)
+local calm=player(100,200,4)
+assert(Story.start(p,'ordinary')=='started')
+assert(Story.start(calm,'calm')=='started')
+commands.gsastorysite(p);commands.gsastorysite(calm)
+assert(record(p).spotter_challenge and record(p).schema_version==2 and record(p).lens_obstruction==0 and record(calm).schema_version==1 and record(calm).spotter_challenge==nil)
+assert(#blips==2 and blips[1].owner==p and blips[1].dimension==4 and blips[2].owner==p)
+close(blips[1].x,138);close(blips[1].y,209.6);close(blips[2].x,232);close(blips[2].y,209.6)
+commands.gsastorycapture(p)
+assert(A.inspect(record(p)).valid_images==1)
+commands.gsastoryoffload(p)
+local receipt=record(p).protection
+assert(receipt and GSA.story_photo_custody.open(record(p),receipt,function(b)return hash('sha256',b)end))
+local baseline=J.encode(record(p).exposures[1])
+-- Existing ordinary save starts from actual position and time. First
+-- sample starts at zero; leaving after the warning avoids a flyer.
+local oldchat=#chat
+p.x=140;calm.x=140
+advance(5)
+assert(message(p,'spotter is warning',oldchat)==1 and message(calm,'spotter is warning',oldchat)==0)
+advance(11)
+assert(record(p).lens_obstruction==0)
+p.x=100;advance(12)
+assert(record(p).lens_obstruction==0)
+p.x=140;advance(18)
+assert(record(p).lens_obstruction==.35 and message(p,'obstructed your lens',oldchat)==1)
+local field=record(p)
+assert(J.encode(field.exposures[1])==baseline and same(field.protection,receipt))
+-- Live capture gets a persisted unusable shutter, not a denied command
+-- that could be omitted from reviewed-image fraction or reinterpreted.
+commands.gsastorycapture(p)
+field=record(p)
+assert(#field.exposures==2 and field.exposures[2].lens_obstruction==.35)
+assert(A.inspect(field).valid_images==1 and A.inspect(field).valid_image_fraction==.5)
+assert(message(p,'Lens obstruction exceeds 20%',oldchat)==1)
+assert(same(field.protection,receipt) and GSA.story_photo_custody.open(field,receipt,function(b)return hash('sha256',b)end))
+local bad=J.encode(field.exposures[2])
+-- Cleaning while moving doesn't count; stop again for a full three
+-- observed seconds. Use trusted velocity; command has no duration argument.
+commands.gsastoryspotters(p,nil,'clean','en')
+advance(7)
+p.vx=.003 -- .15 m/s
+advance(20)
+assert(record(p).lens_obstruction==.35)
+p.vx=0
+advance(12) -- first stopped sample excluded
+assert(record(p).lens_obstruction==.35)
+advance(1)
+assert(record(p).lens_obstruction==0 and message(p,'Lens cleaned.',oldchat)==1)
+commands.gsastorycapture(p)
+field=record(p)
+assert(#field.exposures==3 and A.inspect(field).valid_images==2 and J.encode(field.exposures[2])==bad)
+assert(J.encode(field.exposures[1])==baseline and same(field.protection,receipt))
+-- Repeated offload protects the contaminated acquisition unchanged, and
+-- explicit Office pruning changes the denominator, not the raw receipt.
+p.x=100;commands.gsastoryoffload(p);field=record(p)
+local refreshed=field.protection
+assert(refreshed and not same(refreshed,receipt) and J.encode(field.exposures[2])==bad)
+local dig=function(b)return hash('sha256',b)end
+local kept=assert(GSA.story_photo_custody.review(field,refreshed,dig,false))
+local pruned=assert(GSA.story_photo_custody.review(field,refreshed,dig,true))
+assert(kept.report.images==3 and kept.report.valid_images==2 and pruned.report.images==2 and pruned.pruned_count==1)
+receipt=refreshed;p.x=140
+-- Calm path: actual same position and duration, no blips, no writes or
+-- contamination. Original quality and delivery logic remain intact.
+local calmraw=calm.account[key]
+advance(40)
+assert(calm.account[key]==calmraw and message(calm,'obstructed your lens',0)==0)
+commands.gsastorycapture(calm)
+assert(A.inspect(record(calm)).valid_images==1 and record(calm).lens_obstruction==nil)
+commands.gsastoryspotters(calm,nil,'on','pt')
+assert(calm.account[key]~=nil and record(calm).spotter_challenge==nil and message(calm,'Cidade Calma',0)==1)
+-- Keep the cooldown and progress detached on vehicle/dimension changes.
+local before_blips=#blips
+p.dimension=5;fire('onElementDimensionChange',p)
+assert(blips[1].destroyed and blips[2].destroyed)
+advance(8)
+p.dimension=4;fire('onElementDimensionChange',p)
+assert(#blips==before_blips+2 and blips[#blips].owner==p)
+-- No cross-account writes when a native position read changes owner.
+local old=p.account;local replacement={}
+local before=old[key]
+inject_position=function(person)assert(person==p);person.account=replacement end
+advance(1)
+assert(old[key]==before and next(replacement)==nil)
+p.account=old;fire('onPlayerLogin',p)
+-- Reload preserves shutter-time obstruction; invalid imports fail rather
+-- than silently treating a malformed lens fraction as clear.
+assert(J.encode(record(p).exposures[2])==bad and same(record(p).protection,receipt))
+local invalid=record(p);invalid.lens_obstruction=-1
+assert(not pcall(A.restore,invalid))
+invalid=record(p);invalid.schema_version=1;assert(not pcall(A.restore,invalid))
+invalid=record(p);invalid.exposures[1].lens_obstruction=2
+assert(not pcall(A.restore,invalid))
+-- Exact 20% remains usable. Above it is rejected while custody stays read-only.
+local demo=A.new({0,0,0},0,0)
+assert(A.capture(demo,{0,0,0},{0,0,0},.2).pixel)
+assert(A.capture(demo,{0,0,0},{0,0,0},.200001).reason=='lens_obstruction')
+assert(demo.schema_version==2)
+-- A false-success save is not an interruption or cleaned receipt.
+local v=player(0,0,1);assert(Story.start(v,'ordinary')=='started');commands.gsastorysite(v);v.x=40;advance(17)
+local raw=v.account[key];local chats=#chat
+fail_write=true;advance(1);fail_write=false
+assert(v.account[key]==raw and message(v,'obstructed your lens',chats)==0)
+-- Resume a failed encounter from verified state; a later successful flyer
+-- remains obstructed across disposal/recreation of the live session.
+commands.gsastoryspotters(v,nil,'status','en');advance(18)
+assert(record(v).lens_obstruction==.35)
+local dirty_state=v.account[key]
+fire('onPlayerLogout',v);fire('onPlayerLogin',v)
+assert(v.account[key]==dirty_state)
+commands.gsastorycapture(v)
+assert(record(v).exposures[1].lens_obstruction==.35 and A.inspect(record(v)).valid_images==0)
+-- Explicit opt-in for a legacy save without silently changing its bytes.
+local legacy=player(0,0,2);assert(Story.start(legacy,'ordinary')=='started')
+legacy.account[key]=J.encode(A.new({0,0,3},2,0))
+commands.gsastorycapture(legacy);commands.gsastoryoffload(legacy)
+local original=record(legacy);local legacy_receipt=original.protection
+assert(original.schema_version==1 and legacy_receipt)
+commands.gsastoryspotters(legacy,nil,'status','en');assert(record(legacy).spotter_challenge==nil)
+commands.gsastoryspotters(legacy,nil,'on','en');local upgraded=record(legacy)
+assert(upgraded.schema_version==2 and upgraded.spotter_challenge and upgraded.lens_obstruction==0)
+assert(same(upgraded.protection,legacy_receipt) and same(upgraded.exposures,original.exposures))
+assert(GSA.story_photo_custody.open(upgraded,legacy_receipt,function(b)return hash('sha256',b)end))
+print('GSA_MTA_LIVE_SPOTTER_CUSTODY_PASS 2')

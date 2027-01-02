@@ -32,12 +32,21 @@ local function station(position)
     end
 end
 
-function A.capture(survey, xyz, velocity)
-    if not vector(xyz) or not vector(velocity) then return nil, 'frame_unavailable' end
+-- Obstruction is a shutter-time physical observation, optional for legacy clear frames.
+local function fraction(v) return finite(v) and v>=0 and v<=1 end
+
+function A.capture(survey, xyz, velocity, obstruction)
+    if not vector(xyz) or not vector(velocity) or (obstruction~=nil and not fraction(obstruction)) then return nil, 'frame_unavailable' end
     local position = S.sub(xyz, survey.anchor)
     if not station(position) then return nil, 'outside_route' end
     if #survey.exposures >= A.capture_limit then return nil, 'capture_limit' end
     local exposure = {position = position, velocity = velocity}
+    if obstruction and obstruction>0 then
+        -- Older engines reject schema 2 instead of silently treating a
+        -- contaminated exposure as clear during a rollback.
+        survey.schema_version=2
+        exposure.lens_obstruction=obstruction
+    end
     survey.exposures[#survey.exposures + 1] = exposure
     return A.evaluate(exposure, true)
 end
@@ -45,6 +54,11 @@ end
 function A.evaluate(exposure, include_framing_demo)
     local index = station(exposure.position)
     local target = {(index - 1) * spacing, setback, 1}
+    -- Original camera-quality threshold is strictly >20%. Cleaning today
+    -- cannot reinterpret or make an earlier contaminated shutter valid.
+    if (exposure.lens_obstruction or 0)>.2 then
+        return {feature_id=ids[index],reason='lens_obstruction'}
+    end
     local pose = P.pose(exposure.position, 0, P.profiles.handheld)
     local pixel, reason, blur = Q.sample(lens, pose, target, exposure.velocity)
     local result = {feature_id = ids[index], pixel = pixel, reason = reason, blur_px = blur}
@@ -127,16 +141,19 @@ function A.inspect(survey)
 end
 
 function A.restore(survey)
-    assert(type(survey) == 'table' and survey.schema_version == 1 and vector(survey.anchor)
+    assert(type(survey) == 'table' and (survey.schema_version == 1 or survey.schema_version == 2) and vector(survey.anchor)
         and finite(survey.dimension) and finite(survey.interior)
         and type(survey.exposures) == 'table' and #survey.exposures <= A.capture_limit, 'Invalid story survey')
+    assert((survey.spotter_challenge==nil and survey.lens_obstruction==nil)
+        or (survey.schema_version==2 and survey.spotter_challenge==true and fraction(survey.lens_obstruction)), 'Invalid spotter challenge')
     local redacted = survey.redacted_through or 0
     assert(finite(redacted) and redacted % 1 == 0 and redacted >= 0
         and redacted <= #survey.exposures, 'Invalid redaction revision')
     for index, exposure in pairs(survey.exposures) do
         assert(type(index) == 'number' and index >= 1 and index % 1 == 0 and index <= #survey.exposures
             and type(exposure) == 'table' and vector(exposure.position)
-            and vector(exposure.velocity) and station(exposure.position), 'Invalid story exposure')
+            and vector(exposure.velocity) and station(exposure.position)
+            and (exposure.lens_obstruction==nil or (survey.schema_version==2 and fraction(exposure.lens_obstruction))), 'Invalid story exposure')
     end
     for index = 1, #survey.exposures do assert(survey.exposures[index], 'Missing story exposure') end
     return survey

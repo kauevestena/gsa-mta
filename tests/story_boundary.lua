@@ -5464,13 +5464,21 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     local old_guide_trigger=triggerClientEvent
     local guide_views={}
     local views_count=0
+    local frame_updates=0
+    local last_frames={}
     triggerClientEvent=function(to,name,origin,view)
         assert(to==fresh and name=='gsa:storyGuideView' and origin==resourceRoot and type(view)=='table')
-        local allowed=view.active and {active=true,mission=true,locale=true,label=true,returning=true,world=true} or {active=true}
+        local allowed=view.active and {active=true,mission=true,locale=true,label=true,returning=true,world=true,frames=true} or {active=true}
         for field in pairs(view) do assert(allowed[field],'Unexpected guide HUD field '..field) end
         if view.active then
             assert(type(view.label)=='string' and #view.label<=120 and type(view.returning)=='boolean'
                 and type(view.world)=='boolean' and (view.locale=='en' or view.locale=='pt'))
+            local keys={['HIST-01']='gsa.story.hist01.survey.v1',['HIST-02']='gsa.story.hist02.survey.v1',
+                ['HIST-03']='gsa.story.hist03.survey.v1',['HIST-04']='gsa.story.hist04.survey.v1'}
+            local recorded=#GSA.codec.decode(fresh.account[keys[view.mission]]).exposures
+            assert(view.frames==recorded,'HUD count differs from committed exposures')
+            if last_frames[view.mission]~=nil and last_frames[view.mission]~=view.frames then frame_updates=frame_updates+1 end
+            last_frames[view.mission]=view.frames
             guide_views[view.mission]=true
         end
         views_count=views_count+1
@@ -5746,8 +5754,10 @@ print("GSA_MTA_STORY_SHOP_RECEIPT_SNAPSHOT_PASS 3 9")
     assert(GSA.codec.encode(fresh.account)==signs_saved and writes==signs_writes)
     assert(guide_views['HIST-01'] and guide_views['HIST-02'] and guide_views['HIST-03'] and guide_views['HIST-04']
         and guide_views.last.active==false)
+    assert(frame_updates>=90,'Committed exposure count did not refresh across all four guides')
     triggerClientEvent=old_guide_trigger
     print('GSA_MTA_ACT1_PRIVATE_GUIDE_HUD_SNAPSHOT_PASS 4')
+    print('GSA_MTA_ACT1_PRIVATE_GUIDE_FRAME_COUNT_PASS 4')
     createMarker=old_marker
     addEventHandler,setTimer,isTimer,killTimer,createBlip,setElementDimension,destroyElement=old_events,old_set,old_is,old_kill,old_blip,old_dim,old_destroy
     print('GSA_MTA_HIST04_PRIVATE_NEXT_VIEW_GUIDE_PASS 28')

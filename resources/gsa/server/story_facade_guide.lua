@@ -73,15 +73,16 @@ local function destroy(s)
     if marker and isElement(marker) then destroyElement(marker) end
     destroy_world(s)
 end
--- Presentation snapshot contains only the already public guide label.
+-- Presentation snapshot contains the public guide label and count of stored exposures.
 -- No account ID, field coordinates, observations or protected data leave
 -- the server. No client event is registered to request or alter it.
 local function publish(player,s)
     local returning=s.anchor or s.label==words[s.lang].anchor
-    local fingerprint=table.concat({s.profile.mission,s.lang,s.label,tostring(returning),tostring(s.world)},'|')
+    local frames=#s.survey.exposures
+    local fingerprint=table.concat({s.profile.mission,s.lang,s.label,tostring(returning),tostring(s.world),tostring(frames)},'|')
     if s.published==fingerprint then return end
     if triggerClientEvent(player,'gsa:storyGuideView',resourceRoot,{active=true,
-        mission=s.profile.mission,locale=s.lang,label=s.label,returning=returning==true,world=s.world==true}) then
+        mission=s.profile.mission,locale=s.lang,label=s.label,returning=returning==true,world=s.world==true,frames=frames}) then
         s.published=fingerprint
     end
 end

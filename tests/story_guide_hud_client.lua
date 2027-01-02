@@ -26,12 +26,14 @@ local prefixes={['HIST-01']='gsastory',['HIST-02']='gsadrain',['HIST-03']='gsasi
 local count=0
 for mission,prefix in pairs(prefixes) do
     for _,lang in ipairs({'en','pt'}) do
-        update({active=true,mission=mission,locale=lang,label='Public station 02',returning=false,world=false})
+        update({active=true,mission=mission,locale=lang,label='Public station 02',returning=false,world=false,frames=3})
         local visible=render()
         assert(visible:find(mission,1,true) and visible:find('/'..prefix..'capture',1,true))
         assert(not visible:find('/'..prefix..'offload',1,true))
-        update({active=true,mission=mission,locale=lang,label='Saved anchor',returning=true,world=true})
+        assert(visible:find(lang=='en' and 'Stored exposures: 3 (not approved)' or 'Fotos salvas: 3 (sem aprovação)',1,true))
+        update({active=true,mission=mission,locale=lang,label='Saved anchor',returning=true,world=true,frames=11})
         assert(render():find('/'..prefix..'offload',1,true))
+        assert(render():find(lang=='en' and 'Stored exposures: 11 (not approved)' or 'Fotos salvas: 11 (sem aprovação)',1,true))
         count=count+1
     end
 end
@@ -40,12 +42,20 @@ update({active=false},{})
 assert(render()==before,'Spoofed source changed view')
 commands.gsaguidehud();assert(render()=='')
 commands.gsaguidehud();assert(render()==before)
-update({active=true,mission='HIST-05',locale='en',label='Not supported',returning=false,world=false})
+update({active=true,mission='HIST-05',locale='en',label='Not supported',returning=false,world=false,frames=3})
 assert(render()=='')
 for _,event in ipairs({'onClientPlayerWasted','onClientElementDimensionChange','onClientElementInteriorChange','onClientResourceStop'}) do
-    update({active=true,mission='HIST-01',locale='en',label='Public station 01',returning=false,world=false})
+    update({active=true,mission='HIST-01',locale='en',label='Public station 01',returning=false,world=false,frames=3})
     assert(render():find('/gsastorycapture',1,true))
     events[event].fn();assert(render()=='')
 end
+for _,bad in ipairs({-1,101,1.5,math.huge,0/0,'3'}) do
+    update({active=true,mission='HIST-01',locale='en',label='Public station 01',returning=false,world=false,frames=bad})
+    assert(render()=='')
+end
+update({active=true,mission='HIST-01',locale='en',label='Public station 01',returning=false,world=false,frames=0})
+assert(render():find('Stored exposures: 0 (not approved)',1,true))
+update({active=true,mission='HIST-01',locale='en',label='Public station 01',returning=false,world=false,frames=100})
+assert(render():find('Stored exposures: 100 (not approved)',1,true))
 update({active=false});assert(render()=='')
 print('GSA_MTA_ACT1_GUIDE_HUD_CLIENT_PASS '..count)

@@ -3,7 +3,7 @@ local root_path=assert(arg[1])
 local fixture=assert(arg[2])
 for _,m in ipairs({'codec','science','camera','platform','quality','facades','progression','story_images','story_survey','story_bundle',
     'story_photo_custody','drainage','drainage_story_custody','sidewalk','sidewalk_story_custody','signs','signs_story_custody',
-    'original_early_spotter','original_mud_puddles','original_city_lens_cleaning_reference'}) do dofile(root_path..'/core/'..m..'.lua') end
+    'original_early_spotter','original_mud_puddles','original_early_alley_dogs','original_city_lens_cleaning_reference'}) do dofile(root_path..'/core/'..m..'.lua') end
 local J,A,M=GSA.codec,GSA.story_survey,GSA.originalEarlySpotter
 local f=assert(io.open(fixture,'rb'));local trace=J.decode(f:read('*a'));f:close()
 local function same(a,b) return J.encode(a)==J.encode(b)end
@@ -61,10 +61,11 @@ function hash(kind,bytes)
     return string.rep(string.format('%08x',n),8)
 end
 function createBlip(x,y,z,icon,size,r,g,b,a,order,distance,visible)
-    assert(visible and visible.type=='player' and distance==100 and ((r==255 and g==136) or (r==127 and g==85)))
-    local b={type='blip',x=x,y=y,z=z,owner=visible};blips[#blips+1]=b;return b
+    assert(visible and visible.type=='player' and distance==100 and ((r==255 and g==136) or (r==127 and g==85) or (r==158 and g==100)))
+    local b={type='blip',x=x,y=y,z=z,owner=visible,color=r};blips[#blips+1]=b;return b
 end
 function setElementDimension(b,d)b.dimension=d;return true end
+function setElementPosition(b,x,y,z)b.x=x;b.y=y;b.z=z;return true end
 function destroyElement(b)b.destroyed=true;return true end
 function getTickCount()return tick end
 function setTimer(fn,period,n)
@@ -265,3 +266,48 @@ local prior_mud=unverified.account[key];local msg_start=#chat
 fail_write=true;advance(1);fail_write=false
 assert(unverified.account[key]==prior_mud and message(unverified,'Mud splashed your lens',msg_start)==0)
 print('GSA_MTA_LIVE_DRY_MUD_CUSTODY_PASS 2')
+
+-- Original Commerce dog's private moving marker and actual sampled player
+-- approach, pre-movement contact and protected-state cancellation.
+local d=player(900,1000,9)
+assert(Story.start(d,'ordinary')=='started');commands.gsastorysite(d)
+commands.gsastorycapture(d);commands.gsastoryoffload(d)
+local prior_dog=d.account[key];local prior_campaign=d.account[ck]
+local before_dog=#blips
+commands.gsastorydog(d,nil,'on','en')
+assert(#blips==before_dog+1)
+local dog=blips[#blips]
+assert(dog.owner==d and dog.dimension==9 and dog.color==158)
+close(dog.x,976);close(dog.y,1009)
+local dchat=#chat
+d.x=977.7;d.y=1009
+advance(1)
+assert(message(d,'Street dog warning',dchat)==1 and message(d,'Street dog contact',dchat)==0)
+advance(9);close(dog.x,976)
+advance(1);close(dog.x,976.65)
+assert(message(d,'Street dog contact',dchat)==0)
+advance(1);close(dog.x,977.3)
+assert(message(d,'Street dog contact',dchat)==1)
+advance(2);assert(message(d,'Street dog contact',dchat)==1)
+assert(d.account[key]==prior_dog and d.account[ck]==prior_campaign)
+-- Leaving the permitted scene cancels the chase immediately, hides
+-- the private marker, and reentry creates a clean home-position marker.
+d.dimension=10;fire('onElementDimensionChange',d)
+assert(dog.destroyed)
+advance(1);d.dimension=9;fire('onElementDimensionChange',d)
+dog=blips[#blips];assert(dog.owner==d and dog.color==158);close(dog.x,976)
+local total=#blips
+commands.gsastorydog(d,nil,'off','en');assert(dog.destroyed)
+advance(20);assert(#blips==total and d.account[key]==prior_dog)
+commands.gsastorydog(calm,nil,'on','en');assert(#blips==total)
+-- A gap in server sampling cannot manufacture contact or continue a
+-- stale chase. Unobserved interval resets the coherent encounter.
+commands.gsastorydog(d,nil,'on','en')
+dchat=#chat;advance(2);assert(message(d,'Street dog warning',dchat)==1)
+tick=tick+1000;globals_timer.fn()
+assert(message(d,'Street dog contact',dchat)==0)
+dog=blips[#blips];close(dog.x,976)
+-- Account switch cannot carry a private marker or a saved receipt to the new owner.
+local saved=d.account;d.account={};local replaced=d.account
+advance(1);assert(dog.destroyed and next(replaced)==nil and saved[key]==prior_dog)
+print('GSA_MTA_PRIVATE_EARLY_ALLEY_DOG_PASS 1 1 2')

@@ -3,7 +3,7 @@ local root_path=assert(arg[1])
 local fixture=assert(arg[2])
 for _,m in ipairs({'codec','science','camera','platform','quality','facades','progression','story_images','story_survey','story_bundle',
     'story_photo_custody','drainage','drainage_story_custody','sidewalk','sidewalk_story_custody','signs','signs_story_custody',
-    'original_early_spotter','original_mud_puddles','original_early_alley_dogs','original_pigeon_proximity','original_marathon_proximity','original_city_lens_cleaning_reference'}) do dofile(root_path..'/core/'..m..'.lua') end
+    'original_early_spotter','original_mud_puddles','original_early_alley_dogs','original_pigeon_proximity','original_marathon_proximity','original_trio_proximity','original_city_lens_cleaning_reference'}) do dofile(root_path..'/core/'..m..'.lua') end
 local J,A,M=GSA.codec,GSA.story_survey,GSA.originalEarlySpotter
 local f=assert(io.open(fixture,'rb'));local trace=J.decode(f:read('*a'));f:close()
 local function same(a,b) return J.encode(a)==J.encode(b)end
@@ -61,7 +61,7 @@ function hash(kind,bytes)
     return string.rep(string.format('%08x',n),8)
 end
 function createBlip(x,y,z,icon,size,r,g,b,a,order,distance,visible)
-    assert(visible and visible.type=='player' and distance==100 and ((r==255 and g==136) or (r==127 and g==85) or (r==158 and g==100) or (r==66 and g==162) or (r==83 and g==189)))
+    assert(visible and visible.type=='player' and distance==100 and ((r==255 and g==136) or (r==127 and g==85) or (r==158 and g==100) or (r==66 and g==162) or (r==83 and g==189) or (r==232 and g==190)))
     local b={type='blip',x=x,y=y,z=z,owner=visible,color=r};blips[#blips+1]=b;return b
 end
 function setElementDimension(b,d)b.dimension=d;return true end
@@ -426,3 +426,34 @@ commands.gsastorymarathon(runner,nil,'start','en');local gap_marker=blips[#blips
 tick=tick+1000;globals_timer.fn();assert(gap_marker.destroyed)
 assert(runner.account[key]==run_raw and runner.account[ck]==run_career)
 print('GSA_MTA_PRIVATE_MARATHON_ADVISORY_PASS 1 1 2')
+
+-- Actual host samples drive a private moving Trio marker. Its horn and
+-- stress are a rehearsal only, with no write to the protected photo roll.
+local trio=player(2800,2900,17)
+assert(Story.start(trio,'ordinary')=='started');commands.gsastorysite(trio)
+commands.gsastorycapture(trio);commands.gsastoryoffload(trio)
+local trio_raw,trio_career=trio.account[key],trio.account[ck]
+trio.x=2898;trio.y=2896.5
+local old_blips=#blips
+commands.gsastorytrio(trio,nil,'start','en')
+assert(#blips==old_blips+1)
+local truck=blips[#blips];assert(truck.owner==trio and truck.dimension==17 and truck.color==232)
+close(truck.x,2898);close(truck.y,2896.5)
+local trio_chat=#chat
+advance(1)
+assert(message(trio,'modeled Gimbalina stress 10/100',trio_chat)==1)
+advance(1);close(truck.x,2898+math.sin(15*.015)*68)
+commands.gsastorytrio(trio,nil,'status','en')
+assert(message(trio,'modeled stress 10/100',trio_chat)==1)
+-- Stop/restart does not reset the model's horn cooldown or stress.
+commands.gsastorytrio(trio,nil,'off','en');assert(truck.destroyed)
+commands.gsastorytrio(trio,nil,'start','en');truck=blips[#blips]
+advance(1);assert(message(trio,'modeled Gimbalina stress 20/100',trio_chat)==0)
+advance(15)
+commands.gsastorytrio(trio,nil,'off','en');commands.gsastorytrio(trio,nil,'start','en')
+advance(1);assert(message(trio,'modeled Gimbalina stress 20/100',trio_chat)==1)
+assert(trio.account[key]==trio_raw and trio.account[ck]==trio_career)
+local trio_calm=#blips;commands.gsastorytrio(calm,nil,'start','en');assert(#blips==trio_calm)
+local last_truck=blips[#blips];tick=tick+1000;globals_timer.fn();assert(last_truck.destroyed)
+assert(trio.account[key]==trio_raw and trio.account[ck]==trio_career)
+print('GSA_MTA_PRIVATE_TRIO_HORN_REHEARSAL_PASS 2 1')

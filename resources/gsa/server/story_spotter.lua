@@ -3,6 +3,7 @@
 -- origin; private blips and optional local client-only character visuals.
 local A,Story,J=GSA.story_survey,GSA.story,GSA.codec
 local Model,Lens,Mud,Dog,Pigeon,Marathon=GSA.originalEarlySpotter,GSA.originalCityLensCleaningReference,GSA.originalMudPuddles,GSA.originalEarlyAlleyDogs,GSA.originalPigeonProximity,GSA.originalMarathonProximity
+local Trio=GSA.originalTrioProximity
 local H={}
 GSA.story_spotter=H
 local key,campaign_key='gsa.story.hist01.survey.v1','gsa.story.hist01.v1'
@@ -64,6 +65,18 @@ local marathon_words={
         disabled='Ensaio de maratona encerrado.',already='Ensaio de maratona já ativo.',status='Ensaio de maratona: %.1f s restantes; último comando de aceleração modelado %.0f%%.',
         usage='Use /gsastorymarathon start|off|status [en|pt].'}
 }
+local trio_words={
+    en={off='No active ordinary portable handcart route.',armed='Trio Elétrico radar rehearsal started. A private yellow marker follows the original truck path; the horn and Gimbalina stress are modeled only.',
+        horn='Trio Elétrico horn: modeled Gimbalina stress %.0f/100. Native motion, audio and captures unchanged.',
+        disabled='Trio rehearsal stopped; modeled stress and cooldown unchanged.',already='Trio rehearsal already active.',
+        status='Trio rehearsal %.1f s remaining; modeled stress %.0f/100; horn cooldown %.2f s.',
+        usage='Use /gsastorytrio start|off|status [en|pt].'},
+    pt={off='Não há rota comum portátil de carrinho ativa.',armed='Ensaio de Trio Elétrico iniciado. O marcador amarelo privado segue o caminhão original; buzina e estresse da Gimbalina são apenas modelados.',
+        horn='Buzina do Trio Elétrico: estresse modelado da Gimbalina %.0f/100. Movimento, áudio e capturas nativos inalterados.',
+        disabled='Ensaio do Trio encerrado; estresse e espera modelados inalterados.',already='Ensaio do Trio já ativo.',
+        status='Ensaio do Trio: %.1f s restantes; estresse modelado %.0f/100; espera da buzina %.2f s.',
+        usage='Use /gsastorytrio start|off|status [en|pt].'}
+}
 local function tell(p,text)outputChatBox('[GSA Spotters] '..text,p,255,185,110)end
 local function finite(v)return type(v)=='number' and v==v and math.abs(v)<math.huge end
 local function owner(player)
@@ -88,7 +101,16 @@ local function stop_marathon(s)
     s.marathon_remaining=0;s.marathon_clock=0;s.marathon_center=nil;s.marathon_reason=nil;s.marathon_cap=1;s.marathon_observed=false
     hide_marathon(s)
 end
+local function hide_trio(s)
+    if s.trio_blip and isElement(s.trio_blip) then destroyElement(s.trio_blip) end
+    s.trio_blip=nil;s.trio_display=nil
+end
+local function stop_trio(s)
+    s.trio_remaining=0;s.trio_clock=0;s.trio_observed=false
+    hide_trio(s)
+end
 local function hide(s)
+    hide_trio(s)
     hide_marathon(s)
     hide_pigeon(s)
     if s.visual_sent and isElement(s.player) then
@@ -118,7 +140,7 @@ local function suspend(player)
     s.lens.cleaning_seconds=0
     s.dog_observed=false
     stop_pigeon(s)
-    stop_marathon(s);s.dog_stumble_ref=0
+    stop_marathon(s);stop_trio(s);s.dog_stumble_ref=0
     if s.dogs then s.dogs=Dog.step(s.dogs,{position={500020,7399993,100},dt_s=0,mode="Handcart",protected=true,fled=false}) end
 end
 local function scope(player,field)
@@ -352,6 +374,46 @@ local function advance_marathon(player,s,prior,position,dt)
     end
     return true
 end
+local function show_trio(player,s,prior,center)
+    if not center or s.trio_remaining<=0 then hide_trio(s);return still(player,prior) end
+    if not still(player,prior) then return false end
+    local p={prior.field.anchor[1]+center[1]-500020,prior.field.anchor[2]+center[2]-7399993,prior.field.anchor[3]+center[3]-100}
+    if not s.trio_blip or not isElement(s.trio_blip) then
+        local b=createBlip(p[1],p[2],p[3],0,2,232,190,53,255,0,100,player)
+        if not b or not setElementDimension(b,prior.field.dimension) then
+            if b and isElement(b) then destroyElement(b) end
+            return false
+        end
+        s.trio_blip=b
+    elseif not s.trio_display or s.trio_display[1]~=p[1] or s.trio_display[2]~=p[2] or s.trio_display[3]~=p[3] then
+        if setElementPosition(s.trio_blip,p[1],p[2],p[3])~=true then return false end
+    end
+    s.trio_display=p
+    return still(player,prior)
+end
+local function advance_trio(player,s,prior,position,dt)
+    if s.trio_remaining<=0 then
+        s.trio_cooldown=math.max(0,s.trio_cooldown-dt)
+        return true
+    end
+    local original=pigeon_position(prior.field,position)
+    local elapsed=s.trio_observed and dt or 0
+    s.trio_observed=true
+    s.trio_clock=s.trio_clock+elapsed
+    s.trio_remaining=math.max(0,35-s.trio_clock)
+    local active=s.trio_remaining>0 and original~=nil
+    local out=Trio.advance(math.floor(s.trio_clock*60+.5),original or {500020,7399993,100},
+        active and 'trio' or nil,active,not active,false,elapsed,s.trio_cooldown,s.trio_stress,false)
+    if not out or not still(player,prior) then return false end
+    s.trio_cooldown,s.trio_stress=out.cooldown,out.stress
+    if s.trio_remaining<=0 then stop_trio(s);return still(player,prior) end
+    if not show_trio(player,s,prior,out.center) then return false end
+    if out.horn then
+        local w=trio_words[s.trio_lang or s.lang]
+        tell(player,w.horn:format(out.stress))
+    end
+    return true
+end
 local function attach(player,prior,lang)
     if not timer or not isTimer(timer) then return nil end
     local existing=sessions[player]
@@ -371,7 +433,7 @@ local function attach(player,prior,lang)
     local s={player=player,visual_sent=false,account=prior.account,signature=signature,raw=prior.raw,field=prior.field,
         model=Model.new(),lens=Lens.initial(prior.field.lens_obstruction),last=getTickCount()%wrap,
         stopped=false,near=false,spots=mapped(prior.field),blips={},lang=lang or 'en',mud=Mud.new(),
-        mud_enabled=false,mud_sites=mapped_mud(prior.field),mud_blips={},dogs=Dog.new(),dog_enabled=false,dog_observed=false,pigeon=Pigeon.new(),pigeon_remaining=0,pigeon_observed=false,pigeon_near=false,marathon_remaining=0,marathon_clock=0,marathon_cap=1,marathon_observed=false,dog_stumble_ref=0}
+        mud_enabled=false,mud_sites=mapped_mud(prior.field),mud_blips={},dogs=Dog.new(),dog_enabled=false,dog_observed=false,pigeon=Pigeon.new(),pigeon_remaining=0,pigeon_observed=false,pigeon_near=false,marathon_remaining=0,marathon_clock=0,marathon_cap=1,marathon_observed=false,dog_stumble_ref=0,trio_remaining=0,trio_clock=0,trio_observed=false,trio_cooldown=0,trio_stress=0}
     if not s.lens then return nil end
     sessions[player]=s
     if not show_blips(player,s,prior) or not still(player,prior) then clear(player);return nil end
@@ -422,7 +484,7 @@ local function sample(player)
         s.model.attention,s.model.warning,s.model.active=0,false,nil
         s.lens.cleaning_seconds=0;s.near,s.stopped=false,false
         s.dog_observed=false;s.dogs=Dog.step(s.dogs,{position={500020,7399993,100},dt_s=0,mode="Handcart",protected=true,fled=false})
-        stop_pigeon(s);stop_marathon(s);s.dog_stumble_ref=0
+        stop_pigeon(s);stop_marathon(s);stop_trio(s);s.dog_stumble_ref=0
         if not show_dog_blip(player,s,prior) then clear(player) end
         return
     end
@@ -465,7 +527,7 @@ local function sample(player)
         end
     end
     if not still(player,prior) then clear(player);return end
-    if not advance_marathon(player,s,prior,position,dt) then clear(player);return end
+    if not advance_marathon(player,s,prior,position,dt) or not advance_trio(player,s,prior,position,dt) then clear(player);return end
     s.dog_stumble_ref=math.max(0,s.dog_stumble_ref-dt)
     if dog_event and dog_event.contact then s.dog_stumble_ref=1.2 end
     s.raw,s.field,s.model,s.lens,s.near,s.stopped,s.mud=prior.raw,prior.field,next,lens,near,stopped,mud_state
@@ -593,6 +655,7 @@ addCommandHandler('gsastorypigeons',function(player,_,action,lang,extra)
         local position=motion(player)
         local original=position and pigeon_position(prior.field,position)
         if not original or not still(player,prior) then return tell(player,pigeon_words[lang].off) end
+        stop_trio(s)
         s.pigeon_remaining,s.pigeon_observed,s.pigeon_near=35,false,false
         s.pigeon.dwell=0
         if not show_pigeon(player,s,prior,Pigeon.flock(original)) then clear(player);return end
@@ -614,6 +677,7 @@ addCommandHandler('gsastorymarathon',function(player,_,action,lang,extra)
         if s.marathon_remaining>0 then return tell(player,marathon_words[lang].already) end
         local position=motion(player);local original=position and pigeon_position(prior.field,position)
         if not original or not still(player,prior) then return tell(player,marathon_words[lang].off) end
+        stop_trio(s)
         s.marathon_remaining,s.marathon_clock,s.marathon_cap,s.marathon_observed=35,0,1,false
         s.marathon_reason=nil
         local center,ok=Marathon.center(0,original,'marathon',true,false,nil,false)
@@ -623,6 +687,28 @@ addCommandHandler('gsastorymarathon',function(player,_,action,lang,extra)
         return tell(player,marathon_words[lang].armed)
     end
     tell(player,marathon_words[lang].status:format(s.marathon_remaining,100*s.marathon_cap))
+end)
+addCommandHandler('gsastorytrio',function(player,_,action,lang,extra)
+    lang=lang or 'en'
+    if not owner(player) then return end
+    if extra or not trio_words[lang] or (action~='start' and action~='off' and action~='status') then return tell(player,trio_words.en.usage) end
+    local prior=snapshot(player)
+    if not prior or prior.field.spotter_challenge~=true then return tell(player,trio_words[lang].off) end
+    local s=attach(player,prior)
+    if not s then return tell(player,trio_words[lang].off) end
+    s.trio_lang=lang
+    if action=='off' then stop_trio(s);return tell(player,trio_words[lang].disabled) end
+    if action=='start' then
+        if s.trio_remaining>0 then return tell(player,trio_words[lang].already) end
+        local position=motion(player);local original=position and pigeon_position(prior.field,position)
+        if not original or not still(player,prior) then return tell(player,trio_words[lang].off) end
+        stop_pigeon(s);stop_marathon(s)
+        s.trio_remaining,s.trio_clock,s.trio_observed=35,0,false
+        local out=Trio.advance(0,original,'trio',true,false,false,0,s.trio_cooldown,s.trio_stress,false)
+        if not out or not show_trio(player,s,prior,out.center) then clear(player);return end
+        return tell(player,trio_words[lang].armed)
+    end
+    tell(player,trio_words[lang].status:format(s.trio_remaining,s.trio_stress,s.trio_cooldown))
 end)
 -- A starting/restarting client may request only its own optional view.
 -- The implicit authenticated client is the only player identity used.

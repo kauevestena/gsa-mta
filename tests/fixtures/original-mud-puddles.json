@@ -1,0 +1,35 @@
+{
+  "scope": "original_mud_puddles_lens_splatter_not_mission_gate",
+  "source": {
+    "original_revision": "1db0140b0797818020cda4c97115e67db3e03b2e",
+    "handler_blob": "6ef3d9ba2f79de51e7251a9f55fafad3563c73f2",
+    "landmarks_blob": "71f4e4da4c5fe8e085e3a6ffe419aeeaf6454a0a",
+    "lens_blob": "22f827f1b8f83a20c715a4a4cd17d71c3cb36148"
+  },
+  "puddles_enu": [[500048,7399996,100],[500128,7399995.5,100],[500202,7400137,100],[500230,7400306,100],[500340,7400356.5,100]],
+  "constants": {
+    "distance_exclusive_m": 1.85,
+    "speed_inclusive_mps": {"Handcart":1.25,"Bicycle":2.7,"Scooter":2.7,"Car":3.8,"Kombi":3.8,"Pickup":3.8,"Van":3.8},
+    "rain_multiplier":0.8,
+    "cooldown_s":8,
+    "obstruction_increment":0.28
+  },
+  "columns":["cooldown_s","obstruction_fraction","cleaning_elapsed_s","splash_event"],
+  "sequences":[
+    {"id":"strict-proximity-and-speed-boundaries","initial":[0,0,2.5],"steps":[
+      {"dt_s":0.1,"position_enu":[500049.851,7399996,100],"mode":"Handcart","speed_mps":1.25,"raining":false,"expected":[0,0,2.5,false]},
+      {"dt_s":0.1,"position_enu":[500049.849,7399996,100],"mode":"Handcart","speed_mps":1.249,"raining":false,"expected":[0,0,2.5,false]},
+      {"dt_s":0.1,"position_enu":[500049.849,7399996,999],"mode":"Handcart","speed_mps":-1.25,"raining":false,"expected":[8,0.28,0,true]},
+      {"dt_s":7.999,"position_enu":[500128,7399995.5,100],"mode":"Car","speed_mps":4,"raining":false,"expected":[0.001,0.28,0,false]},
+      {"dt_s":0.002,"position_enu":[500128,7399995.5,100],"mode":"Car","speed_mps":3.8,"raining":false,"expected":[8,0.56,0,true]}
+    ]},
+    {"id":"rain-on-foot-and-capped-obstruction","initial":[0,0.9,1],"steps":[
+      {"dt_s":1,"position_enu":[500202,7400137,100],"mode":"OnFoot","speed_mps":10,"raining":true,"expected":[0,0.9,1,false]},
+      {"dt_s":1,"position_enu":[500202,7400137,100],"mode":"Bicycle","speed_mps":2.159,"raining":true,"expected":[0,0.9,1,false]},
+      {"dt_s":1,"position_enu":[500202,7400137,100],"mode":"Bicycle","speed_mps":2.16,"raining":true,"expected":[8,1,0,true]},
+      {"dt_s":8,"position_enu":[500230,7400306,100],"mode":"Scooter","speed_mps":2.7,"raining":false,"expected":[8,1,0,true]},
+      {"dt_s":8,"position_enu":[500340,7400356.5,100],"mode":"Van","speed_mps":3.039,"raining":true,"expected":[0,1,0,false]},
+      {"dt_s":1,"position_enu":[500340,7400356.5,100],"mode":"Van","speed_mps":3.04,"raining":true,"expected":[8,1,0,true]}
+    ]}
+  ]
+}

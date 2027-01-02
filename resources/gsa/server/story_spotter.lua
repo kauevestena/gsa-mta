@@ -2,7 +2,7 @@
 -- Two original Commerce spotters projected relative to the portable west
 -- origin; private blips and optional local client-only character visuals.
 local A,Story,J=GSA.story_survey,GSA.story,GSA.codec
-local Model,Lens=GSA.originalEarlySpotter,GSA.originalCityLensCleaningReference
+local Model,Lens,Mud=GSA.originalEarlySpotter,GSA.originalCityLensCleaningReference,GSA.originalMudPuddles
 local H={}
 GSA.story_spotter=H
 local key,campaign_key='gsa.story.hist01.survey.v1','gsa.story.hist01.v1'
@@ -30,6 +30,12 @@ local words={
         status='Obstrução da lente %.0f%%; limpeza parada %.1f/3 s; espera dos olheiros %.1f s.',
         usage='Use /gsastoryspotters on|status|clean [en|pt].'}
 }
+local mud_words={
+    en={off='No active ordinary portable handcart route.',armed='Dry handcart mud rehearsal enabled. Brown radar dots mark two original Commerce puddles. Slow below 1.25 m/s to avoid splashing.',
+        splash='Mud splashed your lens. Retake affected photos after cleaning.',disabled='Mud rehearsal disabled; lens condition is unchanged.',on_label='on',off_label='off',status='Mud rehearsal %s; shared cooldown %.1f s.',usage='Use /gsastorymud on|off|status [en|pt].'},
+    pt={off='Não há rota comum portátil de carrinho ativa.',armed='Ensaio de lama com carrinho em tempo seco ativado. Pontos marrons marcam duas poças originais do Comércio. Reduza a menos de 1,25 m/s.',
+        splash='Lama respingou na lente. Recolete as fotos afetadas após limpar.',disabled='Ensaio de lama desativado; a condição da lente não mudou.',on_label='ativado',off_label='desativado',status='Ensaio de lama %s; espera compartilhada %.1f s.',usage='Use /gsastorymud on|off|status [en|pt].'}
+}
 local function tell(p,text)outputChatBox('[GSA Spotters] '..text,p,255,185,110)end
 local function finite(v)return type(v)=='number' and v==v and math.abs(v)<math.huge end
 local function owner(player)
@@ -44,6 +50,8 @@ local function hide(s)
     s.visual_sent=false
     for _,b in ipairs(s.blips) do if isElement(b) then destroyElement(b) end end
     s.blips={}
+    for _,b in ipairs(s.mud_blips or {}) do if isElement(b) then destroyElement(b) end end
+    s.mud_blips={}
 end
 local function clear(player)
     local s=sessions[player]
@@ -146,6 +154,33 @@ local function show_blips(player,s,prior)
     end
     return publish_visual(player,s,prior)
 end
+-- Optional dry portable handcart practice only. Original ENU positions
+-- are mapped to the same fictional portable anchor, not to stock SA.
+local function mapped_mud(field)
+    local spots={}
+    for i,p in ipairs(Mud.positions()) do
+        if i<=2 then spots[#spots+1]={field.anchor[1]+(p[1]-500020),
+            field.anchor[2]+(p[2]-7399993),field.anchor[3]+(p[3]-100)} end
+    end
+    return spots
+end
+local function show_mud_blips(player,s,prior)
+    if not s.mud_enabled then return true end
+    local intact=#s.mud_blips==#s.mud_sites
+    for _,b in ipairs(s.mud_blips) do if not isElement(b) then intact=false end end
+    if intact then return still(player,prior) end
+    for _,b in ipairs(s.mud_blips) do if isElement(b) then destroyElement(b) end end
+    s.mud_blips={}
+    for _,p in ipairs(s.mud_sites) do
+        local b=createBlip(p[1],p[2],p[3],0,2,127,85,44,255,0,100,player)
+        if not b or not setElementDimension(b,prior.field.dimension) then
+            if b and isElement(b) then destroyElement(b) end
+            return false
+        end
+        s.mud_blips[#s.mud_blips+1]=b
+    end
+    return still(player,prior)
+end
 local function attach(player,prior,lang)
     if not timer or not isTimer(timer) then return nil end
     local existing=sessions[player]
@@ -158,13 +193,14 @@ local function attach(player,prior,lang)
             existing.last=getTickCount()%wrap
             existing.stopped=false
         end
-        if not show_blips(player,existing,prior) then clear(player);return nil end
+        if not show_blips(player,existing,prior) or not show_mud_blips(player,existing,prior) then clear(player);return nil end
         return existing
     end
     clear(player)
     local s={player=player,visual_sent=false,account=prior.account,signature=signature,raw=prior.raw,field=prior.field,
         model=Model.new(),lens=Lens.initial(prior.field.lens_obstruction),last=getTickCount()%wrap,
-        stopped=false,near=false,spots=mapped(prior.field),blips={},lang=lang or 'en'}
+        stopped=false,near=false,spots=mapped(prior.field),blips={},lang=lang or 'en',mud=Mud.new(),
+        mud_enabled=false,mud_sites=mapped_mud(prior.field),mud_blips={}}
     if not s.lens then return nil end
     sessions[player]=s
     if not show_blips(player,s,prior) or not still(player,prior) then clear(player);return nil end
@@ -196,6 +232,7 @@ local function sample(player)
         suspend(player)
         local dt=elapsed<=max_gap and elapsed/1000 or 0
         s.model=Model.step(s.model,{position=prior.field.anchor,dt_s=dt,collecting=false,protected=true},s.spots)
+        s.mud=Mud.step(s.mud,{position=prior.field.anchor,dt_s=dt,mode="OnFoot",speed_mps=0,raining=false},s.mud_sites)
         return
     end
     local s=attach(player,prior)
@@ -221,11 +258,20 @@ local function sample(player)
     local next,events=Model.step(s.model,{position=position,dt_s=dt,collecting=eligible,protected=false},s.spots)
     local lens=s.lens
     if events.flyer then lens=Lens.apply(lens,{operation='splatter',event='flyer'}) end
+    local mud_state,splash=s.mud,false
+    if s.mud_enabled then
+        -- Host player walks as the portable handcart operator by explicit
+        -- opt-in; this is not a native OnFoot or wet-weather mechanic.
+        mud_state,splash=Mud.step(s.mud,{position=position,dt_s=dt,mode='Handcart',
+            speed_mps=speed,raining=false},s.mud_sites)
+        if not mud_state then clear(player);return end
+        if splash then lens=Lens.apply(lens,{operation='splatter',event='mud'}) end
+    end
     local stopped=speed<.1
     -- The original cleaning exclusion is a bomb warning, not the early
     -- flyer warning. This first encounter has no bomb or F16 coordinator.
     local cleaned
-    lens,cleaned=Lens.apply(lens,{operation='tick',dt_s=dt,speed_mps=stopped and s.stopped and not events.flyer and speed or 1,held=false,warning=false})
+    lens,cleaned=Lens.apply(lens,{operation='tick',dt_s=dt,speed_mps=stopped and s.stopped and not events.flyer and not splash and speed or 1,held=false,warning=false})
     if not lens then clear(player);return end
     if lens.obstruction~=prior.field.lens_obstruction then
         local replacement=J.decode(prior.raw)
@@ -238,9 +284,10 @@ local function sample(player)
         end
     end
     if not still(player,prior) then clear(player);return end
-    s.raw,s.field,s.model,s.lens,s.near,s.stopped=prior.raw,prior.field,next,lens,near,stopped
+    s.raw,s.field,s.model,s.lens,s.near,s.stopped,s.mud=prior.raw,prior.field,next,lens,near,stopped,mud_state
     if events.warning then tell(player,words[s.lang].warn) end
     if events.flyer then tell(player,words[s.lang].flyer) end
+    if splash then tell(player,mud_words[s.mud_lang or s.lang].splash) end
     if cleaned then tell(player,words[s.lang].cleaned) end
 end
 -- Server-only acquisition hook: immutable per-frame obstruction is copied
@@ -284,6 +331,28 @@ addCommandHandler('gsastoryspotters',function(player,_,action,lang,extra)
         return tell(player,words[lang].clean)
     end
     tell(player,words[lang].status:format(100*s.lens.obstruction,s.lens.cleaning_seconds,s.model.cooldown))
+end)
+addCommandHandler('gsastorymud',function(player,_,action,lang,extra)
+    lang=lang or 'en'
+    if not owner(player) then return end
+    if extra or not mud_words[lang] or (action~='on' and action~='off' and action~='status') then return tell(player,mud_words.en.usage) end
+    local prior=snapshot(player)
+    if not prior or prior.field.spotter_challenge~=true then return tell(player,mud_words[lang].off) end
+    local s=attach(player,prior)
+    if not s then return tell(player,mud_words[lang].off) end
+    s.mud_lang=lang
+    if action=='on' then
+        s.mud_enabled=true
+        if not show_mud_blips(player,s,prior) then clear(player);return tell(player,mud_words[lang].off) end
+        return tell(player,mud_words[lang].armed)
+    end
+    if action=='off' then
+        s.mud_enabled=false
+        for _,b in ipairs(s.mud_blips) do if isElement(b) then destroyElement(b) end end
+        s.mud_blips={}
+        return tell(player,mud_words[lang].disabled)
+    end
+    tell(player,mud_words[lang].status:format(s.mud_enabled and mud_words[lang].on_label or mud_words[lang].off_label,s.mud.cooldown))
 end)
 -- A starting/restarting client may request only its own optional view.
 -- The implicit authenticated client is the only player identity used.
